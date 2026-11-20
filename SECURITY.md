@@ -20,6 +20,52 @@ details of the problem. Please allow time for a fix before disclosure.
 Please include the version, the configuration that matters (without secrets) and the steps to
 reproduce.
 
+## Our own findings
+
+A vulnerability in this project that the maintainer, a contributor or the agent finds, in a review,
+an audit, a test or while working on something else, is handled like a report from outside:
+
+- It goes into a private security advisory of this repository, and the fix is discussed there. The
+  maintainer, and the agent through the maintainer's login, create a draft advisory ("Security"
+  tab, "Advisories", "New draft security advisory"); a contributor without write access uses
+  "Report a vulnerability" on the same tab.
+- The fix and its test are written in the advisory's temporary private fork, or in another private
+  place, and reach `main` together with the release that ships them.
+- While it is unfixed, nothing public describes it: no code or test that shows it, no issue or
+  comment, no title or description of a pull request, no commit message or branch name, no
+  changelog entry and no documentation. A pull request that fixes it says what it changes, not
+  what it closes.
+- It is fixed when a release with the fix is published. It becomes public with that release, or
+  after it: the advisory is published then, and the changelog and the documentation say then what
+  was wrong.
+
+A vulnerability here is a weakness that someone can use against an installation of a published
+version. Hardening that closes no such weakness may be discussed in public; when in doubt, it is a
+vulnerability, and the maintainer decides.
+
+## Vulnerabilities we find in other projects
+
+Working on this project means reading and running the code of other projects: the MeshCore
+firmware, the MQTT broker, Home Assistant, the Python packages of the tool chain. A weakness found
+there belongs to that project: it is told first, and it gets the time its policy asks for.
+
+- For every security finding, decide first whose code is vulnerable. A finding can be ours and
+  another project's at once; each part follows its own section.
+- For another project: read its security policy (its `SECURITY.md` or security page) in full, and
+  report through the private channel it names, before anything else. If it names none, ask it for a
+  private contact, without any details, as [we ask reporters to do](#reporting-a-vulnerability).
+- Nothing about the finding goes to a public place until that project has fixed it, has published
+  it itself, or the period its policy states has passed: not in code, tests or documentation, not in
+  an issue or a comment, a title or description of a pull request, a commit message, a branch name
+  or a CI log, not in the changelog or release notes. A mitigation of ours that would show the
+  weakness waits as well, or is agreed with that project first.
+- No public text says whether, when or where such a vulnerability was reported, or that the code
+  is unchanged: that tells everyone that it is open.
+- The draft of such a report is written in a private place and never goes into a repository, nor
+  into a branch: whatever is pushed to a public repository is public.
+- When the period is over, the maintainer decides what is published
+  ([CONTRIBUTING.md](CONTRIBUTING.md#security-findings)).
+
 ## Scope and threat model
 
 The gateway sits between an untrusted radio channel, a local MQTT broker and a home automation
@@ -91,6 +137,7 @@ the authority (`gh api repos/dkuenzel/meshcore-home-gateway/rulesets` lists them
   template's review checklist asks to read their diff.
 - Most changes are written by an AI coding agent that works through the maintainer's GitHub login
   on the maintainer's computer; its commits name it as their author, and it merges them once the
-  required jobs passed ([CONTRIBUTING.md](CONTRIBUTING.md#changes-written-by-an-agent)). The login's
+  required jobs passed, except a change that makes a security finding public
+  ([CONTRIBUTING.md](CONTRIBUTING.md#changes-written-by-an-agent)). The login's
   protection (two-factor authentication, the scope of its token) is the account's and not visible
   here.

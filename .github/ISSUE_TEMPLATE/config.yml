@@ -5,4 +5,4 @@ contact_links:
     about: Report vulnerabilities privately, never in a public issue (see SECURITY.md).
   - name: MeshCore firmware or apps
     url: https://github.com/meshcore-dev/MeshCore
-    about: Problems of the radio firmware or the official apps belong to the MeshCore project.
+    about: Problems of the radio firmware or the official apps belong to the MeshCore project; a vulnerability goes to it privately (its Security tab), never into an issue.

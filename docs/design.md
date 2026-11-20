@@ -1449,7 +1449,7 @@ reasons (security review 2026-11, ARC-017).
   back (#1349, #3195), or stop the start from setting it back (#3741), which would leave the
   restart without effect: the firmware tests of the next release show which came
   (`tests/firmware/test_clock.py`).
-* Proposals for MeshCore, drafted and not yet sent: [upstream/](upstream/README.md).
+* Drafts of proposals for MeshCore: [upstream/](upstream/README.md).
 * What the security and architecture review of 2026-11 deferred, each with the condition that
   brings it back, is in its
   [triage log](audit/2026-11-security-architecture-review/13-triage-log.md).
