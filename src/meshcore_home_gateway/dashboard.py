@@ -112,6 +112,9 @@ _SLUG: Final = re.compile(r"[a-z0-9_]+")  # as the gateway gives them: a part of
 _NAME: Final = re.compile(r"[A-Za-z_]\w*")  # a field's name: a Jinja variable
 # stands for a Jinja variable while a text is checked: private use characters, in no text
 _STAND_IN: Final = chr(0xE000) + "{}" + chr(0xE001)
+# a full stop and a letter, digit or '-' right after a field, as written or standing in: with a
+# value that ends in www, a card would show a web address (marked, the Markdown of its cards)
+_ADDRESS_AFTER: Final = re.compile("[}" + chr(0xE001) + r"]\.[A-Za-z0-9-]")
 # a decimal mark stands in a quoted Jinja string: no quote and no backslash
 _QUOTING: Final = frozenset("'\"\\")
 
@@ -127,6 +130,8 @@ def unsafe(text: str) -> str | None:
     for item in FORBIDDEN:
         if item in text:
             return repr(item)
+    if (after := _ADDRESS_AFTER.search(text)) is not None:
+        return repr(after.group())
     for char in text:
         if unicodedata.category(char) in UNSAFE:
             return f"U+{ord(char):04X}"
@@ -799,15 +804,18 @@ def _text(
     names = _fields(msgid)
     if "name" in names and "name" not in fixed:
         raise TemplateError(f"{msgid!r}: {{name}} is an item's title, only inside an @each")
-    values = {name: fixed.get(name, _STAND_IN.format(name)) for name in names}
-    chosen = text(msgid, values)
+    # checked as the translator wrote it, every field a stand-in: a value the gateway fills in
+    # (a page's title from a node's own name, the node ID) follows its own rule and can
+    # neither stop the dashboard nor turn a translation into the English text
+    stand_ins = {name: _STAND_IN.format(name) for name in names}
+    chosen = text(msgid, stand_ins)
     if _refused(chosen):
-        chosen = i18n.ENGLISH.pgettext(i18n.DASHBOARD, msgid, **values)
+        chosen = i18n.ENGLISH.pgettext(i18n.DASHBOARD, msgid, **stand_ins)
         if _refused(chosen):
             raise TemplateError(f"{msgid!r}: its English text breaks the rule of the translations")
     for name in names:
-        if name not in fixed:
-            chosen = chosen.replace(_STAND_IN.format(name), "{{ " + name + " }}")
+        value = fixed[name] if name in fixed else "{{ " + name + " }}"
+        chosen = chosen.replace(_STAND_IN.format(name), value)
     return chosen
 
 

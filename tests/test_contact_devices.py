@@ -868,6 +868,26 @@ def test_equal_names_get_distinct_slugs(tmp_path: Path) -> None:
     assert ids == {"notify.mesh_alice", f"notify.mesh_alice_{BOB[:4]}"}
 
 
+def test_a_slug_another_contact_already_has_is_never_given_twice(tmp_path: Path) -> None:
+    """A node chooses its own name, so it can take the slug a later contact of the same name
+    would get with its key's first digits; two keys can also share their first digits. The
+    later contact then gets the next four digits of its key that no other slug has, and every
+    contact keeps a slug and entity IDs of its own."""
+    later, twin = "1234abcd" + "0" * 56, "1234ef56" + "0" * 56
+    first = [node(ALICE, "Alice"), node(CAROL, "alice 1234")]
+    contacts, bus = devices(tmp_path)
+    contacts.update(mesh_of(*first))
+    bus.take()
+    contacts.update(mesh_of(*first, node(later, "alice")))
+    contacts.update(mesh_of(*first, node(later, "alice"), node(twin, "ALICE")))
+    ids = {
+        key_from_discovery_topic(CONFIG, t): d["cmps"]["send"]["default_entity_id"]
+        for t, d in bus.take()
+    }
+    assert ids[later] == "notify.mesh_alice_abcd"
+    assert ids[twin] == "notify.mesh_alice_ef56"
+
+
 def test_a_device_name_another_device_has_gets_the_key_digits(tmp_path: Path) -> None:
     """SEC-007: the contact whose device came first keeps its name; a later one of the same name
     (as a person reads it: case, look-alike letters) and one named like the gateway's device get

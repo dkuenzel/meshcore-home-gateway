@@ -203,6 +203,50 @@ def test_a_translation_with_a_field_of_its_own_gives_the_english_text() -> None:
     assert render(template, translated({"{mins} min": "{mins} Min."})).endswith("{{ mins }} Min.\n")
 
 
+@pytest.mark.parametrize("title", ["Xwww", "Foo www", "foo www", "Www"])
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_a_contact_whose_title_ends_in_www_still_gets_its_dashboard(
+    tmp_path: Path, title: str, language: str
+) -> None:
+    """A node chooses its own name, and its contact's title comes from it: the texts are
+    checked as their translators wrote them, so a title that makes a text hold "www." neither
+    stops the dashboard nor turns a German text into the English one."""
+    slug = title.lower().replace(" ", "_")
+    announced = {ALICE: {"slug": slug, "cmps": {"telemetry": "switch", "remove": "button"}}}
+    (tmp_path / "state.json").write_text(
+        json.dumps({"ha_contact_devices": {"announced": announced}}), encoding="utf-8"
+    )
+    more = f'[homeassistant]\nlanguage = "{language}"\n'
+    text, _ = dashboard.dashboard(config(more=more), tmp_path)
+    name = slug.replace("_", " ")
+    name = name[:1].upper() + name[1:]
+    assert f"{name} can then no longer write" in text or language == "de"
+    if language == "de":
+        assert "can then no longer write" not in text
+
+
+@pytest.mark.parametrize("node_id", ["www", "home-www", "x_www"])
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_a_node_id_that_ends_in_www_still_gets_its_dashboard(
+    tmp_path: Path, node_id: str, language: str
+) -> None:
+    more = f'[homeassistant]\nlanguage = "{language}"\n'
+    text, _ = dashboard.dashboard(config(node_id=node_id, more=more), tmp_path)
+    assert f"Home Assistant has no entity of node {node_id}." in text or language == "de"
+
+
+@pytest.mark.real_catalogs
+def test_a_translation_that_puts_an_address_after_a_value_gives_the_english_text() -> None:
+    """A value may end in www; a translation that puts a full stop and a letter right after
+    it would make a card show a link, so it is refused like any web address."""
+    template = 'content: |-\n  {%- set n = 3 -%}_("{n} min ago, node {node}, version {version}")\n'
+    msgid = "{n} min ago, node {node}, version {version}"
+    german = translated({msgid: "vor {n} Min., Knoten {node}.de, Version {version}"})
+    assert render(template, german).endswith("{{ n }} min ago, node radio-1, version 1.2.3\n")
+    fine = translated({msgid: "vor {n} Min., Knoten {node}. Version {version}"})
+    assert render(template, fine).endswith("vor {{ n }} Min., Knoten radio-1. Version 1.2.3\n")
+
+
 def test_the_pseudo_language_passes_the_guard(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

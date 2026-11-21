@@ -8,6 +8,22 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Fixed
+
+- The dashboard was not made, in any language, when a contact's name made its page's title end
+  in "www" (as "Xwww" or "Foo www"), or when `[mqtt] node_id` ended in "www": a text then held
+  "www." once the title or the node ID was filled in, which the check of the translations
+  refuses, and the English text was refused as well. A German dashboard also showed such a text
+  in English. A node chooses its own name. The translations are now checked as their translators
+  wrote them, before the gateway fills in a value; a value follows its own rule. A translation
+  that puts a full stop and a letter right after a value is refused, as a card could show a web
+  address there.
+- A node could choose a name that gave its contact the slug a later contact of the same name
+  gets with its key's first four digits, and two keys can share those digits. The later contact
+  then had the same slug as another: its chat page was left out of the dashboard and both
+  contacts asked Home Assistant for the same entity IDs. A contact now gets the first four digits
+  of its key that no other contact's slug ends in; slugs already given stay as they are.
+
 ## [2.2.1rc1] - 2026-11-16
 
 The release candidate of 2.2.1: the fixes from the maintainer's use of 2.2.0rc2 and from a review
