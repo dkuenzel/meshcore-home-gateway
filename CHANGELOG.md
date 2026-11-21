@@ -8,6 +8,12 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+## [2.2.1rc2] - 2026-11-22
+
+The second release candidate of 2.2.1: the program of 2.2.1rc1 and two fixes of the dashboard
+generator. It has had no release check. Make the dashboard again after the update; nothing else
+changes, the configuration and the public interfaces stay as in 2.2.0.
+
 ### Fixed
 
 - The dashboard was not made, in any language, when a contact's name made its page's title end
