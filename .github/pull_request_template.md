@@ -36,6 +36,7 @@ has a waiver. -->
 - [ ] Public interface: `make interface` if it changed; a `**Breaking:**` entry for a removal or
   narrowing of what the last release had, an Added or Changed entry for an addition or change
 - [ ] No personal data, site names, keys or network details (CONTRIBUTING.md)
+- [ ] Discloses no unfixed vulnerability, ours or another project's (SECURITY.md)
 
 ## Review
 

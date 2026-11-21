@@ -316,7 +316,7 @@ brings it back. *Issue* names the issue that tracks it (label `audit-2026-11`).
 | IMP-023 | The same udev rule (deferred part, OPS-003) | as OPS-003 | #128 |
 | CODE-009 | A mutation run (deferred part) | a calibration of the tests is due, such as before a major version | #129 |
 | IMP-008 | A signature of the documents (deferred part) | a consumer can verify one (EXT-012) | #130 |
-| SEC-001 | Authenticated acknowledgements in the firmware (option 5): the draft [Unauthenticated acknowledgements](../../upstream/acknowledgements.md), not sent | the maintainer sends it as a private vulnerability report | #131 |
+| SEC-001 | Authenticated acknowledgements in the firmware (option 5) | – | #131 |
 | ARC-010 | The advert's flags in the ADVERT push: the draft [What the ADVERT push carries](../../upstream/advert-push.md), not sent | the maintainer sends it as a public issue | #132 |
 | 2.0.0 | A bounded step back for the radio's clock: the draft [A bounded step back for the clock](../../upstream/clock-step-back.md), not sent | the maintainer sends it as a public issue | #133 |
 
