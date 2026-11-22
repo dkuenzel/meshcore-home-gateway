@@ -104,8 +104,10 @@ delivery steps, telemetry states and contact events it shows.
 * Keep `{fields}` as everywhere: `{node}` and `{version}` are filled in when the dashboard is
   made; any other field (`{n}`, `{queue}`, `{running}`, `{names}`) is a value the card computes.
 * No `<`, `>`, `{{`, `{%`, `{#`, `@`, `](`, `://`, `www.` or `_("`, and no line break: a card
-  would read them as HTML, Jinja, a Markdown link or an address. The command then uses the English
-  text, and `make check` refuses the translation.
+  would read them as HTML, Jinja, a Markdown link or an address. Nor a full stop and a letter,
+  digit or `-` right after a field: a filled-in value can end in "www", and a card would show an
+  address. The text is checked as written, before the values are filled in; the command then uses
+  the English text, and `make check` refuses the translation.
 * The counts have no plural forms: write them as "Messages waiting: {queue}.".
 * A number in a field comes written as the language writes it, from locale data, not from the
   catalog: with the language's decimal mark (`DECIMAL_MARKS` in

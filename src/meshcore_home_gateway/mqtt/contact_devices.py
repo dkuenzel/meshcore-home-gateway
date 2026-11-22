@@ -836,12 +836,20 @@ class ContactDevices:
         return frozenset(taken)
 
     def _new_slug(self, tracked: Tracked) -> str:
-        """The contact's name as slug, made unique with the key's start among every slug given
-        (also to contacts that left, for a while: they get theirs back)."""
+        """The contact's name as slug, made unique among every slug given (also to contacts
+        that left, for a while: they get theirs back) with the first four digits of its key that
+        no other slug has after it: a node chooses its own name, so it can take the slug of
+        another one's first digits. With all sixteen taken, the whole key, which no other slug
+        can hold (a name's slug has at most SLUG_CHARS characters)."""
         key = tracked.node.public_key
         slug = slugify(tracked.node.name) or key[:8]
         taken = {s for k, s in self._records.slugs.items() if k != key}
-        return f"{slug}_{key[:4]}" if slug in taken else slug
+        if slug not in taken:
+            return slug
+        for start in range(0, len(key), 4):
+            if (unique := f"{slug}_{key[start : start + 4]}") not in taken:
+                return unique
+        return f"{slug}_{key}"
 
     def _event(self, kind: str, key: str) -> None:
         tracked = self._mesh.contacts.get(key) if self._mesh else None

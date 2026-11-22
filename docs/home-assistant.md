@@ -40,6 +40,7 @@ pins, the release check against a real installation ([testing.md](testing.md#rel
 
 | Gateway | Contract tests | Release check |
 | --- | --- | --- |
+| 2.2.1rc2 | 2026.10.2, and 2026.11.0 from its own environment | none; the maintainer's use before 2.2.1 |
 | 2.2.1rc1 | 2026.10.2, and 2026.11.0 from its own environment | the browser check of #166 and #168 on 2026.10.2 and 2026.11.0; the maintainer's use before 2.2.1 |
 | 2.2.0, the program of 2.2.0rc2 | 2026.10.2, and 2026.11.0 from its own environment | the maintainer's use of 2.2.0rc2 on Home Assistant 2026.11.1 (Home Assistant OS 18.4, frontend 20261028.5) |
 | 2.2.0rc2 | 2026.10.2, and 2026.11.0 from its own environment | the browser check of 2.2.0rc1 on 2026.10.2 and 2026.11.0; the maintainer's use before 2.2.0 |
@@ -200,7 +201,9 @@ switching sharing off, [companions.md](companions.md#positions-in-adverts)).
   table) and `_`, then the contact's name as it was when the device first
   appeared (letters and digits only, `ä` as `a`); a later rename changes the device's name, not the
   IDs, also when the contact leaves the table and comes back within 90 days (the gateway keeps
-  the names of at most 1 000 contacts that left). Two contacts with the same name: the second gets the first four digits of its key added.
+  the names of at most 1 000 contacts that left). Two contacts with the same name: the second gets
+  four digits of its key added, the first four that no other contact's IDs end in (a node
+  chooses its own name, so it can take those of another key's first four digits).
   Home Assistant numbers an ID that is already taken (another gateway with the same contact) with
   `_2`.
 * **Too many contacts**: at most `homeassistant.contact_devices` (default 50) get a device, first

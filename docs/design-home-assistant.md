@@ -246,8 +246,11 @@ their way, a draft and its *Send* for each chat and the configuration
   field the Jinja variable of that name. The same inputs give the same bytes.
 * **Translations of its texts** are used only when they hold no Jinja, HTML, Markdown link or
   address (`{{`, `{%`, `{#`, `<`, `>`, `@`, `](`, `://`, `www.`, `_("`), no control, format, line
-  or paragraph separator character, and only the fields of the English text; else the English
-  text. The catalog check applies the same rule (`dashboard.FORBIDDEN`, `dashboard.UNSAFE`).
+  or paragraph separator character, no full stop and letter right after a field, and only the
+  fields of the English text; else the English text. They are checked as written, before
+  `{name}`, `{node}` and `{version}` are filled in, so a value (a title from a node's own name)
+  can neither stop the dashboard nor turn a translation into the English text. The catalog check
+  applies the same rule (`dashboard.FORBIDDEN`, `dashboard.UNSAFE`).
 * **Values from the mesh are text.** Every value a card reads from a state, an attribute or the
   registry (message texts, names, labels, versions, the contact link) goes through the card's
   macro `m`, which turns line breaks into spaces and escapes, onto a line that is one `<div>`,
