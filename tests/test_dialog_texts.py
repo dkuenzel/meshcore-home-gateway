@@ -16,6 +16,7 @@ from typing import Final
 
 import pytest
 
+from meshcore_home_gateway.cli import review as cli_review
 from meshcore_home_gateway.cli.common import _json_text
 from meshcore_home_gateway.views import SETTING_NAMES
 from tests import dialog_texts as model
@@ -218,7 +219,8 @@ def test_every_dialog_of_the_installer_is_read(dialogs: list[model.Dialog]) -> N
     plumbing = [  # the dialog functions' own calls: their texts come from their callers
         c
         for c in calls
-        if c.function in {"die", *model.DIALOG_FUNCTIONS} and c.words[c.head()].text != "die"
+        if c.function in {"die", model.REVIEW, *model.DIALOG_FUNCTIONS}
+        and c.words[c.head()].text != "die"
     ]
     cancelled = [
         c
@@ -234,9 +236,45 @@ def test_every_dialog_of_the_installer_is_read(dialogs: list[model.Dialog]) -> N
     assert shown <= texts  # the model names no text the installer no longer has
 
 
-# the installer's texts that are in no dialog: what die shows no box for, and the fallback of the
-# final message that no run reaches (model.SUMMARY_RESULTS)
-NO_DIALOG_TEXT: Final = {"cancelled", "login not checked"}
+# the installer's texts that are in no dialog: what die shows no box for, the fallback of the
+# final message that no run reaches (model.SUMMARY_RESULTS), and the settings review's
+UPDATE: Final = "Update container {ctid} from {old} to {new}."
+SETTINGS: Final = "Settings of container {ctid}, meshcore-home-gateway {version}."
+KEPT: Final = "If anything changes, the configuration before is kept as {file}."
+REVIEW_CHOICES: Final = ("Update now", "Apply now", "Go through the changes one by one", "Cancel")
+NO_DIALOG_TEXT: Final = {
+    "cancelled",
+    "login not checked",
+    UPDATE,
+    SETTINGS,
+    KEPT,
+    *REVIEW_CHOICES,
+    "Choice [{number}]:",  # the review's numbered prompt, without whiptail
+}
+
+
+def test_the_review_screens_fit() -> None:
+    """ADR 0036: an item's menu (20 lines, 2 to 4 choices) shows the lines the program fits its
+    text to; the final screen (24 lines, 3 choices) holds the installer's first line, a blank
+    line, the program's plan and the line on the kept file in every language, each of these
+    with its worst values; each choice fits a row."""
+    for count, lines in cli_review.ITEM_LINES.items():
+        assert Box("menu", 20, 78, count, tags=False).lines == lines
+    box = Box("menu", 24, 78, 3, tags=False)
+    worst = {
+        "ctid": "999999999",
+        "old": "2.10.10rc10",
+        "new": "2.11.10rc10",
+        "version": "2.11.10rc10",
+        "file": "config.toml.2.11.10rc10.review",
+    }
+    columns = int(model._constant("ITEM_COLUMNS"))
+    for code, catalog in model.catalogs().items():
+        say = model.translator(catalog, code)
+        first = max(len(box.layout(model._fill(say(m), worst))) for m in (UPDATE, SETTINGS))
+        kept = len(box.layout(model._fill(say(KEPT), worst)))
+        assert first + 1 + cli_review.PLAN_LINES + kept <= box.lines, code
+        assert all(model.text_width(say(m)) <= columns for m in REVIEW_CHOICES), code
 
 
 def test_the_boxes_fit_the_smallest_terminal_the_installer_takes(

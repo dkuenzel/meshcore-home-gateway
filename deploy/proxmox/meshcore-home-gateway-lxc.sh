@@ -44,6 +44,7 @@ CONFIG=/etc/meshcore-home-gateway/config.toml
 PASSWORD_FILE=/etc/meshcore-home-gateway/mqtt-password  # the broker password (SEC-009)
 STATE_DIR=/var/lib/meshcore-home-gateway   # the service's state (StateDirectory=)
 STAGE=/root/meshcore-home-gateway-src      # the program before its installation, in the container
+NEW=$LIB/.meshcore-home-gateway.pyz.new    # the staged program, until the switch
 ANSWERS_FILE=/root/meshcore-home-gateway-answers
 JOURNALD_CONF=/etc/systemd/journald.conf.d/meshcore-home-gateway.conf   # the journal's limit
 # whiptail cuts what does not fit its box without a mark (tests/test_dialog_texts.py): a menu item
@@ -54,11 +55,11 @@ CT_ENV=(env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 # answers that steer the installer; every other key in --answers FILE is a configuration setting
 INSTALLER_KEYS=" setup ct.id ct.hostname ct.storage ct.disk_gb ct.memory_mb ct.bridge ct.ip \
-ct.gateway ct.template_storage radio.choice targets.channels targets.contacts "
+ct.gateway ct.template_storage radio.choice targets.channels targets.contacts review "
 # --- language packs: written by `make translations` from deploy/proxmox/locale/*.po; do not edit
 L10N_ORDER=(en de)
 declare -A L10N_NAME=([en]=English [de]=Deutsch)
-declare -A L10N_SHA256=([de]=11fb065782d42836cc4fb6952cfdc633fcd872b0db4cb1ce97cc99d6b68740bc)
+declare -A L10N_SHA256=([de]=c7abb98fb01796a74c12b8c37d0eb40cd7b215c660ca897e6582eea1fef95b11)
 # --- end of language packs
 L10N_MENU=()   # code, name, code, name, ...: the items of the language menus
 for code in "${L10N_ORDER[@]}"; do L10N_MENU+=("$code" "${L10N_NAME[$code]}"); done
@@ -72,6 +73,9 @@ INTERACTIVE=1
 ADVANCED=0
 CREATED=""              # container created by this run, named in error messages
 STOPPED=""              # container whose service this run stopped, started again on errors
+STAGED=""               # container with a staged program (and review), removed on errors
+FROM=""                 # --update: the installed version, which the review compares with
+KEEP=""                 # where the configuration before goes when the review wrote a new one
 WORK=""                 # an empty directory on the host: marks errors already reported
 
 # --- messages (docs/development.md, Translations): tests cut this block out and run it on its own
@@ -139,6 +143,9 @@ die() {  # die MSGID [NAME VALUE]...: the English text in the log, the dialogs' 
   english=$(_fill "$@")
   if [[ -n $WORK ]]; then : >"$WORK/failed"; fi   # a parent shell's ERR trap stays quiet
   log "error: $english"
+  if [[ -n $STAGED ]]; then
+    in_ct "$STAGED" rm -rf "$STAGE" "$STAGE.tar.gz" "$NEW" "$CONFIG.new" >&2 || true
+  fi
   if [[ -n $STOPPED ]]; then
     in_ct "$STOPPED" systemctl start meshcore-home-gateway >&2 \
       && log "the service in container $STOPPED runs again with its previous configuration"
@@ -269,6 +276,9 @@ load_answers() {
     case $key in
       setup|ct.*|radio.choice|targets.*)
         [[ $INSTALLER_KEYS == *" $key "* ]] || die 'answers file: unknown answer {key}' key "$key" ;;
+      review|review.*)  # the settings review (ADR 0036); config review checks the keys
+        [[ ${line#*=} =~ ^(recommended|keep|later|export)$ ]] \
+          || die 'answers file: {key}: expected recommended, keep, later or export' key "$key" ;;
     esac
     ANSWERS[$key]=${line#*=}
   done <"$file"
@@ -297,7 +307,7 @@ check_target_answers() {  # they are used only after the container is created: c
 pass_settings() {  # configuration settings from --answers go to the configuration as given
   local key
   for key in "${!ANSWERS[@]}"; do
-    if [[ $INSTALLER_KEYS != *" $key "* ]]; then OUT[$key]=${ANSWERS[$key]}; fi
+    if [[ $INSTALLER_KEYS != *" $key "* && $key != review.* ]]; then OUT[$key]=${ANSWERS[$key]}; fi
   done
 }
 
@@ -349,11 +359,16 @@ pack_text() {  # pack_text LANG: the pack of this script's texts, at most 256 Ki
 
 choose_language() {  # choose_language MODE: the dialogs' language, the first dialog; on a new
   # installation also the default of homeassistant.language (a reconfiguration keeps its own)
-  local lang text
+  local lang
   if (( ${#L10N_ORDER[@]} < 2 )); then return 0; fi   # only English is offered
   lang=$(show_dialog menu "Language / Sprache / Taal / Język / Langue" "$(env_language)" \
     "${L10N_MENU[@]}")
   if [[ $1 == install ]]; then HA_LANGUAGE=$lang; fi
+  use_language "$lang"
+}
+
+use_language() {  # use_language LANG: the dialogs in LANG from here on
+  local lang=$1 text
   if [[ $lang == en ]]; then return 0; fi
   # in memory only, and checked against its digest above before a line of it is read
   if text=$(pack_text "$lang") && load_messages "$text" "${L10N_SHA256[$lang]-}"; then
@@ -378,7 +393,9 @@ Usage: meshcore-home-gateway-lxc.sh [OPTION...]   (as root on the Proxmox VE hos
 
   (no option)          install, asking in dialogs
   --answers FILE       install without dialogs (docs/deployment.md, unattended installation)
-  --update CTID        install the current version into container CTID and restart the service
+  --update CTID        install the current version into container CTID and restart the service;
+                       in a terminal it asks about settings this version changed or recommends
+  --review CTID        ask about those settings with the version installed in container CTID
   --reconfigure CTID   ask again, keeping the other settings
   --release VERSION    install this release (its files are checked against its SHA256SUMS)
   --ref REF            install the source of a branch, tag or commit, built in the container
@@ -439,7 +456,7 @@ preflight() {  # preflight MODE
     command -v "$tool" >/dev/null 2>&1 \
       || die "'{tool}' not found: this must run on a Proxmox VE host" tool "$tool"
   done
-  if (( INTERACTIVE )) && [[ $1 != update ]]; then   # --update shows no dialogs
+  if (( INTERACTIVE )) && [[ $1 != update && $1 != review ]]; then   # these need no whiptail
     type -P whiptail >/dev/null \
       || die 'whiptail not found: install it ({command}) or use --answers FILE' \
         command 'apt install whiptail'
@@ -845,13 +862,14 @@ install_service() {  # packages, user, zipapp and unit; the version switches onl
   in_ct "$ctid" bash -c 'id meshcore-home-gateway >/dev/null 2>&1 || useradd --system \
     --user-group --groups dialout --no-create-home --home-dir /nonexistent \
     --shell /usr/sbin/nologin meshcore-home-gateway' >&2 || die 'creating the service user failed'
+  STAGED=$ctid   # die removes what is staged
   stage_program "$ctid"
-  # prints the installed version on stdout, everything else goes to stderr
+  # prints the staged version on stdout, everything else goes to stderr
   version=$(in_ct "$ctid" bash -c "set -e
     exec 3>&1 1>&2
     umask 022   # not the host's: the service user must read the program
-    src=$STAGE new=$LIB/.meshcore-home-gateway.pyz.new
-    trap 'rm -rf \$src \$src.tar.gz \$new' EXIT
+    src=$STAGE new=$NEW ok=''
+    trap '[ -n \"\$ok\" ] || rm -rf \$src \$src.tar.gz \$new' EXIT   # kept for the switch
     mkdir -p $LIB
     source=$SOURCE   # not by which files are there: a leftover archive must not replace a release
     if [ \$source = checkout ]; then
@@ -866,11 +884,7 @@ install_service() {  # packages, user, zipapp and unit; the version switches onl
     version=\$(python3 -I \$new --version) && version=\${version##* }
     case \$version in ''|*[!0-9A-Za-z.+-]*) echo \"unexpected version '\$version'\"; exit 1 ;; esac
     if [ -f $CONFIG ]; then /usr/bin/python3 -I \$new check-config --config $CONFIG; fi
-    mv -f \$new $LIB/meshcore-home-gateway-\$version.pyz   # only now: it may be the active one
-    ln -sfn meshcore-home-gateway-\$version.pyz $LIB/current.pyz
-    ln -sfn $LIB/current.pyz /usr/local/bin/meshcore-home-gateway
-    install -m 0644 \$src/deploy/systemd/meshcore-home-gateway.service /etc/systemd/system/
-    systemctl daemon-reload
+    ok=1
     echo \$version >&3") || {
       if [[ -n $VERSION ]]; then
         die 'meshcore-home-gateway {version} was not installed in container {ctid} (see above)' \
@@ -880,6 +894,31 @@ install_service() {  # packages, user, zipapp and unit; the version switches onl
         ref "$REF" ctid "$ctid"
     }
   VERSION=$version TITLE="meshcore-home-gateway $version"
+  if [[ -n $FROM ]]; then
+    review "$ctid" "$NEW" "$FROM" "$CONFIG.$FROM" \
+      "$(t 'Update container {ctid} from {old} to {new}.' ctid "$ctid" old "$FROM" new "$version")" \
+      "$(t 'Update now')"
+  fi
+  # the program's switch needs root, as pct exec runs it; a version before 2.3 has none (ADR 0036)
+  in_ct "$ctid" bash -c "set -e
+    umask 022
+    src=$STAGE new=$NEW
+    trap 'rm -rf \$src \$src.tar.gz' EXIT
+    if [ \$(id -u) = 0 ] && /usr/bin/python3 -I \$new install switch --help >/dev/null 2>&1; then
+      keep=()
+      if [ -n \"\$2\" ]; then keep=(--config-new $CONFIG.new --keep \"\$2\"); fi
+      /usr/bin/python3 -I \$new install switch \"\${keep[@]}\" \
+        --unit \$src/deploy/systemd/meshcore-home-gateway.service >/dev/null
+      exit 0
+    fi
+    mv -f \$new $LIB/meshcore-home-gateway-\$1.pyz   # only now: it may be the active one
+    ln -sfn meshcore-home-gateway-\$1.pyz $LIB/current.pyz
+    ln -sfn $LIB/current.pyz /usr/local/bin/meshcore-home-gateway
+    install -m 0644 \$src/deploy/systemd/meshcore-home-gateway.service /etc/systemd/system/
+    systemctl daemon-reload" - "$version" "$KEEP" >&2 \
+    || die 'meshcore-home-gateway {version} was not installed in container {ctid} (see above)' \
+      version "$version" ctid "$ctid"
+  STAGED=""
 }
 
 limit_journal() {  # limit_journal CTID: the journal keeps at most 100 MB of the disk (OPS-009)
@@ -1576,6 +1615,134 @@ Update:       {update}' \
 
 # --- modes ----------------------------------------------------------------------------------
 
+# --- the settings review (ADR 0036) -----------------------------------------------------------
+
+installed_version() {  # installed_version CTID: the version of meshcore-home-gateway there
+  local version
+  version=$(in_ct "$1" meshcore-home-gateway --version) && version=${version##* }
+  [[ $version =~ ^[0-9][0-9A-Za-z.+-]*$ ]] \
+    || die 'cannot read the version of meshcore-home-gateway in container {ctid}' ctid "$1"
+  printf '%s' "$version"
+}
+
+review_menu() {  # review_menu HEIGHT TEXT DEFAULT WORD LABEL...: the word chosen, by whiptail or
+  # numbered prompts (digits, no translated letters); an empty line takes DEFAULT
+  local height=$1 text=$2 default=$3 n i pick=1 reply
+  shift 3
+  local -a items=("$@")
+  n=$(( ${#items[@]} / 2 ))
+  if type -P whiptail >/dev/null; then
+    whiptail --title "$TITLE" --notags --default-item "$default" --menu -- "$text" "$height" 78 \
+      "$n" "${items[@]}" 3>&1 1>&2 2>&3 || die cancelled
+    return
+  fi
+  printf '\n%s\n' "$text" >&2
+  for (( i = 0; i < n; i++ )); do
+    if [[ ${items[2 * i]} == "$default" ]]; then pick=$(( i + 1 )); fi
+    printf '  %d  %s\n' $(( i + 1 )) "${items[2 * i + 1]}" >&2
+  done
+  while :; do
+    printf '%s ' "$(t 'Choice [{number}]:' number "$pick")" >&2
+    IFS= read -r reply || die cancelled
+    reply=${reply:-$pick}
+    if [[ $reply =~ ^[1-9][0-9]?$ ]] && (( reply <= n )); then
+      printf '%s' "${items[2 * (reply - 1)]}"
+      return
+    fi
+  done
+}
+
+review_item() {  # review_item KEY: one item's menu (from review's tables), its answer word
+  local word label
+  local -a menu=()
+  while IFS=$'\t' read -r word label; do
+    if [[ -n $word ]]; then menu+=("$word" "$(printf '%b' "$label")"); fi
+  done <<<"${labels[$1]}"
+  review_menu 20 "$(printf '%b' "${text[$1]}")" "${pre[$1]}" "${menu[@]}"
+}
+
+# review CTID PROGRAM FROM KEEP HEADER NOW: what PROGRAM's version recommends or changed since
+# FROM, asked in a terminal, else decided by the answers' review lines. A new configuration goes
+# to $CONFIG.new, checked with PROGRAM, and KEEP becomes where the old one goes. The texts come
+# from the program, in the file's language; HEADER and NOW (the label of going on) from here.
+review() {
+  local ctid=$1 program=$2 from=$3 keep=$4 header=$5 now=$6 lines tag a b c d e f plan
+  local language=en bulk="" decisions="" answer key err=$WORK/review
+  local -a keys=() asked=() bulk_menu=() options=() menu=() rest=()
+  local -A effect=() pre=() text=() labels=() decided=()
+  in_ct "$ctid" /usr/bin/python3 -I "$program" config review --help >/dev/null 2>&1 || {
+    log "meshcore-home-gateway in container $ctid has no settings review"
+    return 0
+  }
+  lines=$(in_ct "$ctid" /usr/bin/python3 -I "$program" config review --config "$CONFIG" \
+    --from-version "$from" --state-dir "$STATE_DIR" --list 2>"$err") \
+    || { cat -- "$err" >&2; die 'the settings review failed (see above)'; }
+  while IFS=$'\t' read -r tag a b c d e f; do
+    case $tag in
+      header) language=$c ;;
+      item)
+        [[ $a =~ ^[a-z_.]+$ ]] || continue   # checked before it becomes a subscript
+        keys+=("$a"); effect[$a]=$c; pre[$a]=$d; text[$a]=$f
+        if [[ $e == yes ]]; then asked+=("$a"); fi ;;
+      choice) if [[ $a =~ ^[a-z_.]+$ ]]; then labels[$a]+=$b$'\t'$c$'\n'; fi ;;
+      bulk) bulk=$a ;;
+      bulk_choice) bulk_menu+=("$a" "$(printf '%b' "$b")") ;;
+    esac
+  done <<<"$lines"
+  (( ${#keys[@]} )) || return 0
+  if (( INTERACTIVE )) && [[ -t 0 ]]; then
+    if [[ $L10N_LANG == en && $language =~ ^[a-z]{2}$ && -v "L10N_NAME[$language]" ]]; then
+      use_language "$language"
+    fi
+    if [[ -n $bulk ]]; then
+      answer=$(review_menu 20 "$(printf '%b' "$bulk")" recommended "${bulk_menu[@]}")
+      for key in "${asked[@]}"; do
+        if [[ $answer == recommended && ${effect[$key]} == neutral ]]; then
+          decided[$key]=recommended
+        elif [[ $answer == later && $'\n'${labels[$key]} == *$'\n'later$'\t'* ]]; then
+          decided[$key]=later
+        fi
+      done
+    fi
+    for key in "${asked[@]}"; do
+      [[ -v "decided[$key]" ]] || decided[$key]=$(review_item "$key")
+    done
+    while :; do  # the final screen
+      decisions=$(for key in "${!decided[@]}"; do printf '%s=%s\n' "$key" "${decided[$key]}"; done)
+      plan=$(printf '%s\n' "$decisions" | in_ct_input "$ctid" /usr/bin/python3 -I "$program" \
+        config review --config "$CONFIG" --from-version "$from" --plan - 2>"$err") \
+        || { cat -- "$err" >&2; die 'the settings review failed (see above)'; }
+      menu=(now "$now")
+      rest=()
+      for key in "${keys[@]}"; do [[ -v "decided[$key]" ]] || rest+=("$key"); done
+      if (( ${#rest[@]} )); then menu+=(each "$(t 'Go through the changes one by one')"); fi
+      menu+=(cancel "$(t 'Cancel')")
+      answer=$(review_menu 24 "$header
+
+$plan
+$(t 'If anything changes, the configuration before is kept as {file}.' file "${keep##*/}")" \
+        now "${menu[@]}")
+      case $answer in
+        now) break ;;
+        each) for key in "${rest[@]}"; do decided[$key]=$(review_item "$key"); done ;;
+        *) die cancelled ;;
+      esac
+    done
+  else
+    options=(--unattended)
+    decisions=$(for key in "${!ANSWERS[@]}"; do
+      if [[ $key == review || $key == review.* ]]; then printf '%s=%s\n' "$key" "${ANSWERS[$key]}"; fi
+    done)
+  fi
+  printf '%s\n' "$decisions" | in_ct_input "$ctid" /usr/bin/python3 -I "$program" config review \
+    --config "$CONFIG" --from-version "$from" "${options[@]}" --apply - --output "$CONFIG.new" \
+    --group meshcore-home-gateway >&2 || die 'the answers to the settings review were refused (see above)'
+  in_ct "$ctid" test -f "$CONFIG.new" || return 0
+  in_ct "$ctid" /usr/bin/python3 -I "$program" check-config --config "$CONFIG.new" >&2 \
+    || die 'the reviewed configuration was not accepted (see above)'
+  KEEP=$keep
+}
+
 install() {
   local template
   pass_settings
@@ -1606,20 +1773,63 @@ install() {
 }
 
 update() {
-  local ctid=$1
+  local ctid=$1 key
   ct_running "$ctid" || die 'container {ctid} is not running' ctid "$ctid"
   in_ct "$ctid" test -f "$CONFIG" \
     || die 'container {ctid} has no meshcore-home-gateway installation ({path} is missing)' \
       ctid "$ctid" path "$CONFIG"
+  for key in "${!ANSWERS[@]}"; do  # passing an installation's answers again must not reconfigure
+    if [[ $INSTALLER_KEYS != *" $key "* && $key != review.* ]]; then
+      log "--update ignores the settings in the answers file; --reconfigure $ctid applies them"
+      break
+    fi
+  done
+  # the review compares with the version installed (ADR 0036); one it cannot read has none
+  FROM=$(in_ct "$ctid" meshcore-home-gateway --version 2>/dev/null) && FROM=${FROM##* } || FROM=""
+  [[ $FROM =~ ^[0-9][0-9A-Za-z.+-]*$ ]] || FROM=""
   install_service "$ctid"
   in_ct "$ctid" systemctl restart meshcore-home-gateway >&2 \
     || die 'the service did not restart; see: {command}' \
       command "pct exec $ctid -- journalctl -u meshcore-home-gateway"
   log "container $ctid runs meshcore-home-gateway $VERSION"
+  if [[ -n $KEEP ]]; then log "the configuration before is kept as $KEEP"; fi
   self_test "$ctid"
   if [[ $SELF_TEST == problems ]]; then
     log "the service keeps running; to go back to the version before: docs/deployment.md, Roll back"
   fi
+}
+
+review_installed() {  # --review CTID: the settings review against the version installed there
+  local ctid=$1 version
+  ct_running "$ctid" || die 'container {ctid} is not running' ctid "$ctid"
+  in_ct "$ctid" test -f "$CONFIG" \
+    || die 'container {ctid} has no meshcore-home-gateway installation ({path} is missing)' \
+      ctid "$ctid" path "$CONFIG"
+  version=$(installed_version "$ctid")
+  VERSION=$version TITLE="meshcore-home-gateway $version"
+  review_switch "$ctid" "$version"
+  if [[ -z $KEEP ]]; then log "container $ctid: the configuration stays as it is"; return 0; fi
+  in_ct "$ctid" systemctl restart meshcore-home-gateway >&2 \
+    || die 'the service did not restart; see: {command}' \
+      command "pct exec $ctid -- journalctl -u meshcore-home-gateway"
+  self_test "$ctid"
+}
+
+review_switch() {  # review_switch CTID VERSION: the review with the installed program, and the
+  # configuration it wrote put in place, the old one kept as config.toml.VERSION.review
+  local ctid=$1 version=$2
+  STAGED=$ctid   # die removes a configuration the review wrote
+  review "$ctid" "$LIB/current.pyz" "$version" "$CONFIG.$version.review" \
+    "$(t 'Settings of container {ctid}, meshcore-home-gateway {version}.' ctid "$ctid" \
+      version "$version")" "$(t 'Apply now')"
+  if [[ -n $KEEP ]]; then
+    in_ct "$ctid" /usr/bin/python3 -I "$LIB/current.pyz" install switch \
+      --config-new "$CONFIG.new" --keep "$KEEP" >&2 \
+      || die 'the reviewed configuration was not put in place in container {ctid} (see above)' \
+        ctid "$ctid"
+    log "the configuration before is kept as $KEEP"
+  fi
+  STAGED=""
 }
 
 reconfigure() {
@@ -1650,6 +1860,7 @@ reconfigure() {
   choose_targets "$ctid"
   choose_profile "$ctid"
   configure "$ctid"
+  review_switch "$ctid" "$version"   # the file is written again anyway (ADR 0036)
   STOPPED=""
   start_service "$ctid"
   self_test "$ctid"
@@ -1663,6 +1874,7 @@ main() {
       --answers) [[ $# -ge 2 ]] || die '--answers needs a file'; INTERACTIVE=0; load_answers "$2"; shift 2 ;;
       --update) [[ $# -ge 2 ]] || die '--update needs a container ID'; mode=update; ctid=$2; shift 2 ;;
       --reconfigure) [[ $# -ge 2 ]] || die '--reconfigure needs a container ID'; mode=reconfigure; ctid=$2; shift 2 ;;
+      --review) [[ $# -ge 2 ]] || die '--review needs a container ID'; mode=review; ctid=$2; shift 2 ;;
       --release)
         [[ $# -ge 2 && $2 =~ ^[0-9][0-9A-Za-z.+-]*$ ]] || die '--release needs a version, e.g. 0.1.0'
         [[ $SOURCE != ref ]] || die '--release and --ref exclude each other'
@@ -1679,11 +1891,13 @@ main() {
   detect_source
   preflight "$mode"
   WORK=$(mktemp -d)
-  if (( INTERACTIVE )) && [[ $mode != update ]]; then choose_language "$mode"; fi
+  # an update and a review speak the configuration's language, without a menu (ADR 0036)
+  if (( INTERACTIVE )) && [[ $mode != update && $mode != review ]]; then choose_language "$mode"; fi
   case $mode in
     install) install ;;
     update) update "$ctid" ;;
     reconfigure) reconfigure "$ctid" ;;
+    review) review_installed "$ctid" ;;
   esac
 }
 

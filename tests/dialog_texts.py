@@ -640,6 +640,9 @@ KIND_OPTIONS: Final = {
     "checklist": "checklist",
 }
 NO_BOX: Final = "cancelled"  # die shows no box for these (`[[ $1 != cancelled* ]]`)
+# the settings review's menus (ADR 0036): their texts come from `config review --list`, which
+# fits them itself (tests/test_review.py); the final screen's own lines are checked on their own
+REVIEW: Final = "review_menu"
 _WITH_VALUE: Final = frozenset(
     {"--title", "--backtitle", "--default-item", "--output-fd"}
     | {"--yes-button", "--no-button", "--ok-button", "--cancel-button"}
@@ -749,9 +752,11 @@ class Script:
             name, line = command.words[head].text, command.words[head].line
             arguments = command.words[head + 1 :]
             context = _Context(command.function)
-            if name == "whiptail" and command.function not in {"show_dialog", "die"}:
+            if name == "whiptail" and command.function not in {"show_dialog", "die", REVIEW}:
                 box, word = self._whiptail(command)
                 found.append(Dialog(line, command.function, box, self.text_of(word, context)))
+            elif name == REVIEW:
+                continue  # the program's texts: tests/test_review.py, test_the_review_screens_fit
             elif name == "die" and command.function != "die":
                 message = arguments[0].literal if arguments else None
                 if message is None:

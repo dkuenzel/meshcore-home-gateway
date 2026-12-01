@@ -65,7 +65,7 @@ def switch(
     the command pointing at it, the unit, systemd reloaded; then, with `config_new` (the new
     file and where the old one is kept), the configuration. Returns where the program now is."""
     target = LIB / f"meshcore-home-gateway-{version}.pyz"
-    if program != target:
+    if program.resolve() != target.resolve():
         os.replace(program, target)
     _replace_link(LIB / "current.pyz", target.name)
     _replace_link(BIN, str(LIB / "current.pyz"))
@@ -83,8 +83,8 @@ def switch_command(args: argparse.Namespace) -> int:
     if os.geteuid() != 0:
         print(PREFIX + tr("install switch must run as root"), file=sys.stderr)
         return EX_FAILURE
-    program = Path(sys.argv[0]).absolute()
-    if program.parent != LIB or not program.is_file():
+    program = Path(sys.argv[0]).resolve()  # current.pyz is a link to the versioned file
+    if program.parent != LIB.resolve() or not program.is_file():
         print(
             PREFIX + tr("install switch runs only as a program file in {path}", path=LIB),
             file=sys.stderr,
