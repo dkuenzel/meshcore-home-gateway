@@ -622,6 +622,39 @@ def test_unattended_install_creates_and_configures_the_container(host: Host) -> 
     assert "s3cret" not in result.stderr + host.log_text()  # the password is never logged
 
 
+PREFERENCES = ("homeassistant.discovery", "homeassistant.device_name", "messages.ascii_only")
+
+
+def test_the_installer_writes_a_preference_only_when_set_or_changed(host: Host) -> None:
+    """ADR 0036, rule 7: the defaults stay the program's, so that the file follows them; an
+    answer, also one equal to the default, and a value the file had stay written."""
+    assert run_installer(host, "--answers", str(answers_file(host))).returncode == 0
+    pushed = host.pushed("meshcore-home-gateway-answers")
+    assert not [key for key in PREFERENCES if f"\n{key}=" in f"\n{pushed}"]
+    assert "\nmqtt.base_topic=meshcore\n" in f"\n{pushed}"  # identity settings stay written
+    (host.root / "ct-105").unlink()  # the same installation again
+    text = answers_file(host).read_text(encoding="utf-8") + "messages.ascii_only=false\n"
+    answers = answers_file(host, text + "homeassistant.device_name=Haus\n")
+    assert run_installer(host, "--answers", str(answers)).returncode == 0
+    pushed = host.pushed("meshcore-home-gateway-answers")
+    assert "\nmessages.ascii_only=false\n" in f"\n{pushed}"
+    assert "\nhomeassistant.device_name=Haus\n" in f"\n{pushed}"
+    assert "homeassistant.discovery=" not in pushed
+
+
+def test_reconfigure_keeps_the_preferences_the_file_pins(host: Host) -> None:
+    existing_container(host)
+    current = host.root / "current"
+    current.write_text(
+        current.read_text(encoding="utf-8") + "messages.ascii_only=false\n", encoding="utf-8"
+    )
+    answers = answers_file(host, "mqtt.host=new.example.org\n")
+    assert run_installer(host, "--reconfigure", "105", "--answers", str(answers)).returncode == 0
+    pushed = host.pushed("meshcore-home-gateway-answers")
+    assert "\nmessages.ascii_only=false\n" in f"\n{pushed}"
+    assert "homeassistant.discovery=" not in pushed
+
+
 def test_an_answer_keeps_publishing_every_channel(host: Host) -> None:
     answers = answers_file(host)
     extra = "messages.publish_channels=all\ncontacts.heard_nodes=full\ntelemetry.ask=all\n"

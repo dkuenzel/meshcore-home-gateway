@@ -921,8 +921,9 @@ Refinements of this record, for the review of this pull request:
   their texts to `config review`'s own fit test, and `test_the_review_screens_fit` checks the
   final screen's lines: the installer's first line and the line on the kept file take up to two
   lines each, so the plan has 9. The final screen says "If anything changes, the configuration
-  before is kept as …", since the answers decide whether a file is written. Still to come: the
-  installer stops pinning preference defaults (rule 7), and the notes for after the update.
+  before is kept as …", since the answers decide whether a file is written. The installer stops
+  pinning the three preferences (rule 7) in the next pull request; still to come: the notes for
+  after the update.
 
 ### Open decisions
 

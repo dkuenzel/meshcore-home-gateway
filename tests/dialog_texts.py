@@ -630,6 +630,7 @@ DIALOG_FUNCTIONS: Final[Mapping[str, tuple[int | str, int]]] = {
     "show_dialog": (0, 1),
     "ask": (1, 2),
     "ask_advanced": (1, 2),
+    "prefer": (1, 2),
     "ask_required": ("input", 1),
 }
 KIND_OPTIONS: Final = {

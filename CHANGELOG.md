@@ -36,6 +36,10 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ### Changed
 
+- The Proxmox installer no longer writes `homeassistant.discovery`, `homeassistant.device_name`
+  and `messages.ascii_only` at their defaults, at a new installation and at `--reconfigure`: a
+  file that does not set them follows the program's defaults. A value that an answer, a dialog or
+  the file before set stays written (#186).
 - `[messages] clean_received` is on by default: names and texts from the mesh are canonical where
   they enter ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md)). Nothing stored
   is deleted; the history keeps what it kept. A file that sets `clean_received = false` keeps
