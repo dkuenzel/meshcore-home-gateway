@@ -61,6 +61,9 @@ format, the command line and Home Assistant discovery are public interfaces
   says, instead of left and right. The tables of *Settings* have two columns, the explanation
   and the keys under the value. The contract tests measure every table in English, German and
   the pseudo-language against a 360 px wide phone. Make the dashboard again to get it (#195).
+- CI runs the Home Assistant contract tests on 2026.11 too. The series' lock had never been
+  written, so its job only noted that it was missing; the entries since 2.1.0rc1 that name
+  2026.11.0 among the contract tests CI ran are wrong on that point (#115).
 
 ## [2.2.1] - 2026-12-01
 

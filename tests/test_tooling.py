@@ -967,18 +967,14 @@ def test_each_home_assistant_series_has_its_own_lock_and_environment(tmp_path: P
     assert not environment.exists()
 
 
-def test_ci_tests_the_second_home_assistant_series_once_its_lock_exists() -> None:
-    """The contract suite runs on both series in CI (#115); the job of 2026.11
-    runs it from the commit that adds the series' lock and says why it does not before."""
+def test_ci_tests_the_second_home_assistant_series() -> None:
+    """The contract suite runs on both series in CI, each from its own lock (#115)."""
     job = workflow_jobs("ci.yml")["homeassistant-2026-11"]
-    lock = "hashFiles('home-assistant/requirements-2026.11.txt')"
     commands = job_commands(job)
     [run] = [c for c in commands if "ha-test" in make_targets(c)]
     assert "HA_SERIES=2026.11" in run
-    steps = job.split("\n      - ")[1:]
-    [test] = [s for s in steps if run in s]
-    assert f"if: {lock} != ''" in test
-    assert any(f"if: {lock} == ''" in s and "::notice::" in s for s in steps)
+    assert "if:" not in job
+    assert (ROOT / "home-assistant" / "requirements-2026.11.txt").is_file()
     release = workflow_jobs("ci.yml")["release"]
     assert re.search(r"needs: \[[^]]*\bhomeassistant-2026-11\b", release)
 
