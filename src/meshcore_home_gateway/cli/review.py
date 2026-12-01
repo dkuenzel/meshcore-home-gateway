@@ -7,11 +7,14 @@ import argparse
 import dataclasses
 import grp
 import json
+import sqlite3
 import sys
 import tomllib
+import unicodedata
 from pathlib import Path
 from typing import Any
 
+from meshcore_home_gateway import i18n
 from meshcore_home_gateway.cli.common import (
     EX_CONFIG,
     EX_FAILURE,
@@ -20,9 +23,11 @@ from meshcore_home_gateway.cli.common import (
     PREFIX,
     _json_text,
     _safe_text,
+    _speaking,
     tr,
     tr_help,
     tr_text,
+    trn,
 )
 from meshcore_home_gateway.cli.config_cmd import write_private
 from meshcore_home_gateway.config import (
@@ -35,7 +40,12 @@ from meshcore_home_gateway.config import (
     render_config,
 )
 from meshcore_home_gateway.core import settings
-from meshcore_home_gateway.core.review import Answer, Item, Kind, decided, review
+from meshcore_home_gateway.core.review import Answer, Item, Kind, decided, review, unattended
+from meshcore_home_gateway.history import CHANNELS_TO_FORGET
+from meshcore_home_gateway.inbox import published_channels
+
+HISTORY_FILE = "history.sqlite3"
+DELETING = "messages.publish_channels"  # the one item of 2.3 whose taking deletes stored data
 
 
 def file_keys(text: str) -> dict[str, object]:
@@ -134,6 +144,264 @@ def _report(items: list[Item]) -> list[str]:
     return lines
 
 
+# --- the installer's dialogs (`--list`, `--plan`): texts fitted to whiptail's boxes ---------------
+
+WIDTH = 74  # the cells of a line in a 78-column box: whiptail's text area is the box less 4
+LABEL = 72  # the cells of a choice in that menu
+ITEM_LINES = {2: 11, 3: 10, 4: 9}  # the lines of text a 20-line menu shows above its choices
+PLAN_LINES = 11  # of the final screen's 14 above 3 choices: the installer's first line, the
+# blank line under it and the line on the kept file take the others
+BULK = 4  # this many items to ask, or more, get a menu first
+
+
+def _cells(text: str) -> int:
+    """The terminal cells of a text: a wide letter takes two, a combining or format one none."""
+    return sum(
+        0
+        if unicodedata.category(c) in {"Mn", "Me", "Cf"}
+        else 2
+        if unicodedata.east_asian_width(c) in {"W", "F"}
+        else 1
+        for c in text
+    )
+
+
+def _wrapped(text: str, indent: str = "") -> list[str]:
+    """A paragraph in lines of at most WIDTH cells, broken between words, so that whiptail
+    breaks none of them again."""
+    lines: list[str] = []
+    line = ""
+    for word in text.split(" "):
+        longer = f"{line} {word}" if line else word
+        if line and _cells(indent + longer) > WIDTH:
+            lines.append(indent + line)
+            line = word
+        else:
+            line = longer
+    return [*lines, indent + line]
+
+
+def _cut(text: str, width: int) -> str:
+    """A line within `width` cells, cut with an ellipsis."""
+    if _cells(text) <= width:
+        return text
+    while _cells(text + "\u2026") > width:
+        text = text[:-1]
+    return text + "\u2026"
+
+
+def _short(version: str) -> str:
+    """A version as the dialogs say it: 2.3 for 2.3.0."""
+    major, minor, patch = settings.version(version)
+    return f"{major}.{minor}" if patch == 0 else f"{major}.{minor}.{patch}"
+
+
+def _concern(concern: settings.Concern) -> str:
+    return {
+        settings.Concern.SECURITY: tr("security"),
+        settings.Concern.PRIVACY: tr("privacy"),
+        settings.Concern.RELIABILITY: tr("reliability"),
+        settings.Concern.FEATURE: tr("feature"),
+    }[concern]
+
+
+def _effect_word(effect: settings.Effect) -> str:
+    """What taking an item does, in a few words, after its key."""
+    return {
+        settings.Effect.DELETES: tr("deletes data"),
+        settings.Effect.GRANTS: tr("gives a right"),
+        settings.Effect.WIDENS: tr("publishes more"),
+        settings.Effect.NEUTRAL: "",
+    }[effect]
+
+
+def asked(item: Item) -> bool:
+    """Every item gets a dialog of its own but a neutral changed default, which the final screen
+    lists."""
+    return not (item.kind is Kind.CHANGES_NOW and item.effect is settings.Effect.NEUTRAL)
+
+
+def _effect_text(item: Item, deleted: int | None) -> str | None:
+    if item.effect is settings.Effect.GRANTS:
+        return tr("Taking it gives someone a right.")
+    if item.effect is settings.Effect.WIDENS:
+        return tr("Taking it publishes or keeps more of other people's data.")
+    if item.effect is settings.Effect.DELETES:
+        if deleted is None:
+            return tr("Taking it deletes stored data at the next start.")
+        return trn(
+            "Taking it deletes {count} stored message at the next start.",
+            "Taking it deletes {count} stored messages at the next start.",
+            deleted,
+            count=deleted,
+        )
+    return None
+
+
+def item_text(item: Item, number: int, total: int, deleted: int | None = None) -> list[str]:
+    """The text of an item's menu, at most ITEM_LINES lines above its choices."""
+    title = tr_text(item.key.title) if item.key.title is not None else item.key.written
+    if item.kind is Kind.CHANGES_NOW:
+        labels, values = (tr("Until now:"), tr("New default:")), (item.old, item.proposed)
+    else:
+        labels, values = (tr("Yours:"), tr("Recommended:")), (item.current, item.proposed)
+    pad = max(_cells(label) for label in labels) + 2
+    first, second = (label + " " * (pad - _cells(label)) for label in labels)
+    since = tr("since {version}", version=_short(item.since))
+    recommended = item.key.recommended
+    if recommended is not None:
+        since = f"{since}, {_concern(recommended.concern)}"
+    lines = [
+        *_wrapped(tr("{number} of {total}: {title}", number=number, total=total, title=title)),
+        item.key.written,
+        "",
+        _cut(first + _written(values[0]), WIDTH),
+        _cut(f"{second}{_written(values[1])}    {since}", WIDTH),
+        "",
+    ]
+    if recommended is not None:
+        lines += _wrapped(tr_text(recommended.reason))
+    effect = _effect_text(item, deleted)
+    if effect is not None:
+        lines += _wrapped(effect)
+    lines.append(tr("More: {page}", page=f"docs/{item.key.docs}"))
+    limit = ITEM_LINES[len(item.answers)]
+    while len(lines) > limit and "" in lines:  # the blank lines go first, the last one first
+        del lines[len(lines) - 1 - lines[::-1].index("")]
+    return lines
+
+
+def choices(item: Item) -> list[tuple[Answer, str]]:
+    """An item's choices in its menu: the answer word and its label."""
+    now = item.kind is Kind.CHANGES_NOW
+    proposed = _written(item.proposed)
+    mine = _written(item.old if now else item.current)
+    labels = {
+        Answer.RECOMMENDED: tr("Take the new behaviour: {value}", value=proposed)
+        if now
+        else tr("Take the recommended: {value}", value=proposed),
+        Answer.KEEP: tr("Keep the old behaviour: {value}", value=mine)
+        if now
+        else tr("Keep mine: {value} (not asked again)", value=mine),
+        Answer.LATER: tr("Decide later (asked at the next update)"),
+        Answer.EXPORT: tr("Export the history first, then take it"),
+    }
+    return [(answer, _cut(labels[answer], LABEL)) for answer in item.answers]
+
+
+def bulk(items: list[Item]) -> tuple[list[str], list[tuple[str, str]]]:
+    """The menu before many items: the neutral ones in one answer, the others one by one."""
+    neutral = [i for i in items if i.effect is settings.Effect.NEUTRAL]
+    others = [i for i in items if i.effect is not settings.Effect.NEUTRAL]
+    count = len(items)
+    lines = [trn("{count} setting to decide.", "{count} settings to decide.", count, count=count)]
+    if neutral:
+        lines += [
+            "",
+            trn(
+                "{count} grants nothing, widens nothing and deletes nothing:",
+                "{count} grant nothing, widen nothing and delete nothing:",
+                len(neutral),
+                count=len(neutral),
+            ),
+            *_wrapped(", ".join(i.key.written for i in neutral), "  "),
+        ]
+    if others:
+        lines += [
+            trn(
+                "{count} needs your answer:",
+                "{count} need your answer:",
+                len(others),
+                count=len(others),
+            ),
+            *_wrapped(
+                ", ".join(f"{i.key.written} ({_effect_word(i.effect)})" for i in others), "  "
+            ),
+        ]
+    menu: list[tuple[str, str]] = []
+    if neutral and others:
+        menu.append(
+            (
+                "recommended",
+                tr(
+                    "Take the {count} recommended values, then ask about the other {others}",
+                    count=len(neutral),
+                    others=len(others),
+                ),
+            )
+        )
+    elif neutral:
+        menu.append(("recommended", tr("Take the {count} recommended values", count=count)))
+    menu += [
+        ("each", tr("Ask about each of the {count}", count=count)),
+        ("later", tr("Decide later: ask again at the next update")),
+    ]
+    return lines, [(word, _cut(label, LABEL)) for word, label in menu]
+
+
+def plan(items: list[Item], decisions: dict[str, Answer]) -> list[str]:
+    """The final screen's part on the settings: what changes, what was answered. An item without
+    a decision takes the new behaviour if it is a changed default, and stays otherwise."""
+    changes: list[str] = []
+    answers: list[str] = []
+    for item in items:
+        answer = decisions.get(
+            item.key.key, Answer.RECOMMENDED if item.kind is Kind.CHANGES_NOW else Answer.LATER
+        )
+        taken = answer in (Answer.RECOMMENDED, Answer.EXPORT)
+        if item.kind is Kind.CHANGES_NOW and taken and not asked(item):
+            value = tr("{value} (was {old})", value=_written(item.proposed), old=_written(item.old))
+            changes.append(f"  {item.key.written}  {value}")
+            continue
+        if answer is Answer.KEEP:
+            value = _written(item.old if item.kind is Kind.CHANGES_NOW else item.current)
+            state = tr("kept, not asked again")
+        elif answer is Answer.LATER:
+            value, state = _written(item.current), tr("asked again at the next update")
+        else:
+            value = _written(item.proposed)
+            state = tr("exported, then taken") if answer is Answer.EXPORT else tr("taken")
+        answers.append(f"  {item.key.written}  {value}  {state}")
+    lines: list[str] = []
+    if changes:
+        lines += [tr("Changes with this update:"), *changes]
+    if answers:
+        lines += [tr("Your answers:"), *answers]
+    lines = [_cut(line, WIDTH) for line in lines]
+    if len(lines) > PLAN_LINES:
+        more = len(lines) - PLAN_LINES + 1
+        lines = [*lines[: PLAN_LINES - 1], tr("and {count} more (in the log)", count=more)]
+    return lines
+
+
+def _listed(text: str) -> str:
+    """A text in a tab-separated line, for the installer's `printf %b`: backslashes doubled,
+    line breaks as \\n."""
+    return _safe_text(text.replace("\\", "\\\\").replace("\n", "\\n"))
+
+
+def _list(items: list[Item], installed: str | None, language: str, deleted: int | None) -> None:
+    """`--list`: the lines the installer reads (ADR 0036). Kinds of line: `header`, `item`,
+    `choice`, `bulk` and `bulk_choice`; the text last, and new kinds may follow."""
+    ask = [i for i in items if asked(i)]
+    print(f"header\t{_version()}\t{installed or '-'}\t{language}\t{len(items)}\t{len(ask)}")
+    numbers = {i.key.key: n for n, i in enumerate(ask, start=1)}
+    for item in items:
+        number = numbers.get(item.key.key)
+        text = "" if number is None else "\n".join(item_text(item, number, len(ask), deleted))
+        print(
+            f"item\t{item.key.key}\t{item.kind}\t{item.effect}\t{item.preselected}"
+            f"\t{'yes' if number else 'no'}\t{_listed(text)}"
+        )
+        for answer, label in choices(item):
+            print(f"choice\t{item.key.key}\t{answer}\t{_listed(label)}")
+    if len(ask) >= BULK:
+        lines, menu = bulk(ask)
+        print(f"bulk\t{_listed(chr(10).join(lines))}")
+        for word, label in menu:
+            print(f"bulk_choice\t{word}\t{_listed(label)}")
+
+
 def _decisions(text: str) -> dict[str, Answer]:
     found: dict[str, Answer] = {}
     for number, line in enumerate(text.split("\n"), start=1):
@@ -162,7 +430,47 @@ def _answers_with(text: str, values: dict[str, object | None], kept: list[str]) 
     return "".join(f"{line}\n" for line in lines)
 
 
-def review_command(args: argparse.Namespace) -> int:
+def _unattended_answers(text: str) -> tuple[Answer | None, dict[str, Answer]]:
+    """An answers file's `review=…` and `review.KEY=…` lines (ADR 0036, *Unattended runs*)."""
+    general: Answer | None = None
+    named: dict[str, Answer] = {}
+    for number, line in enumerate(text.split("\n"), start=1):
+        if not line.strip():
+            continue
+        key, sep, word = (part.strip() for part in line.partition("="))
+        allowed = {Answer.RECOMMENDED, Answer.KEEP, Answer.LATER}
+        if key.startswith("review."):
+            allowed.add(Answer.EXPORT)
+        if not sep or not (key == "review" or key.startswith("review.")) or word not in allowed:
+            raise ValueError(
+                tr("answers line {number}: expected review=WORD or review.KEY=WORD", number=number)
+            )
+        if key == "review":
+            general = Answer(word)
+        else:
+            named[key.removeprefix("review.")] = Answer(word)
+    return general, named
+
+
+def deleted_rows(state_dir: Path, config: Config) -> int | None:
+    """The received channel messages that the first start with `publish_channels = "targets"`
+    deletes (#136), counted read only in the history; None without a readable one."""
+    path = state_dir / HISTORY_FILE
+    if not path.is_file():
+        return None
+    try:
+        db = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            kept = json.dumps(sorted(published_channels(config)))
+            (count,) = db.execute(CHANNELS_TO_FORGET, (kept,)).fetchone()
+        finally:
+            db.close()
+    except sqlite3.Error:
+        return None
+    return int(count)
+
+
+def review_command(args: argparse.Namespace) -> int:  # noqa: PLR0911 - one return per mode
     try:
         text = read_text(args.config)
         config = parse_config(text)
@@ -179,11 +487,20 @@ def review_command(args: argparse.Namespace) -> int:
             print(PREFIX + tr("not a version: {value}", value=args.from_version), file=sys.stderr)
             return EX_USAGE
     items = review(file_keys(text), effective(config), args.from_version, config.settings.kept)
+    deleted = None
+    if args.state_dir is not None and any(i.key.key == DELETING for i in items):
+        deleted = deleted_rows(args.state_dir, config)
     if args.json:
-        print(
-            _json_text({"version": _version(), "items": [_item_json(i) for i in items]}, indent=2)
-        )
+        listed = [_item_json(i) | _deleted(i, deleted) for i in items]
+        print(_json_text({"version": _version(), "items": listed}, indent=2))
         return EX_OK
+    language = config.homeassistant.language
+    if args.list:  # in the file's language, as the dashboard (ADR 0036)
+        with _speaking(i18n.translator(language)):
+            _list(items, args.from_version, language, deleted)
+        return EX_OK
+    if args.plan is not None:
+        return _plan(args.plan, items, config)
     if args.apply is None:
         for line in _report(items):
             print(_safe_text(line))
@@ -191,20 +508,77 @@ def review_command(args: argparse.Namespace) -> int:
     return _apply(args, text, config, items)
 
 
-def _apply(args: argparse.Namespace, text: str, config: Config, items: list[Item]) -> int:
-    """`--apply DECISIONS --output FILE`: only keys of open items; anything else writes nothing."""
-    if args.output is None:
-        print(PREFIX + tr("--apply needs --output"), file=sys.stderr)
-        return EX_USAGE
+def _plan(path: Path, items: list[Item], config: Config) -> int:
+    """`--plan DECISIONS`: the final screen's lines on the settings, in the file's language."""
     try:
-        decisions = _decisions(
-            sys.stdin.read() if str(args.apply) == "-" else read_text(args.apply)
-        )
-        values, kept = decided(items, decisions, config.settings.kept)
+        decisions = _decisions(_read(path))
+        decided(items, decisions, config.settings.kept)
     except (ValueError, KeyError, OSError) as exc:
         detail = exc.args[0] if exc.args else exc
         print(PREFIX + tr("decisions refused: {detail}", detail=detail), file=sys.stderr)
         return EX_USAGE
+    with _speaking(i18n.translator(config.homeassistant.language)):
+        for line in plan(items, decisions):
+            print(_safe_text(line))
+    return EX_OK
+
+
+def _deleted(item: Item, deleted: int | None) -> dict[str, object]:
+    return {"deletes_rows": deleted} if item.key.key == DELETING and deleted is not None else {}
+
+
+def _read(path: Path) -> str:
+    return sys.stdin.read() if str(path) == "-" else read_text(path)
+
+
+def _open_items(items: list[Item], decisions: dict[str, Answer], unmarked: set[str]) -> list[str]:
+    """An unattended run's log, in English: each item it left open or wrote without an answer,
+    and how to decide it."""
+    lines = []
+    for item in items:
+        key = item.key.key
+        if key in decisions and key not in unmarked:
+            continue
+        recommended = item.key.recommended
+        why = recommended.concern if recommended is not None else item.effect
+        proposed = f"{_written(item.proposed)} since {item.since} ({why})"
+        if key in unmarked:
+            said = f"stays {_written(item.old)}, new default {proposed}; the old value is written"
+        else:
+            said = f"is {_written(item.current)}, recommended {proposed}; unchanged"
+        lines.append(
+            f"review: {item.key.written} {said}. Decide with the installer's --review in a "
+            f"terminal, or review.{key}=recommended in --answers"
+        )
+    return lines
+
+
+def _apply(args: argparse.Namespace, text: str, config: Config, items: list[Item]) -> int:
+    """`--apply DECISIONS --output FILE`: only keys of open items; anything else writes nothing.
+    With `--unattended`, DECISIONS holds an answers file's review lines, and the rules of a run
+    without a person decide the rest. Nothing to change writes no file."""
+    if args.output is None:
+        print(PREFIX + tr("--apply needs --output"), file=sys.stderr)
+        return EX_USAGE
+    unmarked: set[str] = set()
+    try:
+        source = _read(args.apply)
+        if args.unattended:
+            general, named = _unattended_answers(source)
+            decisions, unmarked = unattended(items, general, named)
+        else:
+            decisions = _decisions(source)
+        values, kept = decided(items, decisions, config.settings.kept, unmarked)
+    except (ValueError, KeyError, OSError) as exc:
+        detail = exc.args[0] if exc.args else exc
+        print(PREFIX + tr("decisions refused: {detail}", detail=detail), file=sys.stderr)
+        return EX_USAGE
+    if args.unattended:
+        for line in _open_items(items, decisions, unmarked):
+            print(_safe_text(line))
+    if not values and kept == list(config.settings.kept):
+        print(tr("nothing to write: the configuration stays as it is"))
+        return EX_OK
     try:
         written = render_config(_answers_with(text, values, kept))
         gid = None if args.group is None else grp.getgrnam(args.group).gr_gid
@@ -242,13 +616,40 @@ def add_parser(
         default=None,
         help=tr_help("the installed version, for the changed defaults"),
     )
-    parser.add_argument("--json", action="store_true", help=tr_help("the items as JSON"))
     parser.add_argument(
+        "--state-dir",
+        type=Path,
+        default=None,
+        help=tr_help("the state directory, read only: what taking an item would delete"),
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--json", action="store_true", help=tr_help("the items as JSON"))
+    mode.add_argument(
+        "--list",
+        action="store_true",
+        help=tr_help("the installer's dialogs, as tab-separated lines"),
+    )
+    mode.add_argument(
+        "--plan",
+        type=Path,
+        default=None,
+        help=tr_help(
+            "the final screen for a file of KEY=answer lines (- for stdin); writes nothing"
+        ),
+    )
+    mode.add_argument(
         "--apply",
         type=Path,
         default=None,
         help=tr_help(
             "write the answers of a file of KEY=recommended|keep|later|export lines (- for stdin)"
+        ),
+    )
+    parser.add_argument(
+        "--unattended",
+        action="store_true",
+        help=tr_help(
+            "with --apply: the file holds review= and review.KEY= answers, no person asked"
         ),
     )
     parser.add_argument("--output", type=Path, default=None)

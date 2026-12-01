@@ -273,6 +273,25 @@
     "positionals": {}
    },
    "config review": {
+    "groups": [
+     {
+      "options": [
+       [
+        "--apply"
+       ],
+       [
+        "--json"
+       ],
+       [
+        "--list"
+       ],
+       [
+        "--plan"
+       ]
+      ],
+      "required": false
+     }
+    ],
     "options": {
      "--apply": {
       "names": [
@@ -307,12 +326,38 @@
       ],
       "takes_value": false
      },
+     "--list": {
+      "names": [
+       "--list"
+      ],
+      "takes_value": false
+     },
      "--output": {
       "names": [
        "--output"
       ],
       "takes_value": true,
       "type": "path"
+     },
+     "--plan": {
+      "names": [
+       "--plan"
+      ],
+      "takes_value": true,
+      "type": "path"
+     },
+     "--state-dir": {
+      "names": [
+       "--state-dir"
+      ],
+      "takes_value": true,
+      "type": "path"
+     },
+     "--unattended": {
+      "names": [
+       "--unattended"
+      ],
+      "takes_value": false
      }
     },
     "positionals": {}

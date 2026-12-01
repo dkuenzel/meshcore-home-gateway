@@ -4,12 +4,12 @@ version; `config review` (the command line) reads the file and writes the answer
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
 from meshcore_home_gateway.core import settings
-from meshcore_home_gateway.core.settings import WEIGHT, Context, Effect, Key
+from meshcore_home_gateway.core.settings import ASKS_AGAIN, WEIGHT, Context, Effect, Key
 
 
 class Kind(StrEnum):
@@ -34,6 +34,7 @@ class Item:
     effect: Effect  # of taking it
     old: object = None  # changes_now: the default before, which "keep" writes
     since: str = ""  # the recommendation's or the change's version, for a kept mark
+    early: bool = False  # changes_now: the installed pre-release already had the new default
 
     @property
     def answers(self) -> tuple[Answer, ...]:
@@ -68,6 +69,7 @@ def review(
     marks = settings.kept_marks(kept)
     context = Context(effective)
     changed = {k.key: d for k, d in settings.changed_after(installed)} if installed else {}
+    early = installed is not None and settings.prerelease(installed)
     items: list[Item] = []
     for key in settings.REGISTRY:
         current = effective.get(key.key)
@@ -75,9 +77,17 @@ def review(
         if entry is not None and key.key not in file:
             old = _before(key, entry)
             if old != entry.value:
+                had = early and settings.version(entry.since) == settings.version(installed or "")
                 items.append(
                     Item(
-                        key, Kind.CHANGES_NOW, current, entry.value, entry.effect, old, entry.since
+                        key,
+                        Kind.CHANGES_NOW,
+                        current,
+                        entry.value,
+                        entry.effect,
+                        old,
+                        entry.since,
+                        early=had,
                     )
                 )
             continue
@@ -109,10 +119,15 @@ def _before(key: Key, entry: settings.Default) -> object:
 
 
 def decided(
-    items: Iterable[Item], decisions: Mapping[str, Answer], kept: Iterable[str]
+    items: Iterable[Item],
+    decisions: Mapping[str, Answer],
+    kept: Iterable[str],
+    unmarked: Collection[str] = (),
 ) -> tuple[dict[str, object | None], list[str]]:
     """What the answers change: each key's new value (None: remove the line, so the file follows
-    the default) and the new `[settings] kept`. Only keys of open items may be decided."""
+    the default) and the new `[settings] kept`. Only keys of open items may be decided. *Keep*
+    of a changed default writes the old value and marks it kept, except for a key in
+    `unmarked`, whose old value an unattended run wrote without a person's answer (rule 3)."""
     by_key = {item.key.key: item for item in items}
     unknown = sorted(set(decisions) - set(by_key))
     if unknown:
@@ -123,14 +138,44 @@ def decided(
         item = by_key[key]
         if answer not in item.answers:
             raise ValueError(f"{key}={answer}")
+        others = [m for m in marks if not m.startswith(f"{key}@")]
         if answer in (Answer.RECOMMENDED, Answer.EXPORT):
             # rule 6: taking a value equal to the default removes the line, and its kept mark
             values[key] = None if item.proposed == item.key.default else item.proposed
-            marks = [m for m in marks if not m.startswith(f"{key}@")]
+            marks = others
         elif answer is Answer.KEEP:
             if item.kind is Kind.CHANGES_NOW:
                 values[key] = item.old  # the old behaviour, written
-            else:
-                marks = [m for m in marks if not m.startswith(f"{key}@")]
-                marks.append(f"{key}@{item.since}")  # rule 5
+            if key not in unmarked:
+                marks = [*others, f"{key}@{item.since}"]  # rule 5
     return values, marks
+
+
+def unattended(
+    items: Iterable[Item], general: Answer | None, named: Mapping[str, Answer]
+) -> tuple[dict[str, Answer], set[str]]:
+    """The answers of a run without a person (rules 2 to 4, the table of *Unattended runs*):
+    `general` is the answers file's `review`, `named` its `review.KEY` lines. Returns the
+    decisions for `decided` and the keys whose old value is written without a kept mark; an
+    item left out stays as it is, and nothing records it."""
+    items = list(items)
+    unknown = sorted(set(named) - {item.key.key for item in items})
+    if unknown:
+        raise KeyError(", ".join(unknown))
+    decisions: dict[str, Answer] = {}
+    unmarked: set[str] = set()
+    for item in items:
+        key = item.key.key
+        if key in named:
+            decisions[key] = named[key]
+        elif general is Answer.KEEP:
+            decisions[key] = Answer.KEEP
+        elif item.kind is Kind.CHANGES_NOW:
+            if item.effect in ASKS_AGAIN and not item.early:
+                decisions[key] = Answer.KEEP  # rule 3: the old value, not kept
+                unmarked.add(key)
+            else:  # as released; from a pre-release, the value it had
+                decisions[key] = Answer.RECOMMENDED
+        elif general is Answer.RECOMMENDED and item.effect is Effect.NEUTRAL:
+            decisions[key] = Answer.RECOMMENDED  # rule 4: neutral items only
+    return decisions, unmarked

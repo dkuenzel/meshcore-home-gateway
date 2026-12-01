@@ -1304,12 +1304,121 @@ msgid "Answer: {key}={answer} (or {answers})"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Ask about each of the {count}"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Changes with this update:"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Decide later (asked at the next update)"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Decide later: ask again at the next update"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Export the history first, then take it"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Keep mine: {value} (not asked again)"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Keep the old behaviour: {value}"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "More: {page}"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "New default:"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
 msgid "Nothing to review: every setting is as this version recommends."
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Recommended:"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Take the new behaviour: {value}"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Take the recommended: {value}"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Take the {count} recommended values"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Take the {count} recommended values, then ask about the other {others}"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Taking it deletes stored data at the next start."
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Taking it deletes {count} stored message at the next start."
+msgid_plural "Taking it deletes {count} stored messages at the next start."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Taking it gives someone a right."
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Taking it publishes or keeps more of other people's data."
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Until now:"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "Why: {reason}"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Your answers:"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Yours:"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "and {count} more (in the log)"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "answers line {number}: expected review=WORD or review.KEY=WORD"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "asked again at the next update"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1323,8 +1432,62 @@ msgid "decisions refused: {detail}"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
+msgid "deletes data"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "exported, then taken"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "feature"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "gives a right"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "kept, not asked again"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "not a version: {value}"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "nothing to write: the configuration stays as it is"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "privacy"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "publishes more"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "reliability"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "security"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "since {version}"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "taken"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "the final screen for a file of KEY=answer lines (- for stdin); writes nothing"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1334,7 +1497,17 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
+msgid "the installer's dialogs, as tab-separated lines"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
 msgid "the items as JSON"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "the state directory, read only: what taking an item would delete"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1344,8 +1517,34 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
+msgid "with --apply: the file holds review= and review.KEY= answers, no person asked"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
 msgid "write the answers of a file of KEY=recommended|keep|later|export lines (- for stdin)"
 msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "{count} grants nothing, widens nothing and deletes nothing:"
+msgid_plural "{count} grant nothing, widen nothing and delete nothing:"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "{count} needs your answer:"
+msgid_plural "{count} need your answer:"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "{count} setting to decide."
+msgid_plural "{count} settings to decide."
+msgstr[0] ""
+msgstr[1] ""
 
 #. a changed default; current and proposed are values as the file writes
 #. them, effect one of deletes, grants, widens, neutral
@@ -1362,6 +1561,16 @@ msgstr ""
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "{key}: the file sets {current}, recommended {proposed} ({effect})"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "{number} of {total}: {title}"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "{value} (was {old})"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/status.py

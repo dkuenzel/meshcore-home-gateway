@@ -44,6 +44,7 @@ SPEAKING = {
     "cli/config_cmd.py",
     "cli/contacts.py",
     "cli/probe.py",
+    "cli/review.py",  # the installer's dialogs, in the file's language (ADR 0036)
     "config.py",
     "mqtt/discovery.py",
     "mqtt/manage_entities.py",
