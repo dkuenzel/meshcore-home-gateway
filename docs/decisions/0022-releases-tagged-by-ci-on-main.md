@@ -193,4 +193,6 @@ again, or someone besides its maintainer installs its releases.
 
 Amended again on 2026-12-01: the repository is public again the same day, so a release waits a
 day again: `COOLDOWN_S` is 24 hours, and `release-due.yml` looks every hour, which a public
-repository does not pay for. Pull requests keep the cheaper CI and the ruleset its required jobs.
+repository does not pay for. Pull requests run the tests with every Python again, as the ruleset
+of `main` still requires (its export had dropped 3.12 and 3.13, which the ruleset kept); the
+firmware tests still run only for a change that reaches them.

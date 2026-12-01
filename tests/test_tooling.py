@@ -511,7 +511,7 @@ def test_main_takes_pull_requests_that_passed_every_job_of_ci() -> None:
     """SUP-007: no push, force push or deletion on main, and a squash merge only after the jobs
     CI runs on a pull request passed. A job renamed in ci.yml without the ruleset would block
     every merge, so the required checks are the names of those jobs, the matrix spelt out as a
-    pull request runs it (without the versions it excludes there, which main tests)."""
+    pull request runs it (without a version it would exclude there)."""
     main = ruleset("main")
     assert (main["target"], main["enforcement"]) == ("branch", "active")
     assert main["conditions"]["ref_name"]["include"] == ["~DEFAULT_BRANCH"]
@@ -532,8 +532,7 @@ def test_main_takes_pull_requests_that_passed_every_job_of_ci() -> None:
             values = [v for v in values if {"python": v} not in json.loads(excluded[1])]
         names |= {name.replace("${{ matrix.python }}", value) for value in values}
     assert {check["context"] for check in checks} == names
-    assert {"test (Python 3.11)", "test (Python 3.14)"} <= names
-    assert not {"test (Python 3.12)", "test (Python 3.13)"} & names  # main tests them
+    assert {f"test (Python 3.{minor})" for minor in (11, 12, 13, 14)} <= names
 
 
 def test_a_release_is_tagged_by_ci_or_by_release_due_while_releases_wait() -> None:

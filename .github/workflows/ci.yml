@@ -27,11 +27,6 @@ jobs:
       matrix:
         # 3.11 is the floor, 3.13 matches Debian 13 (the deployment target), 3.14 is current.
         python: ["3.11", "3.12", "3.13", "3.14"]
-        # A pull request tests the floor and the newest, main all four (the ruleset requires these
-        # two).
-        exclude: >-
-          ${{ github.event_name == 'pull_request'
-          && fromJSON('[{"python": "3.12"}, {"python": "3.13"}]') || fromJSON('[]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
