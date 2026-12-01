@@ -115,10 +115,16 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
 
 @pytest.fixture
 def cooldown(monkeypatch: pytest.MonkeyPatch) -> int:
-    """A release waits a day after its version commit (SUP-001), as it did until 2026-12-01 and
-    does again once COOLDOWN_S is set back; the seconds of the day."""
+    """A release waits a day after its version commit (SUP-001), as it does while the repository
+    is public; the seconds of the day."""
     monkeypatch.setattr(plan, "COOLDOWN_S", 24 * 3600)
     return 24 * 3600
+
+
+@pytest.fixture
+def no_cooldown(monkeypatch: pytest.MonkeyPatch) -> None:
+    """COOLDOWN_S 0, as while the repository was private (2026-12-01)."""
+    monkeypatch.setattr(plan, "COOLDOWN_S", 0)
 
 
 def release(base: str = "") -> str:
@@ -327,12 +333,12 @@ def test_a_release_is_due_a_day_after_its_version_commit(
     assert "\nexists=true\nfinal=true\n" in capsys.readouterr().out
 
 
+@pytest.mark.usefixtures("no_cooldown")
 def test_without_a_cooldown_ci_tags_a_release_at_once(
     repo: Repo, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """While the repository is private (2026-12-01, COOLDOWN_S 0), CI's job tags a release with
-    the push that wrote its version, as a pre-release; release-due.yml has no schedule."""
-    assert plan.COOLDOWN_S == 0
+    """Without a cooldown (COOLDOWN_S 0), CI's job tags a release with the push that wrote its
+    version, as a pre-release; release-due.yml then has no schedule."""
     released(repo, ("1.0.0rc1", FIRST))
     repo.env["GIT_COMMITTER_DATE"] = "@1800000000 +0000"
     release = repo.commit("1.0.0", "## [Unreleased]\n\n" + section("1.0.0", "Tested.") + FIRST)
@@ -380,6 +386,7 @@ def test_release_yml_refuses_a_release_before_its_day(repo: Repo, cooldown: int)
         plan.admit("v1.0.0", 1800000000 + day, "main")
 
 
+@pytest.mark.usefixtures("no_cooldown")
 def test_release_yml_admits_a_release_at_once_without_a_cooldown(repo: Repo) -> None:
     """COOLDOWN_S 0: a release is published as soon as it is tagged, but still only on the
     commit that wrote the version main has; not on a later commit that carries it, whose program
@@ -941,6 +948,7 @@ def test_a_release_merged_but_not_tagged_yet_is_waited_for(repo: Repo) -> None:
     assert plan.check(merged) == f"no release: __version__ stays 1.0.0\n{COMPATIBLE}"
 
 
+@pytest.mark.usefixtures("no_cooldown")
 def test_a_release_merged_but_not_tagged_yet_is_tagged_by_ci(repo: Repo) -> None:
     """Without a cooldown CI's job on main tags the release once its jobs passed: a pull request
     checked in between is told so, without a time."""

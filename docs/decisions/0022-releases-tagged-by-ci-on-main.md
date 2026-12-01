@@ -190,3 +190,7 @@ pull request stay. On the same day CI was made cheaper on pull requests (the tes
 lowest and the newest Python, the firmware tests only for a change that reaches them; `main`
 runs everything), and the ruleset requires those jobs. Revisit when the repository is public
 again, or someone besides its maintainer installs its releases.
+
+Amended again on 2026-12-01: the repository is public again the same day, so a release waits a
+day again: `COOLDOWN_S` is 24 hours, and `release-due.yml` looks every hour, which a public
+repository does not pay for. Pull requests keep the cheaper CI and the ruleset its required jobs.

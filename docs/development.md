@@ -586,13 +586,13 @@ it passes. `releases/latest` and the installer's default never pick a pre-releas
    ("no tag vX.Y.Z here"): merge other changes before the version change or after the tag, and
    run it again once the tag is there.
 
-   A release can wait a day after its version commit (SUP-001), time to stop a merged change
-   before it is signed and published: `COOLDOWN_S` in `tools/release_plan.py`. Since 2026-12-01
-   it is 0, while the repository is private and its maintainer its only user, and
-   `release-due.yml` has no schedule (each of its hourly runs took Actions minutes); a test holds
-   the two together. With the day set, CI's job tags only a pre-release, a release candidate too,
-   and `release-due.yml` looks every hour and tags the commit that wrote the version once it has
-   been on `main` for 24 hours and CI passed on it, then starts the release the same way, once:
+   A release waits a day after its version commit (SUP-001), time to stop a merged change
+   before it is signed and published: `COOLDOWN_S` in `tools/release_plan.py`. While the
+   repository was private (2026-12-01) it was 0 and `release-due.yml` had no schedule; a test
+   holds the two together. With the day set, CI's job tags only a pre-release, a release
+   candidate too, and `release-due.yml` looks every hour and tags the commit that wrote the
+   version once it has been on `main` for 24 hours and CI passed on it, then starts the release
+   the same way, once:
    a release that failed is followed by the next version. Until the tag is made, disabling the
    workflow stops the release (`gh workflow disable release-due.yml`, or *Disable workflow* in
    the Actions tab; enable it again for the next version). A revert of the version does not stop
@@ -628,11 +628,12 @@ it passes. `releases/latest` and the installer's default never pick a pre-releas
    refused unless it is the snapshot's for that version), and writes `SHA256SUMS`. A third job
    builds the files again on an arm64 runner and compares `SHA256SUMS`. After all three, the last
    job attests every file (Sigstore-signed build provenance) and publishes the GitHub release
-   with the changelog section as notes (its relative links point at the files of the tag). While
-   the repository is private (since 2026-11-22) it attests nothing: GitHub attests in a private
-   repository of a personal account only on Enterprise Cloud (#201). The job asks the
-   repository's visibility, publishes the files without an attestation and adds to the notes that
-   the release has none and to check its files against `SHA256SUMS`.
+   with the changelog section as notes (its relative links point at the files of the tag). In a
+   private repository it attests nothing, as GitHub attests in a private repository of a
+   personal account only on Enterprise Cloud (#201): the job asks the repository's visibility,
+   and then publishes the files without an attestation and adds to the notes that the release
+   has none and to check its files against `SHA256SUMS` (2.2.1, made while the repository was
+   private from 2026-11-22 to 2026-12-01).
 5. Check the result like a user: download a file and run (not for a release made while the
    repository was private, which has no attestation)
 
@@ -647,7 +648,8 @@ repository role of the maintainer's login, can move or delete them (for emergenc
 policy nobody does, so the attestation's tag names one commit. The agent works through that
 login, so the ruleset does not hold against it, nor does the one of `main`
 ([SECURITY.md](../SECURITY.md#how-the-repository-and-the-releases-are-protected)), and while the
-repository is private GitHub enforces neither ruleset. Creating them is open to write access, which only the
+repository was private (2026-11-22 to 2026-12-01) GitHub enforced neither ruleset. Creating them
+is open to write access, which only the
 maintainer and the workflows of this repository have (pull requests from forks get read-only
 tokens); *admit* refuses a release that `main` would not tag. A release that failed is
 followed by the next version, never by a moved tag.

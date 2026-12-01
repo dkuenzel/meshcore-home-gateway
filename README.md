@@ -88,10 +88,6 @@ release after a [release check](docs/testing.md#release-check) on a real install
 
 ### Proxmox VE
 
-While the repository is private (since 2026-11-22), the addresses below need a GitHub login:
-run the installer from a clone at the release's tag instead
-([deployment.md](docs/deployment.md#install)).
-
 On the Proxmox host (Proxmox VE 9, or 8 with current updates), as root. Download the installer,
 check that the release workflow built it (with the GitHub CLI `gh`, on any machine; `X.Y.Z` is the
 version on the releases page), then run it:

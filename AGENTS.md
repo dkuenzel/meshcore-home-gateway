@@ -1,7 +1,8 @@
 # Instructions for coding agents
 
-For AI coding agents that work on this repository. It is private since 2026-11-22 and may be made
-public again, with every branch, issue, comment and pull request: write them as if it were public.
+For AI coding agents that work on this repository. It is public; it was private from 2026-11-22
+to 2026-12-01, and what was written then is public too. Write every branch, issue, comment and
+pull request for the public.
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) has the rules of every change (design first, test first,
   evidence for every protocol fact, nothing personal) and, in
@@ -32,8 +33,7 @@ holds; its link leads to the rule in full.
    fixed or harmless parts are published, after the maintainer's decision
    ([CONTRIBUTING.md](CONTRIBUTING.md#security-findings)).
 5. No security finding goes to a public place without the maintainer's explicit decision for that
-   finding; do not merge such content on your own. While the repository is private, the maintainer
-   has decided in advance for findings in its own code: resolve each as you recommend
+   finding; do not merge such content on your own
    ([CONTRIBUTING.md](CONTRIBUTING.md#security-findings)).
 6. A vulnerability you find published before its time is an incident: report it to the maintainer
    at once, with the places and the dates, and add nothing public about it
