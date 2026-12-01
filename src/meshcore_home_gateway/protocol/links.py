@@ -13,7 +13,8 @@ import re
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlencode
 
-from meshcore_home_gateway.core.contacts import COPY_INVISIBLE, NODE_TYPES_ADDED
+from meshcore_home_gateway.core.contacts import NODE_TYPES_ADDED
+from meshcore_home_gateway.core.untrusted import COPY_INVISIBLE
 from meshcore_home_gateway.protocol.packet import parse_advert, parse_packet
 from meshcore_home_gateway.texts import TextError
 
@@ -22,7 +23,7 @@ ADD_PATH = "contact/add"
 _KEY = re.compile(r"[0-9a-fA-F]{64}")
 _HEX = re.compile(r"(?:[0-9a-fA-F]{2})+")
 _ONCE = ("public_key", "name", "type")
-# Invisible characters a copy may carry and no key, link or card holds (core.contacts, the one
+# Invisible characters a copy may carry and no key, link or card holds (core.untrusted, the one
 # table of them). The joiners (U+200C, U+200D) and variation selectors stay: they belong to a name.
 _INVISIBLE = str.maketrans("", "", COPY_INVISIBLE)
 

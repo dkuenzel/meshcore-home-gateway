@@ -20,12 +20,11 @@ from meshcore_home_gateway.cli.common import (
     EX_OK,
     PREFIX,
     _json_text,
-    _safe_text,
     tr,
 )
+from meshcore_home_gateway.core.untrusted import csv_cell
 
 HISTORY_FILE = "history.sqlite3"
-FORMULA_STARTS = ("=", "+", "-", "@")
 # what each table exports, in this order: the column and whether it is a time (unix seconds)
 TABLES: dict[str, tuple[str, tuple[tuple[str, bool], ...]]] = {
     "messages": (
@@ -129,16 +128,15 @@ def _write(rows: list[dict[str, Any]], table: str, form: str) -> None:
 
 
 def _cell(value: Any) -> Any:
-    """A CSV cell: texts from the mesh without control characters, and one that a spreadsheet
-    would take for a formula (=, +, -, @) behind a ' that shows it as text (CSV injection)."""
+    """A CSV cell: a text as a line shows it, behind a ' when a spreadsheet would take it for a
+    formula (=, +, -, @, also fullwidth or after spaces: CSV injection; `core.untrusted`)."""
     if value is None:
         return ""
     if isinstance(value, bool):
         return "true" if value else "false"  # as in JSON
     if not isinstance(value, str):
         return value
-    text = _safe_text(value)
-    return "'" + text if text.startswith(FORMULA_STARTS) else text
+    return csv_cell(value)
 
 
 def _flag(value: Any) -> bool | None:

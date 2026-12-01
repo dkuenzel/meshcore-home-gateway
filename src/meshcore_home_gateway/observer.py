@@ -50,7 +50,7 @@ from meshcore_home_gateway.core.model import (
 )
 from meshcore_home_gateway.core.profile import ProfileReport
 from meshcore_home_gateway.core.telemetry import Answer, TelemetryEvent, TelemetryState
-from meshcore_home_gateway.core.text import clean_name
+from meshcore_home_gateway.core.untrusted import canonical_name, canonical_text
 from meshcore_home_gateway.health import FAILURES
 from meshcore_home_gateway.history import History, NodeRow
 from meshcore_home_gateway.mqtt.topics import Topics
@@ -530,7 +530,7 @@ class Observer:
         for topic, payload in list(self._published.items()):
             self._bus.publish(topic, payload, retain=True)
         self._restate_all(connect=True)
-        self._publish(self._topics.history, history_document(self._recent), force=True)
+        self._publish(self._topics.history, history_document(self._published_recent()), force=True)
         self._publish(self._topics.pending, pending_document(self._on_their_way), force=True)
 
     def tick(self) -> None:
@@ -626,7 +626,7 @@ class Observer:
         for row in self._heard_rows:
             if row.key in self.mesh.contacts:
                 continue
-            name = clean_name(row.name) if self.clean_names else row.name  # as it was kept
+            name = canonical_name(row.name) if self.clean_names else row.name  # as it was kept
             node = Node(row.key, name, row.node_type, last_advert=row.last_advert)
             tracked = self.mesh.nodes.get(row.key)
             if tracked is None:
@@ -942,7 +942,7 @@ class Observer:
         excluded = key in self.exclusions
         document = restated(stored, self._companion_state(key), excluded=excluded)
         if self.clean_names and isinstance(document.get("name"), str):
-            document["name"] = clean_name(document["name"])
+            document["name"] = canonical_name(document["name"])
         if document != stored:
             self._publish(self._topics.contact(key), document)
             self._current[key] = document
@@ -1037,7 +1037,20 @@ class Observer:
         self._recent.append(entry)
         if self._history is not None:
             self._history.add_message(entry)
-        self._publish(self._topics.history, history_document(self._recent))
+        self._publish(self._topics.history, history_document(self._published_recent()))
+
+    def _published_recent(self) -> Sequence[HistoryEntry]:
+        """The recent messages as the `history` document carries them: with `clean_received`, a
+        received one's text and its sender's or claimed name canonical (ADR 0034), also for the
+        messages the history kept before; the history's rows stay as they are."""
+        if not self.clean_names:
+            return list(self._recent)
+        return [
+            replace(e, text=canonical_text(e.text), name=e.name and canonical_name(e.name))
+            if e.direction == "in"
+            else e
+            for e in self._recent
+        ]
 
     def _publish(self, topic: str, document: dict[str, Any], *, force: bool = False) -> None:
         payload = encode(document)
@@ -1090,7 +1103,7 @@ def _node(record: codec.ContactRecord, clean: bool) -> Node:
     """The radio's record as the observer keeps it; `clean`: its name cleaned (#137)."""
     return Node(
         public_key=record.public_key.hex(),
-        name=clean_name(record.name) if clean else record.name,
+        name=canonical_name(record.name) if clean else record.name,
         node_type=record.node_type,
         flags=record.flags,
         path_hops=record.path_hops,

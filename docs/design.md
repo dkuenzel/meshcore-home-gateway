@@ -890,18 +890,27 @@ Two controls stand side by side, and neither relies on the other:
 * **Canonical where it enters.** With `[messages] clean_received`, the default since 2.3, the
   core takes a text or a name as `canonical_text` or `canonical_name` gives it:
   * without C0 and C1 controls and DEL, except the line feed of a text;
-  * without the nine explicit direction formatting characters (UAX #9), the byte order mark and
-    the interlinear annotation characters;
-  * without tag characters, except in a valid subdivision flag: U+1F3F4, 3 to 6 tags that spell
-    a subdivision ID in CLDR's form, U+E007F (UTS #51); any other run of tags goes whole;
-  * with a zero-width joiner only between two characters, and at most 30 combining marks after
-    one base (UAX #15's stream-safe bound);
-  * with line separators as line breaks, a name on one line, and runs of spaces as one.
+  * without the nine explicit direction formatting characters (UAX #9), the byte order mark, the
+    interlinear annotation characters and the default-ignorable code points Unicode left
+    unassigned;
+  * without tag characters, except in the three subdivision flags of RGI emoji (England,
+    Scotland, Wales: U+1F3F4, their tags, U+E007F; UTS #51); any other run of tags goes whole;
+  * with at most 30 combining marks after one base (UAX #15's stream-safe bound), at most one
+    variation selector after a visible base, and VS17 to VS256 only right after a unified
+    ideograph;
+  * with a character that draws as nothing (a zero-width space or joiner, the soft hyphen, a
+    direction mark, the word joiner, a Hangul filler, the grapheme joiner) only alone between two
+    visible characters; a direction mark (LRM, RLM, ALM) may also stand alone at an edge of a
+    line or beside a space, where it decides on which side a `!` shows (#198);
+  * with line separators as line breaks, a name on one line, and a run of spaces of any kind
+    (and the braille blank) as its first (#198).
 
-  Everything else stays: emoji sequences, every script with its marks, the direction marks LRM,
-  RLM and ALM, the zero-width space, the soft hyphen. Nothing is normalised, and nothing gets
-  longer. Commands are judged on the text as it came (§6.4). What the gateway sends and writes to
-  the radio follows the same rules, whatever the setting says.
+  Everything else stays: emoji sequences with their joiners, selectors and skin tones, keycaps,
+  flags, every script with its marks, right-to-left letters. Nothing is normalised, and nothing
+  gets longer. After these bounds a text of 150 bytes can still hide about 31 bytes, one character
+  that draws as nothing beside each visible one; reading it back needs a decoder made for it
+  (threat model B4). Commands are judged on the text as it came (§6.4). What the gateway sends and
+  writes to the radio follows the same rules, whatever the setting says.
 * **Encoded at every sink**, for that sink: JSON for the documents and events, slugs and keys for
   topics and identifiers, the macro `m()` and HTML-block placement in the dashboard's cards
   (§6.13), `shown` for the command line, labels and CSV cells, `%r` in the log, parameters in SQL.
@@ -911,7 +920,9 @@ messages restored from the history (the stored rows stay as they are; what is pu
 is canonical), and the documents the state file kept (the observer); a message's text after its
 command is judged, its sender's name and the name a channel message claims (the inbox); the
 refusals the state file kept; a removal's result. The codec stays faithful, except that a name
-cut inside a UTF-8 sequence loses that sequence instead of ending in U+FFFD.
+cut inside a UTF-8 sequence loses that sequence instead of ending in U+FFFD, and that the radio's
+own name, a contact's, an advert's and the sender a channel text claims are cut to the 31 bytes
+the radio keeps of a name (#199).
 
 Who sent a text decides what it may do, never how it is escaped:
 

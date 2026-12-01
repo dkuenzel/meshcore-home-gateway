@@ -66,8 +66,10 @@ tools/           build and release helpers: zipapp, release plan, public interfa
 Names, message texts, labels and links come from strangers on the air or from any client of the
 broker. The code keeps them data everywhere they go, and new code follows the same rules:
 
-* **Bounded at the entry:** a frame holds at most 176 bytes, a name 32, a request 1 KiB; what the
-  gateway echoes back stays within such a bound (a refused request's alias: 64 characters).
+* **Bounded at the entry:** a frame holds at most 176 bytes, a name 31 (the radio's own, a
+  contact's, an advert's and the sender a channel text claims are cut there at decode, #199), a
+  request 1 KiB; what the gateway echoes back stays within such a bound (a refused request's
+  alias: 64 characters).
 * **Bounded in rate:** what a sender or a channel makes the gateway publish and store (events,
   history rows), what it logs about malformed frames and refused requests.
 * **Never code:** never part of a format string, a Jinja template, a shell command, SQL (always
@@ -75,7 +77,13 @@ broker. The code keeps them data everywhere they go, and new code follows the sa
   are only what a template reads.
 * **Logs:** names, labels and texts with `%r`, so that they cannot forge a line or steer a
   terminal; message texts only at debug level.
-* **Terminals:** the command line prints them through `_safe_text` or `_json_text`.
+* **One module:** `core.untrusted` holds every rule for such text
+  ([ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md)), and new code takes it from there:
+  `canonical_text` and `canonical_name`, `shown` for a line, `csv_cell`, `decoded` for bytes
+  from the radio, and the classes (`DROPPED`, `BOUNDED`, `INVISIBLE`, `COPY_INVISIBLE` and the
+  rest). New sinks' tests use `tests/hostile_corpus.py`.
+* **Terminals:** the command line prints them through `_safe_text` or `_json_text`, which keep a
+  joiner inside an emoji sequence and a subdivision flag's tags (`core.untrusted.kept_in_line`).
 * **Home Assistant:** Markdown cards print every value through the macro `m()`, a message's
   text through `mt()` (Translations, below). Nothing from the mesh becomes a unique ID or an event
   type; a contact's entity IDs carry a slug of its name as it first appeared (letters, digits and
@@ -84,14 +92,14 @@ broker. The code keeps them data everywhere they go, and new code follows the sa
   as text, except that its more-info dialog makes a link of an attribute that starts with `http`
   ([platform notes](platform-notes.md#home-assistant-dashboards)).
 * **MQTT:** JSON only; texts are passed on as received (`docs/mqtt-api.md`: consumers treat them
-  as plain data, never as markup), or with `[messages] clean_received` without control and
-  direction characters, as outgoing texts are; commands are judged on the text as received. With
-  `clean_received`, the names of contacts and heard nodes are cleaned where they enter too
-  (`core.text.clean_name`: the observer's records and restored rows, the inbox's sender, a
-  removal's result), so that every document, event and front end has the same name; without it
-  they stay as the radio gave them, and only the sinks above keep them inert. `clean_received`
-  removes neither invisible characters such as zero-width spaces nor Unicode tag characters
-  (#179).
+  as plain data, never as markup), or with `[messages] clean_received` canonical
+  (`core.untrusted.canonical_text`), as outgoing texts always are; commands are judged on the text
+  as received. With `clean_received`, the names of contacts and heard nodes are canonical where
+  they enter too (`canonical_name`: the observer's records and restored rows, the inbox's sender,
+  the state file's names, a removal's result), and so are the received messages of the `history`
+  document, also those the history kept before, so that every document, event and front end has
+  the same name; without it they stay as the radio gave them, and only the sinks above keep them
+  inert.
 
 ### Adding a protocol message
 

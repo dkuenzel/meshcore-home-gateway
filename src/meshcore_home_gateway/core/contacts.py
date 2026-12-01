@@ -13,6 +13,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import Literal
 
+from meshcore_home_gateway.core.untrusted import INVISIBLE, shown
 from meshcore_home_gateway.texts import TextError
 
 KEY_HEX_DIGITS = 64
@@ -118,50 +119,9 @@ _LABEL_TYPE = {3: " (room)", 4: " (sensor)"}
 NAME_TAKEN = " (name taken)"  # after a label whose node has a name another has (SEC-007)
 _LABEL = re.compile(r"([0-9a-fA-F]{12})(?:…|\.\.\.)([0-9a-fA-F]{8})(?: |\Z)")
 _UNSAFE = frozenset({"Cc", "Cf", "Zl", "Zp"})  # control, format (direction), line breaks
-# Unicode's Default_Ignorable_Code_Point (DerivedCoreProperties.txt, 15.0): drawn as nothing,
-# whatever their category: format characters, but also combining marks (the variation selectors,
-# the grapheme joiner), letters (the Hangul fillers) and code points kept for more of them. One
-# table for names and copies: names compare without all of them (SEC-007, #89); a copied key,
-# link or card loses COPY_INVISIBLE, those a copy may carry and none holds (protocol.links). The
-# rest belongs to a name's text without changing its look: the joiners and variation selectors
-# of an emoji, the fillers of Hangul.
-_INVISIBLE_SPANS = (
-    (0x00AD, 0x00AD),
-    (0x034F, 0x034F),
-    (0x061C, 0x061C),
-    (0x115F, 0x1160),
-    (0x17B4, 0x17B5),
-    (0x180B, 0x180F),
-    (0x200B, 0x200F),
-    (0x202A, 0x202E),
-    (0x2060, 0x206F),
-    (0x3164, 0x3164),
-    (0xFE00, 0xFE0F),
-    (0xFEFF, 0xFEFF),
-    (0xFFA0, 0xFFA0),
-    (0xFFF0, 0xFFF8),
-    (0x1BCA0, 0x1BCA3),
-    (0x1D173, 0x1D17A),
-    (0xE0000, 0xE0FFF),
-)
-INVISIBLE = frozenset(chr(c) for first, last in _INVISIBLE_SPANS for c in range(first, last + 1))
-# the soft hyphen, the Arabic letter mark, the zero-width space (the dashboard's breaks in long
-# words), the direction marks, embeddings, overrides and isolates, the word joiner and the
-# invisible operators, the byte order mark
-COPY_INVISIBLE = "".join(
-    chr(c)
-    for first, last in (
-        (0x00AD, 0x00AD),
-        (0x061C, 0x061C),
-        (0x200B, 0x200B),
-        (0x200E, 0x200F),
-        (0x202A, 0x202E),
-        (0x2060, 0x2064),
-        (0x2066, 0x2069),
-        (0xFEFF, 0xFEFF),
-    )
-    for c in range(first, last + 1)
-)
+# The characters drawn as nothing (INVISIBLE) and those a copy may carry and none holds
+# (COPY_INVISIBLE) are the module's of untrusted text (ADR 0034): names compare without all of
+# them (SEC-007, #89); a copied key, link or card loses COPY_INVISIBLE (protocol.links).
 _NAME_INVISIBLE = str.maketrans(dict.fromkeys(INVISIBLE))
 _BLANKS = frozenset("\u2800")  # the braille pattern blank (So): drawn as a space
 # the key of a name that is shown, but drawn as nothing (a Hangul filler, a braille blank): the
@@ -209,8 +169,9 @@ def node_label(key: str, name: str, node_type: int, *, name_taken: bool = False)
     """`<first 12 digits>…<last 8 digits> <name>`, with ` (room)` or ` (sensor)`, and ` (name
     taken)` for a name another node or the gateway has: the key comes
     first, so no name can push it aside or imitate it. A person compares both parts with the
-    node's own screen; an attacker can copy the first 6 bytes of a key, not the rest (ADR 0009)."""
-    plain = _shown(name)
+    node's own screen; an attacker can copy the first 6 bytes of a key, not the rest (ADR 0009).
+    The name as a line shows it (`core.untrusted.shown`): emoji sequences whole."""
+    plain = shown(name)
     named = f" {plain}" if plain else ""
     start, end = key[:PREFIX_HEX_DIGITS], key[-LABEL_SUFFIX_HEX_DIGITS:]
     mark = NAME_TAKEN if name_taken else ""

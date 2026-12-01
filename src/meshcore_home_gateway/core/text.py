@@ -12,6 +12,8 @@ import secrets
 import unicodedata
 from dataclasses import dataclass
 
+from meshcore_home_gateway.core.untrusted import canonical_name, canonical_text
+
 ELLIPSIS = "..."
 CONTACT_NAME_BYTES = 31  # a name in the radio's contact table, without its NUL
 # hex digits of the random suffix of a direct message: 32 bits, as many as the code (SEC-001)
@@ -86,9 +88,9 @@ def prepare_text(text: str, policy: TextPolicy, *, prefix: str = "", suffix: str
     """Return the text as it will be sent, or raise TextRejectedError. A target's `prefix` and
     `suffix` (EXT-017) go around a text that is not empty, count toward the limit and stay whole
     when the text is cut."""
-    cleaned = _clean(unicodedata.normalize("NFC", text))
+    cleaned = canonical_text(unicodedata.normalize("NFC", text))
     if policy.ascii_only:
-        cleaned = _clean(_to_ascii(cleaned))  # transliteration turns wide spaces into " "
+        cleaned = canonical_text(_to_ascii(cleaned))  # transliteration turns wide spaces into " "
         prefix, suffix = _to_ascii(prefix), _to_ascii(suffix)
     if not any(unicodedata.category(ch) != "Cf" and not ch.isspace() for ch in cleaned):
         raise TextRejectedError("empty", "text is empty after cleaning")
@@ -149,10 +151,12 @@ def without_nonce(text: str) -> str:
 
 
 def contact_name(text: str) -> str:
-    """A name for the radio's contact table: cleaned like a text, on one line, at most the 31
-    bytes the radio keeps (MAX_NAME_BYTES), cut between whole characters. Possibly empty."""
-    one_line = _clean(unicodedata.normalize("NFC", text)).replace("\n", " ")
-    return cut_utf8(one_line, CONTACT_NAME_BYTES).rstrip()
+    """A name for the radio's contact table: canonical (ADR 0034), at most the 31 bytes the radio
+    keeps (MAX_NAME_BYTES), cut between whole characters, and canonical again after the cut, which
+    can leave a joiner or a space at the end. Possibly empty."""
+    return canonical_name(
+        cut_utf8(canonical_name(unicodedata.normalize("NFC", text)), CONTACT_NAME_BYTES)
+    )
 
 
 def cut_utf8(text: str, max_bytes: int) -> str:
@@ -194,41 +198,6 @@ def _joined(text: str, i: int) -> bool:
         run = i - len(text[:i].rstrip(_REGIONAL_INDICATORS))
         return run % 2 == 1  # an odd run ends in the first half of a flag
     return False
-
-
-_SPACES = re.compile(r" {2,}")
-_SPACES_AROUND_NEWLINE = re.compile(r" *\n *")
-# vertical tab, form feed, next line, line and paragraph separator: breaks between words
-_BREAKS = str.maketrans(dict.fromkeys("\x0b\x0c\x85\u2028\u2029", "\n"))
-# direction embeddings, overrides and isolates make a text read differently than it is stored;
-# the byte order mark is noise. Joiners and variation selectors stay: they belong to the text.
-_DIRECTION = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\ufeff")
-
-
-def _clean(text: str) -> str:
-    """Normalise line endings, drop control and direction characters, collapse spaces (bytes are
-    scarce)."""
-    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ").translate(_BREAKS)
-    kept = "".join(
-        ch
-        for ch in text
-        if ch == "\n" or (unicodedata.category(ch) != "Cc" and ch not in _DIRECTION)
-    )
-    return _SPACES_AROUND_NEWLINE.sub("\n", _SPACES.sub(" ", kept)).strip()
-
-
-def clean_received(text: str) -> str:
-    """A received text cleaned as an outgoing one is, for `[messages] clean_received`: without
-    control and direction characters, which a terminal or a file could take for instructions
-    (SEC-017). Received texts are data and stay as they came by default."""
-    return _clean(text)
-
-
-def clean_name(name: str) -> str:
-    """A name from the mesh cleaned as a received text, for `[messages] clean_received` (#137):
-    on one line, its line breaks single spaces. Neither normalised nor cut: the name as it came,
-    without what a terminal or a file could take for instructions. Possibly empty."""
-    return _SPACES.sub(" ", _clean(name).replace("\n", " "))
 
 
 def _to_ascii(text: str) -> str:

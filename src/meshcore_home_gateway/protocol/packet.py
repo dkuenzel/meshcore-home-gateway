@@ -13,6 +13,8 @@ import struct
 from dataclasses import dataclass
 
 from meshcore_home_gateway.core.model import Position
+from meshcore_home_gateway.core.text import CONTACT_NAME_BYTES, cut_utf8
+from meshcore_home_gateway.core.untrusted import decoded
 from meshcore_home_gateway.protocol.codec import position
 
 PUB_KEY_BYTES = 32  # src/MeshCore.h:8
@@ -106,7 +108,7 @@ def parse_advert(packet: Packet) -> AdvertData | None:
         return None
     name = None
     if flags & _HAS_NAME:  # the firmware copies the rest and ends it with a NUL
-        name = data[i:].split(b"\x00", 1)[0].decode("utf-8", errors="replace")
+        name = cut_utf8(decoded(data[i:].split(b"\x00", 1)[0]), CONTACT_NAME_BYTES)  # #199
     return AdvertData(key, timestamp, flags & 0x0F, name or None, latitude, longitude)
 
 

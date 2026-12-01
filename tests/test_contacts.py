@@ -5,8 +5,6 @@ import unicodedata
 import pytest
 
 from meshcore_home_gateway.core.contacts import (
-    COPY_INVISIBLE,
-    INVISIBLE,
     Contact,
     ContactBook,
     add_refusal,
@@ -17,6 +15,7 @@ from meshcore_home_gateway.core.contacts import (
     normalise_key,
     remove_refusal,
 )
+from meshcore_home_gateway.core.untrusted import COPY_INVISIBLE, INVISIBLE
 
 A = "a1" * 32
 A_TWIN = "a1" * 6 + "00" * 26
