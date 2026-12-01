@@ -922,8 +922,9 @@ Refinements of this record, for the review of this pull request:
   final screen's lines: the installer's first line and the line on the kept file take up to two
   lines each, so the plan has 9. The final screen says "If anything changes, the configuration
   before is kept as …", since the answers decide whether a file is written. The installer stops
-  pinning the three preferences (rule 7) in the next pull request; still to come: the notes for
-  after the update.
+  pinning the three preferences (rule 7) in the next pull request, which also adds `broker acl`:
+  the notes for after the update come from `config review --plan` (at most 4 lines on the final
+  screen) and `--apply` (in full, for the log), not from `note` lines of `--list`.
 
 ### Open decisions
 

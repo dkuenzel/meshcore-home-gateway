@@ -25,6 +25,7 @@ from tests.dialog_texts import reflow, text_width
 from tests.hostile_corpus import HOSTILE
 
 T = 1_800_000_000.0
+ROOT = Path(__file__).resolve().parent.parent
 
 BASE = (
     '[radio]\ntransport = "tcp"\nhost = "192.0.2.10"\ntcp_unauthenticated = true\n'
@@ -191,6 +192,11 @@ def test_every_dialog_text_fits_its_box(language: str) -> None:
             lines = cli_review.plan(items, decisions)
             assert len(lines) <= cli_review.PLAN_LINES, lines
             assert all(text_width(line) <= cli_review.WIDTH for line in lines), lines
+        notes = cli_review.after_update(parse_config(BASE), "0.0.1")  # every ACL line is new
+        lines = cli_review.plan(items, {}, notes)
+        assert len(lines) <= cli_review.PLAN_LINES, lines
+        assert all(text_width(line) <= cli_review.WIDTH for line in lines), lines
+        assert "\u2026" not in "".join(cli_review.plan([], {}, notes[:2])), notes  # whole
 
 
 def test_an_installed_pre_release_is_asked_again_what_grants_or_widens() -> None:
@@ -333,3 +339,40 @@ def test_the_installer_reads_the_review_as_lines(
         main([*argv, "--apply", str(decisions), "--unattended", "--output", str(output)])
         == EX_USAGE
     )
+
+
+def _documented_acl() -> list[str]:
+    """The lines of Home Assistant's user in docs/mqtt-api.md's example ACL."""
+    text = (ROOT / "docs" / "mqtt-api.md").read_text(encoding="utf-8")
+    block = text.split("\nuser homeassistant\n", 1)[1].split("\n\n", 1)[0]
+    return block.split("\n")
+
+
+def test_broker_acl_is_the_documented_one_and_says_what_an_update_needs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ADR 0036: one table of Home Assistant's topics with the release each appeared in; the
+    docs' example comes from it, and an update names the lines that are new since."""
+    path = tmp_path / "config.toml"
+    path.write_text(BASE, encoding="utf-8")
+    assert main(["broker", "acl", "--config", str(path)]) == EX_OK
+    assert capsys.readouterr().out.splitlines() == _documented_acl()
+    assert main(["broker", "acl", "--config", str(path), "--since", "2.1.1"]) == EX_OK
+    assert capsys.readouterr().out.splitlines() == ["topic write meshcore/radio1/advert/send"]
+    assert main(["broker", "acl", "--config", str(path), "--since", "two"]) == EX_USAGE
+    config = parse_config(BASE)
+    assert cli_review.after_update(config, _version()) == []
+    assert cli_review.after_update(config, None) == []
+    notes = cli_review.after_update(config, "2.0.0")
+    assert notes == [
+        "Home Assistant's broker user needs these lines (not its Mosquitto app):",
+        "  topic write meshcore/radio1/homeassistant/draft/+/+/request",
+        "  topic write meshcore/radio1/advert/send",
+        "Make the dashboard again: docs/home-assistant.md#dashboard",
+    ]
+    assert cli_review.plan([], {}, notes) == [
+        "After the update:",
+        "  Home Assistant's broker user needs these lines (not its Mosquitto app):",
+        "    topic write meshcore/radio1/homeassistant/draft/+/+/request",
+        "  and 2 more (in the log)",
+    ]

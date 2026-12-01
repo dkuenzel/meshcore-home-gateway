@@ -1342,6 +1342,10 @@ msgid "--apply needs --output"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
+msgid "After the update:"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "Answer: {key}={answer} (or {answers})"
 msgstr ""
@@ -1368,6 +1372,12 @@ msgid "Export the history first, then take it"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
+msgid "Home Assistant's broker user needs this line (not its Mosquitto app):"
+msgid_plural "Home Assistant's broker user needs these lines (not its Mosquitto app):"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "Keep mine: {value} (not asked again)"
 msgstr ""
@@ -1375,6 +1385,10 @@ msgstr ""
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "Keep the old behaviour: {value}"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Make the dashboard again: docs/home-assistant.md#dashboard"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1504,6 +1518,11 @@ msgid "nothing to write: the configuration stays as it is"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "only the lines a version after this one needs"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
 msgid "privacy"
 msgstr ""
 
@@ -1551,6 +1570,16 @@ msgstr ""
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
 msgid "the state directory, read only: what taking an item would delete"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "the topic ACL lines of Home Assistant's broker user (Mosquitto's syntax)"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "what the broker needs for the gateway"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py

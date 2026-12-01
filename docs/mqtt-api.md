@@ -1336,7 +1336,9 @@ topic write meshcore/radio1/send/alerts
 
 Write the node ID as configured, also in the discovery topics: for node `radio-1` it is
 `homeassistant/device/meshcore_home_gateway_radio-1/config`. Only Home Assistant's entity IDs
-have `_` for `-`.
+have `_` for `-`. `meshcore-home-gateway broker acl` prints Home Assistant's lines for the
+configuration, from the table this example comes from; with `--since X.Y.Z` only the lines a
+later version added, which an update through the Proxmox installer names after the update.
 
 Home Assistant needs `homeassistant/#` for discovery and its own birth and status messages. Only
 the gateway may write the event topics (`received`, `command`, `delivery`, `contact`, `node`,

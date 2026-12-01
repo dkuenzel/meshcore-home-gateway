@@ -212,6 +212,7 @@ def _parser() -> argparse.ArgumentParser:
     _operations_parser(commands, command, state_dir_help)
 
     install_cmd.add_parser(commands)
+    config_review.add_acl_parser(commands, DEFAULT_CONFIG)
 
     dashboard = command(
         "dashboard",

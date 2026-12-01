@@ -33,6 +33,10 @@ format, the command line and Home Assistant discovery are public interfaces
   place after the program, the old one kept as `config.toml.<old version>`. `--review CTID` asks
   the same with the installed version, and `--reconfigure` ends with it
   ([deployment.md](docs/deployment.md#update-reconfigure-remove), #186).
+- `meshcore-home-gateway broker acl [--since X.Y.Z]`: the topic ACL lines of Home Assistant's
+  broker user for the configuration, from one table with the version each line came with; the
+  example in `docs/mqtt-api.md` comes from it. An update names the lines that are new since the
+  installed version, and that the dashboard should be made again (#186).
 
 ### Changed
 

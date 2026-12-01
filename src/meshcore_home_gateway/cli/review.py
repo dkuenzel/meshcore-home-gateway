@@ -11,6 +11,7 @@ import sqlite3
 import sys
 import tomllib
 import unicodedata
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +44,7 @@ from meshcore_home_gateway.core import settings
 from meshcore_home_gateway.core.review import Answer, Item, Kind, decided, review, unattended
 from meshcore_home_gateway.history import CHANNELS_TO_FORGET
 from meshcore_home_gateway.inbox import published_channels
+from meshcore_home_gateway.mqtt.topics import Topics, home_assistant_acl
 
 HISTORY_FILE = "history.sqlite3"
 DELETING = "messages.publish_channels"  # the one item of 2.3 whose taking deletes stored data
@@ -152,6 +154,7 @@ ITEM_LINES = {2: 11, 3: 10, 4: 9}  # the lines of text a 20-line menu shows abov
 PLAN_LINES = 9  # of the final screen's 14 above 3 choices: the installer's first line and the
 # line on the kept file take up to two each, and a blank line one (tests/test_dialog_texts.py)
 BULK = 4  # this many items to ask, or more, get a menu first
+NOTES = 4  # the final screen's lines for the notes for after the update, their heading included
 
 
 def _cells(text: str) -> int:
@@ -339,9 +342,10 @@ def bulk(items: list[Item]) -> tuple[list[str], list[tuple[str, str]]]:
     return lines, [(word, _cut(label, LABEL)) for word, label in menu]
 
 
-def plan(items: list[Item], decisions: dict[str, Answer]) -> list[str]:
-    """The final screen's part on the settings: what changes, what was answered. An item without
-    a decision takes the new behaviour if it is a changed default, and stays otherwise."""
+def plan(items: list[Item], decisions: dict[str, Answer], after: Sequence[str] = ()) -> list[str]:
+    """The final screen's part on the settings: what changes, what was answered, and `after`,
+    the notes for after the update, at most NOTES lines of it. An item without a decision takes
+    the new behaviour if it is a changed default, and stays otherwise."""
     changes: list[str] = []
     answers: list[str] = []
     for item in items:
@@ -367,11 +371,48 @@ def plan(items: list[Item], decisions: dict[str, Answer]) -> list[str]:
         lines += [tr("Changes with this update:"), *changes]
     if answers:
         lines += [tr("Your answers:"), *answers]
+    notes = [tr("After the update:"), *(f"  {line}" for line in after)] if after else []
+    if len(notes) > NOTES:
+        more = len(notes) - NOTES + 1
+        notes = [*notes[: NOTES - 1], "  " + tr("and {count} more (in the log)", count=more)]
+    room = PLAN_LINES - len(notes)
     lines = [_cut(line, WIDTH) for line in lines]
-    if len(lines) > PLAN_LINES:
-        more = len(lines) - PLAN_LINES + 1
-        lines = [*lines[: PLAN_LINES - 1], tr("and {count} more (in the log)", count=more)]
-    return lines
+    if len(lines) > room:
+        more = len(lines) - room + 1
+        lines = [*lines[: room - 1], tr("and {count} more (in the log)", count=more)]
+    return [*lines, *(_cut(line, WIDTH) for line in notes)]
+
+
+def acl_lines(config: Config, since: str | None = None) -> list[str]:
+    """Home Assistant's broker user's topic ACL (`broker acl`); with `since`, only the lines that
+    a release after it needs."""
+    topics = Topics(config.mqtt.base_topic, config.mqtt.node_id)
+    after = None if since is None else settings.version(since)
+    return [
+        f"topic {access} {topic}"
+        for access, topic, first in home_assistant_acl(topics, config.homeassistant.prefix)
+        if after is None or settings.version(first) > after
+    ]
+
+
+def after_update(config: Config, installed: str | None) -> list[str]:
+    """The notes for after an update from `installed` (ADR 0036): the broker lines Home
+    Assistant's user needs since, and the dashboard made again (until #169)."""
+    if installed is None or settings.version(installed) >= settings.version(_version()):
+        return []
+    notes: list[str] = []
+    new = acl_lines(config, installed)
+    if new:
+        notes.append(
+            trn(
+                "Home Assistant's broker user needs this line (not its Mosquitto app):",
+                "Home Assistant's broker user needs these lines (not its Mosquitto app):",
+                len(new),
+            )
+        )
+        notes += [f"  {line}" for line in new]
+    notes.append(tr("Make the dashboard again: docs/home-assistant.md#dashboard"))
+    return notes
 
 
 def _listed(text: str) -> str:
@@ -502,7 +543,7 @@ def review_command(args: argparse.Namespace) -> int:  # noqa: PLR0911 - one retu
             _list(items, args.from_version, language, deleted)
         return EX_OK
     if args.plan is not None:
-        return _plan(args.plan, items, config)
+        return _plan(args.plan, items, config, args.from_version)
     if args.apply is None:
         for line in _report(items):
             print(_safe_text(line))
@@ -510,7 +551,7 @@ def review_command(args: argparse.Namespace) -> int:  # noqa: PLR0911 - one retu
     return _apply(args, text, config, items)
 
 
-def _plan(path: Path, items: list[Item], config: Config) -> int:
+def _plan(path: Path, items: list[Item], config: Config, installed: str | None) -> int:
     """`--plan DECISIONS`: the final screen's lines on the settings, in the file's language."""
     try:
         decisions = _decisions(_read(path))
@@ -520,7 +561,7 @@ def _plan(path: Path, items: list[Item], config: Config) -> int:
         print(PREFIX + tr("decisions refused: {detail}", detail=detail), file=sys.stderr)
         return EX_USAGE
     with _speaking(i18n.translator(config.homeassistant.language)):
-        for line in plan(items, decisions):
+        for line in plan(items, decisions, after_update(config, installed)):
             print(_safe_text(line))
     return EX_OK
 
@@ -578,6 +619,8 @@ def _apply(args: argparse.Namespace, text: str, config: Config, items: list[Item
     if args.unattended:
         for line in _open_items(items, decisions, unmarked):
             print(_safe_text(line))
+    for line in after_update(config, args.from_version):  # for the installer's log
+        print(_safe_text(line))
     if not values and kept == list(config.settings.kept):
         print(tr("nothing to write: the configuration stays as it is"))
         return EX_OK
@@ -603,6 +646,43 @@ def _version() -> str:
     from meshcore_home_gateway import __version__  # noqa: PLC0415 - the package's version
 
     return __version__
+
+
+def acl_command(args: argparse.Namespace) -> int:
+    """`broker acl`: Home Assistant's broker user's topic ACL for this configuration."""
+    try:
+        config = parse_config(read_text(args.config))
+        lines = acl_lines(config, args.since)
+    except (OSError, ConfigError) as exc:
+        print(
+            PREFIX + _safe_text(tr_text(exc) if isinstance(exc, ConfigError) else str(exc)),
+            file=sys.stderr,
+        )
+        return EX_CONFIG
+    except ValueError:
+        print(PREFIX + tr("not a version: {value}", value=args.since), file=sys.stderr)
+        return EX_USAGE
+    for line in lines:
+        print(line)
+    return EX_OK
+
+
+def add_acl_parser(
+    commands: argparse._SubParsersAction[argparse.ArgumentParser], default: Path
+) -> None:
+    broker = commands.add_parser("broker", help=tr_help("what the broker needs for the gateway"))
+    actions = broker.add_subparsers(required=True, metavar="action")
+    parser = actions.add_parser(
+        "acl",
+        help=tr_help("the topic ACL lines of Home Assistant's broker user (Mosquitto's syntax)"),
+    )
+    parser.set_defaults(handler=acl_command)
+    parser.add_argument("--config", type=Path, default=default)
+    parser.add_argument(
+        "--since",
+        default=None,
+        help=tr_help("only the lines a version after this one needs"),
+    )
 
 
 def add_parser(

@@ -148,6 +148,35 @@
      }
     }
    },
+   "broker": {
+    "options": {},
+    "positionals": {
+     "1": {
+      "name": "action",
+      "required": true,
+      "takes_value": true
+     }
+    }
+   },
+   "broker acl": {
+    "options": {
+     "--config": {
+      "default": "/etc/meshcore-home-gateway/config.toml",
+      "names": [
+       "--config"
+      ],
+      "takes_value": true,
+      "type": "path"
+     },
+     "--since": {
+      "names": [
+       "--since"
+      ],
+      "takes_value": true
+     }
+    },
+    "positionals": {}
+   },
    "check-config": {
     "options": {
      "--broker": {

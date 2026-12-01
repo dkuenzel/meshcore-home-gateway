@@ -1344,6 +1344,10 @@ msgid "--apply needs --output"
 msgstr "--apply braucht --output"
 
 #: src/meshcore_home_gateway/cli/review.py
+msgid "After the update:"
+msgstr "Nach dem Update:"
+
+#: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "Answer: {key}={answer} (or {answers})"
 msgstr "Antwort: {key}={answer} (oder {answers})"
@@ -1370,6 +1374,12 @@ msgid "Export the history first, then take it"
 msgstr "Zuerst den Verlauf exportieren, dann übernehmen"
 
 #: src/meshcore_home_gateway/cli/review.py
+msgid "Home Assistant's broker user needs this line (not its Mosquitto app):"
+msgid_plural "Home Assistant's broker user needs these lines (not its Mosquitto app):"
+msgstr[0] "HA-Benutzer am Broker braucht diese Zeile (nicht bei Mosquitto-App):"
+msgstr[1] "HA-Benutzer am Broker braucht diese Zeilen (nicht bei Mosquitto-App):"
+
+#: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "Keep mine: {value} (not asked again)"
 msgstr "Meinen behalten: {value} (nicht mehr gefragt)"
@@ -1378,6 +1388,10 @@ msgstr "Meinen behalten: {value} (nicht mehr gefragt)"
 #, python-brace-format
 msgid "Keep the old behaviour: {value}"
 msgstr "Altes Verhalten behalten: {value}"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Make the dashboard again: docs/home-assistant.md#dashboard"
+msgstr "Das Dashboard neu erstellen: docs/home-assistant.md#dashboard"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
@@ -1506,6 +1520,11 @@ msgid "nothing to write: the configuration stays as it is"
 msgstr "nichts zu schreiben: Die Konfiguration bleibt, wie sie ist"
 
 #: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "only the lines a version after this one needs"
+msgstr "nur die Zeilen, die eine Version nach dieser braucht"
+
+#: src/meshcore_home_gateway/cli/review.py
 msgid "privacy"
 msgstr "Datenschutz"
 
@@ -1554,6 +1573,16 @@ msgstr "die Punkte als JSON"
 #, python-format
 msgid "the state directory, read only: what taking an item would delete"
 msgstr "das Zustandsverzeichnis, nur gelesen: was das Übernehmen eines Punkts löschen würde"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "the topic ACL lines of Home Assistant's broker user (Mosquitto's syntax)"
+msgstr "die Topic-ACL-Zeilen des Broker-Benutzers von Home Assistant (Mosquittos Syntax)"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "what the broker needs for the gateway"
+msgstr "was der Broker für das Gateway braucht"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
