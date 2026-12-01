@@ -126,15 +126,16 @@ wrote). **Trusted:** the templates. **Not trusted:** names and texts from the me
 data: never markup, never templates ([text from the mesh](development.md#text-from-the-mesh-and-the-bus)).
 
 **Controls:** cards escape mesh text and show it as text, never as a link; device names of the
-same name carry key digits; labels show key digits; with `[messages] clean_received`, recommended,
-names and texts are canonical where they enter ([configuration.md](configuration.md#messages)):
+same name carry key digits; labels show key digits; with `[messages] clean_received`, the default
+since 2.3, names and texts are canonical where they enter ([configuration.md](configuration.md#messages)):
 since 2.3 without control, escape or direction characters, without tags outside the three
 subdivision flags, and with a character that draws as nothing only alone between two visible
 ones (`core.untrusted`, [ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md)); names from
 the radio are cut to 31 bytes at decode; names that read alike, digits for letters included,
 compare equal by the UTS #39 skeleton (`AIice`, `A1ice` and `B0b` are marked like `Alice` and
-`Bob`), and a name that holds a direction override counts as taken whatever the setting says.
-Planned for 2.3 (proposed): names and texts canonical by default (`clean_received = true`).
+`Bob`), and a name that holds a direction override counts as taken whatever the setting says. The
+update into 2.3 asks about the new default, and `false` keeps texts as they came
+([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)).
 
 **Remains:** Home Assistant's own pages and its apps show what the gateway publishes, and the
 gateway does not control how ([what reaches Home Assistant](home-assistant.md#names-and-texts-from-the-mesh)):
@@ -143,10 +144,10 @@ gateway does not control how ([what reaches Home Assistant](home-assistant.md#na
   and `sender_name`, and with `heard_nodes = "full"`, the default, the name any radio in range
   gives itself on *New node*;
 * with `clean_received = false`, the default before 2.3, a right-to-left override in a contact's
-  name can make its device name read as another contact's, without the key digits of a taken name;
-  Homie's `$name` carries every such character raw, and the JSON documents the C1 controls and
-  direction characters, to whatever reads them. Since 2.3 (proposed), such a name counts as taken
-  whatever the setting says, so only its key digits tell it apart;
+  name can make its device name read as another contact's; Homie's `$name` carries every such
+  character raw, and the JSON documents the C1 controls and direction characters, to whatever
+  reads them. Since 2.3 such a name counts as taken whatever the setting says, so its device name
+  carries key digits;
 * invisible characters pass where `clean_received` is off; a person does not see them, a language
   model behind Assist reads them. With it on, since 2.3, tags pass only in the three subdivision
   flags, and a text of 150 bytes can still hide about 31 bytes: one character that draws as
