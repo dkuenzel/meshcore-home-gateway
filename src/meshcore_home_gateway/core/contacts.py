@@ -13,7 +13,8 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import Literal
 
-from meshcore_home_gateway.core.untrusted import INVISIBLE, shown
+from meshcore_home_gateway.core.confusables import SKELETON
+from meshcore_home_gateway.core.untrusted import INVISIBLE, canonical_name, shown
 from meshcore_home_gateway.texts import TextError
 
 KEY_HEX_DIGITS = 64
@@ -124,36 +125,36 @@ _UNSAFE = frozenset({"Cc", "Cf", "Zl", "Zp"})  # control, format (direction), li
 # them (SEC-007, #89); a copied key, link or card loses COPY_INVISIBLE (protocol.links).
 _NAME_INVISIBLE = str.maketrans(dict.fromkeys(INVISIBLE))
 _BLANKS = frozenset("\u2800")  # the braille pattern blank (So): drawn as a space
-# the key of a name that is shown, but drawn as nothing (a Hangul filler, a braille blank): the
-# braille blank, which no other key holds (`name_key` makes it a space)
-_BLANK_NAME = "\u2800"
-# Cyrillic and Greek letters that look like Latin ones (SEC-007): a small table, not Unicode's
-# confusables (UTS #39), against the common imitations of a name; mapped before case folding
+# Cyrillic and Greek letters that look like Latin ones (SEC-007), mapped before case folding: the
+# table of 2.2, kept beside the skeleton for the two it does not fold to Latin (κ, χ)
 _LOOK_ALIKE_LETTERS = str.maketrans(
     "АВЕКМНОРСТХУЅІЈаеорсухѕіјһԁԛԝΑΒΕΖΗΙΚΜΝΟΡΤΥΧαοικνρυχ",
     "ABEKMHOPCTXYSIJaeopcyxsijhdqwABEZHIKMNOPTYXaoikvpux",
 )
+_SKELETON = str.maketrans(SKELETON)
 
 
 def name_key(name: str) -> str:
-    """A name as compared with others: NFKC, case-folded, Cyrillic and Greek look-alikes as the
-    Latin letters, without the invisible characters (`INVISIBLE` and every format character:
-    zero-width, direction, variation selectors, fillers), control characters, line breaks and
-    the braille blank as spaces, single spaces (SEC-007). Empty for a name that is none, as a
-    label shows none; a name shown but drawn as nothing, such as a Hangul filler, is one blank
-    name (#89)."""
+    """A name as compared with others (SEC-007, ADR 0034): canonical, whatever `clean_received`
+    says; NFKC; without the invisible characters (`INVISIBLE` and every format character);
+    control characters, line breaks and the braille blank as spaces; Cyrillic and Greek
+    look-alikes as the Latin letters; then the UTS #39 skeleton of the case-folded skeleton, with
+    `i` counted as `l`, so that `AIice`, `A1ice` and `ALICE` compare as `Alice`, `B0b` as `Bob`;
+    single spaces. Empty for a name that is none, as a label shows none: also one drawn as
+    nothing, such as a Hangul filler or a braille blank alone, which canonical text drops (#89)."""
+    canonical = canonical_name(name)
     # dropped before NFKC, which maps nothing into the table: a grapheme joiner would keep a
     # mark from composing with its letter
-    folded = unicodedata.normalize("NFKC", name.translate(_NAME_INVISIBLE))
-    plain = "".join(_compared(ch) for ch in folded)
-    key = " ".join(plain.translate(_LOOK_ALIKE_LETTERS).casefold().split())
-    return key if key or not _shown(name) else _BLANK_NAME
+    folded = unicodedata.normalize("NFKC", canonical.translate(_NAME_INVISIBLE))
+    plain = "".join(_compared(ch) for ch in folded).translate(_LOOK_ALIKE_LETTERS)
+    skeleton = plain.translate(_SKELETON).casefold().translate(_SKELETON).replace("i", "l")
+    return " ".join(skeleton.split())
 
 
 def shows_a_name(name: str) -> bool:
     """Whether a name reads as one where it stands alone, as a device's: not empty, not only
     invisible characters, not drawn as nothing (a Hangul filler, the braille blank, #89)."""
-    return name_key(name) not in ("", _BLANK_NAME)
+    return name_key(name) != ""
 
 
 def _compared(ch: str) -> str:
@@ -176,14 +177,6 @@ def node_label(key: str, name: str, node_type: int, *, name_taken: bool = False)
     start, end = key[:PREFIX_HEX_DIGITS], key[-LABEL_SUFFIX_HEX_DIGITS:]
     mark = NAME_TAKEN if name_taken else ""
     return f"{start}…{end}{named}{_LABEL_TYPE.get(node_type, '')}{mark}"
-
-
-def _shown(name: str) -> str:
-    """The name as a label shows it: control, format and line break characters as spaces, single
-    spaces."""
-    return " ".join(
-        "".join(" " if unicodedata.category(ch) in _UNSAFE else ch for ch in name).split()
-    )
 
 
 def key_from_label(label: str, keys: Iterable[str]) -> str | None:

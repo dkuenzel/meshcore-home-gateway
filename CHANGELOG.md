@@ -31,6 +31,13 @@ format, the command line and Home Assistant discovery are public interfaces
   The `history` document now shows the messages the history kept before canonical too. Texts the
   gateway sends and names it writes to the radio follow the same rules, whatever the setting
   says (#179).
+- Names that read alike are marked as taken more often, whatever `clean_received` says: a capital
+  `I` or a digit for a letter (`AIice`, `A1ice`, `B0b`), `rn` for `m`, and a control character
+  between the letters, by Unicode's skeleton of look-alikes (UTS #39, `confusables.txt` 15.1.0); a
+  name that holds a direction override counts as taken whatever its letters. Such a contact's
+  device name in Home Assistant gains its 8 key digits, unless someone renamed the device. A name
+  drawn as nothing alone, such as a Hangul filler, is now no name: its device shows by its key
+  (#179).
 
 ### Fixed
 
