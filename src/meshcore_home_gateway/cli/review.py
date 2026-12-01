@@ -390,8 +390,8 @@ def after_update(config: Config, installed: str | None) -> list[str]:
     if new:
         notes.append(
             trn(
-                "Home Assistant's broker user needs this line (not its Mosquitto app):",
-                "Home Assistant's broker user needs these lines (not its Mosquitto app):",
+                "Home Assistant's MQTT user needs this line (not its Mosquitto app):",
+                "Home Assistant's MQTT user needs these lines (not its Mosquitto app):",
                 len(new),
             )
         )

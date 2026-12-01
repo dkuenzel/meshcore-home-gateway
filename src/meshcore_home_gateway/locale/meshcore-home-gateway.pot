@@ -1372,8 +1372,8 @@ msgid "Export the history first, then take it"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
-msgid "Home Assistant's broker user needs this line (not its Mosquitto app):"
-msgid_plural "Home Assistant's broker user needs these lines (not its Mosquitto app):"
+msgid "Home Assistant's MQTT user needs this line (not its Mosquitto app):"
+msgid_plural "Home Assistant's MQTT user needs these lines (not its Mosquitto app):"
 msgstr[0] ""
 msgstr[1] ""
 

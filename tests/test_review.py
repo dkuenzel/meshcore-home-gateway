@@ -397,14 +397,14 @@ def test_broker_acl_is_the_documented_one_and_says_what_an_update_needs(
     assert cli_review.after_update(config, None) == []
     notes = cli_review.after_update(config, "2.0.0")
     assert notes == [
-        "Home Assistant's broker user needs these lines (not its Mosquitto app):",
+        "Home Assistant's MQTT user needs these lines (not its Mosquitto app):",
         "  topic write meshcore/radio1/homeassistant/draft/+/+/request",
         "  topic write meshcore/radio1/advert/send",
         "Make the dashboard again: docs/home-assistant.md#dashboard",
     ]
     assert cli_review.plan([], {}, notes) == [
         "After the update:",
-        "  Home Assistant's broker user needs these lines (not its Mosquitto app):",
+        "  Home Assistant's MQTT user needs these lines (not its Mosquitto app):",
         "    topic write meshcore/radio1/homeassistant/draft/+/+/request",
         "  and 2 more (in the log)",
     ]

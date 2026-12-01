@@ -111,7 +111,7 @@ _PLACEHOLDER: Final = re.compile(r"@[\w.]+@")
 _ITEM: Final = re.compile(r"@(\w+)\.(\w+)@")
 _SLUG: Final = re.compile(r"[a-z0-9_]+")  # as the gateway gives them: a part of an entity ID
 _NAME: Final = re.compile(r"[A-Za-z_]\w*")  # a field's name: a Jinja variable
-_KEY: Final = re.compile(r"[a-z_]+(?:\.[a-z_]+)+")  # a setting, as configuration.md writes it
+_SETTING: Final = re.compile(r"[a-z_]+(?:\.[a-z_]+)+")  # a setting, as configuration.md writes it
 # stands for a Jinja variable while a text is checked: private use characters, in no text
 _STAND_IN: Final = chr(0xE000) + "{}" + chr(0xE001)
 # a full stop and a letter, digit or '-' right after a field, as written or standing in: with a
@@ -628,7 +628,7 @@ def _reasons(reasons: Sequence[tuple[str, str]]) -> str:
     """["@reasons@"]: the pairs as JSON, each key dotted words and each reason as a text of the
     dashboard may be (unsafe()); else an error of the caller."""
     for key, reason in reasons:
-        if unsafe(reason) is not None or not _KEY.fullmatch(key):
+        if unsafe(reason) is not None or not _SETTING.fullmatch(key):
             raise TemplateError(f"a reason: {reason!r} of {key!r} is not allowed")
     return json.dumps([[key, reason] for key, reason in reasons], ensure_ascii=False)
 
