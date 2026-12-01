@@ -272,6 +272,51 @@
     },
     "positionals": {}
    },
+   "config review": {
+    "options": {
+     "--apply": {
+      "names": [
+       "--apply"
+      ],
+      "takes_value": true,
+      "type": "path"
+     },
+     "--config": {
+      "default": "/etc/meshcore-home-gateway/config.toml",
+      "names": [
+       "--config"
+      ],
+      "takes_value": true,
+      "type": "path"
+     },
+     "--from-version": {
+      "names": [
+       "--from-version"
+      ],
+      "takes_value": true
+     },
+     "--group": {
+      "names": [
+       "--group"
+      ],
+      "takes_value": true
+     },
+     "--json": {
+      "names": [
+       "--json"
+      ],
+      "takes_value": false
+     },
+     "--output": {
+      "names": [
+       "--output"
+      ],
+      "takes_value": true,
+      "type": "path"
+     }
+    },
+    "positionals": {}
+   },
    "contacts": {
     "options": {},
     "positionals": {

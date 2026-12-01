@@ -555,6 +555,17 @@ published, kept or sent; *neutral* none of these. Written from the settings regi
 | `[diagnostics] log_level` | `"info"` | – | `"info"` since 2.0.0 (privacy) | Debug writes texts, positions and keys into the journal. |
 <!-- end of the recommendations -->
 
+`meshcore-home-gateway config review [--config FILE] [--from-version X.Y.Z]` reports each such
+key where the file differs, with the answer line that settles it; it never connects to the radio
+or the broker. `--from-version` names the installed version, so that the defaults changed since
+then are reported too; `--json` prints the items for other tools. `--apply DECISIONS --output
+FILE` writes the answers of `KEY=recommended|keep|later|export` lines (`-` reads them from the
+standard input) through the same round trip as `config answers` and `config render`: *keep*
+records the key in `[settings] kept`, or writes the old value of a changed default; taking a
+value equal to the default removes the line. Only keys of the review's open items are taken;
+anything else writes nothing. It exits with 0 when done, 2 on a usage error and 78 for a file it
+cannot review.
+
 ## Installer answers
 
 `meshcore-home-gateway config render --answers <file> --output <config> --group

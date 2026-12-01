@@ -15,6 +15,9 @@ format, the command line and Home Assistant discovery are public interfaces
   gateway. *Recommended values and changed defaults* in `docs/configuration.md` lists every key
   whose default changed during 2.x and every recommended value, written from the new settings
   registry (#186).
+- `meshcore-home-gateway config review`: what this version recommends or changed, against a
+  configuration file, with the answer line for each item; `--apply` writes the answers back
+  ([configuration.md](docs/configuration.md#recommended-values-and-changed-defaults), #186).
 
 ### Changed
 

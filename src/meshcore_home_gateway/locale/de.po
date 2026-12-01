@@ -128,7 +128,7 @@ msgstr "ab diesem Datum oder Zeitpunkt (ISO 8601; ohne Zeitzone UTC)"
 msgid "give a command sender a new code secret for an authenticator app; its commands then need the app's code"
 msgstr "einem Befehlsabsender ein neues Code-Geheimnis für eine Authenticator-App geben; seine Befehle brauchen dann den Code der App"
 
-#: src/meshcore_home_gateway/cli/__init__.py
+#: src/meshcore_home_gateway/cli/__init__.py src/meshcore_home_gateway/cli/review.py
 #, python-format
 msgid "group that may read the file (mode 0640)"
 msgstr "Gruppe, die die Datei lesen darf (Modus 0640)"
@@ -370,7 +370,7 @@ msgstr "das Funkgerät hat das Advert abgelehnt ({reason}); es wurde nichts gese
 msgid "cannot read {path}: {detail}"
 msgstr "kann {path} nicht lesen: {detail}"
 
-#: src/meshcore_home_gateway/cli/backup.py src/meshcore_home_gateway/cli/codes.py src/meshcore_home_gateway/cli/config_cmd.py
+#: src/meshcore_home_gateway/cli/backup.py src/meshcore_home_gateway/cli/codes.py src/meshcore_home_gateway/cli/config_cmd.py src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "cannot write {path}: {detail}"
 msgstr "kann {path} nicht schreiben: {detail}"
@@ -608,7 +608,7 @@ msgstr "Broker wie Mosquitto lehnen ein falsches Passwort, einen unbekannten Ben
 msgid "configuration {path}: valid"
 msgstr "Konfiguration {path}: gültig"
 
-#: src/meshcore_home_gateway/cli/config_cmd.py
+#: src/meshcore_home_gateway/cli/config_cmd.py src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "no group {group!r}"
 msgstr "keine Gruppe {group!r}"
@@ -641,7 +641,7 @@ msgstr "Benutzer {user!r} mit Passwort"
 msgid "user {user!r} without a password"
 msgstr "Benutzer {user!r} ohne Passwort"
 
-#: src/meshcore_home_gateway/cli/config_cmd.py
+#: src/meshcore_home_gateway/cli/config_cmd.py src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "wrote {path}"
 msgstr "{path} geschrieben"
@@ -1295,6 +1295,76 @@ msgstr "stillgelegt: der Container kann jetzt entfernt werden"
 #: src/meshcore_home_gateway/cli/retire.py
 msgid "the gateway is online: stop its service first (systemctl stop meshcore-home-gateway), then retire it"
 msgstr "das Gateway ist online: stoppe zuerst seinen Dienst (systemctl stop meshcore-home-gateway) und lege es dann still"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "--apply needs --output"
+msgstr "--apply braucht --output"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Answer: {key}={answer} (or {answers})"
+msgstr "Antwort: {key}={answer} (oder {answers})"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Nothing to review: every setting is as this version recommends."
+msgstr "Nichts zu prüfen: Jede Einstellung ist so, wie diese Version sie empfiehlt."
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Why: {reason}"
+msgstr "Warum: {reason}"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "decisions line {number}: expected KEY=recommended|keep|later|export"
+msgstr "Entscheidungen, Zeile {number}: erwartet KEY=recommended|keep|later|export"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "decisions refused: {detail}"
+msgstr "Entscheidungen abgelehnt: {detail}"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "not a version: {value}"
+msgstr "keine Version: {value}"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "the installed version, for the changed defaults"
+msgstr "die installierte Version, für die geänderten Standardwerte"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "the items as JSON"
+msgstr "die Punkte als JSON"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "what this version recommends or changed, against a configuration"
+msgstr "was diese Version empfiehlt oder geändert hat, gegenüber einer Konfiguration"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "write the answers of a file of KEY=recommended|keep|later|export lines (- for stdin)"
+msgstr "die Antworten einer Datei mit Zeilen KEY=recommended|keep|later|export schreiben (- für stdin)"
+
+#. a changed default; current and proposed are values as the file writes
+#. them, effect one of deletes, grants, widens, neutral
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "{key}: the default changes from {current} to {proposed} ({effect})"
+msgstr "{key}: Der Standardwert ändert sich von {current} zu {proposed} ({effect})"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "{key}: the default {current}, recommended {proposed} ({effect})"
+msgstr "{key}: Standardwert {current}, empfohlen {proposed} ({effect})"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "{key}: the file sets {current}, recommended {proposed} ({effect})"
+msgstr "{key}: Die Datei setzt {current}, empfohlen {proposed} ({effect})"
 
 #: src/meshcore_home_gateway/cli/status.py
 #, python-brace-format
