@@ -71,8 +71,14 @@ GONE = "<div>The gateway is offline: this shows again when it is back.</div>"
 
 
 def row(output: str, label: str) -> str:
-    """The cell after a label of a table."""
-    return output.split(f"<td>{label}</td><td>", 1)[1].split("</td>", 1)[0]
+    """The cell after a label of a table, without the explanation under it, or the value after
+    or under a label of a list (#195)."""
+    if f"<td>{label}</td><td>" in output:
+        cell = output.split(f"<td>{label}</td><td>", 1)[1].split("</td>", 1)[0]
+        return cell.split("<br><small>", 1)[0]
+    if f"<li>{label}: " in output:
+        return output.split(f"<li>{label}: ", 1)[1].split("</li>", 1)[0]
+    return output.split(f"<li><small>{label}</small><br>", 1)[1].split("</li>", 1)[0]
 
 
 def queued(seconds: float, step: str = "queued") -> dict[str, Any]:
@@ -158,7 +164,7 @@ async def test_the_radio_shows_its_facts_and_how_it_is_connected(
     topics = await gateway(hass, config)
     facts = card(cards(loaded, "gateway"), FACTS)
     said = render(hass, facts)
-    assert row(said, "Name") == "Gateway"
+    assert "<div>Name: <b><bdi>Gateway</bdi></b></div>" in said  # no table: a long name fits
     assert row(said, "Model") == "Heltec V3"
     assert row(said, "Frequency") == "869.618 MHz"
     assert row(said, "Coding rate") == "4/8"
@@ -233,9 +239,10 @@ async def test_who_may_ask_the_radio_is_shown_as_the_radio_acts(
     readings = "<td>Who may ask this radio for its readings</td>"
     assert f"{readings}<td>never</td><td><code>unknown</code></td>" in said
     assert (
-        "<td>Radio name</td><td>Kitchen radio</td><td>Gateway</td><td>changed on the radio</td>"
-        in said
-    )
+        "<ul><li>Name on the radio: <b><bdi>Kitchen radio</bdi></b></li>"
+        "<li>Wanted name: <b><bdi>Gateway</bdi></b></li>"
+        "<li>State of the name: changed on the radio</li></ul>" in said
+    )  # out of the table: a long name fits a phone (#195)
     assert f"<td>Duty cycle</td><td>10</td><td>{NONE}</td><td>left as found</td>" in said  # #145
     assert "<td>Contacts added only by hand</td><td>yes</td><td>yes</td><td>written</td>" in said
     await fire(hass, topics.settings, profile(None, None))
@@ -287,10 +294,14 @@ async def test_latest_of_each_kind_shows_the_newest_event_of_each(
     command = {"event_type": "arm", "args": "now", "sender_key": BOB, "sender_name": "Bob"}
     await fire(hass, topics.command, command | {"sent_at": iso(time.time())})
     said = render(hass, latest)
-    assert row(said, "Contact").startswith("<b>Alice</b> added to the radio · ")
-    assert row(said, "Position and battery").startswith("<b>Bob</b> stopped answering · ")
+    assert row(said, "Contact").startswith("<b><bdi>Alice</bdi></b> added to the radio · ")
+    assert row(said, "Position and battery").startswith(
+        "<b><bdi>Bob</bdi></b> stopped answering · "
+    )
     assert row(said, "Radio settings").startswith("Radio name: changed on the radio · ")
-    assert row(said, "New node").startswith(f"<b>{ZED[:8]}</b> heard for the first time · ")
+    assert row(said, "New node").startswith(
+        f"<b><bdi>{ZED[:8]}</bdi></b> heard for the first time · "
+    )
     assert row(said, "Command").startswith("Bob: arm · ")
     await fire(hass, topics.availability, "offline")  # no "none yet" for what happened
     assert render(hass, latest).startswith(f"{GONE}\n<details>")
@@ -424,10 +435,11 @@ async def test_latest_of_each_kind_names_the_key_when_a_name_shows_nothing(
     refusal = Refusal(time.time(), "code_invalid", ZED[:12], ZED, name)
     await fire(hass, topics.refused_commands, refused_document([refusal]))
     said = render(hass, latest)
-    first = f"<b>{shown or ZED[:12]}</b> "
+    first = f"<b><bdi>{shown or ZED[:12]}</bdi></b> "
     assert row(said, text_in(config, "Contact")).startswith(first), said
     assert row(said, text_in(config, "Position and battery")).startswith(first), said
-    assert row(said, text_in(config, "New node")).startswith(f"<b>{shown or ZED[:8]}</b> "), said
+    new = f"<b><bdi>{shown or ZED[:8]}</bdi></b> "
+    assert row(said, text_in(config, "New node")).startswith(new), said
     refused = text_in(
         config,
         "{sender}: command refused: {reason}",
@@ -650,9 +662,9 @@ async def test_settings_without_the_configuration_say_what_is_missing(
         '<div><ha-alert alert-type="error">The gateway is offline. Its settings show again'
     )
     versions = render(hass, card(view, "Why versions matter"))
-    assert versions.startswith(f"{GONE}\n<table>")  # not a dash for the gateway's versions
+    assert versions.startswith(f"{GONE}\n<ul>")  # not a dash for the gateway's versions
     assert row(versions, "This dashboard") == dashboard.__version__
-    assert "<td>Gateway</td>" not in versions
+    assert "<li>Gateway: " not in versions
     assert [await viewer.shown(settings, s) for s in sections] == [False] * 4
     assert problems(caplog) == []
 
@@ -758,7 +770,7 @@ async def test_the_cards_that_read_the_registry_show_a_new_tracker_within_a_minu
         '<div><ha-alert alert-type="info">Not on this map: Alice, Bob.'
     )
     for name in ("map", "overview"):
-        assert ">Bob</b>" in render(hass, watched[name]), name
+        assert "<b><bdi>Bob</bdi></b>" in render(hass, watched[name]), name
     assert problems(caplog) == []
 
 
@@ -785,6 +797,6 @@ async def test_without_a_tracker_the_map_page_says_why_in_blue(
     await gateway(hass, config)
     await deliver(hass, config, broker, mesh)
     where = render(hass, card(cards(loaded, "map"), WHERE))
-    assert where.startswith('<table role="presentation" width="100%"><tr><td><b>Alice</b>')
+    assert where.startswith("<ul><li><b><bdi>Alice</bdi></b> · ")
     assert "./map" not in where  # the map's own copy has no link to itself
     assert problems(caplog) == []

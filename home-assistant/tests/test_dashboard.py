@@ -15,6 +15,7 @@ text written as a YAML value without quotes would not load.
 from __future__ import annotations
 
 import dataclasses
+import importlib.util
 import json
 import os
 import re
@@ -22,6 +23,7 @@ import time
 from collections.abc import Iterable, Iterator
 from datetime import timedelta
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import markupsafe
@@ -90,9 +92,11 @@ ATTACKS = [
     "{{ 7 * 7 }} {% if true %}x{% endif %}",
 ]
 BREAKS = ["e\n\n![](//e.x/p.png)", "e\r\r![](//e.x/q.png)", "e\r\n\r\n[x](https://e.x)"]
-# a contact's name is at most 31 bytes in the radio's table: every entry cut there
-NAMES = BREAKS + [attack.encode()[:31].decode(errors="ignore") for attack in ATTACKS]
-TEXTS = BREAKS + ATTACKS
+# a contact's name is at most 31 bytes in the radio's table: every entry cut there, and the widest
+# such name, one word wider than a phone, which no table of a card may hold (#195)
+WIDEST = "W" * 31
+NAMES = BREAKS + [attack.encode()[:31].decode(errors="ignore") for attack in ATTACKS] + [WIDEST]
+TEXTS = BREAKS + ATTACKS + ["W" * 150]
 KEYS = [f"{0x30 + i:02x}" * 32 for i in range(len(NAMES))]
 BOB, ZED = "d5" * 32, "e7" * 32
 # names that show nothing (core.contacts.shows_a_name): a zero-width space, a Hangul filler,
@@ -201,7 +205,7 @@ FACTS = "set transport = cfg.get('transport')"  # Gateway, Radio
 # the line a value from Home Assistant stands on: one whole HTML element
 ELEMENT = re.compile(
     r"<div>.*</div>|<table>.*</table>|<ha-qr-code .*></ha-qr-code>|<details>.*</details>"
-    r'|<table role="presentation" width="100%">.*</table>'
+    r'|<table role="presentation" width="100%">.*</table>|<ul>.*</ul>'
 )
 NONE = "\u2013"  # what a card shows for no value: an en dash
 # the pages that are no chat: the three tabs first
@@ -509,13 +513,35 @@ def shown(entry: str) -> str:
     return str(markupsafe.escape(entry.replace("\r", " ").replace("\n", " ")))
 
 
+def _width_model() -> ModuleType:
+    """tests/text_widths.py, the width model of the unit tests (#195), by its path."""
+    path = Path(__file__).resolve().parents[2] / "tests" / "text_widths.py"
+    spec = importlib.util.spec_from_file_location("text_widths", path)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+widths = _width_model()
+
+
 def form_findings(outputs: dict[str, str], placed: Iterable[str] = ()) -> list[str]:
     """No card has a blank line or a CR; each line with a placed entry is one whole HTML
-    element, and the raw entry is nowhere when it holds markup or a line break."""
+    element, and the raw entry is nowhere when it holds markup or a line break; no data table is
+    wider than a card's text column on a 360x800 phone (#195)."""
     findings = [
         f"{where}: a blank line or a CR"
         for where, text in outputs.items()
         if "\r" in text or re.search(r"\n[ \t]*\n", text)
+    ]
+    findings += [
+        f"{where}: a table of {width:.0f} px, more than {widths.TABLE_ROOM}, its columns' widest"
+        f" pieces {[(piece, round(px)) for piece, px in widths.widest(table)]}: {table[:60]!r}"
+        for where, text in outputs.items()
+        for table in widths.data_tables(text)
+        if (width := widths.table_px(table)) > widths.TABLE_ROOM
     ]
     for entry in placed:
         for where, text in outputs.items():
@@ -824,17 +850,26 @@ async def test_the_contacts_table_lists_fifty_contacts_newest_first(
         await fire(hass, topics.contact(node.public_key), document | {"heard_at": iso(now - ago)})
     outputs = rendered(hass, loaded)
     table = render(hass, card(loaded, TABLE))
-    assert table.count("<tr>") == 51
+    assert table.count("<li><b><bdi>") == 50
     times = [d9(config, now - ago, now) for ago in (330, 3.5 * 3600, 2.5 * 86400)]
-    person = f"<small>{said(config, 'person')}</small>"  # D-7: from the model in this language
-    # each by its name: another row may show the same clock (Alice's 2027 time at 00:00 local)
-    heard = zip(many, times, strict=False)
-    found = [table.find(f"{node.name}<br>{person}</td><td>{t}</td>") for node, t in heard]
-    assert -1 not in found, times
-    assert found == sorted(found)  # newest first
-    assert table.count(f"</small></td><td>{NONE}</td>") == 46  # never heard: no time
+    person = f" · {said(config, 'person')}<br>"  # D-7: from the model in this language
+    label = said(config, "Heard")
+    # each by its name: another item may show the same clock (Alice's 2027 time at 00:00 local)
+    found = [
+        re.search(
+            re.escape(node.name)
+            + "(?:</a>)?</bdi></b>"
+            + re.escape(f"{person}<small>{label}: {t} · "),
+            table,
+        )
+        for node, t in zip(many, times, strict=False)
+    ]
+    assert None not in found, times
+    starts = [match.start() for match in found if match is not None]
+    assert starts == sorted(starts)  # newest first
+    assert table.count(f"<small>{label}: {NONE} · ") == 46  # never heard: no time
     assert table.count(person) == 49
-    assert f"<small>{said(config, 'repeater')}</small>" in table
+    assert f" · {said(config, 'repeater')}<br>" in table
     assert listening(hass, loaded) == []
     assert form_findings(outputs) == []
     assert problems(caplog) == []
@@ -1159,7 +1194,7 @@ async def test_the_map_lists_the_trackers_of_the_state_file_and_names_the_others
     assert "device_tracker.mesh_alice_2" in trackers  # radio-2's own
     shows_nothing(hass, card(loaded["mesh-radio-2"], HINT))
     assert hass.states.get("sensor.mesh_alice_telemetry_state_2").state == "answering"
-    answering = f"<td>{said(other, 'answering')}</td></tr>"
+    answering = f"{said(other, 'Asking')}: {said(other, 'answering')}</small></li>"
     assert answering in render(hass, card(loaded["mesh-radio-2"], TABLE))  # her IDs end in _2
     assert problems(caplog) == []
 
@@ -1486,18 +1521,18 @@ async def test_steps_states_and_contact_events_show_as_texts(  # noqa: PLR0915 -
     assert "⚠ delivered? maybe forged" in render(hass, thread)  # SEC-001
 
     def alice() -> str:
-        """Alice's row of the contacts table: her chat page, her type, then the cells."""
-        start = '<tr><td><a href="./contact-alice">Alice</a><br><small>person</small></td>'
-        return render(hass, table).split(start, 1)[1].split("</tr>", 1)[0]
+        """Alice's item of the contacts list: her chat page, her type, then her facts."""
+        start = '<li><b><bdi><a href="./contact-alice">Alice</a></bdi></b> · person<br>'
+        return render(hass, table).split(start, 1)[1].split("</li>", 1)[0]
 
     for state, text in STATES.items():
         document = contact_document(mesh.contacts[ALICE]) | {"telemetry_state": state}
         await fire(hass, topics.contact(ALICE), document)
-        assert alice().endswith(f"<td>{NONE}</td><td>{text}</td>"), state  # no battery
+        assert alice().endswith(f"Battery: {NONE} · Asking: {text}</small>"), state
     await fire(hass, topics.contact(ALICE), contact_document(mesh.contacts[ALICE]))
-    assert alice().endswith(f"<td>{NONE}</td>")  # unknown
-    hilltop = render(hass, table).split("<tr><td>Hilltop<br><small>repeater</small></td>")[1]
-    assert hilltop.split("</tr>")[0].endswith(f"<td>{NONE}</td><td>{NONE}</td>")  # not asked
+    assert alice().endswith(f"Asking: {NONE}</small>")  # unknown
+    hilltop = render(hass, table).split("<li><b><bdi>Hilltop</bdi></b> · repeater<br>")[1]
+    assert hilltop.split("</li>")[0].endswith(f"Battery: {NONE} · Asking: {NONE}</small>")
     assert problems(caplog) == []
 
 
@@ -1539,7 +1574,7 @@ async def test_the_cards_say_when(
             hass, card(loaded, EVENT)
         )
         heard = d9(config, now, later)
-        assert f"<small>person</small></td><td>{heard}</td>" in render(hass, card(loaded, TABLE))
+        assert f" · person<br><small>Heard: {heard} · " in render(hass, card(loaded, TABLE))
     thread = card(cards(loaded, "alice"), "macro row(e)")
     at = dt_util.as_local(dt_util.utc_from_timestamp(now))
     keys = {"direction": "in", "kind": "contact", "contact_key": ALICE, "name": "Alice"}

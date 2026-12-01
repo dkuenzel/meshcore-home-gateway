@@ -319,8 +319,8 @@ async def test_each_problem_card_shows_while_its_problem_exists(  # noqa: PLR091
     assert (await shown("advert_position"))[1:] == ("What to do:", ON_EACH)
     rows = render(hass, found["advert_position"]).split("\n")[1]
     for name in ("Bob", "Alice", "c4c4c4c4", "d6d6d6d6"):  # no heard time known: each counts
-        assert f"<tr><td><b>{name}</b></td><td>its adverts carry its position</td>" in rows
-    assert '<tr><td colspan="3">and 1 more</td></tr>' in rows
+        assert f"<li><b><bdi>{name}</bdi></b><br>its adverts carry its position" in rows
+    assert "<li>and 1 more</li>" in rows
     await fire(hass, topics.contacts, index())
     await fire(hass, topics.settings, {"status": "drift"}, retain=True)
     kind, verdict, after = await shown("profile")
@@ -442,10 +442,7 @@ async def test_the_advert_position_card_says_what_the_gateway_goes_by(
     verdict = said(config, "What to do:")
     assert first(lines[0]) == ("warning", verdict, said(config, ON_EACH))
     carry = said(config, "its adverts carry its position")
-    assert lines[1] == (  # Bob was never heard: no time
-        f'<table role="presentation" width="100%"><tr><td><b>Bob</b></td><td>{carry}</td>'
-        '<td align="right"><small></small></td></tr></table>'
-    )
+    assert lines[1] == f"<ul><li><b><bdi>Bob</bdi></b><br>{carry}</li></ul>"  # never heard: no time
     lines = lines[:1] + lines[2:]
     paragraphs = "".join(
         f"<p>{' '.join(said(config, text) for text in texts)}</p>"
@@ -517,9 +514,8 @@ async def test_a_companion_not_heard_for_a_day_is_silent_and_leaves_the_advert_p
         lines = render(hass, advert).split("\n")
         assert first(lines[0]) == ("warning", said(config, "What to do:"), said(config, ON_EACH))
         assert lines[1] == (
-            f'<table role="presentation" width="100%"><tr><td><b>Bob</b></td><td>{carry}</td>'
-            f'<td align="right"><small>{bob}</small></td></tr><tr><td><b>Alice</b></td>'
-            f'<td>{carry}</td><td align="right"><small>{alice_heard}</small></td></tr></table>'
+            f"<ul><li><b><bdi>Bob</bdi></b><br>{carry} · <small>{bob}</small></li>"
+            f"<li><b><bdi>Alice</bdi></b><br>{carry} · <small>{alice_heard}</small></li></ul>"
         ), started
     await fire(hass, topics.config, config_document(now - 2 * 86400, [], settings))
     assert first(render(hass, status))[:2] == (
@@ -531,10 +527,9 @@ async def test_a_companion_not_heard_for_a_day_is_silent_and_leaves_the_advert_p
     alice = said(config, "since {since}", since=d9(config, alice_at, now))
     silent = said(config, "not heard for {days} days", days="3")
     assert lines[1] == (  # heard first; the silent one muted under them, with its age
-        f'<table role="presentation" width="100%"><tr><td><b>Bob</b></td><td>{carry}</td>'
-        f'<td align="right"><small>{bob}</small></td></tr><tr><td><b>Alice</b></td>'
-        f'<td>{silent}<br><small>{carried}</small></td><td align="right"><small>{alice}</small>'
-        "</td></tr></table>"
+        f"<ul><li><b><bdi>Bob</bdi></b><br>{carry} · <small>{bob}</small></li>"
+        f"<li><b><bdi>Alice</bdi></b><br>{silent} · <small>{alice}</small><br>"
+        f"<small>{carried}</small></li></ul>"
     )
     for line in lines:  # one cause, one message: the card does not say the problem again
         assert problem not in line
@@ -563,23 +558,20 @@ async def test_a_companion_not_heard_for_a_day_is_silent_and_leaves_the_advert_p
     beyond = index(advert_carries_position=[BOB, ALICE], advert_carries_position_total=3)
     await fire(hass, topics.contacts, beyond)  # one beyond the list: its heard time unknown
     assert first(render(hass, status))[0] == "warning"
-    lines = render(hass, advert).split("\n")  # no device named above it: a row of its own
+    lines = render(hass, advert).split("\n")  # no device named above it: an item of its own
     assert first(lines[0])[0] == "warning"
     one = said(config, "A device not listed here: its adverts carry its position")
-    assert lines[1].startswith(
-        f'<table role="presentation" width="100%"><tr><td colspan="3">{one}</td></tr>'
-        "<tr><td><b>Bob</b></td>"
-    )
+    assert lines[1].startswith(f"<ul><li>{one}</li><li><b><bdi>Bob</bdi></b>")
     assert said(config, "and {more} more", more="1") not in lines[1]
     beyond = index(advert_carries_position=[BOB, ALICE], advert_carries_position_total=4)
     await fire(hass, topics.contacts, beyond)
     two = said(
         config, "{more} devices not listed here: their adverts carry their position", more="2"
     )
-    assert f'<td colspan="3">{two}</td>' in render(hass, advert)
+    assert f"<li>{two}</li>" in render(hass, advert)
     await heard(ALICE, 60)  # after a device heard, the rest is "and 2 more"
     lines = render(hass, advert).split("\n")
-    assert f'<td colspan="3">{said(config, "and {more} more", more="2")}</td>' in lines[1]
+    assert f"<li>{said(config, 'and {more} more', more='2')}</li>" in lines[1]
     assert two not in lines[1]
     await fire(hass, topics.contacts, index())
     shows_nothing(hass, advert)
@@ -739,7 +731,7 @@ async def test_where_everyone_is_lists_the_contacts_with_a_position(
 
     def rows() -> list[tuple[str, str]]:
         where = render(hass, card(cards(loaded, "overview"), WHERE))
-        return re.findall(r"<tr><td><b>(.*?)</b></td><td>(.*?)</td><td", where)
+        return re.findall(r"<li><b><bdi>(.*?)</bdi></b> · (.*?) · <small>", where)
 
     hass.states.async_set("device_tracker.mesh_hilltop", "not_home")
     hass.states.async_set("device_tracker.mesh_alice", "Work")  # another zone: its name

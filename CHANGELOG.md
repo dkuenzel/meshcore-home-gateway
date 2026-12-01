@@ -21,6 +21,15 @@ format, the command line and Home Assistant discovery are public interfaces
   estimated from the length of their texts and the reasons of problems, and fewer under the note
   that older messages are no longer kept; the others are in its fold. *Latest messages* follows
   the same rule. Make the dashboard again to get it (#149).
+- On a phone, several cards were wider than the screen and scrolled sideways: a table cannot
+  break a long name, and *Contacts* had four columns. Names now stand in lists, set apart in
+  bold: the contacts and sensors on *Contacts*, the chats on *Overview* and *Chats*, who is where,
+  the devices whose adverts carry a position, the nodes you can add, the newest events and the
+  radio's name on *Gateway* (*Name on the radio*, *Wanted name*, *State of the name*), and the
+  versions. A thread shows a received message at the edge and a sent one indented, as its fold
+  says, instead of left and right. The tables of *Settings* have two columns, the explanation
+  and the keys under the value. The contract tests measure every table in English, German and
+  the pseudo-language against a 360 px wide phone. Make the dashboard again to get it (#195).
 
 ## [2.2.1] - 2026-12-01
 

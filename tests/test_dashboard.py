@@ -693,7 +693,7 @@ def test_the_contacts_cards_find_the_contacts_by_their_device_not_a_prefix(
     assert dashboard.dashboard(other, tmp_path) == dashboard.dashboard(config(), tmp_path)
     assert "@contact@" not in template
     contacts = rules.load(rules.rendered(shipped()))["views"][2]
-    table = next(t for t in rules.texts(contacts) if "<th>Asking</th>" in t)
+    table = next(t for t in rules.texts(contacts) if "Asking: " in t)
     assert "select('is_device_attr', 'via_device_id', gw)" in table
 
 
@@ -873,6 +873,7 @@ _OPENS = {
     "<table>": "</table>",
     '<table role="presentation" width="100%">': "</table>",  # several on one line: one element
     "<details>": "</details>",
+    "<ul>": "</ul>",  # a list of names, not a table: a phone has no room for columns (#195)
     "<ha-qr-code": "</ha-qr-code>",
 }
 # <ha-qr-code> opens no CommonMark HTML block, so marked parses its line as Markdown: a value
@@ -1163,8 +1164,8 @@ OUTSIDE = "a value outside one whole element"
             '              <div>{{ m(_("No contact event yet.")) }}</div>',
             "a marker inside a Jinja tag",
         ),
-        ("<b>{{ m(r.title) }}</b>", "<b>{{ r.title | e }}</b>", "| e outside the macro m"),
-        ("<b>{{ m(r.title) }}</b>", "<b>{{ r.title }}</b>", "is neither m() nor a mapping"),
+        ("<bdi>{{ m(r.title) }}</bdi>", "<bdi>{{ r.title | e }}</bdi>", "| e outside the macro m"),
+        ("<bdi>{{ m(r.title) }}</bdi>", "<bdi>{{ r.title }}</bdi>", "is neither m() nor a mapping"),
         (
             " | regex_replace('[\\t\\r\\n\\u2028\\u2029]', ' ') | e }}",
             " | e }}",
@@ -2919,8 +2920,25 @@ def test_the_asking_words_are_the_chat_pages_words() -> None:
     chat = [pair for pair in explained if pair[0] in dict(WORDS).values()]
     assert len(chat) == 3 * len(WORDS)  # the chat page, People and devices, Help
     assert len(set(chat)) == len(WORDS)  # one explanation per word
-    people = next(card for card in found if any('<th>_("Asking")</th>' in t for t in card))
+    people = next(card for card in found if any('_("Asking"): ' in t for t in card))
     assert people != found[-1]
+
+
+def test_no_table_holds_a_name_or_a_text_from_the_mesh() -> None:
+    """#195: a name may be one word as wide as its 31 bytes allow, and a cell of a table cannot
+    break it, so the table grows past a phone's width; a list or a line breaks it. Names, titles,
+    senders, versions and messages stand in lists and lines, never in a table."""
+    names = re.compile(r"name|title|\bsender\b|version|\bwho\(|\bmt\(|\bline\(")
+    found = []
+    for number, line in enumerate(shipped().splitlines(), 1):
+        for table in re.findall(r"<table\b.*?</table>", line):
+            printed = re.findall(r"\{\{(.*?)\}\}", table)
+            fields = [
+                f for marker in dashboard.MARKER.finditer(table) for f in _fields(_msgid(marker))
+            ]
+            found += [f"{number}: {{{{{e}}}}}" for e in printed if names.search(e)]
+            found += [f"{number}: {{{f}}}" for f in fields if names.search(f)]
+    assert found == []
 
 
 def test_contacts_lists_people_then_asks_adds_and_removes() -> None:
@@ -2965,8 +2983,10 @@ def test_contacts_lists_people_then_asks_adds_and_removes() -> None:
         "Let someone add this home",
         "Remove a contact",
     }
-    table = next(t for t in rules.texts(contacts) if "<th>Asking</th>" in t)
-    assert "<th>Name</th><th>Heard</th><th>Battery</th><th>Asking</th>" in table
+    listed = next(t for t in rules.texts(contacts) if "Battery: " in t)
+    assert "<table>" not in listed  # a phone has no room for four columns (#195)
+    assert "<li><b><bdi>{% if r.path %}" in listed
+    assert "<small>Heard: {{ when(r.heard) }} · Battery: " in listed
     nearby = contacts["sections"][-1]["cards"]
     assert nearby[0]["heading"] == "Nodes heard nearby"
     assert not any("ha-qr-code" in str(c) for c in nearby)
@@ -3064,7 +3084,7 @@ def test_settings_show_whether_the_advert_button_can_be_pressed() -> None:
     assert (
         "<tr><td>Advert button in Home Assistant</td><td>{% if a.get('radio_controls') == false "
         "or a.get('controls') == false %}off{% elif a.get('radio_controls') == true %}on"
-        "{% else %}\u2013{% endif %}</td>"
+        "{% else %}\u2013{% endif %}<br><small>"
     ) in settings
     assert "<code>[homeassistant]</code> <code>radio_controls</code>" in settings
 
@@ -3136,7 +3156,8 @@ def test_the_gateway_page_has_health_radio_settings_and_the_latest_events() -> N
 
 def test_settings_show_what_the_administrator_set_and_change_nothing() -> None:
     """Design §2.7 (owner Q2): a card per group, each a table with the configuration key in
-    <code>; no control on the page; the versions always."""
+    <code>; no control on the page; the versions always. Two columns, the explanation and the
+    keys under the value, so that a table fits a phone (#195)."""
     settings = view_of("settings")
     assert [k for k in kinds(settings) if k.startswith("heading")] == [
         "heading Settings",
@@ -3150,8 +3171,9 @@ def test_settings_show_what_the_administrator_set_and_change_nothing() -> None:
         *(k for k in kinds(settings) if k.startswith("heading")),
         "markdown",
     }
-    tables = [t for t in rules.texts(settings) if "<th>What it means</th>" in t]
+    tables = [t for t in rules.texts(settings) if "<th>In this home</th></tr>" in t]
     assert len(tables) == 4
+    assert not any("What it means" in t for t in tables)
     for section, key in (
         ("messages", "confirm_nonce"),
         ("contacts", "heard_nodes"),
@@ -3160,9 +3182,7 @@ def test_settings_show_what_the_administrator_set_and_change_nothing() -> None:
         ("commands", "codes_file"),
     ):
         assert any(f"<code>[{section}]</code> <code>{key}</code>" in t for t in tables), key
-    assert any(
-        f"<td>This dashboard</td><td>{rules.VERSION}</td>" in t for t in rules.texts(settings)
-    )
+    assert any(f"<li>This dashboard: {rules.VERSION}</li>" in t for t in rules.texts(settings))
 
 
 def test_the_clock_card_says_how_the_gateway_keeps_the_radios_clock() -> None:
@@ -3262,7 +3282,7 @@ def test_settings_name_the_files_keys_and_read_what_the_document_still_has() -> 
     document = config_view.shown_settings(config())
     files = _configuration_keys()
     settings = view_of("settings")
-    tables = [t for t in rules.texts(settings) if "<th>What it means</th>" in t]
+    tables = [t for t in rules.texts(settings) if "<th>In this home</th></tr>" in t]
     named = re.findall(r"<code>\[([\w.]+)\]</code>((?: <code>\w+</code>)+)", "".join(tables))
     assert len(named) >= 18
     for section, keys in named:
@@ -3340,7 +3360,7 @@ def test_airtime_says_what_the_budget_is_and_that_local_rules_may_limit_it() -> 
     assert row.endswith(
         "How much airtime the gateway gives its own messages in an hour and at once; they wait "
         f"when it is used up. {LOCAL_RULES} <code>[airtime]</code> <code>budget_s_per_hour</code> "
-        "<code>burst_s</code></td>"
+        "<code>burst_s</code></small></td>"
     )
 
 

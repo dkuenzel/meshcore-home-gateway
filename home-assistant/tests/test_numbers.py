@@ -106,7 +106,7 @@ async def test_numbers_follow_the_dashboards_language(  # noqa: PLR0915 - card b
     await fire(hass, topics.settings, document, retain=True)
     shown = render(hass, card(cards(loaded, "gateway"), PROFILE))
     assert f"<td>{written('2.5')}</td><td>10</td>" in shown
-    assert "<td>Radio 2.0</td><td>Gateway</td>" in shown
+    assert f"{said(config, 'Name on the radio')}: <b><bdi>Radio 2.0</bdi></b>" in shown
 
     # Settings: the airtime budget and the burst with a fraction (a whole number: the duty
     # cycle's 10 above)
