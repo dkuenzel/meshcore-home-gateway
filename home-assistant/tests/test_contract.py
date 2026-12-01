@@ -119,6 +119,8 @@ def state_document(*, known: bool) -> dict[str, Any]:
         "airtime_1h_s": 0.0,
         "airtime_available_s": 36.0,
         "airtime_budget_s_per_hour": 36.0,
+        "airtime_burst_s": 10.0,
+        "airtime_burst_source": "derived",
         "queue": 0,
         "radio_name": None,
         "public_key": None,
@@ -416,6 +418,8 @@ async def test_the_state_document_fills_sensors_and_attributes(
     assert radio.attributes["bridge_version"] == __version__
     available = hass.states.get(f"sensor.{PREFIX}_airtime_available")
     assert (available.state, available.attributes["budget_s_per_hour"]) == ("9.4", 36.0)
+    burst = (available.attributes["burst_s"], available.attributes["burst_source"])
+    assert burst == (10.0, "derived")  # #181
     assert hass.states.get(f"sensor.{PREFIX}_queue").state == "2"
     assert hass.states.get(f"sensor.{PREFIX}_battery").state == "4.012"
 

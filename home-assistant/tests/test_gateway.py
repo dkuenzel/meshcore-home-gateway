@@ -650,6 +650,43 @@ async def test_settings_mark_open_and_kept_recommendations(
     assert problems(caplog) == []
 
 
+async def test_settings_say_when_the_gateway_sets_the_burst(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """#181, ADR 0036: unset, the airtime row says that the gateway fits the bursts to the
+    radio, from `state`; a burst set in the file is a recommendation left open, to let the
+    gateway decide, with its reason."""
+    derived, pinned = make_config(), make_config("[airtime]\nburst_s = 10\n")
+    loaded = await made(hass, hass_ws_client, derived, tmp_path)
+    topics = await gateway(hass, derived)
+    said: dict[str, str] = {}
+    for name, config, source in (("derived", derived, "derived"), ("set", pinned, "configured")):
+        settings = {**shown_settings(config, 13.0), "review": review_section(config)}
+        document = config_document(time.time(), target_settings(config, RADIO), settings)
+        await fire(hass, topics.config, document, retain=name == "derived")  # then live
+        state = state_document(known=True) | {"airtime_burst_source": source}
+        await fire(hass, topics.state, state)
+        available = hass.states.get("sensor.meshcore_home_gateway_radio1_airtime_available")
+        assert available is not None
+        assert available.attributes["burst_source"] == source
+        markdown = [c for c in cards(loaded, "settings") if c["type"] == "markdown"]
+        said[name] = "\n".join(render(hass, c) for c in markdown)
+    fits = "<br><small>The gateway fits the bursts to this radio's settings.</small>"
+    assert "36 s an hour, bursts of 13 s" + fits in said["derived"]
+    assert "Recommended since" not in said["derived"].partition("bursts of 13 s")[2][:300]
+    assert fits not in said["set"]
+    assert (
+        "<br><small>Recommended since 2.3.0: set by the gateway for this radio's settings"
+        "</small><br><small>Why: The gateway fits it to the radio&#39;s settings"
+    ) in said["set"]
+    assert problems(caplog) == []
+
+
 async def test_settings_without_the_configuration_say_what_is_missing(
     hass: HomeAssistant,
     mqtt: Any,
