@@ -547,10 +547,11 @@ it passes. `releases/latest` and the installer's default never pick a pre-releas
    version), adds its row to the table of Home Assistant releases tested with
    ([home-assistant.md](home-assistant.md#requirements)) and moves the *Unreleased* entries of
    `CHANGELOG.md` under `## [X.Y.Z] - YYYY-MM-DD` (a pre-release's section says that it had no
-   release check). The date is the day the tag is due: the day of the merge for a pre-release,
-   the day after it for a release (step 3); once the day of the merge is known, the section is
-   dated again if it moved. The version must be the next one, which `make release-plan` and the
-   CI job *release plan* check: the kind of change comes from the changelog entries since the last
+   release check). The date is the day the tag is due: the day of the merge, for a release the
+   day after it while releases wait a day (step 3); once the day of the merge is known, the
+   section is dated again if it moved. The version must be the next one, which
+   `make release-plan` and the CI job *release plan* check: the kind of change comes from the
+   changelog entries since the last
    release (an entry that starts with `**Breaking:**` or a `### Removed` section: major; Added,
    Changed or Deprecated: minor; Fixed or Security only: patch), the stage from the version
    written; pre-releases count up from 1. Only Keep a Changelog's six headings are allowed. The
@@ -563,34 +564,41 @@ it passes. `releases/latest` and the installer's default never pick a pre-releas
    the commit, not the working tree, so commit first.
    `RELEASE_TAG=vX.Y.Z make release` builds the release files into `dist/release/` as the
    workflow does. A pull request that keeps `__version__` releases nothing.
-3. After the merge of a pre-release, a release candidate too, CI on `main` tags the merge commit
-   once every job passed on it, and starts `release.yml` on the tag (job *tag and release*); a
-   push of several commits is tagged on its last one. A release waits a day (SUP-001): the
-   workflow `release-due.yml` looks every hour and tags the commit that wrote the version once it
-   has been on `main` for 24 hours and CI passed on it, then starts the release the same way,
-   once: a release that failed is followed by the next version. A run of `release.yml` that
-   failed before it published (a flaky test in its job *check*) needs no new version: *Re-run
-   failed jobs* on that run runs the failed job and the ones after it on the same tag, which
-   stays. Until the tag is made, disabling the workflow stops the release
-   (`gh workflow disable release-due.yml`, or *Disable workflow* in the Actions tab; enable it
-   again for the next version). A revert of the version does not stop it: the release plan
-   refuses it, because the tag of the version it goes back to is on another commit. A published
-   release cannot be withdrawn. Everything a release is built from
-   was on `main` for a day, and its program was tagged as the candidate before; a pre-release
-   reaches only an installation that names it, so a faulty candidate is followed by the next one
-   as soon as CI passed on it. A re-run, of the failed job or of all jobs, is safe: it finds the
-   tag on the same commit and starts the release only if there is none and none is running.
-   Until a release is tagged, the release plan of every other change refuses ("no tag vX.Y.Z
-   here"): merge other changes before the version change or after the tag, and run it again once
-   the tag is there.
+3. After the merge of a version, CI on `main` tags the merge commit once every job passed on it,
+   and starts `release.yml` on the tag (job *tag and release*); a push of several commits is
+   tagged on its last one. A run of `release.yml` that failed before it published (a flaky test
+   in its job *check*) needs no new version: *Re-run failed jobs* on that run runs the failed job
+   and the ones after it on the same tag, which stays. A published release cannot be withdrawn;
+   a faulty one is followed by the next version. A re-run, of the failed job or of all jobs, is
+   safe: it finds the tag on the same commit and starts the release only if there is none and
+   none is running. Until a release is tagged, the release plan of every other change refuses
+   ("no tag vX.Y.Z here"): merge other changes before the version change or after the tag, and
+   run it again once the tag is there.
+
+   A release can wait a day after its version commit (SUP-001), time to stop a merged change
+   before it is signed and published: `COOLDOWN_S` in `tools/release_plan.py`. Since 2026-12-01
+   it is 0, while the repository is private and its maintainer its only user, and
+   `release-due.yml` has no schedule (each of its hourly runs took Actions minutes); a test holds
+   the two together. With the day set, CI's job tags only a pre-release, a release candidate too,
+   and `release-due.yml` looks every hour and tags the commit that wrote the version once it has
+   been on `main` for 24 hours and CI passed on it, then starts the release the same way, once:
+   a release that failed is followed by the next version. Until the tag is made, disabling the
+   workflow stops the release (`gh workflow disable release-due.yml`, or *Disable workflow* in
+   the Actions tab; enable it again for the next version). A revert of the version does not stop
+   it: the release plan refuses it, because the tag of the version it goes back to is on another
+   commit. Everything a release is built from was then on `main` for a day, and its program was
+   tagged as the candidate before; a pre-release reaches only an installation that names it, so
+   a faulty candidate is followed by the next one as soon as CI passed on it.
 4. The workflow's first job, *admit*, checks the tag (`tools/release_plan.py admit`): its commit
-   must be on `main`. A release must be where `release-due.yml` would tag it, which `admit` asks
-   the same way (`release_plan.py due` on `main`): on the commit that wrote the version `main`
-   has, a day after that commit's date, with CI passed on it on `main`, and while
-   `release-due.yml` is enabled. So a tag pushed by hand, by mistake or as told by an injected
-   text, is not published before its time, nor after the release was stopped. One pushed within
-   the day is refused with the time it is due; `release-due.yml` then starts the release on it,
-   as on its own tag, because it does not count a run that *admit* refused. A pre-release needs
+   must be on `main`. A release must be where `main` tags it, which `admit` asks the same way
+   (`release_plan.py due` on `main`): on the commit that wrote the version `main` has, once it is
+   due (a day after that commit's date while releases wait one), with CI passed on it on `main`,
+   and while `release-due.yml` is enabled. CI's job starts the release from within its own run,
+   so *admit* asks again for up to five minutes until that run has passed. So a tag pushed by
+   hand, by mistake or as told by an injected text, is not published on another commit, before
+   its time, nor after the release was stopped. One pushed within the day is refused with the
+   time it is due; `release-due.yml` then starts the release on it, as on its own tag, because it
+   does not count a run that *admit* refused. A pre-release needs
    only a commit of `main` that carries its version: CI's job tags one only after every job
    passed, but one tagged by hand is published also where CI has not passed. The check is part
    of the tagged commit: a tag on a commit off `main` brings that commit's `release.yml`, which
@@ -609,8 +617,13 @@ it passes. `releases/latest` and the installer's default never pick a pre-releas
    refused unless it is the snapshot's for that version), and writes `SHA256SUMS`. A third job
    builds the files again on an arm64 runner and compares `SHA256SUMS`. After all three, the last
    job attests every file (Sigstore-signed build provenance) and publishes the GitHub release
-   with the changelog section as notes (its relative links point at the files of the tag).
-5. Check the result like a user: download a file and run
+   with the changelog section as notes (its relative links point at the files of the tag). While
+   the repository is private (since 2026-11-22) it attests nothing: GitHub attests in a private
+   repository of a personal account only on Enterprise Cloud (#201). The job asks the
+   repository's visibility, publishes the files without an attestation and adds to the notes that
+   the release has none and to check its files against `SHA256SUMS`.
+5. Check the result like a user: download a file and run (not for a release made while the
+   repository was private, which has no attestation)
 
    ```sh
    gh attestation verify meshcore-home-gateway-X.Y.Z.pyz --repo dkuenzel/meshcore-home-gateway \
@@ -622,9 +635,10 @@ The release tags are protected by a repository ruleset for `v*`: only its bypass
 repository role of the maintainer's login, can move or delete them (for emergencies), and by
 policy nobody does, so the attestation's tag names one commit. The agent works through that
 login, so the ruleset does not hold against it, nor does the one of `main`
-([SECURITY.md](../SECURITY.md#how-the-repository-and-the-releases-are-protected)). Creating them is open to write access, which only the
+([SECURITY.md](../SECURITY.md#how-the-repository-and-the-releases-are-protected)), and while the
+repository is private GitHub enforces neither ruleset. Creating them is open to write access, which only the
 maintainer and the workflows of this repository have (pull requests from forks get read-only
-tokens); *admit* refuses a release that `release-due.yml` would not tag. A release that failed is
+tokens); *admit* refuses a release that `main` would not tag. A release that failed is
 followed by the next version, never by a moved tag.
 
 A manual run of the workflow ("Run workflow" in the Actions tab) is a dry run on a branch: it

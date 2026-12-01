@@ -113,6 +113,14 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
     return made
 
 
+@pytest.fixture
+def cooldown(monkeypatch: pytest.MonkeyPatch) -> int:
+    """A release waits a day after its version commit (SUP-001), as it did until 2026-12-01 and
+    does again once COOLDOWN_S is set back; the seconds of the day."""
+    monkeypatch.setattr(plan, "COOLDOWN_S", 24 * 3600)
+    return 24 * 3600
+
+
 def release(base: str = "") -> str:
     """The first line of `check`: what HEAD releases (what the interface was compared with
     follows)."""
@@ -297,7 +305,7 @@ def test_a_pre_release_is_due_at_once(
 
 
 def test_a_release_is_due_a_day_after_its_version_commit(
-    repo: Repo, capsys: pytest.CaptureFixture[str]
+    repo: Repo, capsys: pytest.CaptureFixture[str], cooldown: int
 ) -> None:
     """SUP-001: the time to stop a merged change before it is signed and published counts from
     the commit that wrote the version, also when main moved on since."""
@@ -309,7 +317,7 @@ def test_a_release_is_due_a_day_after_its_version_commit(
     assert capsys.readouterr().out == "tag=v1.0.0\nexists=false\nfinal=true\nwaits=true\n"
     repo.env["GIT_COMMITTER_DATE"] = "@1800050000 +0000"
     repo.commit("1.0.0", "## [Unreleased]\n\n### Fixed\n\n- Later.\n\n" + changelog)
-    day = plan.COOLDOWN_S
+    day = cooldown
     assert plan.due(1800000000) == ("v1.0.0", release, False, day)
     assert plan.due(1800000000 + day - 60) == ("v1.0.0", release, False, 60)
     assert plan.due(1800000000 + day) == ("v1.0.0", release, False, 0)
@@ -317,6 +325,20 @@ def test_a_release_is_due_a_day_after_its_version_commit(
     assert plan.due(1800000000 + day) == ("v1.0.0", release, True, 0)
     assert plan.main(["due"]) == 0  # release-due.yml starts a release only once CI passed on it
     assert "\nexists=true\nfinal=true\n" in capsys.readouterr().out
+
+
+def test_without_a_cooldown_ci_tags_a_release_at_once(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """While the repository is private (2026-12-01, COOLDOWN_S 0), CI's job tags a release with
+    the push that wrote its version, as a pre-release; release-due.yml has no schedule."""
+    assert plan.COOLDOWN_S == 0
+    released(repo, ("1.0.0rc1", FIRST))
+    repo.env["GIT_COMMITTER_DATE"] = "@1800000000 +0000"
+    release = repo.commit("1.0.0", "## [Unreleased]\n\n" + section("1.0.0", "Tested.") + FIRST)
+    assert plan.main(["tag"]) == 0
+    assert capsys.readouterr().out == "tag=v1.0.0\nexists=false\nfinal=true\nwaits=false\n"
+    assert plan.due(1800000000) == ("v1.0.0", release, False, 0)
 
 
 def test_release_yml_admits_a_pre_release_on_main_at_once(repo: Repo) -> None:
@@ -340,7 +362,7 @@ def test_release_yml_refuses_a_tag_that_is_not_on_main(repo: Repo) -> None:
         plan.admit("v1.0.0rc1", 0, "main")
 
 
-def test_release_yml_refuses_a_release_before_its_day(repo: Repo) -> None:
+def test_release_yml_refuses_a_release_before_its_day(repo: Repo, cooldown: int) -> None:
     """SUP-001 for every tag, not only those release-due.yml makes: a release waits a day after
     the commit that wrote its version, and is tagged on that commit."""
     released(repo, ("1.0.0rc1", FIRST))
@@ -348,7 +370,7 @@ def test_release_yml_refuses_a_release_before_its_day(repo: Repo) -> None:
     changelog = "## [Unreleased]\n\n" + section("1.0.0", "Tested.") + FIRST
     release = repo.commit("1.0.0", changelog)
     repo.tag("v1.0.0")
-    day = plan.COOLDOWN_S
+    day = cooldown
     with pytest.raises(plan.PlanError, match=re.escape("v1.0.0 is due in 60 s")):
         plan.admit("v1.0.0", 1800000000 + day - 60, "main")
     assert plan.admit("v1.0.0", 1800000000 + day, "main") == (release, True)
@@ -358,6 +380,23 @@ def test_release_yml_refuses_a_release_before_its_day(repo: Repo) -> None:
         plan.admit("v1.0.0", 1800000000 + day, "main")
 
 
+def test_release_yml_admits_a_release_at_once_without_a_cooldown(repo: Repo) -> None:
+    """COOLDOWN_S 0: a release is published as soon as it is tagged, but still only on the
+    commit that wrote the version main has; not on a later commit that carries it, whose program
+    the release candidate did not ship."""
+    released(repo, ("1.0.0rc1", FIRST))
+    repo.env["GIT_COMMITTER_DATE"] = "@1800000000 +0000"
+    changelog = "## [Unreleased]\n\n" + section("1.0.0", "Tested.") + FIRST
+    release = repo.commit("1.0.0", changelog)
+    repo.tag("v1.0.0")
+    assert plan.admit("v1.0.0", 1800000000, "main") == (release, True)
+    later = repo.commit("1.0.0", changelog, program="print('later')\n")
+    repo.git("tag", "-f", "-a", "v1.0.0", "-m", "v1.0.0", later)
+    with pytest.raises(plan.PlanError, match=re.escape(f"already tags {later}, not {release}")):
+        plan.admit("v1.0.0", 1800000000, "main")
+
+
+@pytest.mark.usefixtures("cooldown")
 def test_release_yml_says_when_a_release_tagged_too_early_is_due(repo: Repo) -> None:
     """#84 review: a release tag pushed by hand within the day is refused, and release-due.yml
     starts the release on that tag once it is due; the refusal says when."""
@@ -380,12 +419,12 @@ def test_release_yml_refuses_a_release_whose_version_main_took_back(repo: Repo) 
     stopped = repo.commit("1.0.0", "## [Unreleased]\n\n" + section("1.0.0", "Tested.") + FIRST)
     repo.env["GIT_COMMITTER_DATE"] = "@1800003600 +0000"
     repo.git("revert", "--no-edit", stopped)
-    day = 1800000000 + plan.COOLDOWN_S
+    day = 1800000000 + 24 * 3600
     with pytest.raises(plan.PlanError, match=re.escape("v1.0.0rc1 already tags")):
-        plan.due(day)  # release-due.yml tags nothing
+        plan.due(day)  # main tags nothing
     repo.git("tag", "-a", "v1.0.0", "-m", "v1.0.0", stopped)
     repo.git("checkout", "-q", "v1.0.0")  # as release.yml checks out the tag: HEAD is not main
-    with pytest.raises(plan.PlanError, match=re.escape("v1.0.0: release-due.yml would tag none")):
+    with pytest.raises(plan.PlanError, match=re.escape("v1.0.0: main would have no release")):
         plan.admit("v1.0.0", day, "main")
 
 
@@ -403,20 +442,20 @@ def test_release_yml_takes_main_from_the_remote_not_from_a_tag_of_its_name(repo:
     repo.git("tag", "-a", "v1.0.0", "-m", "v1.0.0", stopped)
     repo.git("tag", "origin/main", stopped)  # pushed by hand with the release tag
     repo.git("checkout", "-q", "v1.0.0")
-    day = 1800000000 + plan.COOLDOWN_S
-    with pytest.raises(plan.PlanError, match=re.escape("v1.0.0: release-due.yml would tag none")):
+    day = 1800000000 + 24 * 3600
+    with pytest.raises(plan.PlanError, match=re.escape("v1.0.0: main would have no release")):
         plan.admit("v1.0.0", day)
 
 
 def test_release_yml_refuses_a_release_that_is_not_mains_version(repo: Repo) -> None:
     """A release tag on a version commit that main has moved on from (a re-run of all jobs of its
-    run, once the next version was tagged): release-due.yml tags only main's version."""
+    run, once the next version was tagged): main tags only its own version."""
     released(repo, ("1.0.0rc1", FIRST))
     repo.env["GIT_COMMITTER_DATE"] = "@1800000000 +0000"
     changelog = section("1.0.0", "Tested.") + FIRST
     release = repo.commit("1.0.0", "## [Unreleased]\n\n" + changelog)
     repo.tag("v1.0.0")
-    day = 1800000000 + plan.COOLDOWN_S
+    day = 1800000000 + 24 * 3600
     assert plan.admit("v1.0.0", day, "main") == (release, True)
     following = repo.commit("1.0.1rc1", section("1.0.1rc1", "Later.", kind="Fixed") + changelog)
     repo.tag("v1.0.1rc1")
@@ -860,8 +899,14 @@ UNTAGGED = (  # the release in the changelog has no tag here (#107)
     " release-due.yml tags it a day after its version commit, from 2027-01-16 08:00 UTC on, once"
     " CI on main passed on it; run again then. Otherwise fetch the tags of the main repository"
 )
+UNTAGGED_AT_ONCE = (  # the same without a cooldown
+    "CHANGELOG.md has 1.0.0, but there is no tag v1.0.0 here: if 1.0.0 was merged lately,"
+    " CI on main tags it once its jobs passed on it; run again then. Otherwise fetch the tags of"
+    " the main repository"
+)
 
 
+@pytest.mark.usefixtures("cooldown")
 def test_a_clone_without_the_tag_of_the_last_release_is_told_to_fetch_it(repo: Repo) -> None:
     """A fork synced with the main repository has its commits but not its tags: compared with
     an older release, or with none, a removal would pass."""
@@ -878,6 +923,7 @@ def test_a_clone_without_the_tag_of_the_last_release_is_told_to_fetch_it(repo: R
         plan.check(base)
 
 
+@pytest.mark.usefixtures("cooldown")
 def test_a_release_merged_but_not_tagged_yet_is_waited_for(repo: Repo) -> None:
     """release-due.yml tags 1.0.0 a day after its version commit, once CI on main passed on it
     (CI on main tags only pre-releases): a pull request on top of that main, or a further push
@@ -893,6 +939,19 @@ def test_a_release_merged_but_not_tagged_yet_is_waited_for(repo: Repo) -> None:
     assert str(refused.value) == UNTAGGED
     repo.git("tag", "-a", "v1.0.0", "-m", "v1.0.0", merged)  # release-due.yml tagged it
     assert plan.check(merged) == f"no release: __version__ stays 1.0.0\n{COMPATIBLE}"
+
+
+def test_a_release_merged_but_not_tagged_yet_is_tagged_by_ci(repo: Repo) -> None:
+    """Without a cooldown CI's job on main tags the release once its jobs passed: a pull request
+    checked in between is told so, without a time."""
+    released(repo, ("1.0.0rc1", FIRST))
+    repo.env["GIT_COMMITTER_DATE"] = WRITTEN
+    merged = repo.commit("1.0.0", "## [Unreleased]\n\n" + OUT)
+    repo.git("checkout", "-q", "-b", "fix")
+    repo.commit("1.0.0", unreleased("Fixed", "A fix."))
+    with pytest.raises(plan.PlanError) as refused:
+        plan.check(merged)
+    assert str(refused.value) == UNTAGGED_AT_ONCE
 
 
 def test_the_release_that_is_not_tagged_yet_needs_no_tag(repo: Repo) -> None:

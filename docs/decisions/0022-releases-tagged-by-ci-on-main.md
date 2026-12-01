@@ -174,3 +174,19 @@ it published is re-run on the same tag ([development.md](../development.md#relea
 is admitted on any commit of `main` that carries its version, also one where CI has not passed. The
 check is part of the tagged commit, so a tag on a commit off `main` can bring a `release.yml`
 without it; only who may create tags stands in its way there (SECURITY.md).
+
+Amended on 2026-12-01, the maintainer's decision: while the repository is private and its
+maintainer its only user, a release is tagged at once, as a pre-release. The day of waiting is
+`COOLDOWN_S` in `tools/release_plan.py`, now 0; CI's job *tag and release* then tags a release
+with the push that wrote its version, once every job passed on it, and starts `release.yml` on
+it. `release-due.yml` has no schedule: each hourly run took Actions minutes, which a private
+repository pays for, about 720 a month for nothing; a test holds its schedule and the cooldown
+together, so that setting the day back brings the schedule back. *admit* still admits a release
+only on the commit that wrote the version of `main`, with CI passed on it, and while
+`release-due.yml` is enabled; as CI's job starts the release from within its own run, *admit*
+asks for up to five minutes until that run has passed. A merged version is published within
+minutes; the release candidate's program and the maintainer's release check before the version
+pull request stay. On the same day CI was made cheaper on pull requests (the tests with the
+lowest and the newest Python, the firmware tests only for a change that reaches them; `main`
+runs everything), and the ruleset requires those jobs. Revisit when the repository is public
+again, or someone besides its maintainer installs its releases.

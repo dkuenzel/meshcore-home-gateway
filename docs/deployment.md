@@ -82,6 +82,17 @@ The gateway never changes the transmit power ([ADR 0020](decisions/0020-managed-
 
 ### Install
 
+While the repository is private (since 2026-11-22), its release pages, `main`'s address and its
+source archives need a GitHub login, which `wget` below does not have, and a release made in that
+time has no attestation. Until it is public again, run the installer from a clone at the
+release's tag on the host, made with a login (the GitHub CLI's, or `git clone` with a token); it
+installs that clone (see below):
+
+```sh
+gh repo clone dkuenzel/meshcore-home-gateway -- --branch vX.Y.Z --depth 1
+bash meshcore-home-gateway/deploy/proxmox/meshcore-home-gateway-lxc.sh   # --update 105: update
+```
+
 On the Proxmox VE host, as root. Download the installer, check that the release workflow built it
 from the release's tag (on any machine with the GitHub CLI `gh`, logged in; the release attests
 each of its files; `X.Y.Z` is the version on the releases page), then run it:
@@ -331,6 +342,9 @@ ca.pem /etc/meshcore-home-gateway/ca.pem`) and set them with
 `bash -c "$(wget -qO- URL)" -- --reconfigure 105 --answers FILE`.
 
 ### Update, reconfigure, remove
+
+While the repository is private, run these from a clone at the release's tag instead of
+`$installer` ([Install](#install)).
 
 ```sh
 installer=https://github.com/dkuenzel/meshcore-home-gateway/releases/latest/download/meshcore-home-gateway-lxc.sh
