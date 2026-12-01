@@ -510,7 +510,8 @@ GITHUB_ACTIONS = 15368  # the app id of GitHub Actions: no other app can report 
 def test_main_takes_pull_requests_that_passed_every_job_of_ci() -> None:
     """SUP-007: no push, force push or deletion on main, and a squash merge only after the jobs
     CI runs on a pull request passed. A job renamed in ci.yml without the ruleset would block
-    every merge, so the required checks are the names of those jobs, the matrix spelt out."""
+    every merge, so the required checks are the names of those jobs, the matrix spelt out as a
+    pull request runs it (without the versions it excludes there, which main tests)."""
     main = ruleset("main")
     assert (main["target"], main["enforcement"]) == ("branch", "active")
     assert main["conditions"]["ref_name"]["include"] == ["~DEFAULT_BRANCH"]
@@ -526,20 +527,33 @@ def test_main_takes_pull_requests_that_passed_every_job_of_ci() -> None:
         [name] = re.findall(r"^    name: (.+)$", text, flags=re.MULTILINE)
         versions = re.findall(r"^\s+python: \[(.+)\]$", text, flags=re.MULTILINE)
         values = [v.strip(' "') for v in versions[0].split(",")] if versions else [""]
+        excluded = re.search(r"'pull_request'\s+&& fromJSON\('(\[.*?\])'\)", text)
+        if excluded:
+            values = [v for v in values if {"python": v} not in json.loads(excluded[1])]
         names |= {name.replace("${{ matrix.python }}", value) for value in values}
     assert {check["context"] for check in checks} == names
+    assert {"test (Python 3.11)", "test (Python 3.14)"} <= names
+    assert not {"test (Python 3.12)", "test (Python 3.13)"} & names  # main tests them
 
 
-def test_a_release_is_tagged_a_day_after_its_version_commit() -> None:
-    """SUP-001: CI's job tags a pre-release, a release candidate too, at once and leaves a release
-    to release-due.yml, which every hour tags the version commit of main once it is due and CI
-    passed on it, and starts its release once: it had tagged 2.0.0a1 before CI on main had
-    finished."""
+def test_a_release_is_tagged_by_ci_or_by_release_due_while_releases_wait() -> None:
+    """SUP-001: CI's job tags a pre-release, a release candidate too, at once, and a release too
+    while there is no cooldown; with one it leaves a release to release-due.yml, which every hour
+    tags the version commit of main once it is due and CI passed on it, and starts its release
+    once: it had tagged 2.0.0a1 before CI on main had finished. Its hourly schedule is there
+    exactly while releases wait: without a cooldown each run only took Actions minutes, with one
+    and no schedule nothing would tag a release."""
     release = workflow_jobs("ci.yml")["release"]
     assert "python3 -I tools/release_plan.py tag --base" in release
     assert release.count("steps.plan.outputs.waits != 'true'") == 2
     due = (ROOT / ".github" / "workflows" / "release-due.yml").read_text(encoding="utf-8")
-    assert re.search(r'^    - cron: "\d+ \* \* \* \*"$', due, flags=re.MULTILINE)
+    plan = (ROOT / "tools" / "release_plan.py").read_text(encoding="utf-8")
+    cooldown = re.search(r"^COOLDOWN_S = (.+)$", plan, flags=re.MULTILINE)
+    assert cooldown is not None
+    triggers = due.partition("\non:\n")[2].partition("\n\n")[0]
+    hourly = re.search(r'^  schedule:\n    - cron: "\d+ \* \* \* \*"$', triggers, re.MULTILINE)
+    assert (hourly is not None) is (cooldown[1] != "0"), triggers
+    assert "  workflow_dispatch:" in triggers  # a workflow needs a trigger; by hand it is harmless
     assert "python3 -I tools/release_plan.py due" in due
     assert "SHA: ${{ steps.plan.outputs.sha }}" in due
     assert 'gh run list --workflow ci.yml --commit "$SHA" --event push --status success' in due
@@ -632,7 +646,7 @@ def run_step(tmp_path: Path, script: str, answers: dict[str, tuple[str, int]], *
     )
     (tmp_path / "step.sh").write_text(script, encoding="utf-8")
     ran = subprocess.run(  # noqa: S603 - our workflow's own script with a stub gh
-        ["/bin/bash", "--noprofile", "--norc", "-eo", "pipefail", str(tmp_path / "step.sh")],
+        [BASH, "--noprofile", "--norc", "-eo", "pipefail", str(tmp_path / "step.sh")],
         env={"PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", **env},
         capture_output=True,
         text=True,
@@ -648,15 +662,47 @@ CI_PASSED = f"run list --workflow ci.yml --commit {SHA} --event push --status su
 
 def test_release_yml_refuses_a_release_without_ci_passed_on_main(tmp_path: Path) -> None:
     """#84 review: the step was only read as text; with its refusal turned into a warning, a
-    release without CI passed on main was published, and every test stayed green."""
+    release without CI passed on main was published, and every test stayed green. It asks ten
+    times, half a minute apart, for the run that started it on main to end."""
     script = step_script("release.yml", "admit", "CI passed on the commit of a release")
     env = {"SHA": SHA, "GH_REPO": "owner/repo", "GH_TOKEN": "token"}
+    (tmp_path / "tools").mkdir()
+    naps = tmp_path / "naps"
+    executable(tmp_path / "tools" / "sleep", f'#!/bin/bash\necho "$1" >>{shlex.quote(str(naps))}\n')
     failed = run_step(tmp_path, script, {CI_PASSED: ("0", 0)}, **env)
     assert failed.status == 1
     assert f"::error::CI has not passed on {SHA} on main" in failed.output
-    assert failed.calls == [f"{CI_PASSED} --json databaseId --jq length"]
+    assert failed.calls == [f"{CI_PASSED} --json databaseId --jq length"] * 10
+    assert naps.read_text(encoding="utf-8").split() == ["30"] * 10
     assert run_step(tmp_path, script, {CI_PASSED: ("1", 0)}, **env).status == 0
     assert run_step(tmp_path, script, {CI_PASSED: ("", 1)}, **env).status == 1  # gh failed
+
+
+def test_release_yml_admits_a_release_once_the_ci_run_that_started_it_passed(
+    tmp_path: Path,
+) -> None:
+    """Without a cooldown CI's job tags a release and starts release.yml from within its own run,
+    which has not ended when admit asks: a run on main counts once it passed, moments later."""
+    script = step_script("release.yml", "admit", "CI passed on the commit of a release")
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    asked = tmp_path / "asked"
+    executable(  # the run is in progress at the first question, passed at the second
+        tools / "gh",
+        f'#!/bin/bash\necho "$*" >>{shlex.quote(str(asked))}\n'
+        f"if (( $(wc -l <{shlex.quote(str(asked))}) > 1 )); then echo 1; else echo 0; fi\n",
+    )
+    executable(tools / "sleep", "#!/bin/bash\n")
+    (tmp_path / "step.sh").write_text(script, encoding="utf-8")
+    ran = subprocess.run(  # noqa: S603 - our workflow's own script with a stub gh
+        [BASH, "--noprofile", "--norc", "-eo", "pipefail", str(tmp_path / "step.sh")],
+        env={"PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", "SHA": SHA},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert len(asked.read_text(encoding="utf-8").splitlines()) == 2
 
 
 STATE = "api repos/owner/repo/actions/workflows/release-due.yml --jq .state"
@@ -730,6 +776,133 @@ def test_release_due_starts_no_release_while_it_cannot_list_the_runs(tmp_path: P
     ran = run_step(tmp_path, script, answers, **env)
     assert ran.status != 0, ran.output
     assert not any(call.startswith("workflow run") for call in ran.calls), ran.calls
+
+
+VISIBILITY = "api repos/owner/repo --jq .visibility"
+ATTEST = "Attest the build provenance of every file"
+
+
+@pytest.mark.parametrize(("visibility", "public"), [("public", "true"), ("private", "false")])
+def test_release_yml_attests_only_while_the_repository_is_public(
+    tmp_path: Path, visibility: str, public: str
+) -> None:
+    """#201: GitHub attests in a private repository of a personal account only on Enterprise
+    Cloud, so the publish job of a private repository would fail at the attestation. It attests
+    while the repository is public; a gh that fails stops the release instead of leaving the
+    attestation out."""
+    script = step_script("release.yml", "publish", "Whether the repository is public")
+    output = tmp_path / "output"
+    env = {"GH_REPO": "owner/repo", "GH_TOKEN": "token", "GITHUB_OUTPUT": str(output)}
+    ran = run_step(tmp_path, script, {VISIBILITY: (visibility, 0)}, **env)
+    assert ran.status == 0, ran.output
+    assert output.read_text(encoding="utf-8") == f"public={public}\n"
+    output.unlink()
+    assert run_step(tmp_path, script, {VISIBILITY: ("", 1)}, **env).status != 0
+    assert not output.exists()
+    condition = "steps.visibility.outputs.public == 'true'"
+    assert step_condition("release.yml", "publish", ATTEST) == condition
+
+
+@pytest.mark.parametrize("tag", ["v2.2.1", "v2.3.0a1"])
+def test_release_yml_says_in_the_notes_that_a_release_has_no_attestation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tag: str
+) -> None:
+    """#201: a release without an attestation says so in its notes, and to check its files
+    against SHA256SUMS; one with an attestation publishes its bundle beside the files."""
+    script = step_script("release.yml", "publish", "Publish the release")
+    monkeypatch.chdir(tmp_path)  # the step works in the directory the files were downloaded to
+    (tmp_path / "release").mkdir()
+    (tmp_path / "release" / "SHA256SUMS").write_text("sums\n", encoding="utf-8")
+    notes = tmp_path / "release-notes.md"
+    notes.write_text("Notes.\n", encoding="utf-8")
+    env = {"GH_REPO": "owner/repo", "GH_TOKEN": "token", "TAG": tag, "BUNDLE": ""}
+    version = tag.removeprefix("v")
+    ran = run_step(tmp_path, script, {"release create": ("", 0)}, **env)
+    assert ran.status == 0, ran.output
+    assert notes.read_text(encoding="utf-8") == (
+        "Notes.\n\nThis release was made while the repository was private: it has no attestation"
+        " of its build provenance. Check its files against `SHA256SUMS`.\n"
+    )
+    [call] = ran.calls
+    title = f"--title meshcore-home-gateway {version} --notes-file release-notes.md"
+    assert call.startswith(f"release create {tag} --verify-tag {title}"), call
+    assert ("--prerelease" in call) is (tag != "v2.2.1")
+    assert call.endswith(" -- release/SHA256SUMS"), call
+    bundle = tmp_path / "bundle.json"
+    bundle.write_text("{}", encoding="utf-8")
+    notes.write_text("Notes.\n", encoding="utf-8")
+    env["BUNDLE"] = str(bundle)
+    attested = run_step(tmp_path, script, {"release create": ("", 0)}, **env)
+    assert attested.status == 0, attested.output
+    assert notes.read_text(encoding="utf-8") == "Notes.\n"
+    published = tmp_path / "release" / f"meshcore-home-gateway-{version}.sigstore.json"
+    assert published.read_text(encoding="utf-8") == "{}"
+
+
+REACH = ("ci.yml", "firmware", "Whether the change reaches the firmware tests")
+
+
+@pytest.mark.parametrize(
+    ("changed", "reached"),
+    [
+        (["docs/design.md", "CHANGELOG.md", "tests/firmware/README.md"], False),
+        (
+            ["src/meshcore_home_gateway/dashboard.yaml", "src/meshcore_home_gateway/dashboard.py"],
+            False,
+        ),
+        (
+            ["src/meshcore_home_gateway/locale/de.po", "home-assistant/tests/test_overview.py"],
+            False,
+        ),
+        (["tests/test_dashboard.py", "deploy/proxmox/meshcore-home-gateway-lxc.sh"], False),
+        (["src/meshcore_home_gateway/bridge.py"], True),
+        (["docs/design.md", "src/meshcore_home_gateway/radio/session.py"], True),
+        (["tests/firmware/test_clock.py"], True),
+        (["tools/fetch_firmware.py"], True),
+        ([".github/workflows/ci.yml"], True),
+    ],
+)
+def test_a_pull_request_runs_the_firmware_tests_where_it_reaches_them(
+    tmp_path: Path, changed: list[str], reached: bool
+) -> None:
+    """The firmware tests take 20 of a pull request's Actions minutes, which the private
+    repository pays for: a change of only the docs, the dashboard, the translations, Home
+    Assistant's tests, the installer or the unit tests leaves them to main, which runs them on
+    every push. Any other change runs them, as does every push and every run by hand."""
+    script = step_script(*REACH)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env |= {
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "Test",
+        "GIT_AUTHOR_EMAIL": "test@example.org",
+        "GIT_COMMITTER_NAME": "Test",
+        "GIT_COMMITTER_EMAIL": "test@example.org",
+    }
+    work = tmp_path / "work"
+    assert git(tmp_path, env, "init", "--quiet", "--initial-branch=main", "work").returncode == 0
+    for files, message in (([*changed, "README.md"], "base"), (changed, "change")):
+        for name in files:  # the base, then the pull request's merge commit on it
+            (work / name).parent.mkdir(parents=True, exist_ok=True)
+            (work / name).write_text(f"{message}\n", encoding="utf-8")
+        assert git(work, env, "add", "-A").returncode == 0
+        assert git(work, env, "commit", "--quiet", "-m", message).returncode == 0
+    (tmp_path / "step.sh").write_text(script, encoding="utf-8")
+    for event, runs in (("pull_request", reached), ("push", True), ("workflow_dispatch", True)):
+        output = tmp_path / f"{event}.output"
+        ran = subprocess.run(  # noqa: S603 - our workflow's own script in a temporary repository
+            [BASH, "--noprofile", "--norc", "-eo", "pipefail", str(tmp_path / "step.sh")],
+            cwd=work,
+            env=env | {"EVENT": event, "GITHUB_OUTPUT": str(output)},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert ran.returncode == 0, ran.stdout + ran.stderr
+        wrote = output.read_text(encoding="utf-8") if output.exists() else ""
+        assert (wrote == "run=true\n") is runs, (event, wrote, ran.stdout)
+    fetch = "Fetch and build the firmware, then the tests against it"
+    assert step_condition("ci.yml", "firmware", fetch) == "steps.reach.outputs.run == 'true'"
 
 
 def _numbers(version: str) -> tuple[int, ...]:

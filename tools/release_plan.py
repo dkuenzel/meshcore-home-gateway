@@ -16,9 +16,10 @@ tools/public_interface.py) with that of the last release, which the revision mus
 it removes or narrows needs a `**Breaking:**` entry or a `### Removed` section since then, what it
 adds or changes an entry that makes the next release at least a minor one
 (docs/development.md#compatibility); the changelog sections since the last release stay as
-tagged. A release is tagged a day after the commit date of its version commit on main, a
-pre-release (a release candidate too) at once (SUP-001). release.yml publishes a release tag, also
-one pushed by hand, only where the schedule would put it (`admit` asks `due` on main), and a
+tagged. A release is tagged COOLDOWN_S after the commit date of its version commit on main, a
+pre-release (a release candidate too) at once (SUP-001); without a cooldown, as while the
+repository is private, a release at once too. release.yml publishes a release tag, also one pushed
+by hand, only on the version commit of main once it is due (`admit` asks `due` on main), and a
 pre-release only on a commit of main that carries its version (#84). It reads the commit, not the
 working tree.
 Standard library only; git runs as a subprocess in the current directory.
@@ -53,8 +54,10 @@ _SUBSECTION = re.compile(r"^### (.+?)[ \t]*$", re.MULTILINE)
 _UNRELEASED = re.compile(r"^## \[Unreleased\][^\n]*\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
 _STAGES = ("a", "b", "rc", "")  # in order; "" is the release
 # a release waits this long after its version commit reached main: time to stop a merged change
-# before it is signed and published for good (SUP-001); a pre-release reaches only who names it
-COOLDOWN_S = 24 * 3600
+# before it is signed and published for good (SUP-001); a pre-release reaches only who names it.
+# None while the repository is private and its maintainer its only user (2026-12-01): CI tags a
+# release at once. To wait a day again: 24 * 3600, and release-due.yml's schedule back
+COOLDOWN_S = 0
 # main as release.yml's checkout knows it (fetch-depth 0), by its full ref: git takes a tag named
 # origin/main before the remote branch
 MAIN = "refs/remotes/origin/main"
@@ -121,8 +124,9 @@ class Version:
 
     @property
     def waits(self) -> bool:
-        """A release: tagged only COOLDOWN_S after its version commit; a pre-release at once."""
-        return self.final
+        """A release while there is a cooldown: release-due.yml tags it COOLDOWN_S after its
+        version commit; CI's job tags any other version at once."""
+        return self.final and COOLDOWN_S > 0
 
     def __str__(self) -> str:
         return self.base + (f"{self.stage}{self.number}" if self.stage else "")
@@ -242,20 +246,25 @@ def last_release(
     """The newest release among the tags `known`. Refuses a clone without tags whose changelog
     has releases, which would take every version for the first, and one without the tag of the
     newest release that the changelog dates, but for the one the revision `releasing` writes:
-    release-due.yml has not tagged it yet (it waits a day after the version commit of `rev`'s
-    history), or a fork lacks the tags (syncing copies none)."""
+    CI on main has not tagged it yet (with a cooldown release-due.yml, a day after the version
+    commit of `rev`'s history), or a fork lacks the tags (syncing copies none)."""
     if not known and len(_DATED.findall(changelog)) > 1:
         msg = "no release tags v* here, though the changelog has releases: git fetch --tags"
         raise PlanError(msg)
     dated = [Version.parse(name) for name in _DATED.findall(changelog) if _FORM.fullmatch(name)]
     newest = max((v for v in dated if v.final and v != releasing), default=None)
     if known and newest is not None and newest not in known:
-        wrote = version_commit(newest, rev)
-        due = "" if wrote is None else f", from {_utc(wrote[1] + COOLDOWN_S)} on"
+        tagger = "CI on main tags it once its jobs passed on it"
+        if COOLDOWN_S:
+            wrote = version_commit(newest, rev)
+            due = "" if wrote is None else f", from {_utc(wrote[1] + COOLDOWN_S)} on"
+            tagger = (
+                f"release-due.yml tags it a day after its version commit{due}, once CI on main"
+                " passed on it"
+            )
         msg = (
             f"{CHANGELOG} has {newest}, but there is no tag v{newest} here: if {newest} was merged"
-            f" lately, release-due.yml tags it a day after its version commit{due}, once CI on"
-            " main passed on it; run again then. Otherwise fetch the tags of the main repository"
+            f" lately, {tagger}; run again then. Otherwise fetch the tags of the main repository"
         )
         raise PlanError(msg)
     return max((v for v in known if v.final), default=None)
@@ -532,8 +541,8 @@ def due(now: float, main: str = "HEAD") -> tuple[str, str, bool, int]:
 def admit(name: str, now: float, main: str = MAIN) -> tuple[str, bool]:
     """For release.yml on the tag `name` (#84): the commit it tags and whether it is a release.
     Refuses a commit that is not on `main` and a version other than the tag's. A release must be
-    what release-due.yml tags, asked the same way (due): main's version, on the commit that wrote
-    it, COOLDOWN_S after that commit. Whether CI passed on it, and whether release-due.yml is
+    what main tags, asked the same way (due): main's version, on the commit that wrote it,
+    COOLDOWN_S after that commit. Whether CI passed on it, and whether release-due.yml is
     enabled, is the workflow's to ask."""
     written = Version.parse(name.removeprefix("v"))
     if name != f"v{written}":
@@ -546,17 +555,14 @@ def admit(name: str, now: float, main: str = MAIN) -> tuple[str, bool]:
     if (text := version_text(sha)) != str(written):
         msg = f"{name} tags a commit of {text}"
         raise PlanError(msg)
-    if written.waits:
+    if written.final:
         try:
             mains, wrote, _, left = due(now, main)
         except PlanError as exc:
-            msg = f"{name}: release-due.yml would tag none on {main}: {exc}"
+            msg = f"{name}: main would have no release tagged ({main}): {exc}"
             raise PlanError(msg) from None
         if (mains, wrote) != (name, sha):
-            msg = (
-                f"{name} tags {sha}; main's version is {mains}, of {wrote}:"
-                " release-due.yml tags only that"
-            )
+            msg = f"{name} tags {sha}; main's version is {mains}, of {wrote}: only that is tagged"
             raise PlanError(msg)
         if left > 0:
             at = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(now + left))

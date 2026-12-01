@@ -8,11 +8,17 @@
 # hand before its day, does not count; a release is started only once CI passed on it, as admit
 # requires, and a pre-release that has its tag as before. Tags are not moved or deleted (the tag
 # ruleset).
+#
+# No schedule since 2026-12-01: the repository is private, its maintainer the only user, and each
+# hourly run took Actions minutes; tools/release_plan.py's COOLDOWN_S is 0, so CI's job tags a
+# release at once, as a pre-release. Keep the workflow enabled: release.yml refuses every release
+# while it is disabled. To wait a day again: COOLDOWN_S = 24 * 3600 and the schedule back (a test
+# holds the two together).
 name: Release due
 
 on:
-  schedule:
-    - cron: "17 * * * *"
+  # schedule:
+  #   - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:

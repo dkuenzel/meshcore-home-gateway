@@ -255,7 +255,10 @@ connects them, and the gateway talks to a companion through its own serial trans
 terminal ([ADR 0026](decisions/0026-gateway-tested-against-the-real-firmware-built-natively.md)).
 They need git, `g++` and OpenSSL's headers, and `mosquitto` for the scenarios with the gateway's
 service (`apt install g++ libssl-dev mosquitto`). `make test` and `make check` leave them out, so
-those need neither a compiler nor network; CI runs them in a job of their own.
+those need neither a compiler nor network; CI runs them in a job of their own, on every push to
+`main` and on a pull request that changes what they reach: not one that changes only the docs,
+the dashboard's template and generator, the translations, Home Assistant's tests, `deploy/` or
+the unit tests in `tests/` (the job passes without running them, and says so).
 
 - `make firmware-fetch` puts the pinned sources into `build/firmware/src`: the firmware by its
   tags `companion-vX.Y.Z` and `repeater-vX.Y.Z`, and CayenneLPP in the version the firmware's
@@ -458,7 +461,11 @@ A release is checked in three places, none of them a procedure by hand
 1. **CI**, on every pull request and every push to `main`: the suites above; the firmware tests,
    which play the steps of the [hardware checklist](#hardware-checklist) that a simulation can
    ([where each step is checked](#where-each-step-is-checked)); and in the job *unit check* the
-   zipapp and the unit run under systemd (`make unit-run`).
+   zipapp and the unit run under systemd (`make unit-run`). While the repository is private its
+   Actions minutes are counted (since 2026-12-01): a pull request runs the tests with Python 3.11
+   and 3.14 only, and the firmware tests only where it reaches them
+   ([above](#tests-against-the-real-firmware)); every push to `main` runs all of it, and a
+   release is tagged only on a commit where it passed.
 2. **The installer's self-test**, on every installation, reconfiguration and update: once the
    service runs, the installer runs `meshcore-home-gateway doctor` in the container until it
    passes, for about a minute while the radio connects. It checks the configuration, the broker

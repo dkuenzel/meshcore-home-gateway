@@ -118,6 +118,15 @@ pass.
   cannot influence its provenance, which needs the build in a reusable workflow the release
   workflow cannot change; not adopted, since with one maintainer the workflow and the code have
   the same author, and the rebuild shows a build that one runner alone made differently.
+* Amended on 2026-12-01 (#201): while the repository is private (since 2026-11-22) the publish
+  job attests nothing. GitHub attests in a private repository of a personal account only on
+  Enterprise Cloud, and there with its own Sigstore instance, without a public transparency log,
+  for who can read the repository; the job would fail at the attestation. It asks the
+  repository's visibility through the API, attests while it is public, and otherwise publishes
+  the files with their `SHA256SUMS`, rebuilt and compared as before, and adds to the release
+  notes that the release has no attestation. A failing API call stops the release rather than
+  leave the attestation out. Revisit when the repository is public again (the job attests by
+  itself then) or the account's plan changes.
 * SLSA levels of artifact attestations:
   <https://docs.github.com/en/actions/concepts/security/artifact-attestations>
 * `actions/attest`: <https://github.com/actions/attest>

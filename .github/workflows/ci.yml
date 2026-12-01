@@ -27,6 +27,11 @@ jobs:
       matrix:
         # 3.11 is the floor, 3.13 matches Debian 13 (the deployment target), 3.14 is current.
         python: ["3.11", "3.12", "3.13", "3.14"]
+        # A pull request tests the floor and the newest, main all four: the repository is private
+        # and its Actions minutes are counted (2026-12-01; the ruleset requires these two).
+        exclude: >-
+          ${{ github.event_name == 'pull_request'
+          && fromJSON('[{"python": "3.12"}, {"python": "3.13"}]') || fromJSON('[]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,7 +82,10 @@ jobs:
 
   # docs/testing.md#tests-against-the-real-firmware: MeshCore's firmware at the pinned release,
   # fetched from GitHub by tag and checked against its commit, built natively; the gateway talks
-  # to it through its serial transport on a pseudo terminal. The scenarios run in real time.
+  # to it through its serial transport on a pseudo terminal. The scenarios run in real time. A
+  # pull request that changes only what they do not reach (docs, the dashboard, translations,
+  # Home Assistant's tests, the installer, the unit tests) leaves them to main, which runs them on
+  # every push; the job passes without them.
   firmware:
     name: real firmware on a simulated air
     runs-on: ubuntu-24.04
@@ -86,12 +94,31 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # a pull request's merge commit and its base, to see what it changes
+      - id: reach
+        name: Whether the change reaches the firmware tests
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [[ $EVENT == pull_request ]] && git diff --quiet HEAD^1 HEAD -- . ':(exclude)docs' \
+            ':(exclude,glob)**/*.md' ':(exclude)src/meshcore_home_gateway/dashboard.yaml' \
+            ':(exclude)src/meshcore_home_gateway/dashboard.py' \
+            ':(exclude)src/meshcore_home_gateway/locale' ':(exclude)home-assistant' \
+            ':(exclude)deploy' ':(exclude,glob)tests/*'; then
+            echo "::notice::the firmware tests run on main: this change reaches none of their parts"
+          else
+            echo "run=true" >>"$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.reach.outputs.run == 'true'
         with:
           python-version: "3.13"
       - name: Install the compiler and OpenSSL's headers for the native build, and the broker
+        if: steps.reach.outputs.run == 'true'
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends g++ libssl-dev mosquitto
       - name: Fetch and build the firmware, then the tests against it
+        if: steps.reach.outputs.run == 'true'
         run: make --jobs="$(nproc)" firmware-test
 
   check:
@@ -139,12 +166,13 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
         run: python3 -I tools/release_plan.py check --base "$BASE"
 
-  # Release (ADR 0022, docs/development.md): a push to main that changed __version__ to a
-  # pre-release (a release candidate too) and passed every job above is tagged vX.Y.Z on its last
-  # commit, and release.yml is started on the tag; it builds, attests and publishes. A release
-  # waits a day (SUP-001): release-due.yml tags it then. A re-run (of this job or of all) finds
-  # the tag on this commit and starts the release only if there is none and none is running.
-  # Tags are not moved or deleted (the tag ruleset).
+  # Release (ADR 0022, docs/development.md): a push to main that changed __version__ and passed
+  # every job above is tagged vX.Y.Z on its last commit, and release.yml is started on the tag; it
+  # builds, attests and publishes. While releases wait a day (SUP-001; COOLDOWN_S in
+  # tools/release_plan.py, none since 2026-12-01) release-due.yml tags a release then, and this job
+  # only a pre-release. A re-run (of this job or of all) finds the tag on this commit and starts
+  # the release only if there is none and none is running. Tags are not moved or deleted (the tag
+  # ruleset).
   release:
     name: tag and release
     needs: [test, homeassistant, homeassistant-2026-11, firmware, check, release-plan]

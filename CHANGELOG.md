@@ -8,6 +8,48 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-01
+
+The fixes from the maintainer's use of 2.2.0rc2 and from a review of names and texts from the
+mesh (#166, #168, #174, #175, #176, #179, #181, #190), and two fixes of the dashboard generator. It
+ships the program of 2.2.1rc2, which the maintainer checked on Home Assistant 2026.11.3 before this
+release. CI, with the Home Assistant contract tests on 2026.10.2 and 2026.11.0, and the tests
+against the real firmware, checked it. The repository is private since 2026-11-22: this release
+has no attestation of its build provenance, and its files need a GitHub login.
+
+For the administrator, before or after the update from 2.2.0
+([deployment.md](docs/deployment.md#update-reconfigure-remove)): while the repository is private,
+update from a clone at the tag `v2.2.1` ([deployment.md](docs/deployment.md#install)). After the
+update, make the dashboard again to get its texts. At a slow radio preset, set `[airtime] burst_s`
+to the value that the log or `probe` names, and restart the service (#181). Switching on
+`[messages] clean_received` is recommended (#179). Nothing else changes; the configuration and the
+public interfaces stay as in 2.2.0. From 2.2.1rc2 nothing changes.
+
+Known limits: on a 360x800 phone, the newest message of a full chat stands behind the field until
+the page is scrolled (#149), several tables are wider than their card (#195) and the label of a
+chat page's field is wider than the field (#204). Of a refusal and an accepted command within one
+second, the dashboard's *Latest of each kind* can show the refusal again after a restart of Home
+Assistant or its reconnect to the broker (#160). A chat's target or a command sender cannot be
+removed from Home Assistant (#167). The advert reaches only the radios in direct range
+([ADR 0033](docs/decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)). The
+installer's checklists of target contacts and command senders show about six letters of each name
+in an 80x24 terminal (#191). The sections of 2.2.1rc2 and 2.2.1rc1 below list every change since
+2.2.0.
+
+### Security
+
+- A release is tagged as soon as CI passed on the commit that wrote its version, while the
+  repository is private and its maintainer its only user. Until now a release waited a day after
+  that commit, time to stop a merged change before it was signed and published. The release
+  workflow still publishes a release only on that commit of `main`, once CI passed on it
+  ([SECURITY.md](SECURITY.md#how-the-repository-and-the-releases-are-protected),
+  [ADR 0022](docs/decisions/0022-releases-tagged-by-ci-on-main.md)).
+- A release made while the repository is private, 2.2.1 the first, has no attestation of its
+  build provenance: GitHub attests in a private repository of a personal account only on
+  Enterprise Cloud. Its notes say so. Check its files against `SHA256SUMS`; the release workflow
+  still builds them twice, on two kinds of runner, and compares them
+  ([ADR 0013](docs/decisions/0013-signed-releases-with-github-artifact-attestations.md), #201).
+
 ## [2.2.1rc2] - 2026-11-22
 
 The second release candidate of 2.2.1: the program of 2.2.1rc1 and two fixes of the dashboard

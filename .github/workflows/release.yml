@@ -5,16 +5,17 @@
 # the tag (a tag its token creates starts no workflow); a tag pushed by hand starts it too. A run
 # on a branch is a dry run: it checks, builds and rebuilds, and keeps the files as a workflow
 # artifact, without attestation or release.
-# The jobs: admit, on a tag, refuses a commit off main, a release that release-due.yml would not
-# tag (not main's version commit, before its day, without CI passed on main, or while the workflow
-# is disabled), and admits a pre-release on any commit of main that carries its version (#84). It
-# lives in the tagged tree, so a commit off main can drop it (SECURITY.md). Then (SUP-002):
-# check runs everything CI checks, with the development tools; build makes the
+# The jobs: admit, on a tag, refuses a commit off main, a release that main would not tag (not
+# main's version commit, before its day while releases wait one, without CI passed on main, or
+# while release-due.yml is disabled), and admits a pre-release on any commit of main that carries
+# its version (#84). It lives in the tagged tree, so a commit off main can drop it (SECURITY.md).
+# Then (SUP-002): check runs everything CI checks, with the development tools; build makes the
 # release files in an environment of the build tools alone (requirements/release.txt), so that no
 # test or lint tool runs where they are made; rebuild makes them again on another runner image
 # (arm64) and compares them byte for byte; publish, on a tag and after all three, attests and
 # releases. Only publish gets the permissions to sign and to release. SLSA Build Level 2
-# (docs/development.md).
+# (docs/development.md). While the repository is private (since 2026-11-22) nothing is attested
+# (#201): the release notes say so, and the files keep SHA256SUMS.
 name: Release
 
 on:
@@ -57,12 +58,19 @@ jobs:
           SHA: ${{ steps.plan.outputs.sha }}
         run: |
           set -euo pipefail
-          passed=$(gh run list --workflow ci.yml --commit "$SHA" --event push --status success \
-            --json databaseId --jq length)
-          if [[ $passed == 0 ]]; then
-            echo "::error::CI has not passed on $SHA on main"
-            exit 1
-          fi
+          # CI's job "tag and release" starts this run from within its own run, which ends moments
+          # later: a run on main counts once it has passed
+          for attempt in {1..10}; do
+            passed=$(gh run list --workflow ci.yml --commit "$SHA" --event push --status success \
+              --json databaseId --jq length)
+            if [[ $passed != 0 ]]; then
+              exit 0
+            fi
+            echo "CI has not passed on $SHA on main (check $attempt of 10)"
+            sleep 30
+          done
+          echo "::error::CI has not passed on $SHA on main"
+          exit 1
       - name: No release while release-due.yml is disabled
         if: steps.plan.outputs.final == 'true'
         env:
@@ -156,7 +164,24 @@ jobs:
           name: release
       - name: Check the files against their checksums
         run: cd release && sha256sum --check --strict SHA256SUMS
+      - id: visibility
+        name: Whether the repository is public
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # GitHub attests in a private repository of a personal account only on Enterprise
+          # Cloud, and only for who can read it (#201); a failing gh stops the release
+          visibility=$(gh api "repos/$GH_REPO" --jq .visibility)
+          public=false
+          if [[ $visibility == public ]]; then
+            public=true
+          fi
+          echo "public=$public" >>"$GITHUB_OUTPUT"
       - id: attest
+        name: Attest the build provenance of every file
+        if: steps.visibility.outputs.public == 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: release/SHA256SUMS
@@ -172,7 +197,13 @@ jobs:
           # admits only version forms for which the end of the tag tells (tools/release_notes.py)
           prerelease=()
           if [[ $TAG =~ (a|b|rc|dev)[0-9]+$ ]]; then prerelease=(--prerelease); fi
-          # the attestation itself, for verification with any Sigstore client
-          cp -- "$BUNDLE" "release/meshcore-home-gateway-${TAG#v}.sigstore.json"
+          if [[ -n $BUNDLE ]]; then
+            # the attestation itself, for verification with any Sigstore client
+            cp -- "$BUNDLE" "release/meshcore-home-gateway-${TAG#v}.sigstore.json"
+          else
+            note="This release was made while the repository was private: it has no attestation"
+            note+=" of its build provenance. Check its files against \`SHA256SUMS\`."
+            printf '\n%s\n' "$note" >>release-notes.md
+          fi
           gh release create "$TAG" --verify-tag --title "meshcore-home-gateway ${TAG#v}" \
             --notes-file release-notes.md "${prerelease[@]}" -- release/*

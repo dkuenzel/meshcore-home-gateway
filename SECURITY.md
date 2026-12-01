@@ -102,6 +102,13 @@ What GitHub enforces for this repository, as set on 2026-11-03 and 2026-11-05 (S
 rulesets are exported to [`.github/rulesets/`](.github/rulesets/); the settings themselves are
 the authority (`gh api repos/dkuenzel/meshcore-home-gateway/rulesets` lists them).
 
+While the repository is private (since 2026-11-22, on GitHub's free plan for personal accounts),
+GitHub enforces neither ruleset, and private vulnerability reporting, secret scanning and code
+scanning are off: the plan offers them to public repositories only. Dependabot's alerts and
+security updates and immutable releases stay on. Releases are tagged at once and have no
+attestation (below). The list describes the repository as it is set while public; the exports
+are what is set again then.
+
 - `main` (ruleset `main`): changes arrive by pull request and squash merge only, once the CI
   jobs passed; no force push, no deletion. No review is required: a second identity for the
   agent, whose approval would mean something, would make every change wait for the
@@ -109,30 +116,35 @@ the authority (`gh api repos/dkuenzel/meshcore-home-gateway/rulesets` lists them
   bypass actor is a repository role that the maintainer's login has: the maintainer's login,
   and the agent through it, can bypass it at any time, and push to `main` directly, also by
   force (`current_user_can_bypass: always` in the API).
-- A release is tagged a day after the date of the commit that wrote its version
-  (`release-due.yml`): time to stop a merged change before it is signed and published. A squash
-  merge dates that commit when it reaches `main`; a commit pushed past the ruleset carries the
-  date its author gave it. It ships the program of a release candidate tagged before;
-  pre-releases, candidates too, are tagged once CI passed on them and reach only installations
-  that name them.
-- `release.yml` publishes a release only where `release-due.yml` would tag it, also on a tag
-  pushed by hand: on the commit that wrote the version `main` has, a day after that commit's
-  date, with CI passed on it on `main`, and while `release-due.yml` is enabled, so that disabling
-  it stops a release. A pre-release needs only a commit of `main` that carries its version: one
-  tagged by hand is published also where CI has not passed. This check is part of the tagged
-  commit: a tag on a commit off `main` brings that commit's `release.yml`, which can leave the
-  check out. Such a tag is kept from being made only by who may create tags (below).
+- A release can be tagged a day after the date of the commit that wrote its version
+  (`release-due.yml`, `COOLDOWN_S` in `tools/release_plan.py`): time to stop a merged change
+  before it is signed and published. A squash merge dates that commit when it reaches `main`; a
+  commit pushed past the ruleset carries the date its author gave it. Since 2026-12-01, while
+  the repository is private and its maintainer its only user, CI tags a release at once, as a
+  pre-release. It ships the program of a release candidate tagged before; pre-releases,
+  candidates too, are tagged once CI passed on them and reach only installations that name them.
+- `release.yml` publishes a release only where `main` tags it, also on a tag pushed by hand: on
+  the commit that wrote the version `main` has, once it is due (a day after that commit's date
+  while releases wait one), with CI passed on it on `main`, and while `release-due.yml` is
+  enabled, so that disabling it stops a release. A pre-release needs only a commit of `main`
+  that carries its version: one tagged by hand is published also where CI has not passed. This
+  check is part of the tagged commit: a tag on a commit off `main` brings that commit's
+  `release.yml`, which can leave the check out. Such a tag is kept from being made only by who
+  may create tags (below).
 - Release tags `v*` (ruleset `v-star`): cannot be moved or deleted
   ([ADR 0022](docs/decisions/0022-releases-tagged-by-ci-on-main.md)). Its bypass actor is the
   same role: the maintainer's login, and the agent through it, can bypass it at any time, and
   move or delete a tag until its release is published, which then keeps it. Anyone with write
   access can create a tag: the maintainer's login and the workflows of this repository.
-- Releases are immutable once published. Each carries Sigstore-signed build provenance (SLSA Build
-  Level 2), its files are built twice, on x86-64 and on arm64 runners, and compared, and the
-  published installer pins the program it installs ([install](docs/deployment.md#install)).
+- Releases are immutable once published. Each made while the repository is public carries
+  Sigstore-signed build provenance (SLSA Build Level 2); one made while it is private has none
+  and says so in its notes, as GitHub attests in a private repository of a personal account only
+  on Enterprise Cloud (#201). Its files are built twice, on x86-64 and on arm64 runners, and
+  compared, and the published installer pins the program it installs
+  ([install](docs/deployment.md#install)).
 - Private vulnerability reporting, Dependabot alerts and security updates, secret scanning with
   push protection, and code scanning (CodeQL's default setup, for Python and the workflows) are
-  on.
+  on while the repository is public.
 - [`.github/CODEOWNERS`](.github/CODEOWNERS) names the security-relevant paths; the pull request
   template's review checklist asks to read their diff.
 - Most changes are written by an AI coding agent that works through the maintainer's GitHub login
