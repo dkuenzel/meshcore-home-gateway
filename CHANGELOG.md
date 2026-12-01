@@ -63,7 +63,10 @@ format, the command line and Home Assistant discovery are public interfaces
   the pseudo-language against a 360 px wide phone. Make the dashboard again to get it (#195).
 - CI runs the Home Assistant contract tests on 2026.11 too. The series' lock had never been
   written, so its job only noted that it was missing; the entries since 2.1.0rc1 that name
-  2026.11.0 among the contract tests CI ran are wrong on that point (#115).
+  2026.11.0 among the contract tests CI ran are wrong on that point (#115). After the contract
+  tests of each series, CI renders the dashboard's cards with the hostile names in a copy of the
+  frontend's Markdown pipeline and fails on an element or a URL the template did not write
+  (#179).
 
 ## [2.2.1] - 2026-12-01
 

@@ -483,3 +483,12 @@ Amendments:
   text drops what no visible character stands beside, and a device without a name shows by its
   key. `tools/confusables.py` writes the skeleton table (`core/confusables.py`) from the file
   whose SHA-256 it checks; its 480 entries are the count above.
+* Amended on 2026-12-01 (#179, #115): the check of the frontend's Markdown pipeline runs in CI
+  as decided, `make ha-markdown` after each series' contract tests, with the runner's Node:
+  `home-assistant/tests/markdown_pipeline.mjs` holds the allow list of each frontend, and
+  `home-assistant/markdown/` and `markdown-2026.11/` the locks of marked and xss (18.0.14 and
+  1.0.15 for frontend 20260930.4, 18.1.1 and 1.0.17 for 20261028.4). Frontend 20261028.4 also
+  allows `<picture>` and `<source>`, whose `srcset` it checks part by part; the cards write
+  neither. Every element of the 1700 cards per language and series comes from the template's raw
+  HTML, and every URL is the template's own. The 2026.11 contract tests themselves had not run in
+  CI before (#115).

@@ -16,6 +16,8 @@ htmlcov/
 .pytest_cache/
 .ruff_cache/
 .hypothesis/
+# marked and xss for `make ha-markdown`, from home-assistant/markdown*/package-lock.json
+node_modules/
 
 # Local configuration and secrets never belong in the repository
 /config.toml

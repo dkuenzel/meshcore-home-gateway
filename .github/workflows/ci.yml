@@ -57,6 +57,9 @@ jobs:
           python-version: "3.14" # the pinned Home Assistant needs 3.14.2 or newer
       - name: Discovery, payloads and the documented automations against Home Assistant
         run: make ha-test HA_PYTHON=python
+      # the runner's own Node; marked and xss from home-assistant/markdown/package-lock.json
+      - name: The dashboard's cards in the frontend's Markdown pipeline
+        run: make ha-markdown
 
   # The same suite on Home Assistant 2026.11, with its own test plugin and lock (docs/testing.md).
   homeassistant-2026-11:
@@ -72,6 +75,8 @@ jobs:
           python-version: "3.14"
       - name: Discovery, payloads and the documented automations against Home Assistant 2026.11
         run: make ha-test HA_SERIES=2026.11 HA_PYTHON=python
+      - name: The dashboard's cards in the frontend's Markdown pipeline (2026.11)
+        run: make ha-markdown HA_SERIES=2026.11
 
   # docs/testing.md#tests-against-the-real-firmware: MeshCore's firmware at the pinned release,
   # fetched from GitHub by tag and checked against its commit, built natively; the gateway talks

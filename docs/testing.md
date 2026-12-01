@@ -115,22 +115,34 @@ device's discovery topic once for each entity it removes (`CLEARS_PER_ENTITY` in
 
 The contract tests check the form of each Markdown card's output: every value from the mesh
 escaped, on a line that is one HTML element, no blank line. What the frontend makes of that form
-is checked once by hand after a frontend update (a new pin of Home Assistant), with a copy of its
-Markdown pipeline in Node: `tests/manual/markdown_pipeline.mjs` (not in CI, which would need Node
-and two npm packages). Take the versions of `marked` and `xss` from the new frontend's
-`package.json`, compare the script's allow list with its `src/resources/markdown-worker.ts`, and
-run:
+is checked in CI after the contract tests of each series, with a copy of the frontend's Markdown
+pipeline in Node, `home-assistant/tests/markdown_pipeline.mjs`
+([ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md)):
 
 ```sh
-npm install --prefix build/markdown --no-save marked@18.0.14 xss@1.0.15
-mkdir -p build/markdown/out
-MESHCORE_HOME_GATEWAY_MARKDOWN_DIR=build/markdown/out make ha-test
-node tests/manual/markdown_pipeline.mjs build/markdown/node_modules build/markdown/out/*.json
+make ha-test ha-markdown                     # Home Assistant 2026.10
+make ha-test ha-markdown HA_SERIES=2026.11   # and 2026.11
 ```
 
-The hostile-name test writes its outputs there, one file per language (110 cards each). The script
-exits non-zero when a card gives an image, a link, or an `ha-alert` its Markdown did not hold as an
-element. With frontend 20260930.2: 0 images, 0 links, 22 `ha-alert` in and out per language.
+`make ha-test` writes the cards of the hostile-name test to `MARKDOWN_DIR` (`build/markdown`, or
+`build/markdown-2026.11`), one file per language with 1700 cards each. `make ha-markdown`
+installs `marked` and `xss` with
+`npm ci --ignore-scripts` from the series' `home-assistant/markdown/package-lock.json` (or
+`markdown-2026.11/`), at the versions the frontend's `package.json` names; they follow the
+frontend's pins, and Dependabot does not raise them. The script rebuilds the frontend's pipeline
+for a Markdown card: marked with `breaks` and `gfm`, then xss with the allow list of the
+frontend's `src/resources/markdown-worker.ts`, token by token. It exits non-zero when a card's
+HTML holds an element that its Markdown did not hold as raw HTML, or a URL attribute (`href`,
+`src`, `srcset` and the like) that the template did not write. With frontends 20260930.4 and
+20261028.4: per language 24240 elements, all from the template, among them 780 links, all the
+template's own, 280 `ha-alert` and no image. Node and npm are needed only here; CI takes the
+runner's Node.
+
+Each series' `package.json` names its frontend. When a new pin of Home Assistant brings another
+one, `test_the_markdown_pipeline_follows_the_frontend_home_assistant_pins` fails until the new
+frontend's versions of `marked` and `xss` are in the series' `package.json` (`npm install
+--package-lock-only --ignore-scripts` writes the lock) and the allow list in the script's
+`WORKERS` has been compared with its `markdown-worker.ts`.
 
 Tests marked `broker` start a private `mosquitto` on a free local port. When `mosquitto` is not
 installed they **fail** with a hint; set `MESHCORE_HOME_GATEWAY_SKIP_BROKER_TESTS=1` to skip them on
