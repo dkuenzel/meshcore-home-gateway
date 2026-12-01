@@ -980,6 +980,49 @@ msgstr ""
 msgid "the history is of a newer version of the program ({version}): update it"
 msgstr ""
 
+#: src/meshcore_home_gateway/cli/install.py
+msgid "--config-new and --keep go together"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-brace-format
+msgid "install switch failed: {detail}"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/install.py
+msgid "install switch must run as root"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-brace-format
+msgid "install switch runs only as a program file in {path}"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-format
+msgid "make this staged program the installed one, then the new configuration"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-format
+msgid "steps of the Proxmox installer inside the container (as root)"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-format
+msgid "the configuration that `config review --apply` wrote, moved into place"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-format
+msgid "the systemd unit file to install"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-format
+msgid "where the configuration before is kept"
+msgstr ""
+
 #. security text (docs/translations.md): the recipient's
 #. acknowledgement came sooner than the message's way through the mesh allows
 #: src/meshcore_home_gateway/cli/messages.py

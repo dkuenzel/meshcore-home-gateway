@@ -982,6 +982,49 @@ msgstr "kein Datum wie 2026-11-01 oder 2026-11-01T08:00:00+01:00: {value}"
 msgid "the history is of a newer version of the program ({version}): update it"
 msgstr "der Verlauf stammt von einer neueren Version des Programms ({version}): aktualisiere es"
 
+#: src/meshcore_home_gateway/cli/install.py
+msgid "--config-new and --keep go together"
+msgstr "--config-new und --keep gehören zusammen"
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-brace-format
+msgid "install switch failed: {detail}"
+msgstr "install switch fehlgeschlagen: {detail}"
+
+#: src/meshcore_home_gateway/cli/install.py
+msgid "install switch must run as root"
+msgstr "install switch muss als root laufen"
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-brace-format
+msgid "install switch runs only as a program file in {path}"
+msgstr "install switch läuft nur als Programmdatei in {path}"
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-format
+msgid "make this staged program the installed one, then the new configuration"
+msgstr "dieses bereitgelegte Programm zum installierten machen, dann die neue Konfiguration"
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-format
+msgid "steps of the Proxmox installer inside the container (as root)"
+msgstr "Schritte des Proxmox-Installers im Container (als root)"
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-format
+msgid "the configuration that `config review --apply` wrote, moved into place"
+msgstr "die Konfiguration, die `config review --apply` schrieb, an ihren Platz verschoben"
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-format
+msgid "the systemd unit file to install"
+msgstr "die zu installierende systemd-Unit-Datei"
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-format
+msgid "where the configuration before is kept"
+msgstr "wo die Konfiguration von vorher aufbewahrt wird"
+
 #. security text (docs/translations.md): the recipient's
 #. acknowledgement came sooner than the message's way through the mesh allows
 #: src/meshcore_home_gateway/cli/messages.py

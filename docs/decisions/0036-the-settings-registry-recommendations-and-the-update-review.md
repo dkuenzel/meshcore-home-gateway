@@ -910,7 +910,10 @@ Refinements of this record, for the review of this pull request:
   `bulk` and its choices `bulk_choice`; an item's text arrives numbered ("1 of 3") and wrapped to
   74 cells, for `printf %b`; `--plan` prints the part on the settings, and the installer adds the
   first line and the line on the kept file in its own language. `--json` adds `deletes_rows`
-  with `--state-dir`. Answers that change nothing write no file.
+  with `--state-dir`. Answers that change nothing write no file. `install switch` takes
+  `--keep FILE`, where the old configuration goes, with `--config-new`, so that `--update`
+  (`config.toml.<old version>`) and `--review` (`config.toml.<version>.review`) name it; without
+  `--unit` the units stay as installed.
 
 ### Open decisions
 

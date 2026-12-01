@@ -22,6 +22,10 @@ format, the command line and Home Assistant discovery are public interfaces
   give the installer's dialogs. After a pre-release, a changed default that grants or widens is
   asked about again
   ([configuration.md](docs/configuration.md#recommended-values-and-changed-defaults), #186).
+- `meshcore-home-gateway install switch`, run as root by the staged program in the container:
+  the program under its versioned name, `current.pyz` and the command pointing at it, the unit,
+  then the configuration the review wrote, the old one kept with its mode and owner. The
+  installer uses it from the next step of #186 on.
 
 ### Changed
 

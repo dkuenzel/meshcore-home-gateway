@@ -1,0 +1,122 @@
+"""`install switch` (ADR 0036): the staged program becomes the installed one, then the
+configuration the review wrote; refused unless root runs it from the program directory."""
+
+from __future__ import annotations
+
+import os
+import stat
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from meshcore_home_gateway import __version__
+from meshcore_home_gateway.cli import install, main
+from meshcore_home_gateway.cli.common import EX_FAILURE, EX_OK
+
+
+@dataclass
+class Host:
+    """An installation's directories in a temporary root, and the systemctl calls."""
+
+    root: Path
+    calls: list[list[str]] = field(default_factory=list)
+
+    @property
+    def lib(self) -> Path:
+        return self.root / "lib"
+
+    @property
+    def command(self) -> Path:
+        return self.root / "bin" / "meshcore-home-gateway"
+
+    @property
+    def units(self) -> Path:
+        return self.root / "units"
+
+    @property
+    def staged(self) -> Path:
+        return self.lib / ".meshcore-home-gateway.pyz.new"
+
+    @property
+    def unit(self) -> Path:
+        return self.root / "meshcore-home-gateway.service"
+
+    @property
+    def config(self) -> Path:
+        return self.root / "config.toml"
+
+    @property
+    def new(self) -> Path:
+        return self.root / "config.toml.new"
+
+
+@pytest.fixture
+def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Host:
+    found = Host(tmp_path)
+    for folder in (found.lib, found.command.parent, found.units):
+        folder.mkdir()
+    monkeypatch.setattr(install, "LIB", found.lib)
+    monkeypatch.setattr(install, "BIN", found.command)
+    monkeypatch.setattr(install, "UNITS", found.units)
+    monkeypatch.setattr(os, "geteuid", lambda: 0)
+
+    def run(command: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+        found.calls.append(command)
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    found.staged.write_bytes(b"new program")
+    monkeypatch.setattr(sys, "argv", [str(found.staged)])
+    found.unit.write_text("[Service]\n", encoding="utf-8")
+    for path, text in ((found.config, "old\n"), (found.new, "new\n")):
+        path.write_text(text, encoding="utf-8")
+        path.chmod(0o640)
+    return found
+
+
+def test_the_program_switches_first_then_the_configuration(host: Host) -> None:
+    kept = host.config.with_name("config.toml.2.2.1")
+    argv = ["install", "switch", "--unit", str(host.unit), "--config", str(host.config)]
+    assert main([*argv, "--config-new", str(host.new), "--keep", str(kept)]) == EX_OK
+    target = host.lib / f"meshcore-home-gateway-{__version__}.pyz"
+    assert target.read_bytes() == b"new program"
+    assert not host.staged.exists()
+    assert os.readlink(host.lib / "current.pyz") == target.name
+    assert os.readlink(host.command) == str(host.lib / "current.pyz")
+    installed = host.units / "meshcore-home-gateway.service"
+    assert installed.read_text(encoding="utf-8") == "[Service]\n"
+    assert stat.S_IMODE(installed.stat().st_mode) == 0o644
+    assert host.calls == [["systemctl", "daemon-reload"]]
+    assert host.config.read_text(encoding="utf-8") == "new\n"
+    assert kept.read_text(encoding="utf-8") == "old\n"
+    assert stat.S_IMODE(kept.stat().st_mode) == 0o640
+    assert not host.new.exists()
+
+
+def test_without_a_new_configuration_only_the_program_switches(host: Host) -> None:
+    """Without --unit the units stay; the installed program itself stays where it is."""
+    assert main(["install", "switch", "--config", str(host.config)]) == EX_OK
+    assert host.config.read_text(encoding="utf-8") == "old\n"
+    assert host.calls == []
+    target = host.lib / f"meshcore-home-gateway-{__version__}.pyz"
+    assert install.switch(target, __version__, None, host.config) == target
+    assert target.read_bytes() == b"new program"
+
+
+def test_the_switch_is_refused_but_to_root_running_the_program_from_its_directory(
+    host: Host, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "argv", [str(host.unit)])
+    assert main(["install", "switch"]) == EX_FAILURE
+    assert "runs only as a program file in" in capsys.readouterr().err
+    monkeypatch.setattr(sys, "argv", [str(host.staged)])
+    assert main(["install", "switch", "--config-new", str(host.new)]) == EX_FAILURE
+    assert "--config-new and --keep go together" in capsys.readouterr().err
+    monkeypatch.setattr(os, "geteuid", lambda: 1000)
+    assert main(["install", "switch"]) == EX_FAILURE
+    assert "must run as root" in capsys.readouterr().err
+    assert host.staged.exists()
