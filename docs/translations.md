@@ -129,8 +129,14 @@ delivery steps, telemetry states and contact events it shows.
   field: on a phone Home Assistant writes it in 10 px letters on a line of about 238 px, about 40
   letters, and draws a longer one over the field. A label names no chat or contact, whose name
   can have 32 letters; the page's title names it. `make check` measures each label of every
-  shipped catalog with the letter widths of the frontend's font (`LABEL_PX` in
-  `tests/dashboard_rules.py`).
+  shipped catalog with the letter widths of the frontend's font (`tests/text_widths.py`).
+* A table of a card is as wide as each column's longest word: on a 360x800 phone a card has about
+  310 px for it, and a wider table makes the card scroll sideways. The contract tests measure
+  every table of every card in every state in English, German and the pseudo-language, with the
+  same letter widths. A word too long for its column, such as a German compound in *Settings*,
+  can take a soft hyphen written `&shy;` (the catalogs refuse the invisible character itself),
+  in a text of a card only, never in a heading or a name. Names, messages and versions stand in
+  lists, never in a table: a cell cannot break a name of 31 bytes without a space.
 
 ## The installer
 

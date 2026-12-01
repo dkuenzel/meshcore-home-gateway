@@ -173,12 +173,12 @@ async def test_people_and_devices_lists_this_gateways_contacts_with_the_words_of
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Contract item 7, HA-08, HC 23: the count of the table's contacts, each of this gateway's
+    """Contract item 7, HA-08, HC 23: the count of the list's contacts, each of this gateway's
     contacts by its device, heard newest first, with a link to its chat page where it has one,
-    its type in the words of a chat page (D-7), its battery and the column Asking in the words
-    of a chat page (D-8): "not asked (switch off)" for a companion nobody included, never
-    "excluded" (M9); a state added later as its code; no word for a repeater, which is never
-    asked."""
+    its type in the words of a chat page (D-7), its battery and Asking in the words of a chat
+    page (D-8): "not asked (switch off)" for a companion nobody included, never "excluded" (M9);
+    a state added later as its code; no word for a repeater, which is never asked. A list, not
+    a table: a phone has no room for four columns (#195)."""
     config = make_config()
     loaded, _ = await household_page(
         hass, hass_ws_client, config, tmp_path, ALICE_NODE, HILL_NODE, Node(BOB, "Bob", COMPANION)
@@ -187,10 +187,10 @@ async def test_people_and_devices_lists_this_gateways_contacts_with_the_words_of
     await fire(hass, topics.contacts, index(total=3), retain=True)
     people = card(cards(loaded, "contacts"), PEOPLE)
     said = render(hass, people)
-    assert said.startswith("<div>3 of 350 contacts on the radio.</div>\n<table><tr><th>Name</th>")
-    alice = '<a href="./contact-alice">Alice</a><br><small>person</small>'  # D-7, not its model
+    assert said.startswith("<div>3 of 350 contacts on the radio.</div>\n<ul><li>")
+    alice = '<b><bdi><a href="./contact-alice">Alice</a></bdi></b> · person'  # D-7, no model
     assert alice in said
-    assert "<td>Hilltop<br><small>repeater</small></td>" in said  # no chat page: no link
+    assert "<li><b><bdi>Hilltop</bdi></b> · repeater<br>" in said  # no chat page: no link
     mesh = household(ALICE_NODE, Node(BOB, "Bob", COMPANION))
     now = time.time()
     for key, ago in ((BOB, 60), (ALICE, 3600)):
@@ -200,13 +200,12 @@ async def test_people_and_devices_lists_this_gateways_contacts_with_the_words_of
     assert said.index(">Bob<") < said.index(">Alice<") < said.index(">Hilltop<")  # newest first
     for state, word in WORDS.items():
         hass.states.async_set("sensor.mesh_alice_telemetry_state", state, {"options": list(WORDS)})
-        assert f"{alice}</td><td>" in render(hass, people)
-        row = render(hass, people).split(alice)[1].split("</tr>")[0]
-        assert row.endswith(f"<td>{word}</td>"), (state, row)
+        row = render(hass, people).split(alice)[1].split("</li>")[0]
+        assert row.endswith(f" · Asking: {word}</small>"), (state, row)
     hass.states.async_set("sensor.mesh_alice_telemetry_state", "later", {"options": list(WORDS)})
-    assert "<td><code>later</code></td></tr>" in render(hass, people)
-    hilltop = render(hass, people).split("<td>Hilltop")[1].split("</tr>")[0]
-    assert hilltop.endswith(f"<td>{NONE}</td><td>{NONE}</td>")  # no battery, never asked
+    assert "Asking: <code>later</code></small></li>" in render(hass, people)
+    hilltop = render(hass, people).split("<bdi>Hilltop</bdi>")[1].split("</li>")[0]
+    assert hilltop.endswith(f"Battery: {NONE} · Asking: {NONE}</small>")  # never asked
     assert "excluded" not in render(hass, people)
     assert problems(caplog) == []
 
@@ -220,8 +219,8 @@ async def test_a_sensor_nodes_voltage_is_a_reading_and_no_battery(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Contract item 16, CP F-18: a sensor node that reports a voltage on channel 2 has a sensor
-    of the class voltage that is no battery: the column Battery stays empty for it, and Sensors
-    lists the reading by its name without the device's; a companion's battery fills its column
+    of the class voltage that is no battery: its Battery stays empty, and Sensors
+    lists the reading by its name without the device's; a companion's battery fills its Battery
     (D-31: the class voltage and an ID that ends in _battery)."""
     asked = '[telemetry]\nask_types = ["chat", "sensor"]\n'
     config = parse_config(
@@ -246,14 +245,14 @@ async def test_a_sensor_nodes_voltage_is_a_reading_and_no_battery(
     assert voltage is not None
     assert voltage.attributes["device_class"] == "voltage"
     people = render(hass, card(cards(loaded, "contacts"), PEOPLE))
-    shed_row = people.split("<td>Shed sensor")[1].split("</tr>")[0]
-    assert f"<td>{NONE}</td><td>answering</td>" in shed_row  # no battery
-    alice_row = people.split(">Alice</a>")[1].split("</tr>")[0]
-    assert "<td>4.1 V</td>" in alice_row
+    shed_row = people.split("<bdi>Shed sensor</bdi>")[1].split("</li>")[0]
+    assert f"Battery: {NONE} · Asking: answering</small>" in shed_row  # no battery
+    alice_row = people.split(">Alice</a>")[1].split("</li>")[0]
+    assert "Battery: 4.1 V · " in alice_row
     sensors = render(hass, card(cards(loaded, "contacts"), SENSORS))
-    assert "<b>Shed sensor</b><br><small>Voltage 2 3.3 V</small>" in sensors
+    assert "<b><bdi>Shed sensor</bdi></b><br><small>Voltage 2 3.3 V</small>" in sensors
     # the battery as People and devices shows it, to a tenth of a volt
-    assert "<b>Alice</b><br><small>Battery 4.1 V · Voltage 2 3.3 V</small>" in sensors
+    assert "<b><bdi>Alice</bdi></b><br><small>Battery 4.1 V · Voltage 2 3.3 V</small>" in sensors
     assert problems(caplog) == []
 
 
@@ -732,8 +731,8 @@ async def test_nodes_heard_nearby_counts_the_nodes_it_lists(
     options = hass.states.get(f"select.{PREFIX}_add_node").attributes["options"]
     assert len(options) > 3
     said = render(hass, heard)
-    assert said.startswith(f"<div>Nodes you can add: {len(options)}.</div>\n<table>")
-    assert said.split("<details>")[0].count("<tr>") == len(options)
+    assert said.startswith(f"<div>Nodes you can add: {len(options)}.</div>\n<ul>")
+    assert said.split("<details>")[0].count("<li><bdi>") == len(options)  # a list: names fit
     nodes = {"total": 3, "truncated": False, "nodes": []}
     await fire(hass, topics_of(config).nodes, nodes, retain=True)
     assert render(hass, heard).startswith(f"<div>Nodes you can add: {len(options)}.</div>")

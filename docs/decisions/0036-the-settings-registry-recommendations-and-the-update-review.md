@@ -655,8 +655,8 @@ the strategy of #169, from the same codes):
 * At the top, while something is open: "2 settings differ from what this version recommends.
   Nothing is wrong: your administrator decides at the next update." An info line, never a warning
   colour: an open recommendation is no problem now (ADR 0031).
-* The row of an open key, in its table *Setting / In this home / What it means*: under the value,
-  "Recommended since 2.3: on"; under the meaning, "Why: removes control and direction characters
+* The row of an open key, in its table *Setting / In this home*: under the value,
+  "Recommended since 2.3: on"; under the explanation, "Why: removes control and direction characters
   from strangers' names and texts. Your administrator decides at the next update, or now with the
   installer's `--review`." For a widening or granting item it adds what taking it would allow.
 * A kept key: "Kept on purpose by your administrator (recommended since 2.2)." The mark stores

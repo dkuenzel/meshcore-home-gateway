@@ -67,8 +67,7 @@ from test_dashboard import (
     topics_of,
 )
 
-ROW = re.compile(r'<table role="presentation" width="100%">(.*?)</table>')
-LEFT = '<td width="85%" align="left">'
+ROW = re.compile(r"<div>((?:(?!</div>).)*)</div>|<dl><dd>(.*?)</dd></dl>")
 TWO = (
     '[targets.family]\nchannel = 1\n[targets.alerts]\nchannel = 1\n[targets.operator]\ncontact = "'
     + ALICE
@@ -153,10 +152,12 @@ def on_its_way(seconds: float, text: str = "Back soon", **more: Any) -> dict[str
 
 
 def rows(output: str) -> list[tuple[str, str]]:
-    """The open messages of a thread: each its side and its cell, oldest first."""
+    """The open messages of a thread: each its side and its content, oldest first: a received
+    one at the edge, a sent one indented (#195)."""
     shown = output.split("\n")
-    line = next(line for line in shown if line.startswith("<div><table"))
-    return [("left" if LEFT in r else "right", r) for r in ROW.findall(line)]
+    line = next(line for line in shown if line.startswith(("<div><div>", "<div><dl>")))
+    inner = line.removeprefix("<div>").removesuffix("</div>")
+    return [("left", got) if got else ("right", sent) for got, sent in ROW.findall(inner)]
 
 
 def texts(output: str) -> list[str]:
@@ -869,17 +870,17 @@ async def test_all_chats_and_latest_chats_show_each_chats_newest_message(
     for found in (everything, latest):
         said = render(hass, found)
         assert CODE not in said, said
-        first = said.split("</tr>")[0]
-        assert '<a href="./contact-alice"><b>Alice</b></a>' in first
+        first = said.split("</li>")[0]
+        assert '<a href="./contact-alice"><b><bdi>Alice</bdi></b></a>' in first
         assert "On its way: Soon" in first
         assert " · new</small>" in first  # Hello, 5 minutes ago
-        assert " · new" not in said.split("</tr>")[1]  # My target: 20 minutes ago
+        assert " · new" not in said.split("</li>")[1]  # My target: 20 minutes ago
     documented(hass, HISTORY, [final(60, "Only mine", **to_alice(state="confirmed"))])
     documented(hass, PENDING, [])
     assert " · new" not in render(hass, latest)
     assert " · new" not in render(hass, everything)
     said = render(hass, everything)
-    titles = re.findall(r'<a href="\./([\w-]+)"><b>', said)
+    titles = re.findall(r'<a href="\./([\w-]+)"><b><bdi>', said)
     assert titles == ["contact-alice", "chat-alerts", "chat-my-target", "contact-bob"]
     assert "<div>Channels heard without a chat page:" not in said
     documented(hass, HISTORY, [received(1300, "Stranger", channel_index=5, target=None)])
@@ -895,7 +896,7 @@ async def test_all_chats_and_latest_chats_show_each_chats_newest_message(
     )
     for found in (everything, latest):
         listed = re.findall(
-            r'<b>([^<]*)</b></a>.*?valign="top"><small>([^<]*)</small>', render(hass, found)
+            r"<b><bdi>([^<]*)</bdi></b></a> · <small>([^<]*)</small>", render(hass, found)
         )
         assert [title for title, _ in listed][:2] == ["Alerts", "Alice"]
         assert clock(taken) in listed[1][1]

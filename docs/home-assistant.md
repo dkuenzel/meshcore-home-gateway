@@ -941,8 +941,8 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   whose name shows nothing, as a channel message may claim, is *?* here and on a chat's page,
   as one without a name.
 * A chat's page shows the chat's messages, under the line that says why the gateway refused a
-  message to the chat, while there is one: received on the left, sent from this home on the
-  right with their time and ✓ (sent) or ✓✓ (delivered, which the person's radio confirmed);
+  message to the chat, while there is one: received at the edge, sent from this home indented,
+  with their time and ✓ (sent) or ✓✓ (delivered, which the person's radio confirmed);
   a message not delivered, not sent or maybe forged in yellow, with the reason in words; one on
   its way in italics. The newest stay open as far as they fit above the field on a phone, at
   most six, the older ones in a fold. The delivery code that `[messages] confirm_nonce` adds to every direct message is
@@ -1140,12 +1140,12 @@ then shows a card with both versions) and after a roll back to one, with that ve
 got a device that takes texts (each needs its chat page; *All chats* names the contacts without
 one), when the map's hint names a contact (one that got a position after the dashboard was made), and after the radio
 got a contact that should have its switch and button there. The
-contacts table, the sensors, the result of the last request, the nodes heard, *Gateway* and
+list of contacts, the sensors, the result of the last request, the nodes heard, *Gateway* and
 *Settings* follow by themselves.
 The dashboard names the entity IDs the gateway gives: a gateway entity whose ID was renamed shows
-as missing, and a contact whose IDs were renamed drops out of the table and off the map, also in
-a dashboard made again. A dashboard pasted again loses the edits made to it: to change it, copy
-it under another name.
+as missing, and a contact whose IDs were renamed drops out of the list of contacts and off the
+map, also in a dashboard made again. A dashboard pasted again loses the edits made to it: to
+change it, copy it under another name.
 
 With two gateways on one broker whose contacts share a name, Home Assistant gives the second
 gateway's contact entity IDs ending in `_2`, while the second gateway's dashboard lists the first

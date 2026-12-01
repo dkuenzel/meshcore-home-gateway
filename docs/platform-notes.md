@@ -208,6 +208,7 @@ One line per fact, by section.
 * A card that hides itself leaves the page for good: a Markdown card with `show_empty: false` whose template renders nothing is taken out by its wrapper, which ends its template, so it does not show again until the page is loaded again. A card hidden by its visibility conditions comes back once they hold.
 * The card in a view's footer is at most a quarter of the screen high (`25dvh`); what is taller runs past the bottom of the screen, where nothing scrolls it into view.
 * A text field's label stands in 10 px letters on one line, about 238 px wide in a chat page's field on a 360x800 phone; a longer label is drawn over the field, neither wrapped nor cut.
+* A table of a Markdown card is as wide as each column's longest word, its cells' padding (.5em) and its borders; a card scrolls sideways when that is wider than its text, about 310 px on a 360x800 phone. A line or a list breaks a word too long for it; a cell does not.
 * Core strips what a template renders, so a Markdown card whose content renders only spaces or line breaks counts as empty; markup without text, an HTML entity such as `&nbsp;` and a zero-width character do not.
 * `has_value()` is false for an entity whose state is `unknown`: a timestamp sensor without a value, a button never pressed and a notify entity never used.
 * An entities card's text row sends its value with `text.set_value` at every `change` of its field, which comes with Return and also when the field is left: a tap elsewhere, Tab, the page's back arrow, the browser's back; then it takes the focus from the field.
@@ -2093,6 +2094,18 @@ src() { curl -s "https://raw.githubusercontent.com/home-assistant/core/$1/homeas
   `make check` measures every text field's label of every shipped catalog with those widths
   (`LABEL_PX` in `tests/dashboard_rules.py`), a title as 32 of its widest letters
   ([translations.md](translations.md#the-dashboard)). *Check:* a chat page at 360x800 in the
+  [browser check](testing.md#the-dashboard-in-a-browser).
+* **A table of a Markdown card is as wide as each column's longest word, its cells' padding
+  (.5em) and its borders; a card scrolls sideways when that is wider than its text, about 310 px
+  on a 360x800 phone. A line or a list breaks a word too long for it; a cell does not.** The
+  card sets `overflow-wrap: break-word`, which leaves a cell's narrowest width at its longest
+  word. *Verified:* frontend `20260930.4` (`ha-markdown{overflow-wrap:break-word}` and the table
+  styles in its bundle); four German tables of *Settings* measured 323, 318, 323 and 333 px in
+  Chromium against Home Assistant 2026.10.2, and the letter widths of Roboto give 322.4, 317.0,
+  322.5 and 332.9 px (#195). *Here:* names, messages and versions stand in lists, the tables of
+  *Settings* have two columns, and the contract tests measure every table of every card in
+  English, German and the pseudo-language with those widths (`tests/text_widths.py`). *Check:*
+  *Settings* and *Contacts* at 360x800 in the
   [browser check](testing.md#the-dashboard-in-a-browser).
 * **Core strips what a template renders, so a Markdown card whose content renders only spaces or
   line breaks counts as empty; markup without text, an HTML entity such as `&nbsp;` and a

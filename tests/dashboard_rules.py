@@ -30,6 +30,7 @@ from meshcore_home_gateway.core.model import DeliveryState
 from meshcore_home_gateway.mqtt.discovery import DOCUMENTATION_URL, PROFILE_STATES
 from meshcore_home_gateway.protocol.links import _INVISIBLE
 from meshcore_home_gateway.views import _TELEMETRY_MODES, SELF_ADVERT_REASONS
+from tests import text_widths
 
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE = ROOT / "docs" / "home-assistant.md"
@@ -54,27 +55,8 @@ SEND_NAME_LETTERS = 17
 # the English label, 23 letters; German's "Advert an Funkgeräte in der Nähe" was cut
 ADVERT_ROW = "Advert to radios nearby"
 # Roboto Regular's advance widths at 10 px, the letters of a text field's label in Home
-# Assistant: "Add by key or contact link" measured 113.6 px in Chromium, 113.8 px by this table.
-# Each group of _LETTERS has its widths, in px, on the line of _WIDTHS with the same comment.
-_LETTERS = (
-    " !\"#$%&'()*+,-./"  # space to /
-    "0123456789:;<=>?"  # 0 to ?
-    "@ABCDEFGHIJKLMNO"  # @ to O
-    "PQRSTUVWXYZ"  # P to Z
-    "abcdefghijklmnop"  # a to p
-    "qrstuvwxyz"  # q to z
-    "ÄÖÜäöüß\u2013—…„“”\u2018\u2019·"  # Ä to ·
-)
-_WIDTHS = (
-    "2.48 2.57 3.20 6.16 5.62 7.32 6.22 1.74 3.42 3.48 4.31 5.67 1.96 2.76 2.63 4.12 "  # space to /
-    "5.62 5.62 5.62 5.62 5.62 5.62 5.62 5.62 5.62 5.62 2.42 2.11 5.08 5.49 5.22 4.72 "  # 0 to ?
-    "8.98 6.52 6.23 6.51 6.56 5.68 5.53 6.81 7.13 2.72 5.52 6.27 5.38 8.73 7.13 6.88 "  # @ to O
-    "6.31 6.88 6.16 5.93 5.97 6.48 6.36 8.87 6.27 6.01 5.99 "  # P to Z
-    "5.44 5.61 5.23 5.64 5.30 3.47 5.61 5.51 2.43 2.39 5.07 2.43 8.76 5.52 5.70 5.61 "  # a to p
-    "5.68 3.38 5.16 3.27 5.51 4.84 7.51 4.96 4.73 4.96 "  # q to z
-    "6.52 6.88 6.48 5.44 5.70 5.51 5.95 6.56 7.81 6.69 3.44 3.54 3.57 2.00 2.00 2.61"  # Ä to ·
-)
-LABEL_PX = dict(zip(_LETTERS, map(float, _WIDTHS.split()), strict=True))
+# Assistant (tests/text_widths.py: "Add by key or contact link" measured 113.6 px, 113.8 here)
+LABEL_PX = text_widths.REGULAR
 TITLE_PX = LABEL_PX["W"]  # the widest letter a page's title may have (dashboard._TITLE)
 # a text field's label stands on one line of about 238 px at 360x800; Home Assistant draws a
 # longer one over its field (#204: a chat's "Write to {name}" with 32 letters, 312 px)
