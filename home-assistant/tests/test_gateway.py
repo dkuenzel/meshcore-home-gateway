@@ -2,9 +2,9 @@
 Assistant: Gateway (health, the radio, its settings, the newest events), Settings and the map's
 hints (docs/home-assistant.md, Dashboard).
 
-The household and the helpers are those of test_dashboard.py. Contract items 7 (the radio's own
-permissions as they act, D-58), 8 (the Health row "Messages on their way" counts as the status
-line does) and 14 (Settings from the configuration the gateway announces, and without it).
+The household and the helpers are those of test_dashboard.py. Also checked: the radio's own
+permissions as they act, the Health row "Messages on their way", which counts as the status line
+does, and Settings from the configuration the gateway announces, and without it.
 """
 
 from __future__ import annotations
@@ -109,7 +109,7 @@ async def test_health_names_the_parts_that_need_a_look_and_counts_as_the_status_
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """G-1, contract item 8 (HC 13): every part with its state; "All parts working." or the
+    """Every part with its state; "All parts working." or the
     parts that need a look, by their names; "Messages on their way" counts every pending
     message and those queued over a minute ago, as the status line does, none with a gateway
     before 2.1; airtime left of the budget; offline, a line says so."""
@@ -157,8 +157,8 @@ async def test_the_radio_shows_its_facts_and_how_it_is_connected(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """G-2: the radio's name, model, firmware and frequency from the state document, how the
-    gateway reaches it from the configuration (G6); no tile of the airtime (D-65)."""
+    """The radio's name, model, firmware and frequency from the state document, how the
+    gateway reaches it from the configuration; no tile of the airtime."""
     config = make_config()
     loaded = await made(hass, hass_ws_client, config, tmp_path)
     topics = await gateway(hass, config)
@@ -216,7 +216,7 @@ async def test_who_may_ask_the_radio_is_shown_as_the_radio_acts(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Contract item 7, D-58: the battery row is the base permission, the position and readings
+    """The battery row is the base permission, the position and readings
     rows are the base cut by location and environment: base deny with location all reads
     "never" for the position; base all with location contacts "contacts you allowed". A code
     added later stays a code, a value not reported none; each setting's state in words."""
@@ -275,7 +275,7 @@ async def test_latest_of_each_kind_shows_the_newest_event_of_each(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """G-4, owner Q3: the newest contact, telemetry, setting, node and command event, each in
+    """The newest contact, telemetry, setting, node and command event, each in
     words with its time; "none yet" before one."""
     config = make_config()
     loaded = await made(hass, hass_ws_client, config, tmp_path)
@@ -456,7 +456,7 @@ async def test_latest_of_each_kind_names_the_key_when_a_name_shows_nothing(
     assert problems(caplog) == []
 
 
-# --- Settings (contract item 14) -----------------------------------------------------------------
+# --- Settings ----------------------------------------------------------------------------------
 
 
 async def test_settings_read_the_configuration_the_gateway_announces(
@@ -467,7 +467,7 @@ async def test_settings_read_the_configuration_the_gateway_announces(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Contract item 14, G6, owner Q2: the configuration document through the gateway's own
+    """The configuration document through the gateway's own
     discovery fills each card, the key of each setting in code: the chats with their kind and
     priority, the delivery code, who is asked, the contacts' controls, how the radio is reached,
     the managed profile in words (radio.profile.manage), whether commands need codes; the
@@ -484,7 +484,7 @@ async def test_settings_read_the_configuration_the_gateway_announces(
     view = cards(loaded, "settings")
     said = "\n".join(render(hass, c) for c in view if c["type"] == "markdown")
     assert '<div><ha-alert alert-type="info"><b>Set by your administrator.</b>' in said
-    chats = row(said, "Chats")  # by their titles, as Chats names them (D-7), the alias in code
+    chats = row(said, "Chats")  # by their titles, as Chats names them, the alias in code
     assert chats == (
         "<b>Alerts</b> <code>alerts</code> (channel 1)<br>"
         "<b>Operator</b> <code>operator</code> (person) · sent first"
@@ -658,7 +658,7 @@ async def test_settings_without_the_configuration_say_what_is_missing(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Contract item 14, HC 8: without the gateway, its first card says so; a gateway before 2.1
+    """Without the gateway, its first card says so; a gateway before 2.1
     reports no settings: the card says so and what the dashboard can tell (the contacts'
     controls, the chats); the tables are empty; offline, a red line; the versions always."""
     config = make_config()
@@ -686,7 +686,7 @@ async def test_settings_without_the_configuration_say_what_is_missing(
     ]
     for table in tables:
         shows_nothing(hass, table)
-    # no heading without its table: the section hides (D-53's section rule)
+    # no heading without its table: the section hides, as a section whose cards all hide
     assert [await viewer.shown(settings, s) for s in sections] == [False] * 4
     versions = render(hass, card(view, "Why versions matter"))
     assert row(versions, "Gateway") == state_document(known=True)["version"]
@@ -715,7 +715,7 @@ async def test_the_map_names_another_gateways_node_under_this_gateways_name(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """M2, D-33: radio-2's Zed is another node than radio1's Zed, which got the tracker's ID
+    """Radio-2's Zed is another node than radio1's Zed, which got the tracker's ID
     first: radio-2's map lists radio1's tracker, and a yellow hint says so and links to the
     guide; radio1's map shows its own Zed and no hint."""
     config, other = make_config(), make_config(node_id="radio-2")
@@ -739,7 +739,7 @@ async def test_the_map_names_another_gateways_node_under_this_gateways_name(
         '<div><ha-alert alert-type="info">Not on this map: Zed. Ask your administrator to make '
         "the dashboard again.</ha-alert></div>"
     )
-    assert hint[1].startswith(  # for the household, then for whoever can fix it (D-30)
+    assert hint[1].startswith(  # for the household, then for whoever can fix it
         '<div><ha-alert alert-type="warning"><b>This map shows Zed of another gateway under this '
         "gateway's names.</b><br>For your administrator: give each gateway a contact prefix of "
         'its own, then make this dashboard again. <a href="https://github.com/'
@@ -758,7 +758,7 @@ async def test_the_cards_that_read_the_registry_show_a_new_tracker_within_a_minu
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """M2, M3, O3: the map's hint and Where everyone is, on the map and on Overview, find the
+    """The map's hint and Where everyone is, on the map and on Overview, find the
     trackers in the registry, which tells no listener. On a dashboard made without a tracker,
     each card, as the frontend subscribes to it, renders again within a minute after Alice and
     Bob got theirs, and names them."""
@@ -817,7 +817,7 @@ async def test_without_a_tracker_the_map_page_says_why_in_blue(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """M1: no tracker when the dashboard was made: a blue note says why and who makes it again,
+    """No tracker when the dashboard was made: a blue note says why and who makes it again,
     no GitHub alert (rule 11); Where everyone is below lists everyone with a position now."""
     config = make_config()
     loaded = await made(hass, hass_ws_client, config, tmp_path)

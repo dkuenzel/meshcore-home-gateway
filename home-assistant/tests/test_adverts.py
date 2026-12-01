@@ -85,7 +85,7 @@ async def test_every_companion_shows_whether_its_adverts_carry_its_position(
 ) -> None:
     """The sensor joins a device of 1.1.0a2 and leaves its tracker alone. On, off or unknown:
     for a document of 1.1.0a2, a contact that is no companion any more and the message that
-    clears the document; a repeater gets none (design 6c D10)."""
+    clears the document; a repeater gets none."""
     await with_gateway(hass)
     broker, mesh = Broker(), mesh_of(ALICE_NODE, HILL_NODE)
     answer(mesh, NOW, BATTERY_4_12, gps(home(hass)), MCU)
@@ -137,8 +137,8 @@ async def test_the_gateway_sensor_follows_the_households_companions(
     hass: HomeAssistant, mqtt: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
     """On for a companion whose checked advert carries its position and for one whose newest
-    advert is unchecked while its record holds one (design 6c D5); an excluded one never counts
-    (D7). An index of 1.1.0a2 reads `unknown`, without a warning."""
+    advert is unchecked while its record holds one; an excluded one never counts.
+    An index of 1.1.0a2 reads `unknown`, without a warning."""
     await with_gateway(hass)
     bob = Node(BOB, "Bob", COMPANION, last_advert=TA, position=home(hass))  # never checked
     carol = Node(CAROL, "Carol", COMPANION)
@@ -232,7 +232,7 @@ async def test_a_position_no_longer_shared_leaves_the_map(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """Alice's only position came from her adverts. A checked advert without it takes her
-    tracker off the map, although the radio's record keeps the position (design 6c D12): her
+    tracker off the map, although the radio's record keeps the position: her
     person turns `unknown`, and the guide's *Alice left home* fires after its `for`."""
     await with_person(hass)
     await with_gateway(hass)

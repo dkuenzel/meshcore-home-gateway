@@ -188,7 +188,7 @@ CARDS = frozenset(
 VIEWS = frozenset({"masonry", "panel", "sidebar", "sections"})
 SECTIONS = frozenset({"grid"})
 # the Markdown cards, by a part of their content or visibility
-WRITE = "script.mesh_message"  # the guide's script, for automations: no card names it (D-22)
+WRITE = "script.mesh_message"  # the guide's script, for automations: no card names it
 TABLE = "set c = namespace(heard='', word='', battery=none, path='')"  # People and devices
 REGISTRY = ("integration_entities(", "device_entities(")  # what reads the registry
 # the gateway's sensors of 2.1 that the cards read; a gateway of 2.0 has none of them
@@ -263,7 +263,7 @@ def hostile() -> list[Node]:
 
 def undrafted(document: dict[str, Any]) -> dict[str, Any]:
     """A device's discovery document without the draft fields and Send buttons that a gateway of
-    2.1 announces (G4): `write_<alias>` and `write_<alias>__send` on the gateway's device, `write`
+    2.1 announces: `write_<alias>` and `write_<alias>__send` on the gateway's device, `write`
     and `write_send` on a contact's. A test that gives a chat its fields itself starts from it."""
     components = document.get("cmps")
     if not isinstance(components, dict):
@@ -448,10 +448,10 @@ def cards(loaded: dict[str, Any], needle: str) -> list[dict[str, Any]]:
 
 
 def refused_line(loaded: dict[str, Any], needle: str) -> dict[str, Any]:
-    """The refused line of the chat page that `needle` names (page(); §3.4): the card right above
+    """The refused line of the chat page that `needle` names (page()): the card right above
     its thread, not in its footer, which holds the field and the Send tile only. The frontend caps
     the footer at a quarter of the screen, and a refused line on top of the field pushed the Send
-    tile below a phone's screen (H-27); under the thread, the footer, which sticks to the bottom
+    tile below a phone's screen; under the thread, the footer, which sticks to the bottom
     of the screen, covered it until the page was scrolled (#143, docs/platform-notes.md)."""
     view = page(loaded, needle)
     listed = [each for section in view.get("sections", []) for each in section.get("cards", [])]
@@ -678,8 +678,8 @@ async def test_the_dashboard_names_only_entities_that_exist(
 ) -> None:
     """The gateway's entities, its controls, the trackers, the contacts' switches and buttons;
     the same in English and in xx, with the household discovered in `language`; not the guide's
-    script (D-22). The gateway's sensors of 2.1 and the chat pages' fields and Send buttons, which
-    only their guards name, as the gateway of 2.1 announces them (G4): `-` in an alias as `_`."""
+    script. The gateway's sensors of 2.1 and the chat pages' fields and Send buttons, which
+    only their guards name, as the gateway of 2.1 announces them: `-` in an alias as `_`."""
     offer("xx", monkeypatch, XX)
     config = in_language(make_config(), language)
     broker, mesh = Broker(), household(ALICE_NODE, HILL_NODE)
@@ -774,7 +774,7 @@ async def test_every_card_renders_in_every_situation(
     caplog: pytest.LogCaptureFixture,
     language: str,
 ) -> None:
-    """Contract items 10 and 11: strictly and without a warning or a blank line: no gateway,
+    """Strictly and without a warning or a blank line: no gateway,
     not online yet, offline, no report yet, the radio disconnected, a gateway of 2.0 (none of the
     sensors of 2.1), the messages waiting, a problem, no message yet, the most messages the
     history and the pending messages hold, the configuration with telemetry off and its targets
@@ -852,7 +852,7 @@ async def test_the_contacts_table_lists_fifty_contacts_newest_first(
     language: str,
 ) -> None:
     """Each by its device, heard newest first, with the time it was heard as a history shows
-    it (D-9): today's clock time, yesterday's or the day's, or no time."""
+    it: today's clock time, yesterday's or the day's, or no time."""
     config = speaking(language, monkeypatch)
     loaded = await made(hass, hass_ws_client, config, tmp_path)
     topics = await gateway(hass, config)
@@ -868,7 +868,7 @@ async def test_the_contacts_table_lists_fifty_contacts_newest_first(
     table = render(hass, card(loaded, TABLE))
     assert table.count("<li><b><bdi>") == 50
     times = [d9(config, now - ago, now) for ago in (330, 3.5 * 3600, 2.5 * 86400)]
-    person = f" · {said(config, 'person')}<br>"  # D-7: from the model in this language
+    person = f" · {said(config, 'person')}<br>"  # from the model in this language
     label = said(config, "Heard")
     # each by its name: another item may show the same clock (Alice's 2027 time at 00:00 local)
     found = [
@@ -895,7 +895,7 @@ MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 
 
 def d9(config: Config, at: float, now: float) -> str:
-    """A time of a history as the cards say it (D-9): today's clock time, "yesterday" and the
+    """A time of a history as the cards say it: today's clock time, "yesterday" and the
     clock, or the day, the month and the clock; in Home Assistant's time zone."""
     shown = dt_util.as_local(dt_util.utc_from_timestamp(at))
     days = (dt_util.as_local(dt_util.utc_from_timestamp(now)).date() - shown.date()).days
@@ -908,7 +908,7 @@ def d9(config: Config, at: float, now: float) -> str:
     return said(config, "{day} {month} {time}", day=str(shown.day), month=month, time=clock)
 
 
-# what else anyone may write, or a radio may hold in a name (#114, H-22): direction and invisible
+# what else anyone may write, or a radio may hold in a name (#114): direction and invisible
 # characters, controls, the soft hyphen, line and paragraph separators, NUL
 INVISIBLE = [
     "right\u202eleft",
@@ -988,7 +988,7 @@ async def test_no_name_or_text_from_the_mesh_leaves_its_html_element(  # noqa: P
     caplog: pytest.LogCaptureFixture,
     language: str,
 ) -> None:
-    """Contract item 9: each hostile name in turn as a contact's (device and tracker) name, a
+    """Each hostile name in turn as a contact's (device and tracker) name, a
     message's sender and recipient, a reason, the name of a contact event, a heard node (raw
     and labelled), the version and the contact link; each text as a message's, received, sent
     and on its way, and as a refused one, which the refused line does not quote (#143): every
@@ -1089,7 +1089,7 @@ async def test_long_texts_with_many_escapes_stay_within_a_card(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Contract item 13: 50 messages of 160 characters that escape to several times their
+    """50 messages of 160 characters that escape to several times their
     length, and 50 contacts: every card stays under 200 000 characters, renders in under 50 ms
     (the median of five renders), and keeps its lines whole."""
     config = make_config()
@@ -1128,7 +1128,7 @@ async def test_no_card_needs_the_guides_script(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Contract item 18, HA-09 (#110), D-22: no card names the script Mesh message, and no
+    """#110: no card names the script Mesh message, and no
     condition is a state condition on an entity that may be missing (rule 4): writing is the
     chat pages' fields."""
     config = make_config()
@@ -1286,7 +1286,7 @@ async def test_a_chat_pages_footer_shows_once_its_own_fields_exist(
     """For a household user: the footer of a target's chat, of Alice's (whose field is the target
     operator's, a field of the gateway) and of Bob's (his own device's field) hides while its
     entities are missing and shows once they exist, each on the device the guard pins. It holds
-    the field and the Send tile only: the refused line is above the thread (H-27, #143)."""
+    the field and the Send tile only: the refused line is above the thread (#143)."""
     config = make_config()
     broker, mesh = Broker(), household(ALICE_NODE, Node(BOB, "Bob", COMPANION))
     contacts_of(config, tmp_path, broker).update(mesh)
@@ -1441,7 +1441,7 @@ STEPS = {
     "duplicate": "Not sent again: the same text went to this chat a moment ago.",
     "rejected": "Not sent: text too long.",
 }
-STATES = {  # D-8, HA-08: as a chat page says them
+STATES = {  # as a chat page says them
     "waiting": "not asked yet",
     "answering": "answering",
     "no_position": "answering, no position",
@@ -1561,7 +1561,7 @@ async def test_the_cards_say_when(
     freezer: FrozenDateTimeFactory,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """D-9: the last contact event, a contact's last heard time and a chat's message as a
+    """The last contact event, a contact's last heard time and a chat's message as a
     history says a time: today "10:31", the day before "yesterday 10:31", older ones with the
     day and the month; minutes, hours and days later, each card counts on its own."""
     config = make_config()

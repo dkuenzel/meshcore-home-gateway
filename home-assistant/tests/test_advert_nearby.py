@@ -111,7 +111,7 @@ async def test_the_button_needs_the_gateway_and_the_radio(
 async def test_the_settings_make_the_button_unavailable_at_once_both_ways(
     hass: HomeAssistant, mqtt: Any, caplog: pytest.LogCaptureFixture, off: dict[str, bool]
 ) -> None:
-    """`radio_controls = false`, and `controls = false` as for every control (SEC-008, HA-02):
+    """`radio_controls = false`, and `controls = false` as for every control (SEC-008):
     unavailable as soon as Home Assistant has the new discovery, available again as soon as it
     has the one with both on, without waiting for a message on the availability topic."""
     await connected(hass)

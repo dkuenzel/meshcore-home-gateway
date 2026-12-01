@@ -159,7 +159,7 @@ def test_document_has_the_mandatory_parts() -> None:
     for key, component in doc["cmps"].items():
         assert component["p"] in {"binary_sensor", "sensor", "event", "notify", "button", "text"}
         assert component["unique_id"] == f"meshcore_home_gateway_radio-1_{key}"
-        # a draft's Send button `write_<alias>__send` keeps the entity ID of D-47; no other key
+        # a draft's Send button `write_<alias>__send` keeps the entity ID it had; no other key
         # holds "__"
         object_id = key.replace("__", "_")
         assert object_id == key or (key.startswith("write_") and key.endswith("__send"))
@@ -347,7 +347,7 @@ def test_with_controls_off_the_show_hidden_button_is_unavailable() -> None:
     assert button["availability"] == [
         {"topic": TOPICS.availability},
         {"topic": f"{TOPICS.root}/homeassistant/off", "value_template": "{{ 'offline' }}"},
-    ]  # a topic nobody publishes: Home Assistant keys availability by topic (HA-02)
+    ]  # a topic nobody publishes: Home Assistant keys availability by topic
 
 
 # --- advert nearby (ADR 0033) -------------------------------------------------------------------

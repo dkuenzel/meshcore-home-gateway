@@ -416,8 +416,9 @@ their age, and raise no problem.
 * **The map.** The generated map lists each companion's *Last known position* beside its tracker,
   with `color: blue-grey` and `label_mode: icon`. `blue-grey` (#607d8b) is the one theme colour
   measured at 3:1 or more against white, near-black and both assumed map land tones (4.37, 4.32,
-  3.81 and 3.65, computed for #184's analysis; WCAG 1.4.11). The browser check measures it against
-  the real tiles. The tracker's trail leads to it. Fewer lines appear, because only trips draw.
+  3.81 and 3.65, computed for #184's analysis; WCAG 1.4.11). The browser check measures no
+  colour: its screenshots show the marker on the real tiles, for a person to compare. The
+  tracker's trail leads to it. Fewer lines appear, because only trips draw.
 * **Words beside every icon** (WCAG 1.4.1), rows in two columns at 360 px, every new text in the
   catalogs, and a text for every value of `presence`, `position_state` and `motion` in every
   language, by the guard test of codes and texts

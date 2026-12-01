@@ -1,5 +1,5 @@
-"""Traces on the map against the real Home Assistant recorder (design 6c D18-D21;
-docs/home-assistant.md "Traces on the map").
+"""Traces on the map against the real Home Assistant recorder
+(docs/home-assistant.md "Traces on the map").
 
 A trace is the tracker's rows in Home Assistant's recorder. A map card with `hours_to_show` asks
 for them with the frontend's `history/stream` subscription, `minimal_response`,

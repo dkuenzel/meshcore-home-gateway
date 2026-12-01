@@ -276,7 +276,7 @@ async def test_deleting_the_gateway_device_clears_the_controls_topic_too(
 async def test_the_controls_setting_takes_effect_at_once_both_ways(
     hass: HomeAssistant, mqtt: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """HA-02 (#82): `[homeassistant] controls = false` makes the controls unavailable as soon as
+    """#82: `[homeassistant] controls = false` makes the controls unavailable as soon as
     Home Assistant has the new discovery, and `true` available again, without waiting for the
     next message on the availability topic. Home Assistant keys availability by topic, so the
     entry that is always offline has a topic of its own that nobody publishes."""

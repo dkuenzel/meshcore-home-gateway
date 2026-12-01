@@ -296,7 +296,7 @@ def test_a_new_advert_from_older_firmware_without_the_record_has_none() -> None:
 def test_a_position_off_the_globe_is_no_position(
     latitude_e6: int, longitude_e6: int, expected: Position | None
 ) -> None:
-    """#179 (SEC-3): the firmware stores what an advert carries without a check
+    """#179: the firmware stores what an advert carries without a check
     (src/helpers/AdvertDataHelpers.cpp:47-49, src/helpers/BaseChatMesh.cpp:193-196), so a
     contact record, the radio's own self info and a logged advert may hold any int32 pair. One
     outside ±90° latitude or ±180° longitude is no position, as in a telemetry answer."""

@@ -188,7 +188,7 @@ async def test_the_status_line_says_how_the_gateway_is(  # noqa: PLR0915 - situa
         f'<a href="./settings">{settings}</a> · <a href="./help">{help_}</a></div>'
     )
     assert lines[2].startswith("<details><summary>")
-    # the queue sensor counts the messages behind the one being sent: never the status (M22)
+    # the queue sensor counts the messages behind the one being sent: never the status
     await fire(hass, topics.state, health() | {"queue": 3})
     await situation("queue sensor at 3", "success", "All fine.")
     await deliver(hass, config, broker, mesh)
@@ -201,7 +201,7 @@ async def test_the_status_line_says_how_the_gateway_is(  # noqa: PLR0915 - situa
     await situation(
         "three problems", "warning", "Needs a look: {first} and {more} more.", first=fault, more="2"
     )
-    # red before yellow (M7): another client took the radio's link
+    # red before yellow: another client took the radio's link
     await fire(hass, topics.state, health(degraded=True) | {"radio_link_contested": True})
     after = await situation("taken over", "error", "Radio taken over by another program.")
     assert after == said(config, "Act now: see the red card below.")
@@ -227,7 +227,7 @@ async def test_messages_waiting_over_a_minute_are_counted_from_the_messages_on_t
 ) -> None:
     """Blue for a message queued over a minute ago, also while the queue sensor reads 0 (the
     stuck message is the one being sent, #112); not for one sent and waiting for its
-    confirmation as long (M22)."""
+    confirmation as long."""
     config = make_config()
     loaded, _ = await household_of(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
     assert hass.states.get(f"sensor.{PREFIX}_queue").state == "0"
@@ -271,7 +271,7 @@ async def test_each_problem_card_shows_while_its_problem_exists(  # noqa: PLR091
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """One card per problem, in the status line's order, each empty (and hidden) while its
-    problem does not exist and coloured while it does; a red card for a takeover (M8)."""
+    problem does not exist and coloured while it does; a red card for a takeover."""
     config = make_config()
     loaded, topics = await household_of(
         hass, hass_ws_client, config, tmp_path, ALICE_NODE, Node(BOB, "Bob", COMPANION)
@@ -623,7 +623,7 @@ async def test_a_look_alike_is_named_after_the_contact_it_imitates(
 ) -> None:
     """A heard node whose first 12 key digits are Alice's imitates Alice: the card says her name,
     which the household knows, and its first 8 digits for a node that resembles no contact of
-    this gateway, such as a protected key (M60)."""
+    this gateway, such as a protected key."""
     config = make_config()
     loaded, topics = await household_of(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
     look = problem_cards(loaded)["look_alike"]
@@ -658,7 +658,7 @@ async def test_the_version_card_shows_for_another_major_or_minor_version(
     says: str | None,
 ) -> None:
     """A gateway of another major or minor version than the dashboard's: what to update, by
-    which is older, its numbers compared as numbers; a patch release says nothing (M48); a
+    which is older, its numbers compared as numbers; a patch release says nothing; a
     version that does not start with two numbers asks for the dashboard again."""
     config = make_config()
     loaded, topics = await household_of(hass, hass_ws_client, config, tmp_path)
@@ -689,7 +689,7 @@ async def test_a_takeover_turns_the_status_red_over_tcp_and_never_over_usb(
     caplog: pytest.LogCaptureFixture,
     radio: str,
 ) -> None:
-    """HA-03: over TCP the takeover is red in the status line and in its card; over USB no
+    """Over TCP the takeover is red in the status line and in its card; over USB no
     other client can take the link, and its card shows nothing."""
     config = make_config() if radio == "tcp" else usb()
     loaded, topics = await household_of(hass, hass_ws_client, config, tmp_path)
@@ -757,8 +757,8 @@ async def test_where_everyone_is_names_the_administrator_when_asking_is_off(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """With telemetry off in the gateway's configuration, no switch helps: the line names the
-    administrator (HC 25). The configuration sensor's state as the gateway of 2.1 announces it,
-    its document as the attributes (design G6)."""
+    administrator. The configuration sensor's state as the gateway of 2.1 announces it,
+    its document as the attributes."""
     config = make_config()
     loaded, _ = await household_of(hass, hass_ws_client, config, tmp_path)
     hass.states.async_set(CONFIGURATION, iso(time.time()), {"telemetry": {"enabled": True}})
@@ -783,7 +783,7 @@ async def test_latest_chats_need_a_gateway_of_2_1_and_name_whom_to_ask(
 ) -> None:
     """Without the gateway the card points to the status line, and so does Where everyone is,
     since no switch helps then; with a gateway that has no message history (before 2.1) it says
-    what the administrator does (HC 8)."""
+    what the administrator does."""
     config = make_config()
     loaded = await made(hass, hass_ws_client, config, tmp_path)
     latest = card(cards(loaded, "overview"), LATEST)

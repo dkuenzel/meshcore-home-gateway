@@ -83,7 +83,7 @@ MAPPINGS = (
 SELF_EVIDENT = frozenset({"mon"})
 # rule 16: a text that quotes or names labels of the dashboard, by msgid: text -> labels. The
 # name beside a chat's Send button names the button's label (design §6.2); the chat's help and
-# the lines for an administrator name Send too (D-63)
+# the lines for an administrator name Send too
 QUOTES: dict[str, tuple[str, ...]] = {
     "Return, then Send": ("Send",),
     # the heading above the remove rows and the question before a remove name its button
@@ -97,7 +97,7 @@ QUOTES: dict[str, tuple[str, ...]] = {
         "Nothing was sent: the gateway had no text. Tap Return (↵) in the field (on a phone this "
         "also closes the keyboard), then Send."
     ): ("Send",),
-    # the texts that name a label of NAMED by its words (D-63)
+    # the texts that name a label of NAMED by its words
     "Gateway: Health": ("Gateway",),
     (
         "The household's map does not need it: the gateway asks for positions privately (Ask for "
@@ -224,7 +224,7 @@ QUOTES: dict[str, tuple[str, ...]] = {
         "then. Change it on Contacts. The words after on or off say how the device answers:"
     ): ("Ask for position and battery", "Contacts"),
 }
-# rule 16 (D-63): the labels a text may name without quote marks, by their English words: D-63's
+# rule 16: the labels a text may name without quote marks, by their English words: the buttons,
 # and the controls, headings and column of Contacts and the map. A text that names one, as a
 # whole word, is in QUOTES with it, or in PLAIN where the word means no label
 NAMED: tuple[str, ...] = (
@@ -301,7 +301,7 @@ PLAIN: dict[str, tuple[str, ...]] = {
     "Contacts and Home Assistant": ("Contacts",),
 }
 # rule 16: the keyboard's key is not a label: each text that asks for it says it before ↵ in
-# the word of the name beside the Send button (D-65)
+# the word of the name beside the Send button
 KEY = "(↵)"
 KEY_NAME = "Return, then Send"
 # rule 19: what m() removes: C0 controls but tab, LF and CR; C1 controls; the invisible
@@ -762,7 +762,7 @@ _SAME = re.compile(rf"(?<![\w')])({_DEVICE})\s*==\s*({_DEVICE})(?!\s*\()")
 
 
 def guard_lacks(entity: str, guard: str, *, own: bool) -> list[str] | None:
-    """What a guard lacks for one entity (D-23): that it exists, that it is not unavailable, and
+    """What a guard lacks for one entity: that it exists, that it is not unavailable, and
     that its device is the gateway's (`own`, a target's field) or a contact's below the gateway,
     by its serial number; the device of a footer's button is the field's (device_id(b) == d).
     None when the guard does not name the entity."""
@@ -895,7 +895,7 @@ def rule_8(template: str, source: Any, loaded: Any, household: Household) -> lis
         ]
         for card, after in zip(listed, [*listed[1:], None], strict=True):
             # a Markdown card holds its own help; the card after a tile, entities, map or
-            # history-graph card may hold its help (design D-10); the refused line, right above
+            # history-graph card may hold its help; the refused line, right above
             # the thread since #143, has the help of the thread under it (rule 18)
             borrowed = card.get("type") != "markdown" and after is not None and _about(after)
             borrowed |= is_refused_line(card) and after is not None and is_thread(after)
@@ -1158,7 +1158,7 @@ def text_field_labels(template: str) -> list[str]:
 
 def key_findings(template: str, translators: Sequence[i18n.Translator]) -> list[str]:
     """Each text that asks for the keyboard's key says, in every catalog, a word of the name
-    beside the Send button just before the sign ↵ (D-65)."""
+    beside the Send button just before the sign ↵."""
     asking = [text for text in dict.fromkeys(msgids(template)) if KEY in text]
     found = []
     for translator in translators:
@@ -1292,7 +1292,7 @@ def rule_18(template: str, source: Any, loaded: Any, household: Household) -> li
     """A chat page's footer: the draft's row and the Send tile, in this order. The refused line
     is the card right above the thread, not in the footer: the frontend caps the footer at a
     quarter of the screen, and a refused line on top of the field pushed the Send tile below a
-    phone's screen (H-27); under the thread, the footer, which sticks to the bottom of the screen,
+    phone's screen; under the thread, the footer, which sticks to the bottom of the screen,
     covered the line until the page was scrolled (#143, docs/platform-notes.md)."""
     found = []
     for view in loaded["views"]:

@@ -128,7 +128,7 @@ def test_impossible_positions_are_none(gps: str) -> None:
     ],
 )
 def test_telemetry_and_adverts_share_one_range_check(latitude: float, longitude: float) -> None:
-    """#179 (SEC-3): one check decides for a telemetry answer's GPS reading, in cells of 1e-4
+    """#179: one check decides for a telemetry answer's GPS reading, in cells of 1e-4
     degrees, and for the 1e-6 degrees of adverts and contact records (core.model.on_earth):
     a pair outside ±90° latitude or ±180° longitude is no position from either."""
     cells = (round(latitude * 10_000), round(longitude * 10_000))

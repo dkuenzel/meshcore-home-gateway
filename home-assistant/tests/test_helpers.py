@@ -170,7 +170,7 @@ async def test_core_decides_state_numeric_and_template_conditions(
     assert await visible(viewer, {"condition": "state", "entity": DOOR, "state_not": "off"})
     assert viewer.errors == []
     # a missing entity: core answers an error, which hides the card under `state_not` too, where
-    # the browser before 2026.10 read `unknown` and showed it (HA-09)
+    # the browser before 2026.10 read `unknown` and showed it
     assert not await visible(viewer, MISSING)
     (error,) = viewer.errors
     assert f"unknown entity {SCRIPT}" in error
@@ -357,7 +357,7 @@ def nested_view() -> dict[str, Any]:
 async def test_shown_requires_every_card_and_section_above(
     hass: HomeAssistant, hass_ws_client: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """D-53: visible() decides one node; shown() the path from the view to it. A card inside a
+    """visible() decides one node; shown() the path from the view to it. A card inside a
     stack whose visibility is false is not rendered (counter-case c5 of the harness check), nor
     a row inside a conditional row whose conditions fail (hui-conditional-base.ts lines 68-74);
     a footer's card is shown with its stack."""
