@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from meshcore_home_gateway import dashboard, i18n
-from meshcore_home_gateway.core import contacts, telemetry
+from meshcore_home_gateway.core import contacts, telemetry, untrusted
 from meshcore_home_gateway.core.mesh import NODE_TYPES
 from meshcore_home_gateway.core.model import DeliveryState
 from meshcore_home_gateway.mqtt.discovery import DOCUMENTATION_URL, PROFILE_STATES
@@ -1448,12 +1448,12 @@ def rule_23(template: str, source: Any, loaded: Any, household: Household) -> li
 
 def _assigned(point: int) -> bool:
     """A code point that this Python's Unicode assigns, or that the gateway drops from a name as
-    invisible all the same (core.contacts.INVISIBLE holds code points kept for more of them);
+    invisible all the same (core.untrusted.INVISIBLE holds code points kept for more of them);
     never a surrogate. Another Python may know more format characters: rule 23 leaves out what
     this one does not know."""
     if 0xD800 <= point <= 0xDFFF:
         return False
-    return unicodedata.category(chr(point)) != "Cn" or chr(point) in contacts.INVISIBLE
+    return unicodedata.category(chr(point)) != "Cn" or chr(point) in untrusted.INVISIBLE
 
 
 @functools.cache

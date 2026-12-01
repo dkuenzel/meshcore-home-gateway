@@ -6,6 +6,8 @@ import math
 from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 
+from meshcore_home_gateway.core.text import CONTACT_NAME_BYTES, cut_utf8
+
 EARTH_RADIUS_M = 6_371_000.0
 MAX_LATITUDE, MAX_LONGITUDE = 90.0, 180.0
 
@@ -127,9 +129,10 @@ def split_sender_name(text: str) -> tuple[str | None, str]:
     """Split "Name: text" of a channel message into the claimed name and the text.
 
     The firmware writes the sender's node name in front of channel texts. It is unauthenticated:
-    anyone with the channel secret can write any name.
+    anyone with the channel secret can write any name. The name is cut to the 31 bytes a radio
+    keeps of a name, between whole characters (#199).
     """
     name, sep, rest = text.partition(": ")
     if sep and 0 < len(name) <= _NAME_PREFIX_MAX and "\n" not in name:
-        return name, rest
+        return cut_utf8(name, CONTACT_NAME_BYTES).rstrip() or name, rest
     return None, text

@@ -1012,7 +1012,8 @@ def test_history_export_csv_has_a_header_and_safe_texts(
         "at,direction,kind,contact_key,channel_index,name,text,state,hops,snr_db,"
         "target,delivery_id,queued_at,suspect,reason,nonce"
     )
-    assert lines[1] == f"2023-11-14T22:13:20+00:00,in,contact,{KEY},,Alice,hi [2J,,,,,,,,,"
+    # the escape character dropped, as canonical text drops it (core.untrusted.csv_cell)
+    assert lines[1] == f"2023-11-14T22:13:20+00:00,in,contact,{KEY},,Alice,hi[2J,,,,,,,,,"
     argv = ["history", "export", "--table", "readings", "--format", "csv"]
     assert main([*argv, "--state-dir", str(directory)]) == EX_OK
     assert capsys.readouterr().out.splitlines()[1:] == [

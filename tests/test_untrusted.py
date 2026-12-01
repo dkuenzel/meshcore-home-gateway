@@ -1,0 +1,240 @@
+"""Text the gateway did not write (ADR 0034, #179, #198, #199): the corpus as examples, and
+properties over any text and any bytes."""
+
+from __future__ import annotations
+
+import unicodedata
+
+import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+
+from meshcore_home_gateway.core import untrusted
+from meshcore_home_gateway.core.model import split_sender_name
+from meshcore_home_gateway.core.text import CONTACT_NAME_BYTES
+from meshcore_home_gateway.core.untrusted import (
+    BOUNDED,
+    DROPPED,
+    IDEOGRAPHIC_SELECTORS,
+    KEPT_JOINERS,
+    MARK_CAP,
+    SPACES,
+    VARIATION_SELECTORS,
+    canonical_name,
+    canonical_text,
+    csv_cell,
+    decoded,
+    shown,
+)
+from meshcore_home_gateway.protocol import codec, packet
+from tests.hostile_corpus import HOSTILE, LEGITIMATE, NEUTRAL, RAW
+from tests.test_packet import advert_payload, app_data
+
+PROPERTY = settings(
+    database=None,
+    deadline=1000,
+    max_examples=300,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+# text with the characters the rules are about, often enough to meet each other
+TRICKY = st.text(
+    st.one_of(
+        st.characters(),
+        st.sampled_from(
+            sorted(
+                BOUNDED
+                | VARIATION_SELECTORS
+                | KEPT_JOINERS
+                | {" ", "\n", "\r", "\t", "\u00a0", "\u2800", "\u0301", "\u20e3", "a", "漢"}
+                | {"\U0001f3f4", "\U000e0067", "\U000e0062", "\U000e0073", "\U000e0063"}
+                | {"\U000e0074", "\U000e007f", "\U000e0100", "\u202e", "\x1b", "\U0001f468"}
+            )
+        ),
+    ),
+    max_size=80,
+)
+MARKS = frozenset({"Mn", "Mc", "Me"})
+
+
+@pytest.mark.parametrize("text", NEUTRAL + LEGITIMATE)
+def test_legitimate_text_stays_as_it_came(text: str) -> None:
+    assert canonical_text(text) == text
+    assert canonical_name(text) == text
+
+
+@pytest.mark.parametrize(
+    ("text", "canonical"),
+    [
+        ("\x1b[2J\x1b[31mred", "[2J[31mred"),
+        ("Al\x01ice", "Alice"),
+        ("\u202eecilA", "ecilA"),
+        ("\u2066evil\u2069", "evil"),
+        ("x" + "\u0301" * 60, "x" + "\u0301" * MARK_CAP),
+        ("a\u200b\u200b\u200b\u200bb", "a\u200bb"),
+        ("\u200d\u200d\u200d", ""),
+        (" \ufe0f\ufe0f", ""),
+        ("a\ufe0f\ufe0f\ufe0f", "a\ufe0f"),
+        ("a\U000e0100", "a"),
+        ("\u3164", ""),
+        ("\u2800\u2800\u2800", ""),  # the braille blank counts as a space
+        ("a\u00a0\u00a0\u3000\u2002b", "a\u00a0b"),  # #198: a run of other spaces is one
+        (
+            "\U0001f3f4\U000e0069\U000e0067\U000e006e\U000e006f\U000e0072\U000e0065\U000e007f",
+            "\U0001f3f4",
+        ),
+        ("hi\U000e0049\U000e0047\U000e004e\U000e004f\U000e0052\U000e0045 there", "hi there"),
+        ("\ufeffbom", "bom"),
+        ("line\u2028break\u2029para\x85nel", "line\nbreak\npara\nnel"),
+        ("tab\there", "tab here"),
+        ("\x00nul", "nul"),
+        ("\x7f\x80\x9f", ""),
+        ("\ufff9annot\ufffb", "annot"),
+        ("\u2065\ufff0\U000e0002", ""),
+        ("\u200e\u200fab", "\u200eab"),  # one direction mark in a row
+        ("ab \u200e\u200e cd", "ab \u200e cd"),
+        ("ab\u200e\u200fcd", "ab\u200fcd"),
+        ("a \u200b b", "a b"),
+        ("  a  \r\n  b  ", "a\nb"),
+    ],
+)
+def test_hostile_text_loses_what_hides_or_steers(text: str, canonical: str) -> None:
+    assert canonical_text(text) == canonical
+
+
+@pytest.mark.parametrize("text", HOSTILE)
+def test_no_dropped_character_reaches_a_sink(text: str) -> None:
+    for out in (canonical_text(text), canonical_name(text), shown(text), csv_cell(text)):
+        assert not set(out) & DROPPED, (text, out)
+
+
+def test_a_name_is_one_line() -> None:
+    assert canonical_name("Ali\n\nce") == "Ali ce"
+    assert canonical_name(" line\u2028break ") == "line break"
+
+
+def test_a_line_keeps_emoji_sequences_and_flags_whole() -> None:
+    """`shown` (the command line, labels, CSV): format characters are spaces, except a joiner
+    inside a sequence and the tags of a subdivision flag (#179 SEC-9)."""
+    for text in LEGITIMATE:
+        if "\u200e" in text:
+            continue  # a direction mark is a format character: a space, then gone at the edge
+        assert shown(text) == text, text
+    assert shown("\u200eשלום!") == "שלום!"  # noqa: RUF001 - Hebrew
+    assert shown("a\u200bb") == "a b"
+    assert shown("x\u00a0\u00a0y  z") == "x y z"
+
+
+@pytest.mark.parametrize(
+    ("text", "cell"),
+    [
+        ("=1+1", "'=1+1"),
+        ("+1", "'+1"),
+        ("-1", "'-1"),
+        ("@SUM(A1)", "'@SUM(A1)"),
+        ("\uff1d1+1", "'\uff1d1+1"),  # fullwidth: NFKC makes it =
+        ("\t=cmd", "'=cmd"),  # a leading tab or space does not hide it
+        ("\r\n@x", "'@x"),
+        ("a=1", "a=1"),
+        ("hi\x1b[2J", "hi[2J"),
+    ],
+)
+def test_a_csv_cell_that_reads_as_a_formula_is_text(text: str, cell: str) -> None:
+    """#179 SEC-10: the guard decides on the first character after leading spaces and NFKC."""
+    assert csv_cell(text) == cell
+
+
+@pytest.mark.parametrize("data", RAW)
+def test_bytes_from_the_radio_decode_without_a_cut_sequence(data: bytes) -> None:
+    text = decoded(data)
+    assert not any(0xD800 <= ord(c) <= 0xDFFF for c in text)
+    assert decoded(data + b"!").endswith("!")
+
+
+def test_a_sequence_cut_at_the_end_is_left_out_not_replaced() -> None:
+    """ADR 0034: a sender that cuts a name to its bytes may cut inside a character."""
+    assert decoded("Grüß".encode()[:-1]) == "Grü"
+    assert decoded(b"ok\xf0\x9f\x98") == "ok"
+    assert decoded(b"a\xffb") == "a\ufffdb"  # inside: what is not UTF-8 stays visible
+
+
+def test_names_from_the_radio_are_cut_to_its_bound() -> None:
+    """#199: the radio's own name, a contact's and a claimed sender's, at most 31 bytes."""
+    long = "Ä" * 40
+    assert len(codec._name(long.encode())) == CONTACT_NAME_BYTES // 2
+    assert codec._name(b"Bob\x00stale") == "Bob"
+    assert codec._name(
+        "\U0001f468\u200d\U0001f469\u200d\U0001f467\u200d\U0001f466 Family".encode()
+    ) == ("\U0001f468\u200d\U0001f469\u200d\U0001f467\u200d\U0001f466 Famil")  # 25 + 6 bytes
+    name, rest = split_sender_name("x" * 32 + ": hello")
+    assert (name, rest) == ("x" * CONTACT_NAME_BYTES, "hello")
+    assert split_sender_name("Bob: hi") == ("Bob", "hi")
+    raw = bytes([0x11, 0x00]) + advert_payload(app_data(name=("W" * 40).encode() + b"\xc3"))
+    parsed = packet.parse_packet(raw)
+    assert parsed is not None
+    advert = packet.parse_advert(parsed)
+    assert advert is not None
+    assert advert.name == "W" * CONTACT_NAME_BYTES  # a heard node's name: the same bound
+
+
+@PROPERTY
+@given(TRICKY)
+def test_canonical_text_is_idempotent_and_never_longer(text: str) -> None:
+    once = canonical_text(text)
+    assert canonical_text(once) == once
+    assert len(once) <= len(text)
+    assert len(once.encode("utf-8", "surrogatepass")) <= len(text.encode("utf-8", "surrogatepass"))
+    name = canonical_name(text)
+    assert canonical_name(name) == name
+    assert "\n" not in name
+    assert canonical_name(once) == name
+
+
+@PROPERTY
+@given(TRICKY)
+def test_canonical_text_keeps_the_bounds(text: str) -> None:
+    out = canonical_text(text)
+    assert not set(out) & DROPPED
+    assert out == out.strip("".join(SPACES) + "\n")
+    marks, selectors, before = 0, 0, ""
+    in_flags = untrusted.kept_in_line(out)  # with the tags of each valid subdivision flag
+    for i, ch in enumerate(out):
+        if "\U000e0000" <= ch <= "\U000e007f":
+            assert i in in_flags, (text, out)  # tags only in a valid subdivision flag
+        if ch in BOUNDED:
+            assert before not in BOUNDED, (text, out)  # one in a row
+        if ch in VARIATION_SELECTORS or ch in IDEOGRAPHIC_SELECTORS:
+            selectors += 1
+            assert selectors == 1, (text, out)  # one per base
+            assert before, (text, out)
+            assert before not in SPACES | BOUNDED | {"\n"}, (text, out)
+        elif unicodedata.category(ch) in MARKS and ch not in BOUNDED:
+            marks += 1
+            assert marks <= MARK_CAP
+        elif ch not in BOUNDED:
+            marks, selectors = 0, 0
+        if ch in KEPT_JOINERS:
+            assert 0 < i < len(out) - 1, (text, out)
+            assert out[i - 1] not in SPACES, (text, out)
+            assert out[i + 1] not in SPACES, (text, out)
+        before = ch
+
+
+@PROPERTY
+@given(TRICKY)
+def test_a_line_holds_no_character_a_terminal_obeys(text: str) -> None:
+    line = shown(text)
+    kept = untrusted.kept_in_line(line)
+    for i, ch in enumerate(line):
+        if unicodedata.category(ch) in {"Cc", "Cf", "Zl", "Zp"}:
+            assert i in kept, (text, line)
+    assert "  " not in line
+    assert line == line.strip(" ")
+
+
+@PROPERTY
+@given(st.binary(max_size=64))
+def test_any_bytes_decode_to_text(data: bytes) -> None:
+    text = decoded(data)
+    assert not any(0xD800 <= ord(c) <= 0xDFFF for c in text)
+    assert len(codec._name(data).encode()) <= CONTACT_NAME_BYTES
+    assert canonical_name(canonical_name(text)) == canonical_name(text)

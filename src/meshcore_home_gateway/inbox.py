@@ -25,7 +25,7 @@ from meshcore_home_gateway.core.commands import (
 )
 from meshcore_home_gateway.core.contacts import PREFIX_HEX_DIGITS, Contact
 from meshcore_home_gateway.core.model import InboundMessage, MessageKind
-from meshcore_home_gateway.core.text import clean_name, clean_received
+from meshcore_home_gateway.core.untrusted import canonical_name, canonical_text
 from meshcore_home_gateway.health import FAILURES
 from meshcore_home_gateway.mqtt.payloads import command_payload, encode, received_payload
 from meshcore_home_gateway.mqtt.topics import Topics
@@ -210,7 +210,7 @@ class Inbox:
         if command is None and not self._received.allow(message.kind, origin, self._mono()):
             return  # judged, but neither published nor recorded: one sender or channel floods
         if self.config.messages.clean_received:  # judged as it came, published cleaned
-            message = replace(message, text=clean_received(message.text))
+            message = replace(message, text=canonical_text(message.text))
         sender = self._sender(message, session)
         target = self._target_for(message, sender)
         # %r: names come from the mesh and must not forge log lines or terminal escapes
@@ -281,7 +281,7 @@ class Inbox:
             return None
         sender = matches[0]
         if self.config.messages.clean_received:
-            sender = replace(sender, name=clean_name(sender.name))
+            sender = replace(sender, name=canonical_name(sender.name))
         return sender
 
     def _count_wrong_code(self, decision: CommandDecision | None) -> None:

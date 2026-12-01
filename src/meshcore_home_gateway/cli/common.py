@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from meshcore_home_gateway import i18n
+from meshcore_home_gateway.core.untrusted import kept_in_line
 
 EX_OK, EX_FAILURE, EX_USAGE, EX_CONFIG = 0, 1, 2, 78
 
@@ -83,8 +84,13 @@ def tr_text(text: object, /) -> str:
 def _safe_text(text: str) -> str:
     """For tab-separated lists and dialogs: control characters (tabs, line breaks, terminal
     escapes), format characters (direction overrides) and Unicode line separators become
-    spaces."""
-    return "".join(" " if unicodedata.category(ch) in _UNSAFE else ch for ch in text)
+    spaces, except a joiner inside an emoji sequence and the tags of a subdivision flag
+    (`core.untrusted.kept_in_line`). Spaces stay as they are: a line may align columns."""
+    kept = kept_in_line(text)
+    return "".join(
+        " " if i not in kept and unicodedata.category(ch) in _UNSAFE else ch
+        for i, ch in enumerate(text)
+    )
 
 
 def _json_text(value: Any, indent: int | None = None) -> str:
@@ -93,8 +99,10 @@ def _json_text(value: Any, indent: int | None = None) -> str:
     json.dumps escapes C0 controls itself, so a raw line break is indentation, and the rest
     only occurs inside strings."""
     text = json.dumps(value, ensure_ascii=False, indent=indent)
+    kept = kept_in_line(text)
     return "".join(
-        _escaped(ch) if ch != "\n" and unicodedata.category(ch) in _UNSAFE else ch for ch in text
+        _escaped(ch) if ch != "\n" and i not in kept and unicodedata.category(ch) in _UNSAFE else ch
+        for i, ch in enumerate(text)
     )
 
 

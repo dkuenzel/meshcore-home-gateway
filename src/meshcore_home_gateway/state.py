@@ -36,7 +36,7 @@ from meshcore_home_gateway.core.contacts import is_key
 from meshcore_home_gateway.core.mesh import AdvertCheck
 from meshcore_home_gateway.core.profile import Applied, Attempt, Value
 from meshcore_home_gateway.core.telemetry import Saved, SavedContact
-from meshcore_home_gateway.core.text import clean_name
+from meshcore_home_gateway.core.untrusted import canonical_name
 
 log = logging.getLogger(__name__)
 
@@ -234,7 +234,7 @@ class CommandLedger:
         off kept as they came, cleaned as the inbox cleans a new refusal's. Stored at once when
         one changed, as the observer stores a cleaned document of the last run."""
         cleaned = tuple(
-            r if r.sender_name is None else replace(r, sender_name=clean_name(r.sender_name))
+            r if r.sender_name is None else replace(r, sender_name=canonical_name(r.sender_name))
             for r in self._refused
         )
         if cleaned != self._refused:

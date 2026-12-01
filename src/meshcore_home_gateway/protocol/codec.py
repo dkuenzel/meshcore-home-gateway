@@ -19,7 +19,8 @@ from meshcore_home_gateway.core.model import (
     TextType,
     on_earth,
 )
-from meshcore_home_gateway.core.text import cut_utf8
+from meshcore_home_gateway.core.text import CONTACT_NAME_BYTES, cut_utf8
+from meshcore_home_gateway.core.untrusted import decoded
 from meshcore_home_gateway.protocol.codes import (
     PROTOCOL_VERSION,
     AutoAdd,
@@ -651,7 +652,7 @@ def _self_info(p: bytes) -> SelfInfo:
         raise ProtocolError(f"impossible modulation: SF {sf}, CR 4/{cr}, {bw_hz} Hz")
     return SelfInfo(
         public_key=p[4:36],
-        name=p[58:].decode("utf-8", errors="replace"),
+        name=_name(p[58:]),
         tx_power_dbm=tx_power,
         max_tx_power_dbm=max_tx,
         frequency_khz=freq_khz,
@@ -690,7 +691,7 @@ def _contact(p: bytes) -> ContactRecord:
         node_type=p[33],
         flags=p[34],
         out_path_len=path_len,
-        name=_cstring(p[100:132]),
+        name=_name(p[100:132]),
         last_advert=last_advert,
         last_modified=last_modified,
         out_path=p[36 : 36 + min(used, MAX_PATH_BYTES)],
@@ -779,8 +780,15 @@ def _need(p: bytes, size: int) -> None:
 
 
 def _cstring(data: bytes) -> str:
-    """NUL-terminated string; bytes after the NUL may be stale buffer contents."""
-    return data.split(b"\x00", 1)[0].decode("utf-8", errors="replace")
+    """NUL-terminated string; bytes after the NUL may be stale buffer contents. A sequence the
+    buffer cut at its end is left out, not shown as U+FFFD (ADR 0034)."""
+    return decoded(data.split(b"\x00", 1)[0])
+
+
+def _name(data: bytes) -> str:
+    """A node's name, NUL-terminated or not, at most the 31 bytes the radio keeps of a name, cut
+    between whole characters (#199)."""
+    return cut_utf8(_cstring(data), CONTACT_NAME_BYTES)
 
 
 _DECODERS: dict[int, Callable[[bytes], Decoded]] = {
