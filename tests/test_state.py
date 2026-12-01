@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from meshcore_home_gateway.core.airtime import meshcore_lora
 from meshcore_home_gateway.core.commands import (
     CODE_FAILURE_LIMIT,
     CODE_FAILURE_WINDOW_S,
@@ -857,6 +858,33 @@ def test_the_airtime_level_is_written_at_once_with_the_longest_message(tmp_path:
     JsonStateFile(path).save({"airtime": {"level_s": 1.0, "saved_at": 0.0, "longest_s": -1}})
     invalid = AirtimeLevel(JsonStateFile(path))
     assert (invalid.load(10.0), invalid.longest_s) == ((1.0, 10.0), None)
+
+
+def test_the_airtime_record_keeps_the_burst_and_the_modulation(tmp_path: Path) -> None:
+    """#181: the burst in effect and the radio's modulation, for a start before the connect and
+    for config review; one missing or invalid reads as unknown, and the level stays."""
+    path = tmp_path / "state.json"
+    level = AirtimeLevel(JsonStateFile(path))
+    level.burst_s, level.lora = 13.0, meshcore_lora(62_500, 10, 8)
+    level.save(2.0, 1_000.0)
+    assert JsonStateFile(path).load()["airtime"]["modulation"] == {
+        "bandwidth_hz": 62_500,
+        "spreading_factor": 10,
+        "coding_rate": 8,
+    }
+    again = AirtimeLevel(JsonStateFile(path))
+    assert again.load(1_000.0) == (2.0, 0.0)
+    assert (again.burst_s, again.lora) == (13.0, meshcore_lora(62_500, 10, 8))
+    for burst, modulation in [
+        (0, {"bandwidth_hz": 62_500, "spreading_factor": 13, "coding_rate": 8}),
+        ("13", {"bandwidth_hz": 62_500, "spreading_factor": 10}),
+        (None, {"bandwidth_hz": -1, "spreading_factor": 10, "coding_rate": 8}),
+        (1e999, [62_500, 10, 8]),
+    ]:
+        raw = {"level_s": 1.0, "saved_at": 0.0, "burst_s": burst, "modulation": modulation}
+        JsonStateFile(path).save({"airtime": raw})
+        invalid = AirtimeLevel(JsonStateFile(path))
+        assert (invalid.load(10.0), invalid.burst_s, invalid.lora) == ((1.0, 10.0), None, None)
 
 
 KEPT = [

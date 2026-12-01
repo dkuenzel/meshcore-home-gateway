@@ -260,3 +260,18 @@ def test_an_advert_on_request_needs_a_long_message_beside_it() -> None:
     assert airtime.advert_reserve_s(31, 160, eu) == pytest.approx(3.43, abs=0.005)
     assert airtime.advert_reserve_s(31, 160, slow) == pytest.approx(14.41, abs=0.005)
     assert airtime.advert_reserve_s(6, 160, slow) < airtime.advert_reserve_s(31, 160, slow)
+
+
+def test_the_derived_burst_holds_an_advert_and_a_long_message() -> None:
+    """#181, ADR 0036: an advert with a 31-byte name and a long flooded message, rounded up, at
+    least 10 s and at most max(10, budget_s_per_hour); 10 s while the radio is unknown."""
+    narrow, sf10, slowest = (meshcore_lora(62_500, sf, 8) for sf in (8, 10, 12))
+    assert airtime.derived_burst_s(160, narrow, 36.0) == 10.0  # EU/UK Narrow: the floor
+    assert airtime.derived_burst_s(160, sf10, 36.0) == 13.0
+    assert airtime.derived_burst_s(160, sf10, 36.0) == math.ceil(
+        airtime.advert_reserve_s(airtime.MAX_ADVERT_NAME_BYTES, 160, sf10)
+    )
+    assert airtime.derived_burst_s(160, slowest, 36.0) == 36.0  # the cap: an hour's budget
+    assert airtime.derived_burst_s(160, slowest, 3600.0) == 43.0
+    assert airtime.derived_burst_s(160, sf10, 5.0) == 10.0  # the cap is never below the floor
+    assert airtime.derived_burst_s(160, None, 36.0) == airtime.BURST_FLOOR_S == 10.0

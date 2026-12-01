@@ -705,7 +705,7 @@ and shows a person instead of a tracker that is the person's current source.
 | `state`: `radio`, `battery_v`, `radio_clock_offset_s`, `radio_link_contested` (a radio over TCP), `airtime_1h_s`, `airtime_available_s`, `queue` | the sensors above |
 | `state`: `radio_name`, `public_key`, `model`, `firmware`, `frequency_mhz`, `bandwidth_khz`, `spreading_factor`, `coding_rate`, `tx_power_dbm`, `contact_link`, `version` | attributes of the radio link (`version` as `bridge_version`) |
 | `state`: `radio`; `contacts`: `manage`; `contacts/<key>`: `removable` | whether the controls that change the contacts are available |
-| `state`: `airtime_budget_s_per_hour` | attribute of *Airtime available* |
+| `state`: `airtime_budget_s_per_hour`, `airtime_burst_s`, `airtime_burst_source` | attributes of *Airtime available*: `budget_s_per_hour`, `burst_s` and `burst_source` (`configured` or `derived`, since 2.3) |
 | `state`: `health` | *Gateway degraded*, with the section's keys as attributes |
 | `received`, `delivery`, `command` | every key becomes an attribute of the event entity, also the nested `command` object |
 | `rx`: `rssi_dbm`, `snr_db` | the packet sensors; `raw`, `length` and `received_at` stay on MQTT |
@@ -1032,7 +1032,9 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   administrator decides; under such a setting it says what is recommended since which version
   and why, and that the administrator decides at the next update or with the installer's
   `--review`. A value the administrator kept on purpose says so, and a line counts the
-  recommendations for settings the page does not show. Home Assistant applies nothing.
+  recommendations for settings the page does not show. Home Assistant applies nothing. Under
+  the airtime budget, *Settings* says when the gateway fits the bursts to the radio's settings
+  (`burst_source` `derived`, #181).
 * *Help*: what the gateway does, the pages, every button and switch, the kinds of messages (with a
   link to [Commands from a companion](#commands-from-a-companion)), what the dashboard cannot do,
   what each word of the cards means, who sees what, and what the administrator does.

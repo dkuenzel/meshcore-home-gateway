@@ -347,7 +347,8 @@ reason, and every 60 s.
 
 ```json
 {"radio": "connected", "battery_v": 4.012, "airtime_1h_s": 3.2, "airtime_available_s": 9.4,
- "airtime_budget_s_per_hour": 36.0, "queue": 0, "radio_name": "Gateway",
+ "airtime_budget_s_per_hour": 36.0, "airtime_burst_s": 10.0, "airtime_burst_source": "derived",
+ "queue": 0, "radio_name": "Gateway",
  "public_key": "…", "model": "…", "firmware": "v1.18.0", "frequency_mhz": 869.618,
  "bandwidth_khz": 62.5, "spreading_factor": 8, "coding_rate": 8, "tx_power_dbm": 22,
  "contact_link": "meshcore://contact/add?name=Gateway&public_key=…&type=1",
@@ -361,6 +362,12 @@ reason, and every 60 s.
 `queue` counts the messages waiting behind the one being sent, not that one: 0 while a single
 message waits for the radio, for airtime or for its acknowledgement. [`pending`](#messages-on-their-way-pending)
 lists them all (#112).
+
+`airtime_burst_s` is the airtime the gateway may spend at once, in seconds, and
+`airtime_burst_source` where it comes from (since 2.3, #181): `configured`, the file's
+`[airtime] burst_s`, or `derived`, fitted by the gateway to the radio's settings at each connect;
+before the radio connects, the burst of the last run, else 10
+([configuration.md](configuration.md#airtime)).
 
 `radio_clock_offset_s` is how far the radio's clock is ahead of the host's, in seconds (negative:
 behind), as last read: at connect and with every heartbeat (60 s); `null` while the radio is not
@@ -1035,7 +1042,7 @@ event, and nothing reaches the radio:
 | `busy` | another request is between its checks and its outcome |
 | `too_soon` | an advert was written to the radio less than 10 minutes ago; `next_at` says when the next may go. The gateway keeps that time in memory only, so a restart allows the next advert at once |
 | `messages_waiting` | a message is queued or being delivered: the radio is half-duplex, and messages have the first claim on the airtime budget |
-| `airtime_budget` | the message budget cannot pay the advert's estimated time on air at once and still hold one long message beside it, so that an alert after it goes out at once. Where the advert and a long message do not fit into `burst_s` together (slow presets), no advert goes until `burst_s` is raised; the log names the `burst_s` that holds both at each connect ([Radio presets](configuration.md#radio-presets)) |
+| `airtime_budget` | the message budget cannot pay the advert's estimated time on air at once and still hold one long message beside it, so that an alert after it goes out at once. Where the advert and a long message do not fit into the burst together, no advert goes: with `burst_s` set too small until it is raised, and with the burst the gateway derives only at the slowest presets, where the cap holds it at `budget_s_per_hour`. The log names the `burst_s` that holds both at each connect ([Radio presets](configuration.md#radio-presets)) |
 | `rate_limited` | the requests that passed these checks asked the radio too often: each reads its clock, also when it is then refused; 10 in a row, then one a minute, as the contact requests' radio work |
 | `clock_unknown` | the radio answered the read of its clock with an error: the gateway sends no advert with a clock it did not check |
 | `clock_ahead` | the radio's clock, read just then, is more than 60 s ahead of the host's: nodes keep the newest advert time of a contact and would ignore the radio's later adverts; a clock behind the host's is no reason |
@@ -1168,7 +1175,7 @@ default where the file sets none.
 | `targets.items[].alert` | in `[messages] alert_targets`: sent before the other messages |
 | `targets.items[].hidden` | in `[homeassistant] hidden_targets`: no entities in Home Assistant, only automations write to it |
 | `targets.items[].room` | the bytes a text to it has beside the prefix and suffix, as the gateway sends it: the `max` of its draft in Home Assistant; for a channel before the radio's name is known, the room of the shortest name |
-| `messages`, `contacts`, `telemetry`, `airtime`, `history` | the settings of these sections, lists sorted (`messages.flood_after` and `alert_targets` aside: the latter is each target's `alert`) |
+| `messages`, `contacts`, `telemetry`, `airtime`, `history` | the settings of these sections, lists sorted (`messages.flood_after` and `alert_targets` aside: the latter is each target's `alert`); `airtime.burst_s` is the burst in effect, the same number as `state`'s `airtime_burst_s`, also where the gateway derives it (#181) |
 | `homeassistant` | `controls`, `radio_controls`, `contact_entity_prefix`, `language`, `contact_devices`; `hidden_targets` is how many targets are hidden |
 | `radio` | `transport` (`serial` is USB), `tcp_unauthenticated`, `set_clock`, and `profile.manage` (`auto`, `observe` or `always`) |
 | `commands` | `senders`: how many senders may send commands; `codes`: whether `codes_file` is set, so that the senders with a code secret need codes (and, while the gateway ignores a secret in it, the senders without one cannot command: [configuration.md](configuration.md#commands)); `reply` |

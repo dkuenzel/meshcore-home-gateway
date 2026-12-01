@@ -223,10 +223,10 @@ class Bridge:
         takes = self._contacts.takes_requests(info)
         observe(self.observer.set_manage, takes, self._contacts.refusal(info))
         observe(self.observer.radio_connected, info.device.max_contacts, session.tuning)
+        self._check_radio(session)  # before the document: it derives the burst (#181)
         observe(self._configuration, info)  # a channel text's room follows the radio's name
         for report in self._profile.take_reports() if self._profile else []:
             observe(self.observer.profile_applied, report)
-        self._check_radio(session)
         if self.config.homeassistant.discovery and self.announcer.radio_changed():
             self.announcer.announce()  # the device page shows the radio
         else:
@@ -248,8 +248,9 @@ class Bridge:
 
     def _configuration(self, info: RadioInfo | None) -> None:
         """The `config` document, each target's room as the radio's name leaves it (None: not
-        connected yet)."""
-        settings = {**shown_settings(self.config), "review": review_section(self.config)}
+        connected yet), and the burst in effect (#181)."""
+        shown = shown_settings(self.config, self.outbox.budget.capacity_s)
+        settings = {**shown, "review": review_section(self.config)}
         self.observer.configuration(target_settings(self.config, info), settings)
 
     def _may_restart(self) -> bool:

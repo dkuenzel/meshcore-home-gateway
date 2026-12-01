@@ -192,6 +192,12 @@ def _summary(config: Config, login: str) -> list[str]:
             "  airtime    {budget:g} s per hour, burst {burst:g} s",
             budget=airtime.budget_s_per_hour,
             burst=airtime.burst_s,
+        )
+        if airtime.burst_s is not None
+        # Translators: unset, the gateway derives the burst from the radio's settings (#181)
+        else tr(
+            "  airtime    {budget:g} s per hour, burst fitted to the radio's settings",
+            budget=airtime.budget_s_per_hour,
         ),
         tr("  contacts   managed on request")
         if config.contacts.manage

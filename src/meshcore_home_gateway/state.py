@@ -25,6 +25,7 @@ from types import MappingProxyType
 from typing import Any, TypeGuard
 
 from meshcore_home_gateway.core import telemetry
+from meshcore_home_gateway.core.airtime import LoRaParams, meshcore_lora
 from meshcore_home_gateway.core.commands import (
     CODE_FAILURE_LIMIT,
     REFUSALS_KEPT,
@@ -897,19 +898,24 @@ class AirtimeLevel:
     """The level of the message budget (ADR 0008), kept across restarts so that a restart adds
     no burst (ARC-005), and the airtime of a long direct message at the radio's settings, which
     a start gets at least, so that the first alert after it goes out at once: `airtime` =
-    {"level_s", "longest_s", "saved_at"}. Written at once: a crash must not give the next start
-    more than the last one left."""
+    {"level_s", "longest_s", "burst_s", "modulation", "saved_at"}. Since 2.3 (#181), `burst_s`
+    is the burst in effect, which a start before the connect takes, and `modulation` the radio's
+    {"bandwidth_hz", "spreading_factor", "coding_rate"}, which tells `config review` the
+    derived burst. Written at once: a crash must not give the next start more than the last one
+    left."""
 
     _KEY = "airtime"
 
     def __init__(self, store: JsonStateFile) -> None:
         self._store = store
         self.longest_s: float | None = None  # unknown until the radio is known
+        self.burst_s: float | None = None  # the burst the last run had in effect
+        self.lora: LoRaParams | None = None  # the radio's modulation at the last connect
 
     def load(self, wall_now: float) -> tuple[float, float | None] | None:
         """The level and the seconds since it was saved (None if the clock went back); None
         if none was saved, or the file cannot be read (a full budget, as before). Sets
-        `longest_s` from the file."""
+        `longest_s`, `burst_s` and `lora` from the file."""
         try:
             raw = self._store.load().get(self._KEY)
         except OSError as exc:
@@ -920,20 +926,54 @@ class AirtimeLevel:
         level, longest, saved_at = raw.get("level_s"), raw.get("longest_s"), raw.get("saved_at")
         if _age(longest):
             self.longest_s = float(longest)
+        burst = raw.get("burst_s")
+        if _finite(burst) and burst > 0:
+            self.burst_s = float(burst)
+        self.lora = _modulation(raw.get("modulation"))
         if not (_finite(level) and _finite(saved_at)):
             return None
         return float(level), wall_now - saved_at if wall_now >= saved_at else None
 
     def save(self, level_s: float, wall_now: float) -> None:
         """At once; a failed write is the state file's to log and to try again."""
+        lora = self.lora
+        modulation = (
+            None
+            if lora is None
+            else {
+                "bandwidth_hz": lora.bandwidth_hz,
+                "spreading_factor": lora.spreading_factor,
+                "coding_rate": lora.coding_rate,
+            }
+        )
         try:
             self._store.put(
-                self._KEY, {"level_s": level_s, "longest_s": self.longest_s, "saved_at": wall_now}
+                self._KEY,
+                {
+                    "level_s": level_s,
+                    "longest_s": self.longest_s,
+                    "burst_s": self.burst_s,
+                    "modulation": modulation,
+                    "saved_at": wall_now,
+                },
             )
         except OSError as exc:
             log.warning("cannot store the airtime budget's level: %s", exc)
             return
         self._store.flush()
+
+
+def _modulation(raw: object) -> LoRaParams | None:
+    """The stored modulation of the airtime record; None if there is none or it is invalid."""
+    if not isinstance(raw, dict):
+        return None
+    bandwidth, sf, cr = (raw.get(k) for k in ("bandwidth_hz", "spreading_factor", "coding_rate"))
+    if not (_finite(bandwidth) and _small(sf, 12) and _small(cr, 8)):
+        return None
+    try:
+        return meshcore_lora(float(bandwidth), sf, cr)
+    except ValueError:
+        return None
 
 
 @dataclass(frozen=True, slots=True)

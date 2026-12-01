@@ -122,7 +122,8 @@ def test_a_recommendation_has_a_title_and_texts_that_fit() -> None:
 
 def test_the_changes_after_a_version() -> None:
     changed = {key.key: entry.value for key, entry in settings.changed_after("2.2.1")}
-    assert changed == {"messages.clean_received": True}  # [settings] kept changes nothing
+    # [settings] kept changes nothing; the burst's None: derived by the gateway (#181)
+    assert changed == {"messages.clean_received": True, "airtime.burst_s": None}
     since_2_1 = {key.key for key, _ in settings.changed_after("2.1.1")}
     assert {"contacts.heard_nodes", "homeassistant.radio_controls"} <= since_2_1
     assert settings.changed_after("2.3.0rc1") == []  # a pre-release counts as its release

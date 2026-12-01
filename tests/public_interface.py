@@ -215,6 +215,8 @@ insecure = true
 prefix = "{PREFIX}"
 status_topic = "{STATUS}"
 radio_controls = true
+[airtime]
+burst_s = 12
 [targets.{ALIAS}]
 contact = "{KEY}"
 [targets.{CHANNEL_ALIAS}]

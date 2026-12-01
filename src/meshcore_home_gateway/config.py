@@ -154,7 +154,7 @@ class MessagesConfig:
 @dataclass(frozen=True, slots=True)
 class AirtimeConfig:
     budget_s_per_hour: float = 36.0
-    burst_s: float = 10.0
+    burst_s: float | None = None  # None: derived from the radio's settings at each connect (#181)
 
 
 @dataclass(frozen=True, slots=True)
@@ -832,9 +832,9 @@ def _messages(s: _Section) -> MessagesConfig:
 
 
 def _airtime(s: _Section) -> AirtimeConfig:
+    burst = None if s.raw("burst_s") is None else s.number("burst_s", 0.0, MIN_BURST_S, 3600.0)
     return AirtimeConfig(
-        budget_s_per_hour=s.number("budget_s_per_hour", 36.0, 0.001, 3600.0),
-        burst_s=s.number("burst_s", 10.0, MIN_BURST_S, 3600.0),
+        budget_s_per_hour=s.number("budget_s_per_hour", 36.0, 0.001, 3600.0), burst_s=burst
     )
 
 

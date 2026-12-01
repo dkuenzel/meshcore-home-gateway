@@ -74,7 +74,7 @@ def _probe(args: argparse.Namespace) -> int:
     elif args.json:
         print(_json_text(report, indent=2))
     else:
-        _print_report(report, config.airtime.burst_s if config else AirtimeConfig().burst_s)
+        _print_report(report, config.airtime if config else AirtimeConfig())
     return EX_OK
 
 
@@ -283,17 +283,22 @@ _PROFILE = {  # differs; configured
 }
 
 
-def _burst_line(r: dict[str, Any], burst: float) -> str:
+def _burst_line(r: dict[str, Any], airtime: AirtimeConfig) -> str:
     """Whether the radio's advert and a long message fit into the burst together, at the radio's
-    settings and with its name, as the connect warns (#181)."""
+    settings and with its name, as the connect warns (#181); the burst the gateway derives for
+    them unless the file sets one."""
     from meshcore_home_gateway.core.airtime import (  # noqa: PLC0415
         advert_reserve_s,
+        derived_burst_s,
         direct_attempt_airtime_s,
         meshcore_lora,
     )
     from meshcore_home_gateway.protocol.codec import MAX_TEXT_BYTES  # noqa: PLC0415
 
     lora = meshcore_lora(r["bandwidth_khz"] * 1000, r["spreading_factor"], r["coding_rate"])
+    burst = airtime.burst_s
+    if burst is None:
+        burst = derived_burst_s(MAX_TEXT_BYTES, lora, airtime.budget_s_per_hour)
     message = direct_attempt_airtime_s(MAX_TEXT_BYTES, 0, True, lora)
     both = advert_reserve_s(len(r["name"].encode("utf-8")), MAX_TEXT_BYTES, lora)
     return tr(
@@ -305,7 +310,7 @@ def _burst_line(r: dict[str, Any], burst: float) -> str:
     )
 
 
-def _print_report(r: dict[str, Any], burst: float) -> None:
+def _print_report(r: dict[str, Any], airtime: AirtimeConfig) -> None:
     auto, spot = r["auto_add"], r["position"]
     types = ", ".join(auto["types"])
     adding = (bool(auto["manual"]), bool(auto["manual"] and types))
@@ -348,7 +353,7 @@ def _print_report(r: dict[str, Any], burst: float) -> None:
             if factor is not None
             else []
         ),
-        _burst_line(r, burst),
+        _burst_line(r, airtime),
     ]
     for line in lines:
         print(line)

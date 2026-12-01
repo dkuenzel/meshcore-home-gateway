@@ -20,11 +20,14 @@ END = "<!-- end of the recommendations -->\n"
 
 
 NONE = "\u2013"  # the docs' en dash for no value
+DERIVED = "derived"  # unset, a key the gateway decides (the burst, #181)
 
 
-def _written(value: object) -> str:
-    """A value as the file writes it."""
-    return NONE if value is None else f"`{json.dumps(value)}`"
+def _written(value: object, key: settings.Key) -> str:
+    """A value as the file writes it; unset, a key the gateway decides says so."""
+    if value is None:
+        return DERIVED if key.how is settings.How.GATEWAY else NONE
+    return f"`{json.dumps(value)}`"
 
 
 def _history(key: settings.Key) -> str:
@@ -32,11 +35,11 @@ def _history(key: settings.Key) -> str:
     first = key.defaults[0]
     if len(key.defaults) == 1 and first.before is SAME:
         return NONE
-    parts = [] if first.before is SAME else [f"{_written(first.before)} before {first.since}"]
+    parts = [] if first.before is SAME else [f"{_written(first.before, key)} before {first.since}"]
     for i, entry in enumerate(key.defaults):
         changed = i > 0 or first.before is not SAME
         effect = f", {entry.effect}" if changed and entry.effect is not Effect.NEUTRAL else ""
-        parts.append(f"{_written(entry.value)} ({entry.since}{effect})")
+        parts.append(f"{_written(entry.value, key)} ({entry.since}{effect})")
     return ", ".join(parts)
 
 
@@ -53,11 +56,10 @@ def table() -> str:
         recommended = why = NONE
         if key.recommended is not None:
             r = key.recommended
-            recommended = f"{_written(r.value)} since {r.since} ({r.concern})"
+            recommended = f"{_written(r.value, key)} since {r.since} ({r.concern})"
             why = r.reason.msgid
-        lines.append(
-            f"| `{key.written}` | {_written(key.default)} | {history} | {recommended} | {why} |"
-        )
+        default = _written(key.default, key)
+        lines.append(f"| `{key.written}` | {default} | {history} | {recommended} | {why} |")
     return "\n".join(lines) + "\n"
 
 

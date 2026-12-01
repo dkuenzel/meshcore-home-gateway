@@ -49,6 +49,15 @@ class AirtimeBudget:
         self._refill(now)
         return self._tokens
 
+    def resize(self, capacity_s: float, now: float) -> None:
+        """A new capacity, as the derived burst at a connect (#181, ADR 0036): the tokens stay,
+        at most the new capacity; growing adds none, so a reconnect gains nothing."""
+        if capacity_s <= 0.0:
+            raise ValueError(f"airtime budget burst must be positive, got {capacity_s}")
+        self._refill(now)
+        self._capacity = capacity_s
+        self._tokens = min(self._tokens, capacity_s)
+
     def wait_s(self, airtime_s: float, now: float) -> float:
         """Seconds until `airtime_s` can be spent; infinite if it exceeds the burst."""
         if airtime_s > self._capacity:

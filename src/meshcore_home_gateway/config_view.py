@@ -44,10 +44,11 @@ def target_settings(config: Config, radio: RadioInfo | None) -> list[TargetSetti
     ]
 
 
-def shown_settings(config: Config) -> dict[str, dict[str, Any]]:
+def shown_settings(config: Config, burst_s: float | None = None) -> dict[str, dict[str, Any]]:
     """The other settings that are shown, by section; lists sorted. The hidden targets are
     counted (each target says whether it is one), the command senders too, and of the codes only
-    whether `codes_file` is set, so that the senders with a code secret need codes."""
+    whether `codes_file` is set, so that the senders with a code secret need codes. `burst_s`:
+    the burst in effect, the budget's (#181); without it, the file's."""
     messages, ha, radio = config.messages, config.homeassistant, config.radio
     history, commands = config.history, config.commands
     return {
@@ -85,7 +86,7 @@ def shown_settings(config: Config) -> dict[str, dict[str, Any]]:
         },
         "airtime": {
             "budget_s_per_hour": config.airtime.budget_s_per_hour,
-            "burst_s": config.airtime.burst_s,
+            "burst_s": config.airtime.burst_s if burst_s is None else burst_s,
         },
         "history": {
             "enabled": history.enabled,
@@ -134,7 +135,7 @@ def review_section(config: Config) -> dict[str, Any]:
                 "kind": str(item.kind),
                 "current": item.current,
                 "recommended": item.proposed,
-                "derived": False,
+                "derived": item.proposed is None and item.key.how is settings.How.GATEWAY,
                 "since": item.since,
                 "concern": str(item.key.recommended.concern) if item.key.recommended else None,
                 "effect": str(item.effect),

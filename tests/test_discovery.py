@@ -90,6 +90,8 @@ STATE_KEYS = {
     "airtime_1h_s",
     "airtime_available_s",
     "airtime_budget_s_per_hour",
+    "airtime_burst_s",
+    "airtime_burst_source",
     "queue",
     "radio_name",
     "public_key",

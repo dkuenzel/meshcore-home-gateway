@@ -16,9 +16,11 @@ from typing import Any
 
 import pytest
 
+from meshcore_home_gateway.config import AirtimeConfig
 from meshcore_home_gateway.core.airtime import (
     MAX_ADVERT_NAME_BYTES,
     advert_reserve_s,
+    derived_burst_s,
     direct_attempt_airtime_s,
     meshcore_lora,
 )
@@ -623,13 +625,14 @@ def test_rule_2_names_every_mapping_macro_the_rules_check() -> None:
 
 
 def test_the_radio_presets_table_says_what_the_airtime_functions_compute() -> None:
-    """#181: each row's times on air, with the longest name the advert carries, and what the
-    default burst admits are computed by core/airtime.py as the gateway computes them at the
-    connect, so the table cannot drift; it names EU/UK Narrow and a row of each outcome."""
+    """#181: each row's times on air, with the longest name the advert carries, and the burst
+    the gateway derives at the default budget are computed by core/airtime.py as the gateway
+    computes them at the connect, so the table cannot drift; it names EU/UK Narrow, a row at
+    the floor, one above it and one at the cap."""
     text = (ROOT / "docs" / "configuration.md").read_text(encoding="utf-8")
     section = text.split("\n## Radio presets\n", 1)[1].split("\n## ", 1)[0]
     rows = [line for line in section.splitlines() if re.match(r"\| [\d.]+ kHz", line)]
-    outcomes = set()
+    kinds = set()
     for row in rows:
         cells = [cell.strip() for cell in row.strip().strip("|").split("|")]
         preset = re.fullmatch(r"([\d.]+) kHz, SF (\d+), CR 4/(\d)(?: \(EU/UK Narrow\))?", cells[0])
@@ -637,18 +640,17 @@ def test_the_radio_presets_table_says_what_the_airtime_functions_compute() -> No
         lora = meshcore_lora(float(preset[1]) * 1000, int(preset[2]), int(preset[3]))
         message = direct_attempt_airtime_s(MAX_TEXT_BYTES, 0, True, lora)
         both = advert_reserve_s(MAX_ADVERT_NAME_BYTES, MAX_TEXT_BYTES, lora)
-        if both <= 10:
-            outcome = "both fit"
-        elif message <= 10:
-            outcome = f"no advert; `burst_s = {math.ceil(both)}`"
+        derived = derived_burst_s(MAX_TEXT_BYTES, lora, AirtimeConfig().budget_s_per_hour)
+        if both <= derived:
+            outcome = f"{derived:g} s"
         else:
-            outcome = f"no long message, no advert; `burst_s = {math.ceil(both)}`"
+            outcome = f"{derived:g} s, the cap: no advert; `burst_s = {math.ceil(both)}`"
         assert cells[1:] == [
             f"{message:.2f} s",
             f"{both - message:.2f} s",
             f"{both:.2f} s",
             outcome,
         ]
-        outcomes.add(outcome.split(";")[0])
+        kinds.add("floor" if derived == 10 else "cap" if both > derived else "derived")
     assert any("(EU/UK Narrow)" in row for row in rows)
-    assert outcomes == {"both fit", "no advert", "no long message, no advert"}
+    assert kinds == {"floor", "derived", "cap"}

@@ -1089,7 +1089,7 @@
   },
   "airtime.burst_s": {
    "answer": "float",
-   "default": 10.0,
+   "conditional": true,
    "max": 3600.0,
    "min": 5.0,
    "type": "number"
@@ -1884,7 +1884,9 @@
     },
     "airtime_available": {
      "attributes": [
-      "budget_s_per_hour"
+      "budget_s_per_hour",
+      "burst_s",
+      "burst_source"
      ],
      "device_class": "duration",
      "entity_id": "sensor.<device>_airtime_available",
@@ -2292,6 +2294,14 @@
     "review",
     "review.kept",
     "review.open",
+    "review.open[].concern",
+    "review.open[].current",
+    "review.open[].derived",
+    "review.open[].effect",
+    "review.open[].key",
+    "review.open[].kind",
+    "review.open[].recommended",
+    "review.open[].since",
     "review.other_open",
     "review.version",
     "started_at",
@@ -2603,6 +2613,8 @@
     "airtime_1h_s",
     "airtime_available_s",
     "airtime_budget_s_per_hour",
+    "airtime_burst_s",
+    "airtime_burst_source",
     "bandwidth_khz",
     "battery_v",
     "coding_rate",

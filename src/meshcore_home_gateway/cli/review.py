@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import grp
 import json
+import math
 import sqlite3
 import sys
 import tomllib
@@ -41,13 +42,17 @@ from meshcore_home_gateway.config import (
 )
 from meshcore_home_gateway.config_view import effective
 from meshcore_home_gateway.core import settings
+from meshcore_home_gateway.core.airtime import BURST_FLOOR_S, derived_burst_s
 from meshcore_home_gateway.core.review import Answer, Item, Kind, decided, review, unattended
 from meshcore_home_gateway.history import CHANNELS_TO_FORGET
 from meshcore_home_gateway.inbox import published_channels
 from meshcore_home_gateway.mqtt.topics import Topics, home_assistant_acl
+from meshcore_home_gateway.protocol.codec import MAX_TEXT_BYTES
+from meshcore_home_gateway.state import AirtimeLevel, JsonStateFile
 
 HISTORY_FILE = "history.sqlite3"
 DELETING = "messages.publish_channels"  # the one item of 2.3 whose taking deletes stored data
+BURST = "airtime.burst_s"  # derived since 2.3 (#181)
 
 
 def file_keys(text: str) -> dict[str, object]:
@@ -69,6 +74,13 @@ def file_keys(text: str) -> dict[str, object]:
 def _written(value: object) -> str:
     """A value as the file writes it."""
     return "\u2013" if value is None else json.dumps(value, ensure_ascii=False)
+
+
+def _shown(item: Item, value: object) -> str:
+    """A value of an item as the file writes it; unset, a key the gateway derives says so."""
+    if value is None and item.key.how is settings.How.GATEWAY:
+        return tr("set by the gateway")
+    return _written(value)
 
 
 def _item_json(item: Item) -> dict[str, object]:
@@ -96,8 +108,8 @@ def _report(items: list[Item]) -> list[str]:
     for item in items:
         values = {
             "key": item.key.written,
-            "current": _written(item.old if item.kind is Kind.CHANGES_NOW else item.current),
-            "proposed": _written(item.proposed),
+            "current": _shown(item, item.old if item.kind is Kind.CHANGES_NOW else item.current),
+            "proposed": _shown(item, item.proposed),
             "effect": str(item.effect),
         }
         if item.kind is Kind.CHANGES_NOW:
@@ -243,8 +255,8 @@ def item_text(item: Item, number: int, total: int, deleted: int | None = None) -
         *_wrapped(tr("{number} of {total}: {title}", number=number, total=total, title=title)),
         item.key.written,
         "",
-        _cut(first + _written(values[0]), WIDTH),
-        _cut(f"{second}{_written(values[1])}    {since}", WIDTH),
+        _cut(first + _shown(item, values[0]), WIDTH),
+        _cut(f"{second}{_shown(item, values[1])}    {since}", WIDTH),
         "",
     ]
     if recommended is not None:
@@ -262,8 +274,8 @@ def item_text(item: Item, number: int, total: int, deleted: int | None = None) -
 def choices(item: Item) -> list[tuple[Answer, str]]:
     """An item's choices in its menu: the answer word and its label."""
     now = item.kind is Kind.CHANGES_NOW
-    proposed = _written(item.proposed)
-    mine = _written(item.old if now else item.current)
+    proposed = _shown(item, item.proposed)
+    mine = _shown(item, item.old if now else item.current)
     labels = {
         Answer.RECOMMENDED: tr("Take the new behaviour: {value}", value=proposed)
         if now
@@ -339,16 +351,20 @@ def plan(items: list[Item], decisions: dict[str, Answer], after: Sequence[str] =
         )
         taken = answer in (Answer.RECOMMENDED, Answer.EXPORT)
         if item.kind is Kind.CHANGES_NOW and taken and not asked(item):
-            value = tr("{value} (was {old})", value=_written(item.proposed), old=_written(item.old))
+            value = tr(
+                "{value} (was {old})",
+                value=_shown(item, item.proposed),
+                old=_shown(item, item.old),
+            )
             changes.append(f"  {item.key.written}  {value}")
             continue
         if answer is Answer.KEEP:
-            value = _written(item.old if item.kind is Kind.CHANGES_NOW else item.current)
+            value = _shown(item, item.old if item.kind is Kind.CHANGES_NOW else item.current)
             state = tr("kept, not asked again")
         elif answer is Answer.LATER:
-            value, state = _written(item.current), tr("asked again at the next update")
+            value, state = _shown(item, item.current), tr("asked again at the next update")
         else:
-            value = _written(item.proposed)
+            value = _shown(item, item.proposed)
             state = tr("exported, then taken") if answer is Answer.EXPORT else tr("taken")
         answers.append(f"  {item.key.written}  {value}  {state}")
     lines: list[str] = []
@@ -498,6 +514,25 @@ def deleted_rows(state_dir: Path, config: Config) -> int | None:
     return int(count)
 
 
+def derived_values(state_dir: Path | None, config: Config) -> dict[str, object]:
+    """What the gateway derives at this installation, as far as the service's state file tells,
+    read only (ADR 0036): the burst from the radio's last modulation (#181). A state of 2.2 keeps
+    a long message's airtime alone, which tells when the burst stays 10 s: an advert is shorter,
+    so both take less than twice that; otherwise the burst is derived, its value unknown (None).
+    Nothing without a state: the burst is no item then."""
+    if state_dir is None:
+        return {}
+    level = AirtimeLevel(JsonStateFile(state_dir / "state.json", read_only=True))
+    level.load(0.0)
+    if level.lora is not None:
+        budget = config.airtime.budget_s_per_hour
+        return {BURST: derived_burst_s(MAX_TEXT_BYTES, level.lora, budget)}
+    if level.longest_s is not None:
+        stays = math.ceil(2 * level.longest_s) <= BURST_FLOOR_S
+        return {BURST: BURST_FLOOR_S if stays else None}
+    return {}
+
+
 def review_command(args: argparse.Namespace) -> int:  # noqa: PLR0911 - one return per mode
     try:
         text = read_text(args.config)
@@ -514,7 +549,10 @@ def review_command(args: argparse.Namespace) -> int:  # noqa: PLR0911 - one retu
         except ValueError:
             print(PREFIX + tr("not a version: {value}", value=args.from_version), file=sys.stderr)
             return EX_USAGE
-    items = review(file_keys(text), effective(config), args.from_version, config.settings.kept)
+    derived = derived_values(args.state_dir, config)
+    items = review(
+        file_keys(text), effective(config), args.from_version, config.settings.kept, derived
+    )
     deleted = None
     if args.state_dir is not None and any(i.key.key == DELETING for i in items):
         deleted = deleted_rows(args.state_dir, config)
@@ -687,7 +725,10 @@ def add_parser(
         "--state-dir",
         type=Path,
         default=None,
-        help=tr_help("the state directory, read only: what taking an item would delete"),
+        help=tr_help(
+            "the state directory, read only: what taking an item would delete, and the burst "
+            "the gateway derives"
+        ),
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--json", action="store_true", help=tr_help("the items as JSON"))
