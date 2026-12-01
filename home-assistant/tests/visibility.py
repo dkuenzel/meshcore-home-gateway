@@ -46,8 +46,7 @@ those tags):
   hides when all its content hides: its cards (`hui-section.ts:292-296`), and since 20261028.4
   also its badges and sections (`:379-384`); a Markdown card with `show_empty: false` hides
   itself while its template renders nothing (`hui-markdown-card.ts:184-191` / `:232-239`), and
-  `hui-card.ts:249-251` passes that on. `Viewer.shown` walks that path (D-53 of the slice 9
-  design).
+  `hui-card.ts:249-251` passes that on. `Viewer.shown` walks that path.
 
 Core's side: `homeassistant/components/websocket_api/commands.py:1118-1196` (2026.10.2) and
 `:1225-1303` (2026.11.0), the same handler: no administrator needed, a result, then one event

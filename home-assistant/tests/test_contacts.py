@@ -4,10 +4,9 @@ Dashboard).
 
 The household and the helpers are those of test_dashboard.py: the gateway's own discovery and its
 contacts' devices, the cards rendered strictly as the frontend asks for them, and a household
-user's browser for what shows (visibility.py). Contract items 4 (the guards of the contacts'
-switches and remove buttons), 6 (why the controls cannot act), 7 (the words of asking), 12
-(every control as a household user), 15 (`controls` turned off and on) and 16 (the battery of a
-sensor node).
+user's browser for what shows (visibility.py). Checked: the guards of the contacts' switches and
+remove buttons, why the controls cannot act, the words of asking, every control as a household
+user, `controls` turned off and on, and the battery of a sensor node.
 """
 
 from __future__ import annotations
@@ -76,7 +75,7 @@ ASKING = "(is_state(radio, 'unavailable') or off) -%}"  # why the switches are m
 # why adding does not work
 ADDING = "(is_state(radio, 'unavailable') or is_state(radio, 'off') or off or code) -%}"
 RESULT = f"set e = 'event.{PREFIX}_contact'"
-FOREIGN = "set ns = namespace(items=[], found=[])"  # controls under another ID (D-30)
+FOREIGN = "set ns = namespace(items=[], found=[])"  # controls under another ID
 UNLISTED = "set ns = namespace(keys=[], names=[])"
 SHED = "c3" * 32
 HEARD = "_add_node', 'options'"  # Nodes heard nearby
@@ -151,7 +150,7 @@ def in_prefix(config: Config, prefix: str) -> Config:
 # --- People and devices, Sensors ---------------------------------------------------------------
 
 
-# D-8, HA-08: each telemetry state in the words of a chat page
+# each telemetry state in the words of a chat page
 WORDS = {
     "waiting": "not asked yet",
     "answering": "answering",
@@ -173,10 +172,10 @@ async def test_people_and_devices_lists_this_gateways_contacts_with_the_words_of
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Contract item 7, HA-08, HC 23: the count of the list's contacts, each of this gateway's
+    """The count of the list's contacts, each of this gateway's
     contacts by its device, heard newest first, with a link to its chat page where it has one,
-    its type in the words of a chat page (D-7), its battery and Asking in the words of a chat
-    page (D-8): "not asked (switch off)" for a companion nobody included, never "excluded" (M9);
+    its type in the words of a chat page, its battery and Asking in the words of a chat
+    page: "not asked (switch off)" for a companion nobody included, never "excluded";
     a state added later as its code; no word for a repeater, which is never asked. A list, not
     a table: a phone has no room for four columns (#195)."""
     config = make_config()
@@ -188,7 +187,7 @@ async def test_people_and_devices_lists_this_gateways_contacts_with_the_words_of
     people = card(cards(loaded, "contacts"), PEOPLE)
     said = render(hass, people)
     assert said.startswith("<div>3 of 350 contacts on the radio.</div>\n<ul><li>")
-    alice = '<b><bdi><a href="./contact-alice">Alice</a></bdi></b> · person'  # D-7, no model
+    alice = '<b><bdi><a href="./contact-alice">Alice</a></bdi></b> · person'  # no model
     assert alice in said
     assert "<li><b><bdi>Hilltop</bdi></b> · repeater<br>" in said  # no chat page: no link
     mesh = household(ALICE_NODE, Node(BOB, "Bob", COMPANION))
@@ -218,10 +217,10 @@ async def test_a_sensor_nodes_voltage_is_a_reading_and_no_battery(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Contract item 16, CP F-18: a sensor node that reports a voltage on channel 2 has a sensor
+    """A sensor node that reports a voltage on channel 2 has a sensor
     of the class voltage that is no battery: its Battery stays empty, and Sensors
     lists the reading by its name without the device's; a companion's battery fills its Battery
-    (D-31: the class voltage and an ID that ends in _battery)."""
+    (the class voltage and an ID that ends in _battery)."""
     asked = '[telemetry]\nask_types = ["chat", "sensor"]\n'
     config = parse_config(
         '[radio]\ntransport = "tcp"\ntcp_unauthenticated = true\nhost = "192.0.2.10"\n'
@@ -264,8 +263,7 @@ async def test_sensors_say_why_none_reports(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """K2's empty state, and while the configuration asks no sensor, who would change that
-    (HC 25)."""
+    """The empty state, and while the configuration asks no sensor, who would change that."""
     config = make_config()
     loaded, _ = await household_page(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
     sensors = card(cards(loaded, "contacts"), SENSORS)
@@ -278,7 +276,7 @@ async def test_sensors_say_why_none_reports(
     assert problems(caplog) == []
 
 
-# --- the guards (contract item 4) ---------------------------------------------------------------
+# --- the guards ---------------------------------------------------------------------------------
 
 
 async def test_a_second_gateways_alice_has_her_own_rows_and_the_first_names_the_other_ids(
@@ -289,11 +287,11 @@ async def test_a_second_gateways_alice_has_her_own_rows_and_the_first_names_the_
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """HA-01, D-23, D-30: radio1 and radio-2 share Alice; radio-3 has another contact named
+    """Radio1 and radio-2 share Alice; radio-3 has another contact named
     Alice. Each dashboard names the IDs its state file gives, switch.mesh_alice_telemetry, which
     Home Assistant gave radio1's Alice. On radio1's dashboard her switch and her unpressed remove
-    button show (H-8: never has_value); on the others' both hide, since the device is another
-    gateway's (M4) and, for radio-3, another key, and a yellow card names the IDs this gateway's
+    button show (never has_value); on the others' both hide, since the device is another
+    gateway's and, for radio-3, another key, and a yellow card names the IDs this gateway's
     contact has, for the administrator."""
     nodes = {"radio1": ALICE_NODE, "radio-2": ALICE_NODE, "radio-3": Node(ZED, "Alice", COMPANION)}
     files, configs = {}, {}
@@ -314,7 +312,7 @@ async def test_a_second_gateways_alice_has_her_own_rows_and_the_first_names_the_
         assert set(guarded) == {"switch.mesh_alice_telemetry", "button.mesh_alice_remove"}
         for entity, row in guarded.items():
             assert await viewer.shown(view, row) is shown, (node_id, entity, viewer.errors)
-            frame = entities_card(view, entity)  # no empty frame around hidden rows (HC 10)
+            frame = entities_card(view, entity)  # no empty frame around hidden rows
             assert await viewer.shown(view, frame) is shown, (node_id, entity, viewer.errors)
         lists = [c for c in markdown(view) if FOREIGN in c["content"]]
         assert len(lists) == 2  # the switches' and the remove buttons'
@@ -347,7 +345,7 @@ async def test_a_slug_another_contact_took_hides_the_rows_of_the_first(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """CP F-04, M5: the dashboard was made while Alice was a contact; now another contact named
+    """The dashboard was made while Alice was a contact; now another contact named
     Alice, of the same gateway, has her entity IDs. Her rows hide (the serial number is not the
     key the dashboard was made for), no card names an ID for her (the contact is gone), and the
     new Alice is "Not listed here yet" until the dashboard is made again."""
@@ -385,7 +383,7 @@ async def test_a_removed_contact_leaves_no_row_and_no_warning(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """HA-05 a: after Alice left the radio her entities are gone: her rows hide, no card names
+    """After Alice left the radio her entities are gone: her rows hide, no card names
     an ID or "not listed", the table lists Hilltop alone, and Home Assistant logs nothing."""
     config = make_config()
     broker, mesh = Broker(), household(ALICE_NODE, HILL_NODE)
@@ -451,7 +449,7 @@ async def test_a_prefix_set_later_keeps_the_table_and_names_the_real_ids(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """HA-06, M23: the contacts got their IDs with the prefix mesh; the dashboard is made after
+    """The contacts got their IDs with the prefix mesh; the dashboard is made after
     the administrator set mesh_2. The table still lists them by their devices, the rows of the
     IDs with mesh_2 hide, and the cards for the administrator name the IDs they have."""
     config = make_config()
@@ -482,7 +480,7 @@ async def test_a_guard_follows_the_registry_within_a_second(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """CP F-06: a row's guard reads the registry, which tells no listener; core asks the
+    """A row's guard reads the registry, which tells no listener; core asks the
     template again every second, so a change of the registry alone hides the row within one."""
     config = make_config()
     loaded, viewer = await household_page(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
@@ -502,7 +500,7 @@ async def test_a_guard_follows_the_registry_within_a_second(
     assert problems(caplog) == []
 
 
-# --- why the controls cannot act (contract items 6 and 15) --------------------------------------
+# --- why the controls cannot act ---------------------------------------------------------------
 
 
 async def test_while_the_gateway_is_offline_the_controls_hide_and_a_red_line_says_why(
@@ -513,7 +511,7 @@ async def test_while_the_gateway_is_offline_the_controls_hide_and_a_red_line_say
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Contract item 6, D-29, HC 10: offline, People and devices, Ask for position and battery
+    """Offline, People and devices, Ask for position and battery
     and Add or remove each say so in red; the lists of switches and remove buttons are not shown,
     the sections still are; back online, the lines go and the lists show."""
     config = make_config()
@@ -549,7 +547,7 @@ async def test_while_the_radio_is_disconnected_contacts_says_so_in_red_as_every_
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """D-6, D-29, HC 10: with the radio disconnected, People and devices and Add or remove say
+    """With the radio disconnected, People and devices and Add or remove say
     so in red in the words of a chat page, also while the gateway names it no_radio; the remove
     buttons are unavailable, so their list leaves no empty frame; the switches, which still
     work, stay. Connected again, the line goes."""
@@ -574,7 +572,7 @@ async def test_while_the_radio_is_disconnected_contacts_says_so_in_red_as_every_
         entities_card(view, e) for e in ("switch.mesh_alice_telemetry", "button.mesh_alice_remove")
     )
     assert await viewer.shown(view, switches)
-    assert not await viewer.shown(view, removes)  # every row hidden: no empty frame (HC 10)
+    assert not await viewer.shown(view, removes)  # every row hidden: no empty frame
     await connected(hass, config)
     shows_nothing(hass, card(contacts, ADDING))
     assert "The radio is disconnected." not in render(hass, card(contacts, PEOPLE))
@@ -590,7 +588,7 @@ async def test_with_asking_off_in_the_settings_the_switches_say_they_wait_for_it
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """K3a, D-29: with asking turned off in the configuration ([telemetry] enabled = false) the
+    """With asking turned off in the configuration ([telemetry] enabled = false) the
     switches still show and work, and a blue line above them says who turned asking off and
     that they take effect once it is on."""
     config = make_config()
@@ -641,7 +639,7 @@ async def test_each_reason_the_gateway_refuses_requests_is_said_above_the_contro
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Contract item 6, HA-04, #99: each `manage_reason` in its colour, above the controls to
+    """#99: each `manage_reason` in its colour, above the controls to
     add and remove and under the count of People and devices; the switches are not concerned."""
     config = make_config()
     loaded, _ = await household_page(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
@@ -667,10 +665,10 @@ async def test_controls_turned_off_hide_the_controls_and_say_so_at_once_both_way
     caplog: pytest.LogCaptureFixture,
     report: str,
 ) -> None:
-    """Contract items 6 and 15, HA-02 (G7): with `controls = false` the switches and remove
+    """With `controls = false` the switches and remove
     buttons are unavailable as soon as the gateway announces itself so, their rows hide, and a
     blue line says your administrator manages contacts outside Home Assistant; read from the
-    configuration (G6), or for a gateway before 2.1 inferred from its controls; set back, all
+    configuration, or for a gateway before 2.1 inferred from its controls; set back, all
     returns at once."""
     config = make_config()
     off = dataclasses.replace(config.homeassistant, controls=False)
@@ -696,7 +694,7 @@ async def test_controls_turned_off_hide_the_controls_and_say_so_at_once_both_way
         assert render(hass, card(cards(loaded, "contacts"), needle)).startswith(blue), needle
     assert [await viewer.shown(view, row) for row in rows(view).values()] == [False, False]
     lists = [entities_card(view, entity) for entity in rows(view)]
-    assert [await viewer.shown(view, each) for each in lists] == [False, False]  # HC 10
+    assert [await viewer.shown(view, each) for each in lists] == [False, False]
     on_broker = Broker()
     contacts_of(config, tmp_path / "on", on_broker).update(mesh)
     await fire(hass, discovery_topic(config), discovery_payload(config, topics_of(config), RADIO))
@@ -722,7 +720,7 @@ async def test_nodes_heard_nearby_counts_the_nodes_it_lists(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """K5: the count above the list is the list's, the nodes one can add, not every node the
+    """The count above the list is the list's, the nodes one can add, not every node the
     radio heard (repeaters and look-alikes too: the nodes sensor); offline, a line says so
     instead of a list that may be old."""
     config = make_config()
@@ -750,9 +748,9 @@ async def test_the_result_of_adding_says_what_happened_under_the_field(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """D-65, DR-21: the line under the field asks for Return (↵); the last contact event follows
+    """The line under the field asks for Return (↵); the last contact event follows
     with its time, a refusal in yellow with its reason; a companion added without a chat page
-    says that the administrator makes the dashboard again (HC 15)."""
+    says that the administrator makes the dashboard again."""
     config = make_config()
     loaded, _ = await household_page(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
     result = card(cards(loaded, "contacts"), RESULT)
@@ -1033,7 +1031,7 @@ async def test_the_advert_line_names_the_next_time_only_after_too_soon_and_the_k
     assert problems(caplog) == []
 
 
-# --- every control as a household user (contract item 12) ---------------------------------------
+# --- every control as a household user ---------------------------------------------------------
 
 
 async def test_every_control_works_for_a_user_who_is_no_administrator(
@@ -1044,7 +1042,7 @@ async def test_every_control_works_for_a_user_who_is_no_administrator(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Contract item 12: each control of the dashboard as a household user calls it: a chat's
+    """Each control of the dashboard as a household user calls it: a chat's
     field and its Send button (the drafts of 2.1), Add by key or contact link, Add at once, a
     switch both ways, the remove row's own action, Hidden contacts' Show again and Advert to
     radios nearby's Send, each publishing to the gateway; the remove row's, Show again's and

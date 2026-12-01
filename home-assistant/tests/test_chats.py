@@ -3,7 +3,7 @@ refused line, its thread, why writing is not possible, and its About), All chats
 messages on Chats, and Latest chats on Overview (docs/home-assistant.md, Dashboard).
 
 The household and the helpers are those of test_dashboard.py. The cards read the gateway's message
-history and its messages on their way, sensors of version 2.1 (G1, G3): most tests here set their
+history and its messages on their way, sensors of version 2.1: most tests here set their
 states as the gateway announces them (documented()), so they test the cards' rules on their own;
 the last tests feed the documents and the drafts through the gateway's own discovery.
 """
@@ -81,7 +81,7 @@ def ago(seconds: float) -> str:
 
 
 def clock(at: str) -> str:
-    """The local clock time of a time of the documents, as the cards show it (D-9)."""
+    """The local clock time of a time of the documents, as the cards show it."""
     parsed = dt_util.parse_datetime(at)
     assert parsed is not None, at
     return dt_util.as_local(parsed).strftime("%H:%M")
@@ -210,7 +210,7 @@ async def test_a_chat_shows_its_own_messages_oldest_first_on_two_sides(
     key; received ones on the left with the sender on a channel, sent ones on the right with
     their time and ✓ or ✓✓. The newest-first history comes out oldest first: a batch fetched
     at once keeps its order (#113), and a confirmation that came after a reply sorts by when
-    the message was accepted (CP F-09). The thread stays while the gateway is offline."""
+    the message was accepted. The thread stays while the gateway is offline."""
     loaded = await chats_of(hass, hass_ws_client, tmp_path)
     alerts, alice = thread(loaded, "alerts"), thread(loaded, "alice")
     batch = ago(600)
@@ -232,8 +232,8 @@ async def test_a_chat_shows_its_own_messages_oldest_first_on_two_sides(
     assert [side for side, _ in rows(render(hass, alerts))] == ["left"] * 3
     assert "<b>Bob</b> · " in rows(render(hass, alerts))[0][1]  # a channel: who wrote it
     shown = texts(render(hass, alice))
-    assert shown == ["On my way", "Got it", "New phone"]  # accepted before the reply (M3)
-    (mine, _), (hers, cell), _ = rows(render(hass, alice))  # by her key, not her name (M2)
+    assert shown == ["On my way", "Got it", "New phone"]  # accepted before the reply
+    (mine, _), (hers, cell), _ = rows(render(hass, alice))  # by her key, not her name
     assert (mine, hers) == ("right", "left")
     assert "<b>" not in cell  # a person's chat: no sender's name
     assert "✓✓ " in rows(render(hass, alice))[0][1]
@@ -267,10 +267,10 @@ async def test_the_newest_messages_stay_open_at_most_six_fewer_when_long(
     sizes: list[int],
     opened: int,
 ) -> None:
-    """D-17 (#149): from the newest, at most 6 open, while they fit above the field on a
+    """#149: from the newest, at most 6 open, while they fit above the field on a
     360x800 phone as estimated: 46 px a row, 21 px for each line of 32 characters of its text,
     492 px in all; the newest always. The others in a fold that counts them and the problems
-    among them (M47)."""
+    among them."""
     loaded = await chats_of(hass, hass_ws_client, tmp_path)
     alerts = thread(loaded, "alerts")
     history = [received(10 * i + 10, chr(ord("a") + i) * size) for i, size in enumerate(sizes)]
@@ -318,7 +318,7 @@ async def test_a_message_not_delivered_not_sent_or_maybe_forged_is_yellow_with_t
 ) -> None:
     """§3.4: failed, expired and a suspect confirmation in a yellow box with the reason in words
     (a code the dashboard does not know stays a code), but none that repeats "waited too long";
-    the delivery code of a direct message the history holds is hidden (PC 16, M55); one on its
+    the delivery code of a direct message the history holds is hidden; one on its
     way has none (#87)."""
     loaded = await chats_of(hass, hass_ws_client, tmp_path)
     alice = thread(loaded, "alice")
@@ -438,7 +438,7 @@ async def test_messages_on_their_way_show_once_until_they_are_final(
 ) -> None:
     """A message waiting, one sent and waiting for its confirmation (try n of max), in italics
     after the final ones; one that the history holds already, between the gateway's two
-    publishes, shows once (PC 20, M56); a pending message of another chat not at all."""
+    publishes, shows once; a pending message of another chat not at all."""
     loaded = await chats_of(hass, hass_ws_client, tmp_path)
     alice = thread(loaded, "alice")
     done = final(10, "Done", **to_alice(state="confirmed"), id="d1")
@@ -473,7 +473,7 @@ async def test_a_channel_page_holds_every_alias_on_its_channel(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Two targets on channel 1 share the page chat-family (the first of the configuration):
-    it shows what went through either alias and what came in on the channel (PC 3, M41), and
+    it shows what went through either alias and what came in on the channel, and
     the refusals of both."""
     config = make_config(TWO)
     loaded = await chats_of(hass, hass_ws_client, tmp_path, config)
@@ -509,9 +509,9 @@ async def test_the_refused_line_says_why_a_send_of_this_chat_was_refused(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """§3.4: above the thread, not in the footer (H-27) and not under the thread, where the footer
+    """Above the thread, not in the footer and not under the thread, where the footer
     covered it (#143), a refusal of this chat's Send in words, which a household user sees: too
-    long, the same text again, no text at all (HC 1); never the refused text, which the field
+    long, the same text again, no text at all; never the refused text, which the field
     keeps and, sent twice, the thread shows; not another chat's refusal, not one followed by a
     message of this chat, and nothing at all otherwise."""
     config = make_config()
@@ -565,8 +565,8 @@ async def test_a_chat_page_says_why_its_field_is_missing(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """S3, for a household user: red while the gateway is offline, red while the radio is
-    disconnected, and the footer stays then (HC 11); yellow for a field that has another name on
-    this gateway, with that name for the administrator and the guide's section (D-30); yellow
+    disconnected, and the footer stays then; yellow for a field that has another name on
+    this gateway, with that name for the administrator and the guide's section; yellow
     for a field that is missing; nothing once the field is there."""
     config = make_config()
     loaded = await chats_of(hass, hass_ws_client, tmp_path, drafts=False)  # without its field
@@ -626,7 +626,7 @@ async def test_a_chat_page_says_when_its_field_or_its_send_button_cannot_be_used
     """S3 for a field under the page's own ID whose footer hides all the same: Bob's Send button
     unavailable or turned off, the field of Alerts turned off (Home Assistant keeps a disabled
     entity without a state, and its device does not list it). The card names that cause: not
-    another name, which is for a field found under another ID (D-30), and not making the
+    another name, which is for a field found under another ID, and not making the
     dashboard again, which is for a field that is missing."""
     config = make_config()
     loaded = await chats_of(hass, hass_ws_client, tmp_path, config, drafts=False)
@@ -675,9 +675,9 @@ async def test_about_a_person_and_the_target_lines_of_a_chat(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """S4: where the person is, the battery in volts once it is current, and whether the
-    gateway asks, with the device's answer in words (D-8) and the way to Contacts; the hops and
+    gateway asks, with the device's answer in words and the way to Contacts; the hops and
     the signal once both are known. On a page that writes through a target, its text before and
-    after messages and its priority from the gateway's configuration (HC 30), left out without
+    after messages and its priority from the gateway's configuration, left out without
     it; the help explains a target's lines only on such a page."""
     loaded = await chats_of(hass, hass_ws_client, tmp_path)
     about = card(cards(loaded, "alice"), "Change on Contacts")
@@ -740,10 +740,10 @@ async def test_a_chats_head_says_who_and_how_to_write(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """S1: the name and when the person was last heard, or the channel and who reads it; "How
-    to write" with the field's label and the gateway's numbers when it publishes them (G6): the
+    to write" with the field's label and the gateway's numbers when it publishes them: the
     room, the window of the same text in minutes or seconds, none when it is off, whether a
     long text is cut. A person whose device is gone, removed from the radio or hidden in Home
-    Assistant, says so instead and how to get it back (S1, HC 3), and the card below the thread
+    Assistant, says so instead and how to get it back, and the card below the thread
     stays empty; a page that writes through a contact target keeps its field and says that
     messages fail while the radio does not have the contact."""
     config = make_config()
@@ -810,7 +810,7 @@ async def test_a_chat_listens_to_its_documents_and_the_minute_only(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Contract item 10: a chat's thread renders again on the history, the pending messages,
+    """A chat's thread renders again on the history, the pending messages,
     the radio, the configuration (whether the gateway adds confirm_nonce's code, #87) and the
     minute; its refused line on the delivery event, the two documents and the minute: no
     domain, no state of every entity."""
@@ -848,9 +848,9 @@ async def test_all_chats_and_latest_chats_show_each_chats_newest_message(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Each chat with its newest message, without the delivery code (PC 16), one on its way
-    called so (D-7), and "new" for a message received less than 15 minutes ago, never for one
-    only sent (D-19, HC 22, M54); the chats with a message first, each with the time it is
+    """Each chat with its newest message, without the delivery code, one on its way
+    called so, and "new" for a message received less than 15 minutes ago, never for one
+    only sent; the chats with a message first, each with the time it is
     sorted by: when the gateway took a message from this home, as in its thread; Latest chats
     the three newest, All chats every page; and the contacts and channels without a page."""
     loaded = await chats_of(hass, hass_ws_client, tmp_path)
@@ -988,10 +988,10 @@ async def test_latest_messages_show_each_message_once_as_its_chat_does(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """C2 with the fixtures of the thread's tests: by when the gateway took a message (M3), the
-    delivery code hidden on every direct message from this home, sent or on its way (PC 16,
-    M55), a message on its way that the history holds already shown once (PC 20, M56), and the
-    open rows fewer when long (D-17, M47)."""
+    """Latest messages with the fixtures of the thread's tests: by when the gateway took a
+    message, the delivery code hidden on every direct message from this home, sent or on its
+    way, a message on its way that the history holds already shown once, and the open rows fewer
+    when long."""
     loaded = await chats_of(hass, hass_ws_client, tmp_path)
     everything = card(loaded, "macro entry(e)")
     documented(
@@ -1057,10 +1057,10 @@ async def test_long_words_break_every_20_letters_and_never_inside_an_entity(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """D-52: mt() puts U+200B after every 20 base letters of a run: a 64-hex key in three
-    places, a link with `&amp;` counted as one letter and never split (M39); not before a
-    combining mark, a joiner or a variation selector (M43), and runs joined by non-breaking
-    spaces break too; m() keeps U+200C and U+200D (M42)."""
+    """mt() puts U+200B after every 20 base letters of a run: a 64-hex key in three
+    places, a link with `&amp;` counted as one letter and never split; not before a
+    combining mark, a joiner or a variation selector, and runs joined by non-breaking
+    spaces break too; m() keeps U+200C and U+200D."""
     loaded = await chats_of(hass, hass_ws_client, tmp_path)
     alerts = thread(loaded, "alerts")
     nbsp = "\u00a0".join(["word"] * 10)
@@ -1078,7 +1078,7 @@ async def test_long_words_break_every_20_letters_and_never_inside_an_entity(
     )
     shown = texts(render(hass, alerts))
     broken = "\u200b".join([KEY[:20], KEY[20:40], KEY[40:60], KEY[60:]])
-    assert shown[-1] == broken  # sent from this home (M32)
+    assert shown[-1] == broken  # sent from this home
     shown = shown[:-1]
     assert shown[-1] == broken
     assert shown[-2].count("\u200b") >= 2  # the link
@@ -1104,12 +1104,12 @@ async def test_the_thread_reads_the_history_the_gateway_announces(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """The history document on the gateway's history topic, through its own discovery (G1),
-    reaches a chat's thread; the messages on their way likewise (G3)."""
+    """The history document on the gateway's history topic, through its own discovery,
+    reaches a chat's thread; the messages on their way likewise."""
     config = make_config()
     loaded = await chats_of(hass, hass_ws_client, tmp_path, config)
-    assert hass.states.get(HISTORY) is not None, "no history sensor: the gateway's G1"
-    assert hass.states.get(PENDING) is not None, "no pending messages' sensor: the gateway's G3"
+    assert hass.states.get(HISTORY) is not None, "the discovery has no history sensor"
+    assert hass.states.get(PENDING) is not None, "the discovery has no pending messages' sensor"
     topics = topics_of(config)
     history = {"total": 1, "truncated": False, "messages": [received(10, "From the topic")]}
     await fire(hass, topics.history, history, retain=True)
@@ -1128,7 +1128,7 @@ async def test_a_chat_page_reads_the_configuration_the_gateway_announces(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """The configuration document on the gateway's config topic, through its own discovery
-    (G6), reaches the chat pages: the room of a channel's text, which only the gateway knows
+    reaches the chat pages: the room of a channel's text, which only the gateway knows
     once the radio told it its name, whether a long text is cut, the window of the same text,
     and a target's text before messages and its priority."""
     targets = TARGETS.replace("[targets.operator]\n", '[targets.operator]\nprefix = "[Home] "\n')
@@ -1136,7 +1136,7 @@ async def test_a_chat_page_reads_the_configuration_the_gateway_announces(
     more = '[messages]\nalert_targets = ["operator"]\ntruncate = false\ndedup_window_s = 600\n'
     config = make_config(targets + more)
     loaded = await chats_of(hass, hass_ws_client, tmp_path, config)
-    assert hass.states.get(CONFIGURATION) is not None, "no configuration sensor: the gateway's G6"
+    assert hass.states.get(CONFIGURATION) is not None, "the discovery has no configuration sensor"
     alerts = card(cards(loaded, "alerts"), "How to write")
     assert "About 158 letters; a longer text is cut" in render(hass, alerts)  # the page's own
     settings = target_settings(config, RADIO)
@@ -1163,9 +1163,9 @@ async def test_a_household_user_writes_and_sends_through_the_gateways_drafts(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Contract item 3: a household user's text.set_value publishes {"text": …} and button.press
+    """A household user's text.set_value publishes {"text": …} and button.press
     {"send": true} on the chat's request topic at QoS 0, for a target and for a person; the
-    gateway's echo is the field's state, and the footer shows (G4)."""
+    gateway's echo is the field's state, and the footer shows."""
     from homeassistant.auth.const import GROUP_ID_USER  # noqa: PLC0415
 
     config = make_config()

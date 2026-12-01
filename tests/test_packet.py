@@ -59,7 +59,7 @@ def test_an_advert_without_position_with_transport_codes_and_two_byte_hashes() -
 
 
 def test_an_advert_with_a_position_off_the_globe_carries_the_flag_but_no_position() -> None:
-    """#179 (SEC-3): the firmware sends and stores the pair unchecked
+    """#179: the firmware sends and stores the pair unchecked
     (src/helpers/AdvertDataHelpers.cpp:47-49). The flag still says that the advert carries a
     position, as with 0, 0 (ADR 0025); the pair is no position."""
     far = app_data(position=(2_000_000_000, -2_000_000_000))

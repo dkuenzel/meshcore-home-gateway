@@ -131,7 +131,7 @@ def test_a_name_is_one_line() -> None:
 
 def test_a_line_keeps_emoji_sequences_and_flags_whole() -> None:
     """`shown` (the command line, labels, CSV): format characters are spaces, except a joiner
-    inside a sequence and the tags of a subdivision flag (#179 SEC-9)."""
+    inside a sequence and the tags of a subdivision flag (#179)."""
     for text in LEGITIMATE:
         if "\u200e" in text:
             continue  # a direction mark is a format character: a space, then gone at the edge
@@ -156,7 +156,7 @@ def test_a_line_keeps_emoji_sequences_and_flags_whole() -> None:
     ],
 )
 def test_a_csv_cell_that_reads_as_a_formula_is_text(text: str, cell: str) -> None:
-    """#179 SEC-10: the guard decides on the first character after leading spaces and NFKC."""
+    """#179: the guard decides on the first character after leading spaces and NFKC."""
     assert csv_cell(text) == cell
 
 

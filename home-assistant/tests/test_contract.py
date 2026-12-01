@@ -234,7 +234,7 @@ async def test_a_hyphen_in_the_node_id_becomes_an_underscore_only_in_the_entity_
     hyphen, underscore = make_config(node_id="radio-1"), make_config(node_id="radio_1")
     document = discovery_payload(hyphen, Topics(hyphen.mqtt.base_topic, "radio-1"))
     await fire(hass, discovery_topic(hyphen), document)
-    # the default entity IDs with '_' for '-' (a draft's Send button: not its key, D-47)
+    # the default entity IDs with '_' for '-' (a draft's Send button: the ID it had, not its key)
     expected = {c["default_entity_id"].replace("-", "_") for c in document["cmps"].values()}
     assert entity_ids(hass) == expected
 
@@ -865,7 +865,7 @@ async def test_the_recipe_to_a_phone_keeps_a_mesh_text_a_text(
     case: tuple[str, str, str, str | None],
     phone: str,
 ) -> None:
-    """#179, SEC-6: the guide's automation that forwards a direct message to the companion app
+    """#179: the guide's automation that forwards a direct message to the companion app
     hands on a text that is never a command word, whose HTML tags Android shows as typed, and
     that stays a text whatever it looks like (None, a list, a number, a template). For an
     iPhone, the guide leaves out the two replacements, and the text goes on as it came."""

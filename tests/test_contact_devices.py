@@ -250,7 +250,7 @@ def test_with_controls_off_remove_and_telemetry_are_unavailable() -> None:
     config = replace(CONFIG, homeassistant=ha)
     cmps = contact_payload(config, TOPICS, Tracked(node(ALICE, "Alice")), "alice")["cmps"]
     offline = {
-        "topic": "meshcore/radio1/homeassistant/off",  # never published (HA-02)
+        "topic": "meshcore/radio1/homeassistant/off",  # never published: unavailable
         "value_template": "{{ 'offline' }}",
     }
     assert cmps["remove"]["availability"][-1] == offline
@@ -1253,7 +1253,7 @@ def test_a_contact_targets_key_has_no_draft_of_its_own_hidden_or_not() -> None:
 
 def test_a_kept_draft_of_a_key_that_became_a_contact_target_is_always_unavailable() -> None:
     """Home Assistant would drop the whole device if the component went (the keep rule); a
-    topic nobody publishes keeps it unavailable (HA-02), also with controls on."""
+    topic nobody publishes keeps it unavailable, also with controls on."""
     visible = _with_targets(f'[targets.alice]\ncontact = "{ALICE}"\n')
     hidden = _with_targets(
         f'[targets.alice]\ncontact = "{ALICE}"\n[homeassistant]\nhidden_targets = ["alice"]\n'

@@ -408,10 +408,10 @@ def test_the_trackers_are_sorted_and_only_valid_entity_ids(tmp_path: Path) -> No
 
 
 def test_the_switches_and_remove_buttons_are_guarded_rows_of_the_state(tmp_path: Path) -> None:
-    """IMP-049, D-25, D-26: each contact's switch and remove button from the state, each as a
+    """IMP-049: each contact's switch and remove button from the state, each as a
     row whose guard pins it to this gateway and to the contact's key (rule 3); a remove asks
     first, naming the contact; a slug the gateway never gives is left out; without any, a line
-    says so (D-32). The card of 2.0, a fixed list of IDs, is gone (HA-01, HA-05)."""
+    says so. The card of 2.0, a fixed list of IDs, is gone."""
     zed = DAVE
 
     def record(slug: str, **components: str) -> dict[str, object]:
@@ -572,7 +572,7 @@ def test_reason_codes_read_as_texts_and_an_unknown_one_stays_a_code() -> None:
     # Latest messages, a chat, its refused line; the contact event; Latest of each kind
     assert (len(delivery), len(contact), len(command)) == (3, 1, 1)
     assert len(macros) == 5
-    assert len(set(delivery)) == 1  # one text, copied (DR-30)
+    assert len(set(delivery)) == 1  # one text, copied
     for found, codes in (
         (delivery[0], DELIVERY_REASONS),
         (contact[0], CONTACT_REASONS),
@@ -645,13 +645,13 @@ THREAD_FILTER = (
 )
 # the lines of the thread that pick, order, open and count its messages, by a word of each
 THREAD_RULES = (
-    "regex_replace(' #[0-9a-f]{8}$'",  # the delivery code dropped (PC 16)
+    "regex_replace(' #[0-9a-f]{8}$'",  # the delivery code dropped
     "set trouble = e.get(",  # what shows in yellow
     "set state = ",
-    "ns.ids",  # the history's ids, and a pending message among them skipped (PC 20)
-    "ns.rows",  # every message of the chat, by acceptance or arrival (D-17)
+    "ns.ids",  # the history's ids, and a pending message among them skipped
+    "ns.rows",  # every message of the chat, by acceptance or arrival
     "sort(attribute='k')",
-    "ns.open",  # the open rows: at most 6, while they fit above a chat's field (D-17, #149)
+    "ns.open",  # the open rows: at most 6, while they fit above a chat's field (#149)
     "ns.room",  # the room they fit in, less under the note that older messages are gone
     "set earlier",
     "ns.trouble",  # the problems among the folded ones
@@ -659,10 +659,10 @@ THREAD_RULES = (
 
 
 def test_latest_messages_keep_the_threads_rules_as_the_same_text() -> None:
-    """Design §2.3, C2: Latest messages shows the same rows as a chat's thread, "one macro text,
+    """Latest messages shows the same rows as a chat's thread, "one macro text,
     one rule to test": its lines that drop the delivery code, order the messages, skip a pending
     message the history holds and choose the open rows are the thread's, with every chat's
-    messages in place of one chat's (M3, M47, M55 and M56 on its copy). The previews of Latest
+    messages in place of one chat's (the rules of its copy). The previews of Latest
     chats and All chats drop the code as the thread does."""
     found = list(_cards(shipped()))
     (thread,) = [card for card in found if any("macro row(e)" in line for line in card)]
@@ -683,7 +683,7 @@ def test_latest_messages_keep_the_threads_rules_as_the_same_text() -> None:
 def test_the_contacts_cards_find_the_contacts_by_their_device_not_a_prefix(
     tmp_path: Path,
 ) -> None:
-    """HA-06, D-31: the contacts table, the sensors and the lists of Contacts find this gateway's
+    """The contacts table, the sensors and the lists of Contacts find this gateway's
     contacts by their devices below its own, never by an entity-ID prefix, so a prefix set later
     keeps them: the dashboard is the same whatever `[homeassistant] contact_entity_prefix`, and
     the template has no placeholder for it."""
@@ -878,7 +878,7 @@ _OPENS = {
 }
 # <ha-qr-code> opens no CommonMark HTML block, so marked parses its line as Markdown: a value
 # stays inert only in its data attribute, part of the raw tag; as its content it would be parsed
-# (#179, SEC-7). One element, no content, the other attributes without a value.
+# (#179). One element, no content, the other attributes without a value.
 _QR_LINE = re.compile(r'<ha-qr-code data="(?P<data>[^"]*)"(?: [a-z-]+="[^"{}]*")*></ha-qr-code>')
 
 
@@ -1090,7 +1090,7 @@ def _card_findings(block: Block) -> list[str]:  # noqa: PLR0912
         branches = [line for line in lines if f"{parameter} == '" in line]
         if any('-%}_("' not in line for line in branches):
             found.append(f"{name}: a branch without a text")
-        added = (f"{{{{ m({parameter}) }}}}", f"<code>{{{{ m({parameter}) }}}}</code>")  # D-8
+        added = (f"{{{{ m({parameter}) }}}}", f"<code>{{{{ m({parameter}) }}}}</code>")
         if not any(line.endswith(f"{{%- else -%}}{a}") for line in lines for a in added):
             found.append(f"{name}: no m({parameter}) for a value added later")
     return found
@@ -1201,7 +1201,7 @@ OUTSIDE = "a value outside one whole element"
         ('title: _("Mesh")', 'title: _("Mesh {node}")', "a field in a whole value"),
         ("<table><tr><th>", "<p><tr><th>", "a value outside one whole"),
         ("<table><tr><th>", '<table role="presentation"><tr><th>', "a value outside one whole"),
-        # marked parses Markdown on a line that opens no HTML block (#179, SEC-7): an escaped
+        # marked parses Markdown on a line that opens no HTML block (#179): an escaped
         # value there still becomes an image, a link or an autolink
         (QR, '<ha-qr-code data="x" scale="4">{{ m(link) }}</ha-qr-code>', QR_),
         (QR, '<ha-qr-code data="x" scale="{{ m(link) }}"></ha-qr-code>', QR_),
@@ -1476,7 +1476,7 @@ def test_the_chats_placeholder_is_the_pages_as_a_jinja_list() -> None:
 
 @pytest.mark.real_catalogs
 def test_the_models_placeholder_is_each_model_with_its_type(tmp_path: Path) -> None:
-    """D-7: Contacts says a contact's type in the words of a chat page, and Home Assistant knows
+    """Contacts says a contact's type in the words of a chat page, and Home Assistant knows
     only its device's model, which the gateway names in [homeassistant] language (ADR 0019):
     ["@models@"] is the list of each model as the gateway names it, with its node type
     (core.mesh.NODE_TYPES), for Jinja's dict()."""
@@ -1735,7 +1735,7 @@ def test_a_slug_the_gateway_made_unique_keeps_its_page_and_controls(tmp_path: Pa
 
 def test_a_control_whose_values_fail_their_patterns_is_reported(tmp_path: Path) -> None:
     """A switch or button of a slug the gateway never gives is left out, and the command line
-    says so (D-39), as it says so of a page."""
+    says so, as it says so of a page."""
     records = household(tmp_path)
     assert dashboard.left_out(records, "mesh_2") == (("entity", 'button.mesh_2_x"]\n- y_remove'),)
     assert dashboard.build(config(), tmp_path).left_out == dashboard.left_out(records)
@@ -1986,7 +1986,7 @@ def test_the_views_are_three_tabs_and_pages_without_a_tab() -> None:
 
 
 def test_help_opens_from_the_about_of_each_tab_and_from_every_chat_page() -> None:
-    """D-5: Help opens from each view's "About this view": the last card of Overview, Chats,
+    """Help opens from each view's "About this view": the last card of Overview, Chats,
     Contacts, Map, Gateway and Settings, and on a chat page the help under its thread, whose
     reasons in words Help explains ("Why a message was not sent")."""
     views = rules.load(rules.rendered(shipped()))["views"]
@@ -2009,7 +2009,7 @@ def test_help_opens_from_the_about_of_each_tab_and_from_every_chat_page() -> Non
 
 def test_a_text_with_a_field_tells_the_translators_what_the_field_holds() -> None:
     """Every text of the dashboard with a field has a translators' note (docs/development.md,
-    Translations); one that asks for the keyboard's key says which word to use, with ↵ (D-65)."""
+    Translations); one that asks for the keyboard's key says which word to use, with ↵."""
     _, entries = read_po(POT.read_text(encoding="utf-8"))
     dashboard_ = [e for e in entries if e.msgctxt == i18n.DASHBOARD]
     assert [e.msgid for e in dashboard_ if _fields(e.msgid) and not e.comments] == []
@@ -2043,7 +2043,7 @@ def test_every_link_resolves_to_a_page_of_this_dashboard() -> None:
     assert pages <= paths
     # each chat of Latest chats and All chats, from the list of the chat pages
     assert {link for link in links if link.startswith("./{{")} == {"./{{ m(r.path) }}"}
-    # the guide's section, of this dashboard's version (D-30)
+    # the guide's section, of this dashboard's version
     guide = rules.GUIDE_URL.format(version=rules.VERSION)
     anchors = (
         "#a-second-gateway",
@@ -2085,7 +2085,7 @@ BROKEN = [
         ),
         "rule 2: ",
     ),
-    # rule 3: a guard without the serial number (M5), with has_value() (M6), naming one entity
+    # rule 3: a guard without the serial number, with has_value(), naming one entity
     (
         ["@@", "device_attr(d, 'serial_number') == '@chats.key@') }}", "true) }}"],
         "rule 3: text.mesh_alice_write",
@@ -2210,7 +2210,7 @@ BROKEN = [
         ["@@", SETTINGS, SETTINGS + "\n".join(card('<div>_("Help")</div>')) + "\n"],
         "rule 8: settings: a markdown card without help",
     ),
-    # rule 8: a Markdown card holds its own help, also when a card with help follows it (M19)
+    # rule 8: a Markdown card holds its own help, also when a card with help follows it
     (
         [
             "@@",
@@ -2287,7 +2287,7 @@ BROKEN = [
     (card('<div>_("See A second gateway in the guide.")</div>'), "rule 17: 'See A second gateway"),
     (card('<div>_("Open Settings › Devices & services.")</div>'), "rule 17: 'Open Settings"),
     # rule 18: the refused line shows while empty, is not above the thread, or is in the
-    # footer again, where it pushed the Send tile below a phone's screen (H-27)
+    # footer again, where it pushed the Send tile below a phone's screen
     (
         [
             "@@",
@@ -2487,7 +2487,7 @@ def test_each_rule_finds_its_break(change: list[str], finding: str) -> None:
             "<div>{{ m(n | string) }} {{ num(states('sensor.y'), 1) }}</div>",
             HELPED,
         ),
-        [  # a tile's help in the text-only card after it (design D-10)
+        [  # a tile's help in the text-only card after it
             "          - type: tile",
             "            entity: sensor.@gw@_nodes",
             *card(HELPED, text_only="true"),
@@ -2712,7 +2712,7 @@ def test_a_quoted_label_is_quoted_in_every_catalog() -> None:
         ],
     )
     assert rules.quote_findings(template, {quoted: ("Send",)}, [fixed]) == []
-    bare = template.replace(help_, "Type, then Send.")  # D-63: a label of NAMED, bare
+    bare = template.replace(help_, "Type, then Send.")  # a label of NAMED, bare
     assert rules.quote_findings(bare, {}, [i18n.ENGLISH]) == [
         "rule 16: 'Type, then Send.' names 'Send', not in QUOTES"
     ]
@@ -2784,7 +2784,7 @@ def test_the_name_beside_send_says_the_buttons_label() -> None:
 
 @pytest.mark.real_catalogs
 def test_a_label_named_without_quote_marks_is_said_as_its_control_says_it() -> None:
-    """Rule 16 (D-63, HC 19): a text that names a label of NAMED by its words, with or without
+    """Rule 16: a text that names a label of NAMED by its words, with or without
     quote marks, is in QUOTES: a catalog whose button says "Wieder anzeigen" while the help
     says "Erneut zeigen" fails, and so for Ask for position and battery and Add a contact. A
     text that says the words in their plain sense is in PLAIN; an entry of PLAIN whose text no
@@ -2822,7 +2822,7 @@ def test_a_label_named_without_quote_marks_is_said_as_its_control_says_it() -> N
 
 @pytest.mark.real_catalogs
 def test_the_help_says_send_and_return_as_the_button_and_its_name_do() -> None:
-    """Rule 16 (D-63, D-65): the chat's help and the line for a Send without text name the
+    """Rule 16: the chat's help and the line for a Send without text name the
     button Send as it is labelled, and the keyboard's key before ↵ in the word of the name
     beside the button; a German catalog whose help says "Senden" while the button says
     "Abschicken", or "Zeilenumbruch" while the name says "Eingabe", fails."""
@@ -2884,7 +2884,7 @@ def kinds(view: dict[str, Any]) -> list[str]:
     ]
 
 
-WORDS = [  # D-8: the telemetry state and its words, as a chat page and Contacts say them
+WORDS = [  # the telemetry state and its words, as a chat page and Contacts say them
     ("waiting", "not asked yet"),
     ("answering", "answering"),
     ("no_position", "answering, no position"),
@@ -2898,10 +2898,10 @@ WORDS = [  # D-8: the telemetry state and its words, as a chat page and Contacts
 
 
 def test_the_asking_words_are_the_chat_pages_words() -> None:
-    """HC 23, D-8 (HA-08): the column Asking on Contacts says the telemetry state with the words
+    """The column Asking on Contacts says the telemetry state with the words
     of a chat page, from one text of the macro telemetry(), and its help explains them as the
     chat page does, word for word; Help explains them too. No card says "excluded" for a
-    companion nobody included (M9)."""
+    companion nobody included."""
     found = [card for card in _cards(shipped()) if any("macro telemetry(v)" in t for t in card)]
     assert len(found) == 3  # People and devices, Sensors, a chat page's About
 
@@ -2942,11 +2942,11 @@ def test_no_table_holds_a_name_or_a_text_from_the_mesh() -> None:
 
 
 def test_contacts_lists_people_then_asks_adds_and_removes() -> None:
-    """Design §2.5: the badges, People and devices with the column Asking (HC 23); Sensors;
+    """The badges, People and devices with the column Asking; Sensors;
     Ask for position and battery; Add or remove, the QR code under "Let someone add this home"
-    before the remove rows (HC 28); Nodes heard nearby without it; About last. The badges have a
+    before the remove rows; Nodes heard nearby without it; About last. The badges have a
     heading of their own: beside "People and devices" the badge row scrolled at 360 and 390 px
-    and hid Help (stage-5 browser check); alone they have the width of the page."""
+    and hid Help (a browser check); alone they have the width of the page."""
     contacts = view_of("contacts")
     assert kinds(contacts)[:6] == [
         "heading ",
@@ -2966,10 +2966,10 @@ def test_contacts_lists_people_then_asks_adds_and_removes() -> None:
     add = kinds(contacts).index("heading Add or remove")
     assert kinds(contacts)[add : add + 11] == [
         "heading Add or remove",
-        "markdown",  # why adding or removing does not work now (D-29)
+        "markdown",  # why adding or removing does not work now
         "heading Add a contact",
         "entities",
-        "markdown",  # the result and the Return line (D-65)
+        "markdown",  # the result and the Return line
         "heading Let someone add this home",
         "markdown",  # the QR code
         "entities",  # Advert to radios nearby (ADR 0033)
@@ -3090,8 +3090,8 @@ def test_settings_show_whether_the_advert_button_can_be_pressed() -> None:
 
 
 def test_adding_by_key_says_return_and_never_enter() -> None:
-    """D-65, D-7: the field's label ends without "(press Enter)", and the line below it asks for
-    Return (↵); no household text says Enter. Hidden contacts and Show again (D-28)."""
+    """The field's label ends without "(press Enter)", and the line below it asks for
+    Return (↵); no household text says Enter. Hidden contacts and Show again."""
     contacts = view_of("contacts")
     rows = [r for c in rules.nodes(contacts) for r in [c[0]] if isinstance(r, dict) and "name" in r]
     names = {r.get("entity", r.get("type")): r["name"] for r in rows if "row" not in r}
@@ -3115,10 +3115,9 @@ def test_adding_by_key_says_return_and_never_enter() -> None:
 
 
 def test_the_gateway_page_has_health_radio_settings_and_the_latest_events() -> None:
-    """Design §2.6: Health, whose row "Messages on their way" counts as the status line does
-    (contract item 8); Radio without the tile of airtime (D-65): its value is Health's row
-    "Airtime left this hour"; Radio settings with the effective audience (D-58); Latest of each
-    kind; About last."""
+    """Health, whose row "Messages on their way" counts as the status line does; Radio
+    without the tile of airtime: its value is Health's row "Airtime left this hour"; Radio
+    settings with the effective audience; Latest of each kind; About last."""
     gateway = view_of("gateway")
     assert kinds(gateway) == [
         "heading Gateway",
@@ -3155,7 +3154,7 @@ def test_the_gateway_page_has_health_radio_settings_and_the_latest_events() -> N
 
 
 def test_settings_show_what_the_administrator_set_and_change_nothing() -> None:
-    """Design §2.7 (owner Q2): a card per group, each a table with the configuration key in
+    """A card per group, each a table with the configuration key in
     <code>; no control on the page; the versions always. Two columns, the explanation and the
     keys under the value, so that a table fits a phone (#195)."""
     settings = view_of("settings")
@@ -3364,7 +3363,7 @@ def test_airtime_says_what_the_budget_is_and_that_local_rules_may_limit_it() -> 
     )
 
 
-# DR-14: what Help names, besides the titles and the names rule 8 finds by themselves
+# what Help names, besides the titles and the names rule 8 finds by themselves
 HELP_TOPICS = (
     "What this gateway does",
     "The views",
@@ -3441,10 +3440,10 @@ def test_the_status_line_and_its_card_tell_a_silent_companion_alike() -> None:
 
 
 def test_help_names_every_page_and_every_control() -> None:
-    """DR-14 (rule 8): Help names every view and every name and button label of the dashboard:
-    Chats, Contacts, Map, Gateway, Settings, Write here, Return, then Send, and those of stage 5;
+    """Rule 8: Help names every view and every name and button label of the dashboard:
+    Chats, Contacts, Map, Gateway, Settings, Write here, Return, then Send, and the others;
     it has the topics of the system, also what this dashboard cannot do and the kinds of
-    messages (HC 23, HC 33). Without one of them, rule 8 finds it."""
+    messages. Without one of them, rule 8 finds it."""
     help_ = view_of("help")
     summaries = [
         m.group(1)
@@ -3474,7 +3473,7 @@ def test_help_names_every_page_and_every_control() -> None:
         assert f"<b>{label}</b>" in said, label
     assert "guide's script" not in said
     assert "draft and send" in said
-    # §2.8: control and its effect; the controls above act, only links and badges open a page
+    # control and its effect; the controls above act, only links and badges open a page
     assert "Every link and button above goes to a page" not in said
     assert (
         "The links, and the badges Gateway, Settings and Help, open a page of this dashboard; "

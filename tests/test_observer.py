@@ -1493,7 +1493,7 @@ def test_an_excluded_contact_gets_back_neither_its_readings_nor_its_telemetry_po
 
 
 def test_a_position_off_the_globe_is_no_position_of_the_contact(tmp_path: Path) -> None:
-    """#179 (SEC-3): the firmware keeps what an advert carries unchecked, so a record may hold a
+    """#179: the firmware keeps what an advert carries unchecked, so a record may hold a
     pair no place has. 2.2.0 published 2000°, -2000° as the contact's position from its advert,
     Home Assistant's tracker took it and computed a distance to home for it, and the map got an
     impossible marker. It is no position now: none in the contact document nor in the index's
