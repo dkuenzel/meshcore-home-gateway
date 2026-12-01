@@ -127,6 +127,8 @@ pass.
   notes that the release has no attestation. A failing API call stops the release rather than
   leave the attestation out. Revisit when the repository is public again (the job attests by
   itself then) or the account's plan changes.
+* Amended again on 2026-12-01: the repository is public again the same day, and the job attests
+  by itself, as decided. 2.2.1 is the one release without an attestation.
 * SLSA levels of artifact attestations:
   <https://docs.github.com/en/actions/concepts/security/artifact-attestations>
 * `actions/attest`: <https://github.com/actions/attest>

@@ -14,8 +14,8 @@
 # test or lint tool runs where they are made; rebuild makes them again on another runner image
 # (arm64) and compares them byte for byte; publish, on a tag and after all three, attests and
 # releases. Only publish gets the permissions to sign and to release. SLSA Build Level 2
-# (docs/development.md). While the repository is private (since 2026-11-22) nothing is attested
-# (#201): the release notes say so, and the files keep SHA256SUMS.
+# (docs/development.md). In a private repository nothing is attested (#201): the release notes
+# say so, and the files keep SHA256SUMS (2.2.1, made while the repository was private).
 name: Release
 
 on:

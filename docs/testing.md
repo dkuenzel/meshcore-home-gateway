@@ -473,9 +473,8 @@ A release is checked in three places, none of them a procedure by hand
 1. **CI**, on every pull request and every push to `main`: the suites above; the firmware tests,
    which play the steps of the [hardware checklist](#hardware-checklist) that a simulation can
    ([where each step is checked](#where-each-step-is-checked)); and in the job *unit check* the
-   zipapp and the unit run under systemd (`make unit-run`). While the repository is private its
-   Actions minutes are counted (since 2026-12-01): a pull request runs the tests with Python 3.11
-   and 3.14 only, and the firmware tests only where it reaches them
+   zipapp and the unit run under systemd (`make unit-run`). A pull request runs the firmware
+   tests only where it reaches them
    ([above](#tests-against-the-real-firmware)); every push to `main` runs all of it, and a
    release is tagged only on a commit where it passed.
 2. **The installer's self-test**, on every installation, reconfiguration and update: once the

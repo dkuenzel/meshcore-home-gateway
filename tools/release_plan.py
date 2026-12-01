@@ -18,7 +18,7 @@ adds or changes an entry that makes the next release at least a minor one
 (docs/development.md#compatibility); the changelog sections since the last release stay as
 tagged. A release is tagged COOLDOWN_S after the commit date of its version commit on main, a
 pre-release (a release candidate too) at once (SUP-001); without a cooldown, as while the
-repository is private, a release at once too. release.yml publishes a release tag, also one pushed
+repository was private, a release at once too. release.yml publishes a release tag, also one pushed
 by hand, only on the version commit of main once it is due (`admit` asks `due` on main), and a
 pre-release only on a commit of main that carries its version (#84). It reads the commit, not the
 working tree.
@@ -55,9 +55,9 @@ _UNRELEASED = re.compile(r"^## \[Unreleased\][^\n]*\n(.*?)(?=^## |\Z)", re.MULTI
 _STAGES = ("a", "b", "rc", "")  # in order; "" is the release
 # a release waits this long after its version commit reached main: time to stop a merged change
 # before it is signed and published for good (SUP-001); a pre-release reaches only who names it.
-# None while the repository is private and its maintainer its only user (2026-12-01): CI tags a
-# release at once. To wait a day again: 24 * 3600, and release-due.yml's schedule back
-COOLDOWN_S = 0
+# 0 makes CI tag a release at once, as while the repository was private (2026-12-01); then
+# release-due.yml's schedule goes too (a test holds the two together)
+COOLDOWN_S = 24 * 3600
 # main as release.yml's checkout knows it (fetch-depth 0), by its full ref: git takes a tag named
 # origin/main before the remote branch
 MAIN = "refs/remotes/origin/main"
