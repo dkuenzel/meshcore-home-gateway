@@ -67,6 +67,10 @@ names.
 
 ### Changed
 
+- The repository is public again since 2026-12-01: its release pages, `main` and the installer's
+  addresses need no GitHub login, and releases are attested again. 2.2.1, released while it was
+  private, has no attestation: check its files against its `SHA256SUMS`. A release waits a day
+  after its version commit again; a pre-release is tagged at once, as before.
 - The Proxmox installer no longer writes `homeassistant.discovery`, `homeassistant.device_name`
   and `messages.ascii_only` at their defaults, at a new installation and at `--reconfigure`: a
   file that does not set them follows the program's defaults. A value that an answer, a dialog or
