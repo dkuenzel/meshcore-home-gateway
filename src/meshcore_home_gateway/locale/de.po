@@ -479,6 +479,12 @@ msgstr "{key} steht in [commands] senders: ohne sein Geheimnis würde er Befehle
 msgid "{key} is not in [commands] senders: add it there first"
 msgstr "{key} steht nicht in [commands] senders: trage ihn dort zuerst ein"
 
+#. unset, the gateway derives the burst from the radio's settings (#181)
+#: src/meshcore_home_gateway/cli/config_cmd.py
+#, python-brace-format
+msgid "  airtime    {budget:g} s per hour, burst fitted to the radio's settings"
+msgstr "  Sendezeit      {budget:g} s pro Stunde, am Stück passend zum Funkgerät"
+
 #. a line of check-config's summary. Its value starts in the column where the
 #. other lines start theirs (12 in English): pad the label with spaces to keep one column.
 #: src/meshcore_home_gateway/cli/config_cmd.py
@@ -1541,6 +1547,10 @@ msgid "security"
 msgstr "Sicherheit"
 
 #: src/meshcore_home_gateway/cli/review.py
+msgid "set by the gateway"
+msgstr "vom Gateway bestimmt"
+
+#: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "since {version}"
 msgstr "seit {version}"
@@ -1571,8 +1581,8 @@ msgstr "die Punkte als JSON"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
-msgid "the state directory, read only: what taking an item would delete"
-msgstr "das Zustandsverzeichnis, nur gelesen: was das Übernehmen eines Punkts löschen würde"
+msgid "the state directory, read only: what taking an item would delete, and the burst the gateway derives"
+msgstr "das Zustandsverzeichnis, nur gelesen: was das Übernehmen eines Punkts löschen würde, und die Zeit am Stück, die das Gateway ableitet"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
@@ -2117,6 +2127,10 @@ msgid "public key must be {digits} hex digits, got {key!r}"
 msgstr "der öffentliche Schlüssel muss {digits} Hex-Ziffern haben, angegeben: {key!r}"
 
 #: src/meshcore_home_gateway/core/settings.py
+msgid "Airtime sent at once"
+msgstr "Sendezeit am Stück"
+
+#: src/meshcore_home_gateway/core/settings.py
 msgid "Channel messages published"
 msgstr "Veröffentlichte Kanalnachrichten"
 
@@ -2151,6 +2165,10 @@ msgstr "Veröffentlicht jedes Paket, das das Funkgerät hört, auch von Fremden,
 #: src/meshcore_home_gateway/core/settings.py
 msgid "Removes control, direction and hidden characters from what strangers write; emoji stay."
 msgstr "Entfernt Steuer-, Richtungs- und versteckte Zeichen aus dem, was Fremde schreiben; Emoji bleiben."
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "The gateway fits it to the radio's settings, so that an advert and an alert fit in together."
+msgstr "Das Gateway passt sie an die Einstellungen des Funkgeräts an, damit ein Advert und eine Warnung zusammen hineinpassen."
 
 #: src/meshcore_home_gateway/core/settings.py
 msgid "What is kept of the radios heard nearby"
@@ -4720,6 +4738,12 @@ msgctxt "dashboard"
 msgid "The gateway does not set this radio's clock: your administrator turned that off."
 msgstr "Das Gateway stellt die Uhr dieses Funkgeräts nicht: Die Admins haben das ausgeschaltet."
 
+#. the settings of the radio; budget and burst are seconds, such as 36 and 2.5, written with this language's decimal mark
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "The gateway fits the bursts to this radio's settings."
+msgstr "Das Gateway passt die Zeit am Stück an die Einstellungen dieses Funkgeräts an."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The gateway had no connection to its radio."
@@ -6665,6 +6689,12 @@ msgstr "erneut gesendet"
 msgctxt "dashboard"
 msgid "sent first"
 msgstr "zuerst gesendet"
+
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "set by the gateway for this radio's settings"
+msgstr "vom Gateway passend zu den Einstellungen dieses Funkgeräts bestimmt"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"

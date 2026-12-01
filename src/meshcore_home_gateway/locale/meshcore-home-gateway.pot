@@ -477,6 +477,12 @@ msgstr ""
 msgid "{key} is not in [commands] senders: add it there first"
 msgstr ""
 
+#. unset, the gateway derives the burst from the radio's settings (#181)
+#: src/meshcore_home_gateway/cli/config_cmd.py
+#, python-brace-format
+msgid "  airtime    {budget:g} s per hour, burst fitted to the radio's settings"
+msgstr ""
+
 #. a line of check-config's summary. Its value starts in the column where the
 #. other lines start theirs (12 in English): pad the label with spaces to keep one column.
 #: src/meshcore_home_gateway/cli/config_cmd.py
@@ -1539,6 +1545,10 @@ msgid "security"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
+msgid "set by the gateway"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "since {version}"
 msgstr ""
@@ -1569,7 +1579,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
-msgid "the state directory, read only: what taking an item would delete"
+msgid "the state directory, read only: what taking an item would delete, and the burst the gateway derives"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -2115,6 +2125,10 @@ msgid "public key must be {digits} hex digits, got {key!r}"
 msgstr ""
 
 #: src/meshcore_home_gateway/core/settings.py
+msgid "Airtime sent at once"
+msgstr ""
+
+#: src/meshcore_home_gateway/core/settings.py
 msgid "Channel messages published"
 msgstr ""
 
@@ -2148,6 +2162,10 @@ msgstr ""
 
 #: src/meshcore_home_gateway/core/settings.py
 msgid "Removes control, direction and hidden characters from what strangers write; emoji stay."
+msgstr ""
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "The gateway fits it to the radio's settings, so that an advert and an alert fit in together."
 msgstr ""
 
 #: src/meshcore_home_gateway/core/settings.py
@@ -4718,6 +4736,12 @@ msgctxt "dashboard"
 msgid "The gateway does not set this radio's clock: your administrator turned that off."
 msgstr ""
 
+#. the settings of the radio; budget and burst are seconds, such as 36 and 2.5, written with this language's decimal mark
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "The gateway fits the bursts to this radio's settings."
+msgstr ""
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The gateway had no connection to its radio."
@@ -6662,6 +6686,12 @@ msgstr ""
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "sent first"
+msgstr ""
+
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "set by the gateway for this radio's settings"
 msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml

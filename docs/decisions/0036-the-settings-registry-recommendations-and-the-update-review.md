@@ -936,6 +936,21 @@ Refinements of this record, for the review of this pull request:
   derived burst (#181). The configuration remembers which registry keys the file sets
   (`settings.present`, read from the file, never written), so that the document tells `deviates`
   from `offered`.
+* Amended on 2026-12-01 (#181): the derived burst as built. The registry writes the derived
+  default as `None` with `How.GATEWAY`; `review(..., derived=...)` takes what it gives at this
+  installation, and a changed default whose value is unknown there is no item. `config review`
+  reads it from `--state-dir`: from the modulation of 2.3's airtime record, or from 2.2's
+  `longest_s`, where twice that, rounded up, at most 10 s keeps 10 s and anything more is an item
+  whose new value is "set by the gateway" (2.2 stores no modulation, so the update into 2.3 has
+  only that). The installer passes `--state-dir` to `--list`, `--plan` and `--apply`, so that
+  all three see the same items. Taking a changed default leaves the key unset. The connect stores
+  the burst and the modulation in memory; the next save of the level writes them, at the latest
+  the stop, so a crash before it loses only the record of this connect. A fresh start has 10 s:
+  the budget grows without tokens, as decided. The mark on *Settings* says "The gateway fits the
+  bursts to this radio's settings." under the airtime row when `state` says `derived`, and the
+  card's marks name the recommendation "set by the gateway for this radio's settings"; a kept
+  burst takes the common kept text. The `config` document's `airtime.burst_s` is the budget's
+  capacity itself, which a test compares with `state`.
 
 ### Open decisions
 

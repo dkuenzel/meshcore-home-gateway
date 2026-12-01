@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from collections.abc import Mapping
 from pathlib import Path
@@ -148,24 +149,98 @@ def test_config_review_reports_and_applies(
     assert main([*argv[:4], "--from-version", "two"]) == EX_USAGE
 
 
+def test_the_derived_burst_is_an_item_only_where_it_changes() -> None:
+    """#181, ADR 0036: a changed default the gateway derives is an item only where this
+    installation's value differs from the old 10 s: none at EU/UK Narrow or unknown, one at a
+    slow preset, neutral and taken as the file is (unset); *Keep* writes 10 s and marks it. A
+    file that sets it deviates from "let the gateway decide" until it is kept."""
+
+    def burst(derived: Mapping[str, object] | None) -> Item | None:
+        effective = {**DEFAULTS, BURST: None}
+        return {i.key.key: i for i in review({}, effective, "2.2.1", (), derived)}.get(BURST)
+
+    assert burst(None) is None
+    assert burst({BURST: 10.0}) is None
+    item = burst({BURST: 13.0})
+    assert item is not None
+    assert (item.kind, item.old, item.proposed, item.effect, item.preselected) == (
+        Kind.CHANGES_NOW,
+        10.0,
+        13.0,
+        Effect.NEUTRAL,
+        Answer.RECOMMENDED,
+    )
+    unknown = burst({BURST: None})  # a state of 2.2 at a slow preset
+    assert unknown is not None
+    assert (unknown.old, unknown.proposed) == (10.0, None)
+    assert decided([item], {BURST: Answer.RECOMMENDED}, []) == ({BURST: None}, [])
+    assert decided([item], {BURST: Answer.KEEP}, []) == ({BURST: 10.0}, [f"{BURST}@2.3.0"])
+    deviates = _items({BURST: 10.0})[BURST]
+    assert (deviates.kind, deviates.proposed, deviates.preselected) == (
+        Kind.DEVIATES,
+        None,
+        Answer.RECOMMENDED,
+    )
+    assert decided([deviates], {BURST: Answer.RECOMMENDED}, []) == ({BURST: None}, [])
+    assert BURST not in _items({BURST: 10.0}, kept=(f"{BURST}@2.3.0",))
+
+
+def test_config_review_reads_the_derived_burst_from_the_state(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#181: `--state-dir` tells the radio's last modulation (2.3) or a long message's airtime
+    (2.2), which says when the burst stays 10 s; nothing to say, no item."""
+    path, state = tmp_path / "config.toml", tmp_path / "state"
+    path.write_text(BASE, encoding="utf-8")
+    state.mkdir()
+
+    def burst(airtime: dict[str, object] | None) -> dict[str, object] | None:
+        document = {} if airtime is None else {"airtime": airtime}
+        (state / "state.json").write_text(json.dumps(document), encoding="utf-8")
+        argv = ["config", "review", "--config", str(path), "--from-version", "2.2.1"]
+        assert main([*argv, "--state-dir", str(state), "--json"]) == EX_OK
+        items = json.loads(capsys.readouterr().out)["items"]
+        return next((i for i in items if i["key"] == BURST), None)
+
+    def modulation(sf: int) -> dict[str, object]:
+        return {"modulation": {"bandwidth_hz": 62_500, "spreading_factor": sf, "coding_rate": 8}}
+
+    assert burst(modulation(8)) is None  # EU/UK Narrow
+    slow = burst(modulation(10))
+    assert slow is not None
+    assert (slow["kind"], slow["proposed"], slow["preselected"]) == (
+        "changes_now",
+        13.0,
+        "recommended",
+    )
+    assert burst({"longest_s": 2.13}) is None  # 2.2: both take less than twice that, 10 s
+    unknown = burst({"longest_s": 8.0})
+    assert unknown is not None
+    assert unknown["proposed"] is None
+    assert burst(None) is None
+
+
 # a value that deviates from each recommendation, so that it is asked (log_level only at debug)
 DEVIATING = {
     "messages.publish_channels": "all",
     "messages.clean_received": False,
+    "airtime.burst_s": 10.0,
     "contacts.heard_nodes": "keys",
     "diagnostics.publish_rx_log": True,
     "diagnostics.log_level": "debug",
 }
 LANGUAGES = (*i18n.LANGUAGES, "xx")  # the languages this version ships, and the pseudo-language
+BURST = "airtime.burst_s"
 
 
 def _every_item() -> list[Item]:
-    """Every recommendation asked, and every default changed since 2.0.0."""
+    """Every recommendation asked, and every default changed since 2.0.0; the derived burst with
+    its longest text, a value unknown."""
     recommended = {key.key for key in REGISTRY if key.recommended is not None}
     assert set(DEVIATING) == recommended, "a new recommendation needs a value here"
     defaults = effective(parse_config(BASE))
     deviates = review(DEVIATING, defaults | DEVIATING, None)
-    changes_now = review({}, defaults, "2.0.0")
+    changes_now = review({}, defaults, "2.0.0", derived={BURST: None})
     return [*deviates, *changes_now]
 
 

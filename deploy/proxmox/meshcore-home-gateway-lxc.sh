@@ -1720,7 +1720,8 @@ review() {
     while :; do  # the final screen
       decisions=$(for key in "${!decided[@]}"; do printf '%s=%s\n' "$key" "${decided[$key]}"; done)
       plan=$(printf '%s\n' "$decisions" | in_ct_input "$ctid" /usr/bin/python3 -I "$program" \
-        config review --config "$CONFIG" --from-version "$from" --plan - 2>"$err") \
+        config review --config "$CONFIG" --from-version "$from" --state-dir "$STATE_DIR" \
+        --plan - 2>"$err") \
         || { cat -- "$err" >&2; die 'the settings review failed (see above)'; }
       menu=(now "$now")
       rest=()
@@ -1745,8 +1746,9 @@ $(t 'If anything changes, the configuration before is kept as {file}.' file "${k
     done)
   fi
   printf '%s\n' "$decisions" | in_ct_input "$ctid" /usr/bin/python3 -I "$program" config review \
-    --config "$CONFIG" --from-version "$from" "${options[@]}" --apply - --output "$CONFIG.new" \
-    --group meshcore-home-gateway >&2 || die 'the answers to the settings review were refused (see above)'
+    --config "$CONFIG" --from-version "$from" --state-dir "$STATE_DIR" "${options[@]}" \
+    --apply - --output "$CONFIG.new" --group meshcore-home-gateway >&2 \
+    || die 'the answers to the settings review were refused (see above)'
   in_ct "$ctid" test -f "$CONFIG.new" || return 0
   in_ct "$ctid" /usr/bin/python3 -I "$program" check-config --config "$CONFIG.new" >&2 \
     || die 'the reviewed configuration was not accepted (see above)'

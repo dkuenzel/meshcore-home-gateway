@@ -30,9 +30,11 @@ from typing import Any, TypeVar
 
 from meshcore_home_gateway.config import Config
 from meshcore_home_gateway.core.airtime import (
+    BURST_FLOOR_S,
     LoRaParams,
     advert_reserve_s,
     channel_message_bytes,
+    derived_burst_s,
     direct_attempt_airtime_s,
     shortest_acknowledgement_s,
     time_on_air_s,
@@ -309,6 +311,11 @@ class Delivery:
     def queued(self) -> int:
         return self._queue.qsize()
 
+    @property
+    def burst_source(self) -> str:
+        """`configured` when the file sets `burst_s`, else `derived` (#181)."""
+        return "derived" if self.config.airtime.burst_s is None else "configured"
+
     def save_level(self) -> None:
         """The budget's level, for the next start (ARC-005)."""
         self._airtime.save(self.budget.available_s(self._mono()), self._wall())
@@ -335,17 +342,21 @@ class Delivery:
 
     def _message_budget(self) -> tuple[AirtimeBudget, AirtimeLevel]:
         """The budget at the level the last run left (ARC-005), refilled since; at least what a
-        long message needs, so that the first alert after a restart goes out at once."""
+        long message needs, so that the first alert after a restart goes out at once. Its burst:
+        the file's, else the one the last run had in effect, within the derived burst's bounds,
+        until the connect derives it (#181)."""
         airtime, level = self.config.airtime, AirtimeLevel(self._store)
         saved, tokens = level.load(self._wall()), None
+        burst = airtime.burst_s
+        if burst is None:
+            ceiling = max(BURST_FLOOR_S, airtime.budget_s_per_hour)
+            burst = min(max(BURST_FLOOR_S, level.burst_s or BURST_FLOOR_S), ceiling)
         if saved is not None:
             stored, elapsed = saved
             refilled = stored + (elapsed or 0.0) * airtime.budget_s_per_hour / HOUR_S
-            floor = airtime.burst_s if level.longest_s is None else level.longest_s
-            tokens = max(refilled, min(floor, airtime.burst_s))
-        budget = AirtimeBudget(
-            airtime.budget_s_per_hour, airtime.burst_s, now=self._mono(), tokens=tokens
-        )
+            floor = burst if level.longest_s is None else level.longest_s
+            tokens = max(refilled, min(floor, burst))
+        budget = AirtimeBudget(airtime.budget_s_per_hour, burst, now=self._mono(), tokens=tokens)
         return budget, level
 
     async def take_requests(self) -> None:
@@ -988,12 +999,19 @@ class Delivery:
             )
 
     def check_radio(self, session: RadioPort) -> None:
-        """At a connect: warn about targets the radio does not know and a burst that is too
-        small, for a long message or for an advert beside one (airtime_free, #181)."""
+        """At a connect: derive the burst from the radio's settings unless the file sets it
+        (#181), and warn about targets the radio does not know and a burst that is too small,
+        for a long message or for an advert beside one (airtime_free, #181)."""
         info = session.info
         if info is not None:
             longest = direct_attempt_airtime_s(MAX_TEXT_BYTES, 0, True, info.lora)
             self._airtime.longest_s = longest  # the least a restart gets (ARC-005)
+            airtime = self.config.airtime
+            if airtime.burst_s is None:  # kept tokens, none added (ADR 0036)
+                burst = derived_burst_s(MAX_TEXT_BYTES, info.lora, airtime.budget_s_per_hour)
+                self.budget.resize(burst, self._mono())
+            # stored with the next level, for a start before the connect and config review
+            self._airtime.burst_s, self._airtime.lora = self.budget.capacity_s, info.lora
             if longest > self.budget.capacity_s:
                 log.warning(
                     "a long direct message takes %.2f s of airtime at the radio's settings, more "

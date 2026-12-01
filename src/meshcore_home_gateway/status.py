@@ -75,6 +75,9 @@ class Status:
             "airtime_1h_s": round(budget.used_s(now), 3),
             "airtime_available_s": round(budget.available_s(now), 3),
             "airtime_budget_s_per_hour": budget.per_hour_s,
+            # the burst in effect: the file's, or derived from the radio's settings (#181)
+            "airtime_burst_s": budget.capacity_s,
+            "airtime_burst_source": self._outbox.burst_source,
             "queue": self._outbox.queued(),
             "radio_name": info.name if info else None,
             "public_key": info.public_key if info else None,

@@ -819,7 +819,8 @@ to the administrator for now.
   start ([Operations](#4-operations)).
 * **Warnings** go to the log, to `state` and to Home Assistant (*Gateway degraded*, and the
   problems on the dashboard's *Overview*); `doctor` checks what is easily missed. At every connect
-  the log says when `[airtime] burst_s` cannot hold an alert and an advert at the radio's preset
+  the log says when the burst cannot hold an alert and an advert at the radio's preset: a
+  `[airtime] burst_s` set too small, or the derived one held at its cap at the slowest presets
   ([Radio presets](configuration.md#radio-presets)).
 * **Cleanup:** the history ages out by its limits ([`[history]`](configuration.md#history)); a
   draft unchanged for 15 minutes is emptied
@@ -932,8 +933,9 @@ was written against meshcore-cli 1.6.10 from its source; the project does not te
   in adverts, and the duty cycle in 869.40–869.65 MHz; it adds the contact targets and command
   senders back as favourites. Change those in the configuration, not on the radio. A name changed
   on the radio is kept and reported. The preset, the transmit power and the channels stay as set:
-  a new preset changes every time on air the gateway counts, and the log of the connect says
-  whether `[airtime] burst_s` still holds an alert and an advert ([Radio presets](configuration.md#radio-presets));
+  a new preset changes every time on air the gateway counts; unset, the burst follows it at the
+  next connect, and the log of the connect says whether a `[airtime] burst_s` set in the file
+  still holds an alert and an advert ([Radio presets](configuration.md#radio-presets));
   a channel a target names must still be there. `probe --config` before the start shows what
   the profile will write.
 * **What to leave alone.** Send no adverts with it (`advert`, `floodadv`): they pass none of the
@@ -965,8 +967,8 @@ was written against meshcore-cli 1.6.10 from its source; the project does not te
 | `delivery: failed`, reason `unknown_contact` | The contact is not in the radio's contact table or has a different key; `meshcore-home-gateway probe` shows the table |
 | `delivery: failed`, reason `channel_not_configured` | The channel index has no name on the radio |
 | `delivery: expired`, reason `airtime_budget` | More messages than the budget allows; see the airtime entity, raise `budget_s_per_hour` only within the rules for your band ([Local rules](configuration.md#local-rules)) |
-| `delivery: failed`, reason `exceeds_airtime_burst` | One long message needs more airtime than `burst_s` at the radio's settings (slow presets; the log says so at each connect); shorten messages or raise `burst_s` ([Radio presets](configuration.md#radio-presets)) |
-| `advert: refused`, reason `airtime_budget`, also with a full budget | The budget keeps one long message for an alert beside the advert, and at slow presets the two do not fit into `burst_s` together. At each connect the log says so and names the `burst_s` that holds both (`… set burst_s to N`), and so does `probe`; set it ([Radio presets](configuration.md#radio-presets)) |
+| `delivery: failed`, reason `exceeds_airtime_burst` | One long message needs more airtime than the burst at the radio's settings (a `burst_s` set too small at a slow preset; the log says so at each connect); shorten messages, raise `burst_s` or remove it, so that the gateway derives it ([Radio presets](configuration.md#radio-presets)) |
+| `advert: refused`, reason `airtime_budget`, also with a full budget | The budget keeps one long message for an alert beside the advert, and the two do not fit into the burst together: a `burst_s` set too small at a slow preset, or the derived burst at its cap, `budget_s_per_hour`, at the slowest. At each connect the log says so and names the `burst_s` that holds both (`… set burst_s to N`), and so does `probe`; set it, or remove a smaller one ([Radio presets](configuration.md#radio-presets)). Right after the first start the burst has 10 s: a derived burst grows without adding airtime, which the budget refills at its hourly rate |
 | Commands rejected with `too_old` / `from_the_future` | The sender's clock or the gateway host's clock is wrong: the check compares the time the sender's device stamped on the message (the phone app sets a companion's clock) with the host's clock; the clock of the gateway's own radio does not enter it. Set the wrong clock right, or set `max_age_s = 0` |
 | Log: `radio clock left ... behind the host's` | The host's time was not written to the radio: it is before this release, more than ten years after it, or more than `set_clock_max_days` (30) ahead of the radio's clock. A time written cannot be taken back without a restart of the radio, so check the host's clock first (`timedatectl`; in a container the Proxmox host's, `chronyc tracking` there). If it is right (the radio lay unused for a long time), raise `set_clock_max_days` or set it to 0 for one start |
 | Log: `radio clock is ... ahead of the host's: restarting the radio to set it back` | Expected now and then: the firmware sets its clock back only at a start, to its newest contact time, after the gateway wrote back the contact times the clock stamped ahead (`radio: ... contact times the clock stamped ahead set back`). The gateway connects again a few seconds later and moves the clock forward (`radio clock moved forward`). Over USB the radio is gone for a moment and comes back under the same device. A clock that runs fast is set back at most once a day. After `... times the jump MeshCore's clock makes on nRF52 boards without a clock chip every 48.5 days of uptime` (MeshCore #3565), it is set back at once: nodes that took the radio's adverts in between ignore its adverts until real time passes them |

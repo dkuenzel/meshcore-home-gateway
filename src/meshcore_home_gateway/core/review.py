@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from meshcore_home_gateway.core import settings
-from meshcore_home_gateway.core.settings import ASKS_AGAIN, WEIGHT, Context, Effect, Key
+from meshcore_home_gateway.core.settings import ASKS_AGAIN, WEIGHT, Context, Effect, How, Key
 
 
 class Kind(StrEnum):
@@ -62,10 +62,13 @@ def review(
     effective: Mapping[str, object],
     installed: str | None,
     kept: Iterable[str] = (),
+    derived: Mapping[str, object] | None = None,
 ) -> list[Item]:
     """The items of a review: `file` holds the keys the file sets, `effective` every value in
     effect, `installed` the version the update comes from (None: no changed defaults), `kept`
-    the file's `[settings] kept` entries."""
+    the file's `[settings] kept` entries, `derived` what a key the gateway decides (a default of
+    None, `How.GATEWAY`) gives at this installation, where it is known: its changed default is an
+    item only when that differs from the old default (the burst, #181)."""
     marks = settings.kept_marks(kept)
     context = Context(effective)
     changed = {k.key: d for k, d in settings.changed_after(installed)} if installed else {}
@@ -75,15 +78,17 @@ def review(
         current = effective.get(key.key)
         entry = changed.get(key.key)
         if entry is not None and key.key not in file:
-            old = _before(key, entry)
-            if old != entry.value:
+            old, new = _before(key, entry), entry.value
+            if new is None and key.how is How.GATEWAY:
+                new = (derived or {}).get(key.key, old)  # unknown: no item
+            if old != new:
                 had = early and settings.version(entry.since) == settings.version(installed or "")
                 items.append(
                     Item(
                         key,
                         Kind.CHANGES_NOW,
                         current,
-                        entry.value,
+                        new,
                         entry.effect,
                         old,
                         entry.since,
@@ -140,8 +145,10 @@ def decided(
             raise ValueError(f"{key}={answer}")
         others = [m for m in marks if not m.startswith(f"{key}@")]
         if answer in (Answer.RECOMMENDED, Answer.EXPORT):
-            # rule 6: taking a value equal to the default removes the line, and its kept mark
-            values[key] = None if item.proposed == item.key.default else item.proposed
+            # rule 6: taking a value equal to the default removes the line, and its kept mark; a
+            # changed default is taken as the file is: the key unset (a derived one, too)
+            new = item.kind is Kind.CHANGES_NOW or item.proposed == item.key.default
+            values[key] = None if new else item.proposed
             marks = others
         elif answer is Answer.KEEP:
             if item.kind is Kind.CHANGES_NOW:

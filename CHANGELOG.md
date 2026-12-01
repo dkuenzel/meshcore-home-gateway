@@ -56,6 +56,16 @@ format, the command line and Home Assistant discovery are public interfaces
   they enter ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md)). Nothing stored
   is deleted; the history keeps what it kept. A file that sets `clean_received = false` keeps
   texts as they came (#179, #186).
+- `[airtime] burst_s` is derived by default: unset, the gateway fits it to the radio's settings
+  at each connect, so that an advert and a long message fit in together, at least 10 s and at
+  most `budget_s_per_hour`. EU/UK Narrow and every faster preset keep 10 s; slower ones get 11
+  to 29 s, and the slowest the cap, 36 s by default. A burst that grows adds no airtime at once,
+  and the hourly budget stays as it was. A value set in the file stays exact. `state` gains
+  `airtime_burst_s` and `airtime_burst_source` (`configured` or `derived`), which *Airtime
+  available* shows as attributes; the `config` document's `airtime.burst_s` is the burst in
+  effect, *Settings* says when the gateway sets it, and `probe` and `check-config` say so too.
+  The update into 2.3 asks about it only where the state directory tells that the derived burst
+  differs from 10 s ([configuration.md](docs/configuration.md#radio-presets), #181).
 - A name is at most the 31 bytes the radio keeps of one, cut between whole characters where the
   gateway reads it: the radio's own name (`radio_name`), a contact's, a heard node's from its
   advert, and the sender a channel text claims (`sender_name`), which could be longer (#199).

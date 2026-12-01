@@ -253,7 +253,9 @@ def discovery_payload(
             value_template="{{ value_json.airtime_available_s }}",
             json_attributes_topic=topics.state,
             json_attributes_template=(
-                "{{ {'budget_s_per_hour': value_json.airtime_budget_s_per_hour} | tojson }}"
+                "{{ {'budget_s_per_hour': value_json.airtime_budget_s_per_hour, "
+                "'burst_s': value_json.airtime_burst_s, "
+                "'burst_source': value_json.airtime_burst_source} | tojson }}"
             ),
             **diagnostic,
         ),

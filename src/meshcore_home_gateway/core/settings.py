@@ -229,7 +229,24 @@ REGISTRY: Final[tuple[Key, ...]] = (
     _key("messages.confirm_nonce", bool, False),
     _key("messages.alert_targets", list, []),
     _key("airtime.budget_s_per_hour", float, 36.0),
-    _key("airtime.burst_s", float, 10.0),
+    # ADR 0036 (#181): unset, the gateway derives the burst from the radio's settings at each
+    # connect; None is that derived value, which `review(derived=...)` tells for one installation
+    Key(
+        "airtime.burst_s",
+        float,
+        (Default(FIRST, 10.0), Default("2.3.0", None)),
+        G,
+        title=Text("Airtime sent at once"),
+        recommended=Recommendation(
+            None,
+            "2.3.0",
+            Concern.RELIABILITY,
+            Text(
+                "The gateway fits it to the radio's settings, so that an advert and an alert "
+                "fit in together."
+            ),
+        ),
+    ),
     _key("commands.senders", list, [], how=I),
     _key("commands.words", list, [], how=I),
     _key("commands.max_age_s", float, 900.0),

@@ -519,7 +519,7 @@ SUMMARIES = {  # between them, every kind of line of check-config's summary
     "serial": (
         MINIMAL + 'tls = true\nusername = "gateway"\n[homeassistant]\ndiscovery = false\n'
         f'[commands]\nsenders = ["{KEY}"]\nwords = ["open"]\n'
-        "[contacts]\nmanage = false\n[telemetry]\nenabled = false\n"
+        "[contacts]\nmanage = false\n[telemetry]\nenabled = false\n[airtime]\nburst_s = 10\n"
     ),
     "anonymous": MINIMAL,
 }
@@ -1501,14 +1501,14 @@ def test_probe_keeps_its_english_report(tmp_path: Path, monkeypatch: pytest.Monk
             ["contacts   all added automatically", "position   none, shared in adverts"],
             [
                 (
-                    "burst      an advert nearby (4.13 s) and a long message (8.00 s) take more "
-                    "than airtime.burst_s (10 s): no advert nearby can go; set burst_s to 13"
+                    "burst      an advert nearby (4.13 s) and a long message (8.00 s) fit into "
+                    "airtime.burst_s (13 s)"
                 )
             ],
             [
                 (
-                    "burst      a long message (26.77 s) takes more than airtime.burst_s (10 s): "
-                    "long messages fail and no advert nearby can go; set burst_s to 41"
+                    "burst      an advert nearby (13.39 s) and a long message (26.77 s) take more "
+                    "than airtime.burst_s (36 s): no advert nearby can go; set burst_s to 41"
                 )
             ],
         ],
@@ -1598,7 +1598,7 @@ def test_check_config_keeps_its_english_summary(tmp_path: Path) -> None:
         "  target     alerts: channel 1\n"
         f"  target     gate: contact {KEY}\n"
         "  commands   open, status from 2 senders\n"
-        "  airtime    36 s per hour, burst 10 s\n"
+        "  airtime    36 s per hour, burst fitted to the radio's settings\n"
         "  contacts   managed on request\n"
         "  telemetry  asked of the companions the household included\n"
     )

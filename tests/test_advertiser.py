@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import functools
 import json
 import logging
 import math
@@ -29,7 +30,7 @@ from meshcore_home_gateway.protocol.codec import MAX_TEXT_BYTES
 from meshcore_home_gateway.protocol.codes import Command
 from meshcore_home_gateway.radio.profile import RadioProfile
 from meshcore_home_gateway.radio.session import CompanionSession
-from meshcore_home_gateway.state import AirtimeLevel
+from meshcore_home_gateway.state import AirtimeLevel, JsonStateFile
 from meshcore_home_gateway.views import iso
 from tests.bridge_harness import (
     ALICE,
@@ -459,11 +460,11 @@ def test_the_budget_must_hold_the_advert_and_one_long_message_beside_it(
 def test_at_a_slow_preset_where_both_do_not_fit_the_advert_is_refused(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """At SF 10 the advert (4.1 s) and a long message (8 s) do not fit into the default burst of
-    10 s together: also a full budget does not pay the advert, so a long alert after the request
-    waits for no airtime."""
+    """At SF 10 the advert (4.1 s) and a long message (8 s) do not fit into a burst of 10 s, set
+    in the file, together: also a full budget does not pay the advert, so a long alert after the
+    request waits for no airtime."""
     radio = EmulatedRadio(contacts=[ALICE], spreading_factor=10)
-    alerts = make_config(messages='alert_targets = ["alice"]')
+    alerts = make_config(messages='alert_targets = ["alice"]', airtime="burst_s = 10")
 
     async def main() -> None:
         async with running(alerts, radio, tmp_path) as (bridge, bus, _n):
@@ -496,25 +497,28 @@ def test_the_connect_names_the_burst_an_advert_beside_a_long_message_needs(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     """#181: at SF 10 the advert of the radio's name and a long message take 12.1 s together,
-    more than the default burst of 10 s, so no advert can ever go: the connect says so and names
-    the burst that holds both, rounded up. With that burst the warning stays away, the advert
-    goes, and a long alert after it waits for no airtime."""
+    more than a burst of 10 s set in the file, so no advert can ever go: the connect says so and
+    names the burst that holds both, rounded up. With that burst, or none set and the derived
+    13 s a run before stored with its level (ADR 0036), the warning stays away, the advert goes,
+    and a long alert after it waits for no airtime."""
     needed = math.ceil(SF10_BOTH_S)
     assert needed == 13
 
     async def main(burst: str) -> None:
         radio = EmulatedRadio(contacts=[ALICE], spreading_factor=10)
         alerts = make_config(messages='alert_targets = ["alice"]', airtime=burst)
-        async with running(alerts, radio, tmp_path / (burst or "default")) as (_b, bus, _n):
+        async with running(alerts, radio, tmp_path / (burst or "derived")) as (bridge, bus, _n):
             ask(bus)
             event = await outcome(bus)
             bus.send("alice", ALERT)
             await bus.wait_for("/delivery", lambda d: d["event_type"] == "sent")
-            want = ("refused", "airtime_budget") if not burst else ("sent", None)
+            small = burst == "burst_s = 10"
+            want = ("refused", "airtime_budget") if small else ("sent", None)
             assert (event["event_type"], event["reason"]) == want
+            assert bridge.outbox.budget.capacity_s == (10.0 if small else needed)
 
     with caplog.at_level(logging.INFO):
-        scenario(lambda: main(""))
+        scenario(lambda: main("burst_s = 10"))
     assert burst_warnings(caplog) == [
         (
             f"an advert nearby and a long direct message take {SF10_BOTH_S:.2f} s of airtime at "
@@ -522,16 +526,27 @@ def test_the_connect_names_the_burst_an_advert_beside_a_long_message_needs(
             f"(refused: airtime_budget); set burst_s to {needed}"
         )
     ]
-    caplog.clear()
-    with caplog.at_level(logging.INFO):
-        scenario(lambda: main(f"burst_s = {needed}"))
-    assert burst_warnings(caplog) == []
-    assert "for airtime" not in caplog.text
+    for burst in (f"burst_s = {needed}", ""):
+        if not burst:  # a fresh start has 10 s, and the derived burst adds no tokens
+            stored = {"level_s": 13.0, "saved_at": NOW, "burst_s": 13.0}
+            (tmp_path / "derived").mkdir()
+            JsonStateFile(tmp_path / "derived" / "state.json").save({"airtime": stored})
+        caplog.clear()
+        with caplog.at_level(logging.INFO):
+            scenario(functools.partial(main, burst))
+        assert burst_warnings(caplog) == []
+        assert "for airtime" not in caplog.text
 
 
 @pytest.mark.parametrize(
     ("spreading_factor", "burst", "warned"),
-    [(8, "", False), (10, "burst_s = 12", True), (10, "burst_s = 12.2", False), (12, "", True)],
+    [
+        (8, "", False),
+        (10, "", False),
+        (10, "burst_s = 12", True),
+        (10, "burst_s = 12.2", False),
+        (12, "", True),
+    ],
 )
 def test_the_burst_warning_follows_the_preset_and_the_burst(
     tmp_path: Path,
@@ -540,9 +555,9 @@ def test_the_burst_warning_follows_the_preset_and_the_burst(
     burst: str,
     warned: bool,
 ) -> None:
-    """None at EU/UK Narrow (3.2 s with the radio's name); at SF 10 the line lies between 12 and
-    12.2 s; at SF 12, where a long message alone exceeds the burst, it comes beside that
-    warning, which names no burst."""
+    """None at EU/UK Narrow (3.2 s with the radio's name), nor at SF 10 with the burst the
+    gateway derives (13 s); with a burst set, at SF 10 the line lies between 12 and 12.2 s; at
+    SF 12 the derived burst stops at the hour's budget, 36 s, below the 40.2 s of both."""
     radio = EmulatedRadio(spreading_factor=spreading_factor)
 
     async def main() -> None:
@@ -573,7 +588,7 @@ NO_ADVERT = (
 
 @pytest.mark.parametrize(
     ("coding_rate", "burst", "warnings"),
-    [(6, "", [JUST_ABOVE]), (8, "burst_s = 7.95", [LONG_FAILS, NO_ADVERT])],
+    [(6, "burst_s = 10", [JUST_ABOVE]), (8, "burst_s = 7.95", [LONG_FAILS, NO_ADVERT])],
 )
 def test_the_burst_warnings_print_the_airtime_to_the_hundredth(
     tmp_path: Path,

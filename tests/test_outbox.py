@@ -18,6 +18,7 @@ import pytest
 from meshcore_home_gateway import bridge as bridge_module
 from meshcore_home_gateway import inbox as inbox_module
 from meshcore_home_gateway import outbox as outbox_module
+from meshcore_home_gateway.config import Config
 from meshcore_home_gateway.core.airtime import LoRaParams, time_on_air_s
 from meshcore_home_gateway.core.model import MessageKind, Target
 from meshcore_home_gateway.mqtt import homie
@@ -998,6 +999,45 @@ def test_the_budget_level_survives_a_restart_and_a_long_message_still_goes_out(
     assert 0.0 < saved["longest_s"] < 10.0
     scenario(restarted)
     assert levels == [10.0, pytest.approx(saved["longest_s"], abs=0.01)]
+
+
+def test_the_connect_derives_the_burst_and_a_start_takes_the_stored_one(tmp_path: Path) -> None:
+    """#181, ADR 0036: unset, the connect derives the burst from the radio's settings (13 s at
+    SF 10) without adding tokens, and the stop stores it with the modulation; the next start
+    takes it before the radio connects. `state` and the `config` document say the burst in
+    effect, and `state` where it comes from. Set, it stays exact."""
+    path = tmp_path / "state.json"
+    states: list[dict[str, Any]] = []
+    levels: list[float] = []
+
+    async def connected(config: Config) -> None:
+        radio = EmulatedRadio(spreading_factor=10)
+        async with running(config, radio, tmp_path) as (bridge, bus, _n):
+            budget = bridge.outbox.budget
+            document = await bus.wait_for(
+                "meshcore/radio1/config", lambda d: d["airtime"]["burst_s"] == budget.capacity_s
+            )
+            states.append(bridge.status.payload())
+            assert states[-1]["airtime_burst_s"] == document["airtime"]["burst_s"]
+            levels.append(budget.available_s(time.monotonic()))
+
+    async def starting() -> None:
+        radio = EmulatedRadio(spreading_factor=10)
+        async with running(make_config(), radio, tmp_path, lambda: radio) as (bridge, _b, _n):
+            states.append(bridge.status.payload())  # nothing awaited yet: not connected
+
+    scenario(lambda: connected(make_config()))
+    assert (states[-1]["airtime_burst_s"], states[-1]["airtime_burst_source"]) == (13.0, "derived")
+    assert levels[-1] == pytest.approx(10.0, abs=0.05)  # no tokens added
+    stored = JsonStateFile(path).load()["airtime"]
+    assert (stored["burst_s"], stored["modulation"]["spreading_factor"]) == (13.0, 10)
+    scenario(starting)
+    assert (states[-1]["radio"], states[-1]["airtime_burst_s"]) == ("disconnected", 13.0)
+    scenario(lambda: connected(make_config(airtime="burst_s = 10")))
+    assert (states[-1]["airtime_burst_s"], states[-1]["airtime_burst_source"]) == (
+        10.0,
+        "configured",
+    )
 
 
 def test_confirm_nonce_makes_a_direct_text_unguessable(tmp_path: Path) -> None:

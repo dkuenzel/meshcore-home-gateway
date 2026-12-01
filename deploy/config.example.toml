@@ -57,7 +57,7 @@ alert_targets = []                                     # targets whose messages 
 
 [airtime]
 budget_s_per_hour = 36                                 # 1 % of an hour for this gateway's messages
-burst_s = 10
+# burst_s = 13  # unset: fitted to the radio's settings at each connect, 10 s at EU/UK Narrow
 
 # Commands: direct messages from these contacts whose first word is listed. Set the radio to add
 # contacts manually, with no contact type added automatically (docs/configuration.md).

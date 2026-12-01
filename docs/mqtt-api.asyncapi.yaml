@@ -299,7 +299,25 @@
                 ],
                 "properties": {
                   "kept": {},
-                  "open": {},
+                  "open": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "concern": {},
+                        "current": {},
+                        "derived": {},
+                        "effect": {},
+                        "key": {},
+                        "kind": {},
+                        "recommended": {},
+                        "since": {}
+                      }
+                    }
+                  },
                   "other_open": {},
                   "version": {}
                 }
@@ -2389,6 +2407,8 @@
               "airtime_1h_s": {},
               "airtime_available_s": {},
               "airtime_budget_s_per_hour": {},
+              "airtime_burst_s": {},
+              "airtime_burst_source": {},
               "bandwidth_khz": {},
               "battery_v": {},
               "coding_rate": {},

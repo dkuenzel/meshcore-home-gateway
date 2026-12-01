@@ -26,6 +26,21 @@ def test_budget_refills_at_the_hourly_rate() -> None:
     assert budget.available_s(now=10_000.0) == pytest.approx(10.0)  # capped at the burst
 
 
+def test_resize_keeps_the_tokens_and_adds_none() -> None:
+    """#181, ADR 0036: the derived burst at a connect; growing gives nothing, so a reconnect
+    gains nothing, and shrinking keeps at most the new capacity."""
+    budget = AirtimeBudget(per_hour_s=36.0, burst_s=10.0, now=0.0)
+    budget.consume(4.0, now=0.0)
+    budget.resize(13.0, now=100.0)  # refilled to 7 s first
+    assert budget.capacity_s == 13.0
+    assert budget.available_s(now=100.0) == pytest.approx(7.0)
+    assert budget.available_s(now=1_000.0) == 13.0  # refills to the new capacity
+    budget.resize(5.0, now=1_000.0)
+    assert budget.available_s(now=1_000.0) == 5.0
+    with pytest.raises(ValueError, match="positive"):
+        budget.resize(0.0, now=1_000.0)
+
+
 def test_wait_time_until_enough_airtime_is_available() -> None:
     budget = AirtimeBudget(per_hour_s=36.0, burst_s=10.0, now=0.0)
     budget.consume(10.0, now=0.0)

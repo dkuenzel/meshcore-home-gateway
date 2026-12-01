@@ -158,6 +158,20 @@ def advert_reserve_s(name_bytes: int, text_bytes: int, p: LoRaParams) -> float:
     return advert + direct_attempt_airtime_s(text_bytes, 0, True, p)
 
 
+BURST_FLOOR_S = 10.0  # the burst at least, and before the radio's settings are known (#181)
+
+
+def derived_burst_s(text_bytes: int, p: LoRaParams | None, budget_s_per_hour: float) -> float:
+    """`burst_s` when the file sets none (#181, ADR 0036): an advert with a 31-byte name and a
+    flooded direct message of `text_bytes` beside it, rounded up to whole seconds, at least
+    BURST_FLOOR_S and at most an hour's budget (BURST_FLOOR_S at least); the floor while the
+    radio's settings are unknown."""
+    if p is None:
+        return BURST_FLOOR_S
+    needed = math.ceil(advert_reserve_s(MAX_ADVERT_NAME_BYTES, text_bytes, p))
+    return float(min(max(BURST_FLOOR_S, needed), max(BURST_FLOOR_S, budget_s_per_hour)))
+
+
 # --- telemetry requests (ADR 0018) --------------------------------------------------------------
 
 REQUEST_PLAINTEXT_BYTES = 13  # tag 4, type 1, reserved 4, random 4 (BaseChatMesh.cpp:693-698)
