@@ -46,6 +46,7 @@ from meshcore_home_gateway.core import lpp
 from meshcore_home_gateway.core.contacts import name_key, shows_a_name
 from meshcore_home_gateway.core.mesh import Mesh, Tracked, type_name
 from meshcore_home_gateway.core.telemetry import STATES
+from meshcore_home_gateway.core.untrusted import reorders
 from meshcore_home_gateway.i18n import N_ha
 from meshcore_home_gateway.mqtt.discovery import (
     RADIO_CONNECTED,
@@ -822,14 +823,16 @@ class ContactDevices:
 
     def _names_taken(self, mesh: Mesh, wanted: list[str]) -> frozenset[str]:
         """The contacts whose device would have the name of the gateway's device or of a contact
-        whose device came first, compared as `name_key` does (SEC-007)."""
+        whose device came first, compared as `name_key` does (SEC-007), and those whose name
+        holds a direction override, which may read as another's (ADR 0034)."""
         chosen = set(wanted)
         first = [k for k in self._records.slugs if k in chosen]  # in the order of their devices
         seen = {name_key(n) for n in gateway_names(self._config)}
         taken: set[str] = set()
         for key in first + [k for k in wanted if k not in self._records.slugs]:
-            compared = name_key(mesh.contacts[key].node.name)
-            if compared in seen:
+            name = mesh.contacts[key].node.name
+            compared = name_key(name)
+            if compared in seen or reorders(name):
                 taken.add(key)
             elif compared:
                 seen.add(compared)

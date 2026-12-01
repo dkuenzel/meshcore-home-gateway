@@ -131,10 +131,10 @@ names and texts are canonical where they enter ([configuration.md](configuration
 since 2.3 without control, escape or direction characters, without tags outside the three
 subdivision flags, and with a character that draws as nothing only alone between two visible
 ones (`core.untrusted`, [ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md)); names from
-the radio are cut to 31 bytes at decode. Planned for 2.3 (proposed): names and texts canonical by
-default (`clean_received = true`); names that read alike, digits for letters included, compare
-equal by the UTS #39 skeleton; a name that holds a direction override counts as taken whatever the
-setting says.
+the radio are cut to 31 bytes at decode; names that read alike, digits for letters included,
+compare equal by the UTS #39 skeleton (`AIice`, `A1ice` and `B0b` are marked like `Alice` and
+`Bob`), and a name that holds a direction override counts as taken whatever the setting says.
+Planned for 2.3 (proposed): names and texts canonical by default (`clean_received = true`).
 
 **Remains:** Home Assistant's own pages and its apps show what the gateway publishes, and the
 gateway does not control how ([what reaches Home Assistant](home-assistant.md#names-and-texts-from-the-mesh)):

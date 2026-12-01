@@ -18,6 +18,7 @@ from meshcore_home_gateway.core.commands import Refusal
 from meshcore_home_gateway.core.contacts import PREFIX_HEX_DIGITS, HeardNodes, name_key
 from meshcore_home_gateway.core.mesh import AirtimeMeter, Mesh, Node, Tracked, type_name
 from meshcore_home_gateway.core.telemetry import CURRENT, TelemetryEvent, TelemetryState
+from meshcore_home_gateway.core.untrusted import reorders
 from meshcore_home_gateway.protocol import codec
 from meshcore_home_gateway.protocol.codes import AutoAdd, ContactFlag, NodeType, TelemetryMode
 
@@ -278,7 +279,8 @@ def look_alike_nodes(mesh: Mesh, protected: Iterable[str] = ()) -> set[str]:
 def name_taken_nodes(mesh: Mesh, reserved: Iterable[str] = ()) -> set[str]:
     """Heard nodes whose name, as `name_key` compares names, a contact has, a name the gateway
     goes by (`reserved`: its device in Home Assistant, its radio's configured name) or another
-    heard node: someone may pass for them (SEC-007). Empty names are no names."""
+    heard node: someone may pass for them (SEC-007); also those whose name holds a direction
+    override, which may read as another's (ADR 0034). Empty names are no names."""
     counts: dict[str, int] = {}
     names = [t.node.name for t in (*mesh.contacts.values(), *mesh.nodes.values())]
     for compared in (*map(name_key, names), *{name_key(n) for n in reserved}):
@@ -287,7 +289,7 @@ def name_taken_nodes(mesh: Mesh, reserved: Iterable[str] = ()) -> set[str]:
     return {
         key
         for key, t in mesh.nodes.items()
-        if (compared := name_key(t.node.name)) and counts[compared] > 1
+        if reorders(t.node.name) or ((compared := name_key(t.node.name)) and counts[compared] > 1)
     }
 
 

@@ -1,7 +1,5 @@
 """Contact book: resolution of 6-byte key prefixes to full public keys."""
 
-import unicodedata
-
 import pytest
 
 from meshcore_home_gateway.core.contacts import (
@@ -109,6 +107,9 @@ def test_a_label_starts_with_the_key_and_ends_with_the_name() -> None:
         "\u0391lice",
         "Ali\u200bce",
         "Alice\u202e",
+        "AIice",
+        "A1ice",
+        "Al\x01ice",
     ],
     ids=[
         "same",
@@ -120,12 +121,15 @@ def test_a_label_starts_with_the_key_and_ends_with_the_name() -> None:
         "greek-alpha",
         "zero-width-space",
         "direction",
+        "capital-i-for-l",
+        "digit-for-l",
+        "control-character",
     ],
 )
 def test_names_are_compared_as_a_person_reads_them(imitation: str) -> None:
-    """SEC-007: NFKC, case folding, Cyrillic and Greek look-alikes, without the invisible
-    format characters."""
-    assert name_key(imitation) == name_key("Alice") == "alice"
+    """SEC-007, ADR 0034: canonical, NFKC, without the invisible format characters, Cyrillic and
+    Greek look-alikes, and the UTS #39 skeleton of the case-folded skeleton with i as l."""
+    assert name_key(imitation) == name_key("Alice") == "allce"
 
 
 def test_other_names_stay_apart() -> None:
@@ -166,26 +170,23 @@ def test_a_braille_blank_inside_a_name_is_a_space_and_visible_marks_stay() -> No
     assert name_key("Jos" + "e" + chr(0x034F) + chr(0x0301)) == name_key("Jos\u00e9")
 
 
-def test_a_name_drawn_as_nothing_compares_as_one_blank_name() -> None:
-    """A name of characters drawn as nothing that are no format characters (a Hangul filler, a
-    braille blank, a variation selector) shows as a blank name, not as none: such names are one
-    name. A name of format characters, spaces or control characters alone shows as none (#89)."""
-    blank = name_key("\u3164")
-    assert blank
-    shown_blank = ("\u2800", "\ufe0f", "\u115f\u2800", " \uffa0 ", "\u200b\u3164", "\x01\u034f")
-    assert {name_key(name) for name in shown_blank} == {blank}
-    assert blank not in {name_key(name) for name in ("Bob", "_", "\u3164Bob", "\u2800Bob")}
+def test_a_name_drawn_as_nothing_is_no_name() -> None:
+    """A name of characters drawn as nothing (a Hangul filler, a braille blank, a variation
+    selector), of format characters, spaces or control characters alone shows as none: canonical
+    text drops them where nothing visible stands beside them (#89, ADR 0034)."""
     no_name = ("", " ", "\u200b", "\u2066\u2069", "\x01", "\u2028", "\u3000")
-    assert {name_key(name) for name in no_name} == {""}
+    drawn_as_nothing = ("\u3164", "\u2800", "\ufe0f", "\u115f\u2800", " \uffa0 ", "\u200b\u3164")
+    assert {name_key(name) for name in (*no_name, *drawn_as_nothing, "\x01\u034f")} == {""}
+    assert {name_key(name) for name in ("\u3164Bob", "\u2800Bob", "Bob\ufe0f")} == {"bob"}
 
 
-def test_only_a_name_drawn_as_nothing_has_the_blank_name_key() -> None:
-    """The blank name's key is no other name's: of the names of one character (here those up to
-    U+FFFF), exactly the shown ones drawn as nothing have it."""
-    blank = name_key("\u3164")
-    shown_blank = {ch for ch in INVISIBLE if unicodedata.category(ch) != "Cf"} | {"\u2800"}
-    holders = {chr(c) for c in range(0x10000) if name_key(chr(c)) == blank}
-    assert holders == {ch for ch in shown_blank if ord(ch) < 0x10000}
+def test_look_alikes_of_digits_and_letters_compare_equal() -> None:
+    """ADR 0034: the skeleton folds digits for letters and rn for m; kappa and chi by 2.2's
+    table."""
+    assert name_key("B0b") == name_key("Bob")
+    assert name_key("Home") == name_key("Horne")
+    assert name_key("\u03ba\u03c7") == name_key("kx")
+    assert name_key("Alice") != name_key("Alicia")
 
 
 def test_the_invisible_characters_of_a_copy_are_part_of_the_one_table() -> None:

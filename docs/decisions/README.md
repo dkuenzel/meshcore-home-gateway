@@ -41,6 +41,6 @@ or name a later record that supersedes a part of it, and a reversed decision nee
 | [0031](0031-household-chat-problems-and-settings-on-the-generated-dashboard.md) | Household chat, problems and settings on the generated dashboard | accepted; amended 2026-11-11 (the refused line above the thread); amended by 0033 (the advert button); amended 2026-12-01 (the open rows by their height; the field's label) |
 | [0032](0032-heard-nodes-kept-with-name-signal-and-time-by-default.md) | Heard nodes are kept with name, signal and time by default | accepted |
 | [0033](0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md) | A zero-hop advert of the gateway's radio on request | accepted |
-| [0034](0034-untrusted-text-from-the-mesh.md) | Untrusted text from the mesh, canonical where it enters and encoded at every sink | proposed; amended 2026-12-01 (what draws as nothing bounded; one direction mark at an edge; names cut to 31 bytes) |
+| [0034](0034-untrusted-text-from-the-mesh.md) | Untrusted text from the mesh, canonical where it enters and encoded at every sink | proposed; amended 2026-12-01 (what draws as nothing bounded; one direction mark at an edge; names cut to 31 bytes; a name drawn as nothing is no name) |
 | [0035](0035-the-companion-state-model.md) | The companion state model: presence, positions that age, and confirmed movement, in one module | proposed |
 | [0036](0036-the-settings-registry-recommendations-and-the-update-review.md) | The settings registry, recommendations and the update review by the new version | proposed |

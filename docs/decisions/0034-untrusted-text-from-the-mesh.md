@@ -477,3 +477,9 @@ Amendments:
   claims are cut at decode to the radio's bound of 31 bytes, between whole characters
   (`cut_utf8`); [mqtt-api.md](../mqtt-api.md#received-messages-received) says so. The lengths
   table above ("a claimed channel name at 32 characters") now ends in this cut.
+* Amended on 2026-12-01 (#179, #89): with `name_key` starting with `canonical_name`, a name drawn
+  as nothing alone (a Hangul filler, a braille blank, a variation selector) is no name, as a
+  name of zero-width characters is, instead of one blank name that marks its copies: canonical
+  text drops what no visible character stands beside, and a device without a name shows by its
+  key. `tools/confusables.py` writes the skeleton table (`core/confusables.py`) from the file
+  whose SHA-256 it checks; its 480 entries are the count above.

@@ -34,6 +34,8 @@ LINE_BREAKS: Final = frozenset("\x0b\x0c\x85\u2028\u2029")
 KEPT_JOINERS: Final = frozenset("\u200c\u200d")
 # left-to-right, right-to-left and Arabic letter mark: one may stand at an edge (#198)
 DIRECTION_MARKS: Final = frozenset("\u200e\u200f\u061c")
+# the nine explicit direction formatting characters (UAX #9): embeddings, overrides, isolates
+DIRECTION_FORMATTING: Final = _chars((0x202A, 0x202E), (0x2066, 0x2069))
 # what canonical text never holds: C0 controls but the line feed, DEL, C1 controls, the line breaks
 # above (made line feeds), the nine explicit direction formatting characters (UAX #9; Trojan
 # Source, CVE-2021-42574), the byte order mark, the interlinear annotation characters, and the
@@ -207,6 +209,13 @@ def csv_cell(text: str) -> str:
     cell = shown(text)
     first = unicodedata.normalize("NFKC", cell[:1])[:1]
     return f"'{cell}" if first and first in "=+-@" else cell
+
+
+def reorders(name: str) -> bool:
+    """Whether a name holds a direction embedding, override or isolate, so that a screen may show
+    its letters in another order than they are stored and compared: such a name counts as taken,
+    whatever its letters (ADR 0034). Only a name kept as it came holds one."""
+    return not DIRECTION_FORMATTING.isdisjoint(name)
 
 
 def decoded(data: bytes) -> str:

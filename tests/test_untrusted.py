@@ -3,13 +3,17 @@ properties over any text and any bytes."""
 
 from __future__ import annotations
 
+import importlib.util
 import unicodedata
+from pathlib import Path
+from types import ModuleType
 
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from meshcore_home_gateway.core import untrusted
+from meshcore_home_gateway.core import confusables, untrusted
+from meshcore_home_gateway.core.contacts import name_key
 from meshcore_home_gateway.core.model import split_sender_name
 from meshcore_home_gateway.core.text import CONTACT_NAME_BYTES
 from meshcore_home_gateway.core.untrusted import (
@@ -54,6 +58,19 @@ TRICKY = st.text(
     max_size=80,
 )
 MARKS = frozenset({"Mn", "Mc", "Me"})
+
+
+def _load_tool() -> ModuleType:
+    path = Path(__file__).resolve().parent.parent / "tools" / "confusables.py"
+    spec = importlib.util.spec_from_file_location("confusables_tool", path)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+tool = _load_tool()
 
 
 @pytest.mark.parametrize("text", NEUTRAL + LEGITIMATE)
@@ -238,3 +255,50 @@ def test_any_bytes_decode_to_text(data: bytes) -> None:
     assert not any(0xD800 <= ord(c) <= 0xDFFF for c in text)
     assert len(codec._name(data).encode()) <= CONTACT_NAME_BYTES
     assert canonical_name(canonical_name(text)) == canonical_name(text)
+
+
+@PROPERTY
+@given(TRICKY)
+def test_a_name_compares_as_canonical_text_shows_it(name: str) -> None:
+    """ADR 0034: `name_key` starts with `canonical_name`, whatever `clean_received` says."""
+    assert name_key(canonical_name(name)) == name_key(name)
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [("Alice", "AIice"), ("Alice", "A1ice"), ("Alice", "ALICE"), ("Bob", "B0b"), ("Home", "Horne")],
+)
+def test_names_that_read_alike_compare_equal(one: str, other: str) -> None:
+    assert name_key(one) == name_key(other)
+
+
+@pytest.mark.parametrize(("one", "other"), [("Alice", "Alicia"), ("Bob", "Rob"), ("Ana", "Anna")])
+def test_names_that_differ_stay_apart(one: str, other: str) -> None:
+    assert name_key(one) != name_key(other)
+
+
+def test_a_name_that_reorders_is_marked() -> None:
+    """A direction embedding, override or isolate kept in a name (with `clean_received = false`)
+    makes it count as taken; canonical text never holds one."""
+    assert untrusted.reorders("\u202eecilA")
+    assert untrusted.reorders("a\u2066b")
+    assert not untrusted.reorders("\u200eשלום")  # noqa: RUF001 - a mark, not an override
+    assert not any(untrusted.reorders(canonical_name(t)) for t in HOSTILE)
+
+
+def test_the_skeleton_table_is_the_one_the_tool_makes() -> None:
+    """tools/confusables.py wrote it from confusables.txt 15.1.0, checked by its SHA-256: the
+    entries whose prototype is ASCII letters and digits and whose source NFKC keeps."""
+    assert confusables.UNICODE_VERSION == tool.VERSION == "15.1.0"
+    assert confusables.SOURCE_SHA256 == tool.SHA256
+    assert len(confusables.SKELETON) == 480
+    for source, prototype in confusables.SKELETON.items():
+        assert prototype.isascii(), source
+        assert prototype.isalnum(), source
+        assert len(source) == 1, source
+    assert confusables.SKELETON["I"] == confusables.SKELETON["1"] == "l"
+    assert confusables.SKELETON["0"] == "O"
+    assert confusables.SKELETON["m"] == "rn"
+    sample = "0041 ;\t0391 ;\tMA\t# not a row of this direction\n0049 ;\t006C ;\tMA\t# I to l\n"
+    assert tool.table(sample) == {"I": "l"}
+    assert tool.module(confusables.SKELETON) == Path(confusables.__file__).read_text("utf-8")

@@ -778,11 +778,11 @@ def test_with_clean_received_a_restored_strangers_name_is_cleaned(tmp_path: Path
     history.close()
 
 
-@pytest.mark.parametrize(("clean", "taken"), [(False, False), (True, True)])
-def test_a_stranger_named_like_a_contact_with_a_control_character(clean: bool, taken: bool) -> None:
-    """SEC-007 with #137: a control character kept in a name reads as a space (`name_key`), so
-    "Ali<BEL>ce" is not Alice; once `clean_received` takes it out, the name is Alice's, and the
-    node is flagged."""
+@pytest.mark.parametrize("clean", [False, True])
+def test_a_stranger_named_like_a_contact_with_a_control_character(clean: bool) -> None:
+    """SEC-007 with #137 and ADR 0034: `name_key` compares a name as canonical text shows it,
+    whatever `clean_received` says, so "Ali<BEL>ce" is Alice's name and the node is flagged;
+    `clean_received` decides only whether the published name keeps the character."""
     bus = FakeBus()
     observer = Observer(bus, TOPICS, wall_clock=lambda: NOW)
     observer.clean_names = clean
@@ -790,9 +790,8 @@ def test_a_stranger_named_like_a_contact_with_a_control_character(clean: bool, t
     twin = contact_record(EmulatedContact(b"\xee" * 32, "Ali\x07ce", last_advert=int(NOW) - 5))
     observer.radio_event(AdvertHeard(codec.Advert(twin.public_key, True, twin), NOW))
     (event,) = bus.payloads(f"{ROOT}/node")
-    assert (event["name"], event["name_taken"]) == ("Alice" if clean else "Ali\x07ce", taken)
-    flagged = [twin.public_key.hex()] if taken else []
-    assert last(bus, f"{ROOT}/nodes")["name_taken"] == flagged
+    assert (event["name"], event["name_taken"]) == ("Alice" if clean else "Ali\x07ce", True)
+    assert last(bus, f"{ROOT}/nodes")["name_taken"] == [twin.public_key.hex()]
 
 
 def test_by_default_a_taken_name_is_still_flagged_after_a_restart(tmp_path: Path) -> None:
