@@ -29,6 +29,8 @@ class Effect(StrEnum):
 
 
 WEIGHT: Final = {e: n for n, e in enumerate(Effect)}  # lower is weightier
+# a change that someone has to allow: asked again after a pre-release, and never taken unattended
+ASKS_AGAIN: Final = frozenset({Effect.GRANTS, Effect.WIDENS})
 
 
 class Concern(StrEnum):
@@ -303,6 +305,12 @@ def version(text: str) -> tuple[int, int, int]:
     return major, minor, patch
 
 
+def prerelease(text: str) -> bool:
+    """Whether a version is a pre-release of its X.Y.Z (2.3.0a1, 2.3.0rc1)."""
+    match = _VERSION.match(text)
+    return match is not None and match.end() < len(text)
+
+
 def answer_types() -> dict[str, type]:
     """The installer answers' types, for `config.render_config`."""
     return {k.key: k.answer for k in REGISTRY}
@@ -310,12 +318,17 @@ def answer_types() -> dict[str, type]:
 
 def changed_after(installed: str) -> list[tuple[Key, Default]]:
     """Each key whose default changed in a version after `installed`, with its newest entry: a
-    later entry of a key, or the first entry of a key added later that changes behaviour."""
+    later entry of a key, or the first entry of a key added later that changes behaviour. An
+    installed pre-release counts as the release before it for a change that grants or widens,
+    so the review asks about it again (the maintainer's decision, 2026-11-16, #186)."""
     after = version(installed)
+    early = prerelease(installed)
     found = []
     for key in REGISTRY:
         for i, entry in reversed(list(enumerate(key.defaults))):
-            if version(entry.since) > after and (i > 0 or entry.before is not SAME):
+            since = version(entry.since)
+            later = since > after or (early and since == after and entry.effect in ASKS_AGAIN)
+            if later and (i > 0 or entry.before is not SAME):
                 found.append((key, entry))
                 break
     return found

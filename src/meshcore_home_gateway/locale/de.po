@@ -982,6 +982,49 @@ msgstr "kein Datum wie 2026-11-01 oder 2026-11-01T08:00:00+01:00: {value}"
 msgid "the history is of a newer version of the program ({version}): update it"
 msgstr "der Verlauf stammt von einer neueren Version des Programms ({version}): aktualisiere es"
 
+#: src/meshcore_home_gateway/cli/install.py
+msgid "--config-new and --keep go together"
+msgstr "--config-new und --keep gehören zusammen"
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-brace-format
+msgid "install switch failed: {detail}"
+msgstr "install switch fehlgeschlagen: {detail}"
+
+#: src/meshcore_home_gateway/cli/install.py
+msgid "install switch must run as root"
+msgstr "install switch muss als root laufen"
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-brace-format
+msgid "install switch runs only as a program file in {path}"
+msgstr "install switch läuft nur als Programmdatei in {path}"
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-format
+msgid "make this staged program the installed one, then the new configuration"
+msgstr "dieses bereitgelegte Programm zum installierten machen, dann die neue Konfiguration"
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-format
+msgid "steps of the Proxmox installer inside the container (as root)"
+msgstr "Schritte des Proxmox-Installers im Container (als root)"
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-format
+msgid "the configuration that `config review --apply` wrote, moved into place"
+msgstr "die Konfiguration, die `config review --apply` schrieb, an ihren Platz verschoben"
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-format
+msgid "the systemd unit file to install"
+msgstr "die zu installierende systemd-Unit-Datei"
+
+#: src/meshcore_home_gateway/cli/install.py
+#, python-format
+msgid "where the configuration before is kept"
+msgstr "wo die Konfiguration von vorher aufbewahrt wird"
+
 #. security text (docs/translations.md): the recipient's
 #. acknowledgement came sooner than the message's way through the mesh allows
 #: src/meshcore_home_gateway/cli/messages.py
@@ -1306,13 +1349,122 @@ msgid "Answer: {key}={answer} (or {answers})"
 msgstr "Antwort: {key}={answer} (oder {answers})"
 
 #: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Ask about each of the {count}"
+msgstr "Jede der {count} einzeln fragen"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Changes with this update:"
+msgstr "Änderungen mit diesem Update:"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Decide later (asked at the next update)"
+msgstr "Später entscheiden (beim nächsten Update erneut gefragt)"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Decide later: ask again at the next update"
+msgstr "Später entscheiden: beim nächsten Update erneut fragen"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Export the history first, then take it"
+msgstr "Zuerst den Verlauf exportieren, dann übernehmen"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Keep mine: {value} (not asked again)"
+msgstr "Meinen behalten: {value} (nicht mehr gefragt)"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Keep the old behaviour: {value}"
+msgstr "Altes Verhalten behalten: {value}"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "More: {page}"
+msgstr "Mehr: {page}"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "New default:"
+msgstr "Neuer Standard:"
+
+#: src/meshcore_home_gateway/cli/review.py
 msgid "Nothing to review: every setting is as this version recommends."
 msgstr "Nichts zu prüfen: Jede Einstellung ist so, wie diese Version sie empfiehlt."
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Recommended:"
+msgstr "Empfohlen:"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Take the new behaviour: {value}"
+msgstr "Neues Verhalten übernehmen: {value}"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Take the recommended: {value}"
+msgstr "Empfohlenen übernehmen: {value}"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Take the {count} recommended values"
+msgstr "Die {count} empfohlenen Werte übernehmen"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Take the {count} recommended values, then ask about the other {others}"
+msgstr "Die {count} empfohlenen Werte übernehmen, dann nach den {others} anderen fragen"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Taking it deletes stored data at the next start."
+msgstr "Übernehmen löscht beim nächsten Start gespeicherte Daten."
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "Taking it deletes {count} stored message at the next start."
+msgid_plural "Taking it deletes {count} stored messages at the next start."
+msgstr[0] "Übernehmen löscht beim nächsten Start {count} gespeicherte Nachricht."
+msgstr[1] "Übernehmen löscht beim nächsten Start {count} gespeicherte Nachrichten."
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Taking it gives someone a right."
+msgstr "Übernehmen gibt jemandem ein Recht."
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Taking it publishes or keeps more of other people's data."
+msgstr "Übernehmen veröffentlicht oder behält mehr Daten anderer Leute."
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Until now:"
+msgstr "Bisher:"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "Why: {reason}"
 msgstr "Warum: {reason}"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Your answers:"
+msgstr "Deine Antworten:"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Yours:"
+msgstr "Deiner:"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "and {count} more (in the log)"
+msgstr "und {count} weitere (im Protokoll)"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "answers line {number}: expected review=WORD or review.KEY=WORD"
+msgstr "Antworten, Zeile {number}: erwartet review=WORD oder review.KEY=WORD"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "asked again at the next update"
+msgstr "beim nächsten Update erneut gefragt"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
@@ -1325,9 +1477,63 @@ msgid "decisions refused: {detail}"
 msgstr "Entscheidungen abgelehnt: {detail}"
 
 #: src/meshcore_home_gateway/cli/review.py
+msgid "deletes data"
+msgstr "löscht Daten"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "exported, then taken"
+msgstr "exportiert, dann übernommen"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "feature"
+msgstr "Funktion"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "gives a right"
+msgstr "gibt ein Recht"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "kept, not asked again"
+msgstr "behalten, nicht mehr gefragt"
+
+#: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "not a version: {value}"
 msgstr "keine Version: {value}"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "nothing to write: the configuration stays as it is"
+msgstr "nichts zu schreiben: Die Konfiguration bleibt, wie sie ist"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "privacy"
+msgstr "Datenschutz"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "publishes more"
+msgstr "veröffentlicht mehr"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "reliability"
+msgstr "Zuverlässigkeit"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "security"
+msgstr "Sicherheit"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "since {version}"
+msgstr "seit {version}"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "taken"
+msgstr "übernommen"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "the final screen for a file of KEY=answer lines (- for stdin); writes nothing"
+msgstr "der Schlussbildschirm für eine Datei mit Zeilen KEY=answer (- für stdin); schreibt nichts"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
@@ -1336,8 +1542,18 @@ msgstr "die installierte Version, für die geänderten Standardwerte"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
+msgid "the installer's dialogs, as tab-separated lines"
+msgstr "die Dialoge des Installers als tabulatorgetrennte Zeilen"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
 msgid "the items as JSON"
 msgstr "die Punkte als JSON"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "the state directory, read only: what taking an item would delete"
+msgstr "das Zustandsverzeichnis, nur gelesen: was das Übernehmen eines Punkts löschen würde"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
@@ -1346,8 +1562,34 @@ msgstr "was diese Version empfiehlt oder geändert hat, gegenüber einer Konfigu
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
+msgid "with --apply: the file holds review= and review.KEY= answers, no person asked"
+msgstr "mit --apply: Die Datei enthält Antworten review= und review.KEY=, niemand wird gefragt"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
 msgid "write the answers of a file of KEY=recommended|keep|later|export lines (- for stdin)"
 msgstr "die Antworten einer Datei mit Zeilen KEY=recommended|keep|later|export schreiben (- für stdin)"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "{count} grants nothing, widens nothing and deletes nothing:"
+msgid_plural "{count} grant nothing, widen nothing and delete nothing:"
+msgstr[0] "{count} gibt kein Recht, veröffentlicht nicht mehr und löscht nichts:"
+msgstr[1] "{count} geben kein Recht, veröffentlichen nicht mehr und löschen nichts:"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "{count} needs your answer:"
+msgid_plural "{count} need your answer:"
+msgstr[0] "{count} braucht deine Antwort:"
+msgstr[1] "{count} brauchen deine Antwort:"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "{count} setting to decide."
+msgid_plural "{count} settings to decide."
+msgstr[0] "{count} Einstellung zu entscheiden."
+msgstr[1] "{count} Einstellungen zu entscheiden."
 
 #. a changed default; current and proposed are values as the file writes
 #. them, effect one of deletes, grants, widens, neutral
@@ -1365,6 +1607,16 @@ msgstr "{key}: Standardwert {current}, empfohlen {proposed} ({effect})"
 #, python-brace-format
 msgid "{key}: the file sets {current}, recommended {proposed} ({effect})"
 msgstr "{key}: Die Datei setzt {current}, empfohlen {proposed} ({effect})"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "{number} of {total}: {title}"
+msgstr "{number} von {total}: {title}"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "{value} (was {old})"
+msgstr "{value} (vorher {old})"
 
 #: src/meshcore_home_gateway/cli/status.py
 #, python-brace-format

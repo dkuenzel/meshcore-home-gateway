@@ -121,6 +121,11 @@ _CHANNELS_FORGOTTEN = (
     "DELETE FROM message WHERE direction = 'in' AND kind = 'channel' AND "
     "(channel_index IS NULL OR channel_index NOT IN (SELECT value FROM json_each(?)))"
 )
+# the rows _CHANNELS_FORGOTTEN deletes, counted read only (`config review --state-dir`)
+CHANNELS_TO_FORGET = (
+    "SELECT count(*) FROM message WHERE direction = 'in' AND kind = 'channel' AND "
+    "(channel_index IS NULL OR channel_index NOT IN (SELECT value FROM json_each(?)))"
+)
 # the rows of the nodes the gateway forgot: all but those in a JSON list of keys
 _NODES_FORGOTTEN = "DELETE FROM node WHERE key NOT IN (SELECT value FROM json_each(?))"
 # never the rows of a contact's newest answer: those last_readings() reads

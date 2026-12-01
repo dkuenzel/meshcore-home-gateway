@@ -2,17 +2,29 @@
 
 from __future__ import annotations
 
+import subprocess
 from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
 
+from meshcore_home_gateway import history as history_module
+from meshcore_home_gateway import i18n
 from meshcore_home_gateway.cli import main
-from meshcore_home_gateway.cli.common import EX_CONFIG, EX_OK, EX_USAGE
+from meshcore_home_gateway.cli import review as cli_review
+from meshcore_home_gateway.cli.common import EX_CONFIG, EX_OK, EX_USAGE, _speaking
+from meshcore_home_gateway.cli.review import HISTORY_FILE, _version
 from meshcore_home_gateway.config import parse_config, read_text
-from meshcore_home_gateway.core.review import Answer, Kind, decided, review
-from meshcore_home_gateway.core.settings import Effect
+from meshcore_home_gateway.core import settings
+from meshcore_home_gateway.core.review import Answer, Item, Kind, decided, review, unattended
+from meshcore_home_gateway.core.settings import REGISTRY, Effect
+from meshcore_home_gateway.history import CHANNELS_TO_FORGET, History
+from meshcore_home_gateway.inbox import published_channels
+from meshcore_home_gateway.views import HistoryEntry
+from tests.dialog_texts import reflow, text_width
 from tests.hostile_corpus import HOSTILE
+
+T = 1_800_000_000.0
 
 BASE = (
     '[radio]\ntransport = "tcp"\nhost = "192.0.2.10"\ntcp_unauthenticated = true\n'
@@ -132,3 +144,192 @@ def test_config_review_reports_and_applies(
     assert not output.exists()  # anything else writes nothing
     assert main(["config", "review", "--config", str(tmp_path / "none.toml")]) == EX_CONFIG
     assert main([*argv[:4], "--from-version", "two"]) == EX_USAGE
+
+
+# a value that deviates from each recommendation, so that it is asked (log_level only at debug)
+DEVIATING = {
+    "messages.publish_channels": "all",
+    "messages.clean_received": False,
+    "contacts.heard_nodes": "keys",
+    "diagnostics.publish_rx_log": True,
+    "diagnostics.log_level": "debug",
+}
+LANGUAGES = (*i18n.LANGUAGES, "xx")  # the languages this version ships, and the pseudo-language
+
+
+def _every_item() -> list[Item]:
+    """Every recommendation asked, and every default changed since 2.0.0."""
+    recommended = {key.key for key in REGISTRY if key.recommended is not None}
+    assert set(DEVIATING) == recommended, "a new recommendation needs a value here"
+    defaults = cli_review.effective(parse_config(BASE))
+    deviates = review(DEVIATING, defaults | DEVIATING, None)
+    changes_now = review({}, defaults, "2.0.0")
+    return [*deviates, *changes_now]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_dialog_text_fits_its_box(language: str) -> None:
+    """ADR 0036: each item's text within the lines its menu shows above its choices, each label
+    within 72 columns, by the model of whiptail's wrap (tests/dialog_texts.py); the menu before
+    many items and the final screen too."""
+    items = _every_item()
+    assert {i.kind for i in items} == {Kind.CHANGES_NOW, Kind.DEVIATES}
+    with _speaking(i18n.translator(language)):
+        for item in items:
+            text = "\n".join(cli_review.item_text(item, 10, 10, deleted=123_456))
+            shown = reflow(text, cli_review.WIDTH)
+            assert len(shown) <= cli_review.ITEM_LINES[len(item.answers)], (item.key.key, shown)
+            assert shown == text.split("\n"), item.key.key  # whiptail breaks no line again
+            for _, label in cli_review.choices(item):
+                assert text_width(label) <= cli_review.LABEL, label
+        asked = [i for i in items if cli_review.asked(i)]
+        lines, menu = cli_review.bulk(asked)
+        assert len(reflow("\n".join(lines), cli_review.WIDTH)) <= cli_review.ITEM_LINES[3], lines
+        assert all(text_width(label) <= cli_review.LABEL for _, label in menu)
+        for answer in Answer:
+            decisions = {i.key.key: answer for i in items if answer in i.answers}
+            lines = cli_review.plan(items, decisions)
+            assert len(lines) <= cli_review.PLAN_LINES, lines
+            assert all(text_width(line) <= cli_review.WIDTH for line in lines), lines
+
+
+def test_an_installed_pre_release_is_asked_again_what_grants_or_widens() -> None:
+    """The maintainer's decision (2026-11-16, #186): a pre-release counts as its release, but as
+    the release before it for a default that grants or widens; unattended, the update keeps the
+    value the pre-release had."""
+    changed = {key.key: entry for key, entry in settings.changed_after("2.2.0rc1")}
+    assert changed["contacts.heard_nodes"].since == "2.2.0"  # widens: asked again
+    assert "contacts.heard_nodes" not in {k.key for k, _ in settings.changed_after("2.2.0")}
+    assert "messages.clean_received" not in {
+        k.key for k, _ in settings.changed_after("2.3.0rc1")
+    }  # neutral: the pre-release had it, nothing to ask
+    heard = _items({}, installed="2.2.0rc1")["contacts.heard_nodes"]
+    assert (heard.kind, heard.early, heard.preselected) == (Kind.CHANGES_NOW, True, Answer.KEEP)
+    decisions, unmarked = unattended([heard], None, {})
+    assert (decisions, unmarked) == ({"contacts.heard_nodes": Answer.RECOMMENDED}, set())
+    later = _items({}, installed="2.1.1")["contacts.heard_nodes"]
+    assert later.early is False
+    assert unattended([later], None, {}) == ({"contacts.heard_nodes": Answer.KEEP}, {later.key.key})
+
+
+def test_an_unattended_run_follows_the_consent_rules() -> None:
+    """Rules 2 to 4 and the table of *Unattended runs*."""
+    items = _items(
+        {
+            "messages.publish_channels": "all",
+            "diagnostics.log_level": "debug",
+            "contacts.heard_nodes": "keys",
+        },
+        installed="2.2.1",
+    )
+    changed = items["messages.clean_received"]  # a neutral changed default
+    asked = [items[k] for k in ("messages.publish_channels", "diagnostics.log_level")]
+    widening = items["contacts.heard_nodes"]
+    every = [changed, *asked, widening]
+    assert unattended(every, None, {}) == ({"messages.clean_received": Answer.RECOMMENDED}, set())
+    decisions, _ = unattended(every, Answer.RECOMMENDED, {})
+    assert decisions == {  # rule 4: neutral items only
+        "messages.clean_received": Answer.RECOMMENDED,
+        "diagnostics.log_level": Answer.RECOMMENDED,
+    }
+    decisions, _ = unattended(every, Answer.KEEP, {})
+    assert set(decisions.values()) == {Answer.KEEP}
+    decisions, _ = unattended(every, Answer.LATER, {"messages.publish_channels": Answer.EXPORT})
+    assert decisions == {
+        "messages.clean_received": Answer.RECOMMENDED,
+        "messages.publish_channels": Answer.EXPORT,
+    }
+    with pytest.raises(KeyError):
+        unattended(every, None, {"mqtt.host": Answer.KEEP})
+    values, kept = decided(every, {"messages.clean_received": Answer.KEEP}, [])
+    assert (values, kept) == ({"messages.clean_received": False}, ["messages.clean_received@2.3.0"])
+    values, kept = decided(every, {"messages.clean_received": Answer.KEEP}, [], {changed.key.key})
+    assert (values, kept) == ({"messages.clean_received": False}, [])  # rule 3: not kept
+
+
+def test_the_count_of_what_taking_an_item_deletes_is_what_the_start_deletes(
+    tmp_path: Path,
+) -> None:
+    """With --state-dir, *publish_channels* says how many received channel messages its first
+    start deletes, counted read only; the start's own deletion deletes as many."""
+    path = tmp_path / HISTORY_FILE
+    history = History.open(path)
+    assert history is not None
+    for n in range(5):
+        history.add_message(HistoryEntry(T + n, "in", "channel", f"{n}", channel_index=n % 2))
+    history.add_message(HistoryEntry(T + 9, "out", "channel", "own", channel_index=1))
+    history.close()
+    config = parse_config(BASE + "[targets.family]\nchannel = 0\n")
+    assert cli_review.deleted_rows(tmp_path, config) == 2  # the received ones of channel 1
+    assert cli_review.deleted_rows(tmp_path / "none", config) is None
+    history = History.open(path)
+    assert history is not None
+    assert history.forget_received_channels(published_channels(config)) == 2
+    history.close()
+    where = "FROM message WHERE "
+    forgotten = history_module._CHANNELS_FORGOTTEN
+    assert CHANNELS_TO_FORGET.partition(where)[2] == forgotten.partition(where)[2]
+
+
+def test_the_installer_reads_the_review_as_lines(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`--list` in the file's language: a header, each item with its text for `printf %b`, its
+    choices, and the menu before four items or more; `--plan` and an unattended `--apply`."""
+    path = tmp_path / "config.toml"
+    file = BASE + '[messages]\npublish_channels = "all"\nclean_received = false\n'
+    path.write_text(file + '[diagnostics]\nlog_level = "debug"\n', encoding="utf-8")
+    argv = ["config", "review", "--config", str(path), "--from-version", "2.2.1"]
+    assert main([*argv, "--list"]) == EX_OK
+    lines = [line.split("\t") for line in capsys.readouterr().out.splitlines()]
+    assert lines[0] == ["header", _version(), "2.2.1", "en", "3", "3"]
+    items = [line for line in lines if line[0] == "item"]
+    assert [line[1] for line in items] == [
+        "messages.publish_channels",
+        "messages.clean_received",
+        "diagnostics.log_level",
+    ]
+    assert items[0][2:6] == ["deviates", "deletes", "keep", "yes"]
+    printed = subprocess.run(  # noqa: S603 - bash from PATH, a fixed script
+        ["bash", "-c", 'printf "%b" "$1"', "-", items[0][6]],  # noqa: S607
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert printed.split("\n")[:2] == [
+        "1 of 3: Channel messages published",
+        "[messages] publish_channels",
+    ]
+    choices = [line[2] for line in lines if line[0] == "choice" and line[1] == items[0][1]]
+    assert choices == ["recommended", "keep", "later", "export"]
+    assert not any(line[0] == "bulk" for line in lines)
+    decisions = tmp_path / "decisions"
+    decisions.write_text("messages.publish_channels=keep\n", encoding="utf-8")
+    assert main([*argv, "--plan", str(decisions)]) == EX_OK
+    assert capsys.readouterr().out.splitlines() == [
+        "Your answers:",
+        '  [messages] publish_channels  "all"  kept, not asked again',
+        "  [messages] clean_received  false  asked again at the next update",
+        '  [diagnostics] log_level  "debug"  asked again at the next update',
+    ]
+    output = tmp_path / "new.toml"
+    decisions.write_text("review=later\n", encoding="utf-8")
+    assert (
+        main([*argv, "--apply", str(decisions), "--unattended", "--output", str(output)]) == EX_OK
+    )
+    out = capsys.readouterr().out
+    assert "nothing to write" in out
+    assert "review.messages.clean_received=recommended in --answers" in out
+    assert not output.exists()
+    decisions.write_text("review=recommended\nreview.messages.publish_channels=export\n")
+    assert (
+        main([*argv, "--apply", str(decisions), "--unattended", "--output", str(output)]) == EX_OK
+    )
+    written = parse_config(read_text(output))
+    assert (written.messages.publish_channels, written.messages.clean_received) == ("targets", True)
+    assert written.diagnostics.log_level == "info"
+    decisions.write_text("messages.publish_channels=keep\n")
+    assert (
+        main([*argv, "--apply", str(decisions), "--unattended", "--output", str(output)])
+        == EX_USAGE
+    )

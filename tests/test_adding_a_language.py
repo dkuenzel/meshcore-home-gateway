@@ -42,6 +42,7 @@ SUITES = [
     "tests/test_installer_language.py",
     "tests/test_public_interface.py",
     "tests/test_release_plan.py",
+    "tests/test_review.py",
     "tests/test_settings.py",
     "tests/test_translations.py",
 ]

@@ -897,6 +897,24 @@ Refinements of this record, for the review of this pull request:
 * The registry's histories start at 2.0.0: `clean_received`, `heard_nodes` and `publish_channels`
   came with 2.0.0a1, not 1.0.0 as the analyses wrote.
 
+### Amendments
+
+* Amended on 2026-12-01 (#186): the maintainer's decision of 2026-11-16 is recorded here. An
+  installed pre-release counts as its release, but as the release before it for a default that
+  grants or widens, so that the review asks about it again; an unattended update from such a
+  pre-release keeps the value it had (`changed_after`, `Item.early`). The program, not the
+  installer, applies the table of *Unattended runs*: `config review --apply DECISIONS
+  --unattended` takes the answers file's `review` and `review.KEY` lines and logs each item left
+  open. *Keep* of a changed default writes the old value and marks it kept, except where an
+  unattended run wrote it without an answer (rule 3). `--list` names the menu before many items
+  `bulk` and its choices `bulk_choice`; an item's text arrives numbered ("1 of 3") and wrapped to
+  74 cells, for `printf %b`; `--plan` prints the part on the settings, and the installer adds the
+  first line and the line on the kept file in its own language. `--json` adds `deletes_rows`
+  with `--state-dir`. Answers that change nothing write no file. `install switch` takes
+  `--keep FILE`, where the old configuration goes, with `--config-new`, so that `--update`
+  (`config.toml.<old version>`) and `--review` (`config.toml.<version>.review`) name it; without
+  `--unit` the units stay as installed.
+
 ### Open decisions
 
 Two decisions of the 2.3 plan are still open

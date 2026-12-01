@@ -16,8 +16,16 @@ format, the command line and Home Assistant discovery are public interfaces
   whose default changed during 2.x and every recommended value, written from the new settings
   registry (#186).
 - `meshcore-home-gateway config review`: what this version recommends or changed, against a
-  configuration file, with the answer line for each item; `--apply` writes the answers back
+  configuration file, with the answer line for each item; `--apply` writes the answers back,
+  `--apply --unattended` follows an answers file's `review` lines and the rules of an update
+  without a person, `--state-dir` counts what taking an item deletes, and `--list` and `--plan`
+  give the installer's dialogs. After a pre-release, a changed default that grants or widens is
+  asked about again
   ([configuration.md](docs/configuration.md#recommended-values-and-changed-defaults), #186).
+- `meshcore-home-gateway install switch`, run as root by the staged program in the container:
+  the program under its versioned name, `current.pyz` and the command pointing at it, the unit,
+  then the configuration the review wrote, the old one kept with its mode and owner. The
+  installer uses it from the next step of #186 on.
 
 ### Changed
 

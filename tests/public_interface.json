@@ -273,6 +273,25 @@
     "positionals": {}
    },
    "config review": {
+    "groups": [
+     {
+      "options": [
+       [
+        "--apply"
+       ],
+       [
+        "--json"
+       ],
+       [
+        "--list"
+       ],
+       [
+        "--plan"
+       ]
+      ],
+      "required": false
+     }
+    ],
     "options": {
      "--apply": {
       "names": [
@@ -307,12 +326,38 @@
       ],
       "takes_value": false
      },
+     "--list": {
+      "names": [
+       "--list"
+      ],
+      "takes_value": false
+     },
      "--output": {
       "names": [
        "--output"
       ],
       "takes_value": true,
       "type": "path"
+     },
+     "--plan": {
+      "names": [
+       "--plan"
+      ],
+      "takes_value": true,
+      "type": "path"
+     },
+     "--state-dir": {
+      "names": [
+       "--state-dir"
+      ],
+      "takes_value": true,
+      "type": "path"
+     },
+     "--unattended": {
+      "names": [
+       "--unattended"
+      ],
+      "takes_value": false
      }
     },
     "positionals": {}
@@ -549,6 +594,50 @@
        "--table"
       ],
       "takes_value": true
+     }
+    },
+    "positionals": {}
+   },
+   "install": {
+    "options": {},
+    "positionals": {
+     "1": {
+      "name": "action",
+      "required": true,
+      "takes_value": true
+     }
+    }
+   },
+   "install switch": {
+    "options": {
+     "--config": {
+      "default": "/etc/meshcore-home-gateway/config.toml",
+      "names": [
+       "--config"
+      ],
+      "takes_value": true,
+      "type": "path"
+     },
+     "--config-new": {
+      "names": [
+       "--config-new"
+      ],
+      "takes_value": true,
+      "type": "path"
+     },
+     "--keep": {
+      "names": [
+       "--keep"
+      ],
+      "takes_value": true,
+      "type": "path"
+     },
+     "--unit": {
+      "names": [
+       "--unit"
+      ],
+      "takes_value": true,
+      "type": "path"
      }
     },
     "positionals": {}
