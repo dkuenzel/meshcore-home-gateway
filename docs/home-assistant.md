@@ -40,6 +40,7 @@ pins, the release check against a real installation ([testing.md](testing.md#rel
 
 | Gateway | Contract tests | Release check |
 | --- | --- | --- |
+| 2.3.0a1 | 2026.10.2, and 2026.11.0 from its own environment | not run (pre-release) |
 | 2.2.1, the program of 2.2.1rc2 | 2026.10.2, and 2026.11.0 from its own environment | the maintainer's spot check of 2.2.1rc2 on Home Assistant 2026.11.3 (Home Assistant OS 18.4, frontend 20261028.8) |
 | 2.2.1rc2 | 2026.10.2, and 2026.11.0 from its own environment | none; the maintainer's use before 2.2.1 |
 | 2.2.1rc1 | 2026.10.2, and 2026.11.0 from its own environment | the browser check of #166 and #168 on 2026.10.2 and 2026.11.0; the maintainer's use before 2.2.1 |
