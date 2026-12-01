@@ -269,3 +269,16 @@ Assistant, [testing.md](../testing.md#the-dashboard-in-a-browser)).
   (on by default; anyone who uses Home Assistant may press it); *Contacts* shows it under *Let
   someone add this home* and *Settings* shows the setting. The Decision's "no setting is added"
   no longer holds for this control.
+* Amended on 2026-12-01 (#149, #204): a thread opens its newest rows while they fit above a
+  chat's field on a 360x800 phone, as the template estimates them, at most six, the newest
+  always: 46 px for a row's line of time and state and its padding, 21 px for each line of 32
+  characters of its text and for the reason of a problem, 492 px in all, 44 px less under the
+  note that older messages are no longer kept. This replaces D-17's "past the second only while
+  their texts stay within 360 characters", which opened six rows of 60 characters, and the
+  newest of them stood 20 px behind the field (61 px with two problems, 106 px under the note);
+  the estimate meets those measurements of the browser check. *Latest messages* keeps the same
+  rule (C2). The chat's field is labelled *Write here*, without the chat's name: Home Assistant
+  writes a text field's label in 10 px letters on one line of about 238 px on a phone and drew
+  *Write to …* with a title of 32 letters over the field (312 px). The page's title names the
+  chat; the entity keeps its name. `make check` measures each text field's label of every
+  shipped catalog, and rule 16 finds a text that quotes a label no control has.

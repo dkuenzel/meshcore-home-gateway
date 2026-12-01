@@ -944,8 +944,8 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   message to the chat, while there is one: received on the left, sent from this home on the
   right with their time and ✓ (sent) or ✓✓ (delivered, which the person's radio confirmed);
   a message not delivered, not sent or maybe forged in yellow, with the reason in words; one on
-  its way in italics. The newest six stay open, fewer when they are long, the older ones in a
-  fold. The delivery code that `[messages] confirm_nonce` adds to every direct message is
+  its way in italics. The newest stay open as far as they fit above the field on a phone, at
+  most six, the older ones in a fold. The delivery code that `[messages] confirm_nonce` adds to every direct message is
   hidden: the gateway publishes it only in the final delivery event and the history (#87), and
   since 2.2 each sent message of the history says whether the gateway added it (`nonce`, #142).
   The cards cut ` #` and 8 hex digits where it did, whatever the setting is now, and nowhere
@@ -1083,7 +1083,7 @@ next page load. The dashboard's links are relative, so they stay inside it under
 from an address typed or bookmarked with a `/` at the end, such as `/mesh-radio1/overview/`, a
 tap on a link does nothing.
 
-**Writing.** A chat's page ends in a field *Write to …* and a tile *Return, then Send*: type,
+**Writing.** A chat's page ends in a field *Write here* and a tile *Return, then Send*: type,
 tap Return (↵), then *Send*. Return, or leaving the field, keeps the text at the gateway; only
 *Send* sends it, once. The field is shared by everyone in the home who uses Home Assistant, and
 a text left in it is cleared after 15 minutes. A *Send* the gateway refuses says why above the

@@ -85,7 +85,10 @@ authentication) needs the note, or a place in the test's list of texts that are 
 German is the project's own language: the project started in it, writes its catalogs and its
 maintainer reads them, so a German text needs no second speaker (the maintainer's decision for
 2.1.0). A new or changed German security text is still translated back by machine and compared
-with the English before it is merged. Every other language is reviewed as above.
+with the English before it is merged. While the repository is private, the maintainer reads the
+German texts of the agent's pull requests together after their merge and opens an issue for
+what to change (2026-12-01); each such pull request lists its new and changed German texts in
+the tracking issue *German texts to read*. Every other language is reviewed as above.
 
 ## Home Assistant names
 
@@ -122,6 +125,12 @@ delivery steps, telemetry states and contact events it shows.
   nearby* (the row on *Contacts*) has at most 23 letters beside *Send*, as its note says, and the
   name beside a chat's *Send* button (*Return, then Send*) at most 17. `make check` counts both
   in every shipped catalog.
+* A text field's label (*Write here*, *Add by key or contact link*) stands on one line in its
+  field: on a phone Home Assistant writes it in 10 px letters on a line of about 238 px, about 40
+  letters, and draws a longer one over the field. A label names no chat or contact, whose name
+  can have 32 letters; the page's title names it. `make check` measures each label of every
+  shipped catalog with the letter widths of the frontend's font (`LABEL_PX` in
+  `tests/dashboard_rules.py`).
 
 ## The installer
 

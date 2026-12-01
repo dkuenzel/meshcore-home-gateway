@@ -826,11 +826,13 @@ async def test_the_contacts_table_lists_fifty_contacts_newest_first(
     table = render(hass, card(loaded, TABLE))
     assert table.count("<tr>") == 51
     times = [d9(config, now - ago, now) for ago in (330, 3.5 * 3600, 2.5 * 86400)]
-    found = [table.find(f"</small></td><td>{t}</td>") for t in times]
+    person = f"<small>{said(config, 'person')}</small>"  # D-7: from the model in this language
+    # each by its name: another row may show the same clock (Alice's 2027 time at 00:00 local)
+    heard = zip(many, times, strict=False)
+    found = [table.find(f"{node.name}<br>{person}</td><td>{t}</td>") for node, t in heard]
     assert -1 not in found, times
     assert found == sorted(found)  # newest first
     assert table.count(f"</small></td><td>{NONE}</td>") == 46  # never heard: no time
-    person = f"<small>{said(config, 'person')}</small>"  # D-7: from the model in this language
     assert table.count(person) == 49
     assert f"<small>{said(config, 'repeater')}</small>" in table
     assert listening(hass, loaded) == []
