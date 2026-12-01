@@ -8,8 +8,23 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Added
+
+- `[settings] kept`: the recommendations an administrator answered with *Keep mine*, as
+  `"KEY@X.Y.Z"`, so that an update does not ask about them again; it changes no behaviour of the
+  gateway. *Recommended values and changed defaults* in `docs/configuration.md` lists every key
+  whose default changed during 2.x and every recommended value, written from the new settings
+  registry (#186).
+- `meshcore-home-gateway config review`: what this version recommends or changed, against a
+  configuration file, with the answer line for each item; `--apply` writes the answers back
+  ([configuration.md](docs/configuration.md#recommended-values-and-changed-defaults), #186).
+
 ### Changed
 
+- `[messages] clean_received` is on by default: names and texts from the mesh are canonical where
+  they enter ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md)). Nothing stored
+  is deleted; the history keeps what it kept. A file that sets `clean_received = false` keeps
+  texts as they came (#179, #186).
 - A name is at most the 31 bytes the radio keeps of one, cut between whole characters where the
   gateway reads it: the radio's own name (`radio_name`), a contact's, a heard node's from its
   advert, and the sender a channel text claims (`sender_name`), which could be longer (#199).

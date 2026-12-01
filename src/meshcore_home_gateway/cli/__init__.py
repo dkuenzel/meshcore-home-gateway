@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from meshcore_home_gateway import __version__, i18n
+from meshcore_home_gateway.cli import review as config_review
 from meshcore_home_gateway.cli.advert import _advert
 from meshcore_home_gateway.cli.backup import _backup
 from meshcore_home_gateway.cli.codes import _enrol, _revoke
@@ -254,6 +255,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     answers.set_defaults(handler=_answers)
     answers.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    config_review.add_parser(config_commands, DEFAULT_CONFIG)
     return parser
 
 

@@ -67,6 +67,7 @@
     "radio.set_clock_max_days",
     "radio.tcp_unauthenticated",
     "radio.transport",
+    "settings.kept",
     "target.<alias>",
     "target.<alias>.prefix",
     "target.<alias>.suffix",
@@ -264,6 +265,51 @@
      "--password-file": {
       "names": [
        "--password-file"
+      ],
+      "takes_value": true,
+      "type": "path"
+     }
+    },
+    "positionals": {}
+   },
+   "config review": {
+    "options": {
+     "--apply": {
+      "names": [
+       "--apply"
+      ],
+      "takes_value": true,
+      "type": "path"
+     },
+     "--config": {
+      "default": "/etc/meshcore-home-gateway/config.toml",
+      "names": [
+       "--config"
+      ],
+      "takes_value": true,
+      "type": "path"
+     },
+     "--from-version": {
+      "names": [
+       "--from-version"
+      ],
+      "takes_value": true
+     },
+     "--group": {
+      "names": [
+       "--group"
+      ],
+      "takes_value": true
+     },
+     "--json": {
+      "names": [
+       "--json"
+      ],
+      "takes_value": false
+     },
+     "--output": {
+      "names": [
+       "--output"
       ],
       "takes_value": true,
       "type": "path"
@@ -1107,7 +1153,7 @@
   },
   "messages.clean_received": {
    "answer": "bool",
-   "default": false,
+   "default": true,
    "type": "boolean"
   },
   "messages.confirm_nonce": {
@@ -1316,6 +1362,13 @@
    ],
    "required": true,
    "type": "string"
+  },
+  "settings": {
+   "type": "table"
+  },
+  "settings.kept": {
+   "answer": "list",
+   "type": "list[string]"
   },
   "targets": {
    "type": "table"
