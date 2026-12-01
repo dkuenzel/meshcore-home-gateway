@@ -925,6 +925,17 @@ Refinements of this record, for the review of this pull request:
   pinning the three preferences (rule 7) in the next pull request, which also adds `broker acl`:
   the notes for after the update come from `config review --plan` (at most 4 lines on the final
   screen) and `--apply` (in full, for the log), not from `note` lines of `--list`.
+* Amended on 2026-12-01 (#186): the marks of *Settings* follow the maintainer's decisions of
+  2026-11-16 and 2026-11-21: the top line ends "Nothing is wrong, and nothing changes until your
+  administrator decides."; a mark stands under the meaning of its setting, the recommended value
+  first, then *Why:* with the reason the generator writes into the dashboard (`["@reasons@"]`),
+  what taking it would allow for a widening or granting item, and how the administrator decides;
+  a kept value says "This value is kept on purpose by your administrator; another is recommended
+  since …". The rows with marks are those of the shown keys with a recommendation
+  (`publish_channels`, `clean_received`, `heard_nodes`); the airtime row's mark comes with the
+  derived burst (#181). The configuration remembers which registry keys the file sets
+  (`settings.present`, read from the file, never written), so that the document tells `deviates`
+  from `offered`.
 
 ### Open decisions
 

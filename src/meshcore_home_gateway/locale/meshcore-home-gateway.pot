@@ -2167,9 +2167,21 @@ msgctxt "dashboard"
 msgid "(person)"
 msgstr ""
 
+#. other is a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "1 more recommendation concerns a setting this page does not show. Your administrator's next update asks."
+msgstr ""
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "1 s or more: the computer gives the gateway too little time, such as during a backup."
+msgstr ""
+
+#. opened is a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "1 setting differs from what this version recommends."
 msgstr ""
 
 #. the facts of the gateway's radio: mhz and khz are numbers such as 869.618 and 62.5, written with this language's decimal mark, cr the coding rate's second number, such as 8 in 4/8, dbm the transmit power, such as 22
@@ -3846,6 +3858,12 @@ msgctxt "dashboard"
 msgid "Nothing is sent or received. Messages stay readable."
 msgstr ""
 
+#. opened is a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Nothing is wrong, and nothing changes until your administrator decides."
+msgstr ""
+
 #. reason says why the gateway refused the message, such as text too long. Return (↵) is the keyboard's key: the same word as in the page's help on writing and in the name beside the Send button (Return, then Send); Send as the button's label is translated
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4221,6 +4239,13 @@ msgctxt "dashboard"
 msgid "Received texts cleaned"
 msgstr ""
 
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Recommended since {since}:"
+msgstr ""
+
 #. Needs a look is the start of the first line in yellow, and Help the page of that name: say both as translated there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4431,6 +4456,18 @@ msgstr ""
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Such a contact can change the radio's settings and read its contacts from afar. Give it only to a radio you control."
+msgstr ""
+
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Taking it gives someone a right."
+msgstr ""
+
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Taking it publishes or keeps more of other people's data."
 msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -5207,6 +5244,13 @@ msgctxt "dashboard"
 msgid "This page: what spans the whole dashboard. Each card has its own help in its fold."
 msgstr ""
 
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "This value is kept on purpose by your administrator; another is recommended since {since}."
+msgstr ""
+
 #. the help on writing. Return (↵) is the keyboard's key: the word the phone keyboards of your language show, with the sign ↵, and the same word as in the name beside the Send button (Return, then Send); Send and Write to {name} as their labels are translated. name is the chat's title; minutes, room, window and seconds are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -5664,6 +5708,13 @@ msgctxt "dashboard"
 msgid "Why you cannot write now"
 msgstr ""
 
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Why: {reason}"
+msgstr ""
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "With two gateways, a contact of the same name on both can show the other gateway's device."
@@ -5717,6 +5768,12 @@ msgstr ""
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Your administrator can turn the contacts' controls off for everyone who uses Home Assistant; Settings shows it."
+msgstr ""
+
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Your administrator decides at the next update, or now with the installer's --review."
 msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -5792,6 +5849,7 @@ msgctxt "dashboard"
 msgid "airtime used up"
 msgstr ""
 
+#. since is a version, such as 2.3.0; reason says why, a sentence
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6112,12 +6170,14 @@ msgctxt "dashboard"
 msgid "its adverts carry its position"
 msgstr ""
 
+#. since is a version, such as 2.3.0; reason says why, a sentence
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "keys only"
 msgstr ""
 
+#. since is a version, such as 2.3.0; reason says why, a sentence
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6327,6 +6387,7 @@ msgctxt "dashboard"
 msgid "not heard for {days} days"
 msgstr ""
 
+#. since is a version, such as 2.3.0; reason says why, a sentence
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6381,6 +6442,7 @@ msgid "not taken by the radio"
 msgstr ""
 
 #. the parts of the gateway and their states. slow is in seconds and free in MB, such as 0.4 and 5120, written with this language's decimal mark; d how far the clock is off, such as 12 min; why why asking is paused; total and waiting are whole numbers; spare and hour seconds of airtime, such as 9 and 36
+#. since is a version, such as 2.3.0; reason says why, a sentence
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
@@ -6409,6 +6471,7 @@ msgid "off: your administrator manages contacts outside Home Assistant"
 msgstr ""
 
 #. the parts of the gateway and their states. slow is in seconds and free in MB, such as 0.4 and 5120, written with this language's decimal mark; d how far the clock is off, such as 12 min; why why asking is paused; total and waiting are whole numbers; spare and hour seconds of airtime, such as 9 and 36
+#. since is a version, such as 2.3.0; reason says why, a sentence
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
@@ -6442,6 +6505,7 @@ msgctxt "dashboard"
 msgid "only people turned on"
 msgstr ""
 
+#. since is a version, such as 2.3.0; reason says why, a sentence
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6960,6 +7024,20 @@ msgstr ""
 #, python-brace-format
 msgctxt "dashboard"
 msgid "{n} parts need a look: {named}."
+msgstr ""
+
+#. opened is a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "{opened} settings differ from what this version recommends."
+msgstr ""
+
+#. other is a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "{other} more recommendations concern settings this page does not show. Your administrator's next update asks."
 msgstr ""
 
 #. who wrote a message of Latest messages: sender is the name the sender gave, chat the chat it came in

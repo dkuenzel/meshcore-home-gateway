@@ -25,7 +25,7 @@ from test_overview import health
 from visibility import household_viewer
 
 from meshcore_home_gateway import dashboard
-from meshcore_home_gateway.config_view import shown_settings, target_settings
+from meshcore_home_gateway.config_view import review_section, shown_settings, target_settings
 from meshcore_home_gateway.core.commands import REFUSALS_KEPT, Refusal
 from meshcore_home_gateway.core.contacts import Contact
 from meshcore_home_gateway.core.mesh import Node
@@ -612,6 +612,41 @@ async def test_settings_say_what_is_kept_of_the_nodes_heard_nearby(
     await fire(hass, topics.config, document, retain=True)
     said = "\n".join(render(hass, c) for c in cards(loaded, "settings") if c["type"] == "markdown")
     assert row(said, "Nodes heard nearby") == kept
+    assert problems(caplog) == []
+
+
+async def test_settings_mark_open_and_kept_recommendations(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """ADR 0036: while a recommendation is open, a line at the top; under an open key what is
+    recommended since when and why; under a kept one that it is kept on purpose; the others
+    counted. The codes come from the config document's review, the texts from the dashboard."""
+    config = make_config(
+        '[messages]\nclean_received = false\n[contacts]\nheard_nodes = "keys"\n'
+        '[settings]\nkept = ["contacts.heard_nodes@2.2.0"]\n'
+    )  # with make_config's publish_rx_log = true, which Settings does not show
+    loaded = await made(hass, hass_ws_client, config, tmp_path)
+    topics = await gateway(hass, config)
+    settings = {**shown_settings(config), "review": review_section(config)}
+    document = config_document(time.time(), target_settings(config, RADIO), settings)
+    await fire(hass, topics.config, document, retain=True)
+    said = "\n".join(render(hass, c) for c in cards(loaded, "settings") if c["type"] == "markdown")
+    assert (
+        "1 setting differs from what this version recommends. Nothing is wrong, and nothing "
+        "changes until your administrator decides."
+    ) in said
+    assert "1 more recommendation concerns a setting this page does not show." in said
+    assert "<br><small>Recommended since 2.3.0: on</small><br><small>Why: Removes control" in said
+    assert "Your administrator decides at the next update, or now with the installer" in said
+    assert (
+        "<br><small>This value is kept on purpose by your administrator; another is "
+        "recommended since 2.2.0.</small>"
+    ) in said
     assert problems(caplog) == []
 
 

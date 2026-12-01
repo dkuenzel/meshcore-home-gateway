@@ -41,6 +41,10 @@ format, the command line and Home Assistant discovery are public interfaces
   administrator kept, of the settings it shows, as codes and values; the others are counted
   ([mqtt-api.md](docs/mqtt-api.md#configuration-config), #186). The sensor *Configuration* in
   Home Assistant has it as an attribute.
+- *Settings* on the dashboard marks a setting that differs from what this version recommends:
+  a line at the top, what is recommended since when and why under the setting, a value kept on
+  purpose, and how many recommendations concern settings the page does not show. Nothing
+  changes until the administrator decides. Make the dashboard again to get it (#186).
 
 ### Changed
 
