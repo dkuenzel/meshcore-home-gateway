@@ -4,7 +4,6 @@ the answers written back (ADR 0036). It never connects to the radio or the broke
 from __future__ import annotations
 
 import argparse
-import dataclasses
 import grp
 import json
 import sqlite3
@@ -40,6 +39,7 @@ from meshcore_home_gateway.config import (
     read_text,
     render_config,
 )
+from meshcore_home_gateway.config_view import effective
 from meshcore_home_gateway.core import settings
 from meshcore_home_gateway.core.review import Answer, Item, Kind, decided, review, unattended
 from meshcore_home_gateway.history import CHANNELS_TO_FORGET
@@ -64,21 +64,6 @@ def file_keys(text: str) -> dict[str, object]:
 
     walk("", tomllib.loads(text))
     return found
-
-
-def effective(config: Config) -> dict[str, object]:
-    """Every registry key's value in effect."""
-    values: dict[str, object] = {}
-    for key in settings.REGISTRY:
-        node: Any = config
-        for part in key.key.split("."):
-            node = getattr(node, part)
-        if isinstance(node, frozenset | set):
-            node = sorted(node, key=str)
-        elif isinstance(node, tuple) and not dataclasses.is_dataclass(node):
-            node = list(node)
-        values[key.key] = node
-    return values
 
 
 def _written(value: object) -> str:

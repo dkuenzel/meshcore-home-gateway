@@ -218,6 +218,9 @@ class SettingsConfig:
     answered "Keep mine" to, as `KEY@X.Y.Z`. It changes no behaviour of the gateway."""
 
     kept: tuple[str, ...] = ()
+    # the registry's keys the file sets, read from it rather than written: the review tells a
+    # value the file chose from a default (the `config` document's `review`, ADR 0036)
+    present: frozenset[str] = field(default=frozenset(), compare=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -369,7 +372,22 @@ def parse_config(text: str) -> Config:
     except tomllib.TOMLDecodeError as exc:
         # Translators: detail is the TOML reader's English text, with the line and column.
         raise ConfigError("invalid TOML: {detail}", detail=str(exc)) from exc
-    return _build(_Section(data, ""))
+    config = _build(_Section(data, ""))
+    return replace(config, settings=replace(config.settings, present=_present(data)))
+
+
+def _present(data: Mapping[str, Any]) -> frozenset[str]:
+    """The registry's keys that the file sets."""
+    found = set()
+    for key in settings.KEYS:
+        node: Any = data
+        for part in key.split("."):
+            if not isinstance(node, Mapping) or part not in node:
+                break
+            node = node[part]
+        else:
+            found.add(key)
+    return frozenset(found)
 
 
 # --- validation helpers -----------------------------------------------------------------------

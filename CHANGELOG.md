@@ -37,6 +37,10 @@ format, the command line and Home Assistant discovery are public interfaces
   broker user for the configuration, from one table with the version each line came with; the
   example in `docs/mqtt-api.md` comes from it. An update names the lines that are new since the
   installed version, and that the dashboard should be made again (#186).
+- The `config` document gains `review`: the recommendations the file leaves open and those the
+  administrator kept, of the settings it shows, as codes and values; the others are counted
+  ([mqtt-api.md](docs/mqtt-api.md#configuration-config), #186). The sensor *Configuration* in
+  Home Assistant has it as an attribute.
 
 ### Changed
 

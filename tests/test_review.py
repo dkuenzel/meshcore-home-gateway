@@ -15,6 +15,7 @@ from meshcore_home_gateway.cli import review as cli_review
 from meshcore_home_gateway.cli.common import EX_CONFIG, EX_OK, EX_USAGE, _speaking
 from meshcore_home_gateway.cli.review import HISTORY_FILE, _version
 from meshcore_home_gateway.config import parse_config, read_text
+from meshcore_home_gateway.config_view import effective, review_section
 from meshcore_home_gateway.core import settings
 from meshcore_home_gateway.core.review import Answer, Item, Kind, decided, review, unattended
 from meshcore_home_gateway.core.settings import REGISTRY, Effect
@@ -162,7 +163,7 @@ def _every_item() -> list[Item]:
     """Every recommendation asked, and every default changed since 2.0.0."""
     recommended = {key.key for key in REGISTRY if key.recommended is not None}
     assert set(DEVIATING) == recommended, "a new recommendation needs a value here"
-    defaults = cli_review.effective(parse_config(BASE))
+    defaults = effective(parse_config(BASE))
     deviates = review(DEVIATING, defaults | DEVIATING, None)
     changes_now = review({}, defaults, "2.0.0")
     return [*deviates, *changes_now]
@@ -339,6 +340,37 @@ def test_the_installer_reads_the_review_as_lines(
         main([*argv, "--apply", str(decisions), "--unattended", "--output", str(output)])
         == EX_USAGE
     )
+
+
+def test_the_config_document_shows_open_and_kept_recommendations() -> None:
+    """ADR 0036: codes and values only, of the settings the document shows; the others counted;
+    a key the file does not set but whose default is not the recommendation is offered."""
+    config = parse_config(
+        BASE
+        + '[messages]\nclean_received = false\n[contacts]\nheard_nodes = "keys"\n'
+        + '[diagnostics]\nlog_level = "debug"\n'
+        + '[settings]\nkept = ["contacts.heard_nodes@2.2.0"]\n'
+    )
+    assert config.settings.present >= {"messages.clean_received", "diagnostics.log_level"}
+    assert "messages.publish_channels" not in config.settings.present
+    assert review_section(config) == {
+        "version": _version(),
+        "open": [
+            {
+                "key": "messages.clean_received",
+                "kind": "deviates",
+                "current": False,
+                "recommended": True,
+                "derived": False,
+                "since": "2.3.0",
+                "concern": "security",
+                "effect": "neutral",
+            }
+        ],
+        "kept": [{"key": "contacts.heard_nodes", "since": "2.2.0"}],
+        "other_open": 1,  # log_level: the document does not show it
+    }
+    assert review_section(parse_config(BASE))["open"] == []
 
 
 def _documented_acl() -> list[str]:

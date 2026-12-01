@@ -292,6 +292,18 @@
                   "transport": {}
                 }
               },
+              "review": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "kept": {},
+                  "open": {},
+                  "other_open": {},
+                  "version": {}
+                }
+              },
               "started_at": {},
               "targets": {
                 "type": [
