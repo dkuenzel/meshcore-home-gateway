@@ -388,11 +388,14 @@ def test_the_installer_reads_the_review_as_lines(
     decisions = tmp_path / "decisions"
     decisions.write_text("messages.publish_channels=keep\n", encoding="utf-8")
     assert main([*argv, "--plan", str(decisions)]) == EX_OK
+    notes = cli_review.after_update(parse_config(read_text(path)), "2.2.1")
+    after = ["After the update:", *(f"  {note}" for note in notes)] if notes else []
     assert capsys.readouterr().out.splitlines() == [
         "Your answers:",
         '  [messages] publish_channels  "all"  kept, not asked again',
         "  [messages] clean_received  false  asked again at the next update",
         '  [diagnostics] log_level  "debug"  asked again at the next update',
+        *after,
     ]
     output = tmp_path / "new.toml"
     decisions.write_text("review=later\n", encoding="utf-8")

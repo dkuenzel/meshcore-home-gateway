@@ -8,6 +8,25 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+## [2.3.0a1] - 2026-12-01
+
+The first pre-release of 2.3: updates that ask. The settings registry with its recommendations,
+`config review` and the update review of the Proxmox installer, `install switch` and `broker acl`
+(#186, [ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md));
+`[airtime] burst_s` derived from the radio's settings (#181); the bounds of names and texts from
+the mesh in every place they reach (#179,
+[ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md)); and the dashboard's tables and
+the chat page's field fitted to a phone (#195, #204, #149). It had no release check: CI, with the
+Home Assistant contract tests on 2026.10.2 and 2026.11.0, and the tests against the real firmware,
+checked it.
+
+For the administrator: update with the installer's `--update`. It asks about each setting this
+version changed in a way that gives a right, publishes more or deletes stored data, and about
+each of its recommendations, and keeps the configuration before as `config.toml.<old version>`;
+without a terminal, or with `--answers`, it follows the rules of an update without a person. Make
+the dashboard again after the update, and give Home Assistant's broker user the lines the update
+names.
+
 ### Added
 
 - `[settings] kept`: the recommendations an administrator answered with *Keep mine*, as
@@ -48,6 +67,10 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ### Changed
 
+- The repository is public again since 2026-12-01: its release pages, `main` and the installer's
+  addresses need no GitHub login, and releases are attested again. 2.2.1, released while it was
+  private, has no attestation: check its files against its `SHA256SUMS`. A release waits a day
+  after its version commit again; a pre-release is tagged at once, as before.
 - The Proxmox installer no longer writes `homeassistant.discovery`, `homeassistant.device_name`
   and `messages.ascii_only` at their defaults, at a new installation and at `--reconfigure`: a
   file that does not set them follows the program's defaults. A value that an answer, a dialog or
