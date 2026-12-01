@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "description": "marked and xss at the versions of the frontend that Home Assistant 2026.11 pins, for home-assistant/tests/markdown_pipeline.mjs (docs/testing.md)",
+  "frontend": "20261028.4",
+  "dependencies": {
+    "marked": "18.1.1",
+    "xss": "1.0.17"
+  }
+}

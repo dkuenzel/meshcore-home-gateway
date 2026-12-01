@@ -53,8 +53,8 @@ make matrix   # the tests with each Python from 3.11 to 3.14 (the CI matrix); al
 ```
 
 `make help` lists all targets. CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the
-same targets, so a green `make check`, `make matrix` and `make ha-test` locally mean a green
-pipeline. `make matrix` fails when one of the Pythons is missing; `make matrix PYTHONS=python3.13`
+same targets, so a green `make check`, `make matrix` and `make ha-test ha-markdown` locally mean
+a green pipeline. `make matrix` fails when one of the Pythons is missing; `make matrix PYTHONS=python3.13`
 tests only the ones named, and CI the rest.
 
 The pre-push hook runs `make check` on the working tree, so it lets a push through only when that

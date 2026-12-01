@@ -30,6 +30,7 @@ import markupsafe
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from ha_plugin import CLIENT_ID
+from homeassistant import const
 from homeassistant.auth.const import GROUP_ID_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -48,7 +49,7 @@ from test_contract import (
     state_document,
 )
 from test_languages import offer
-from visibility import household_viewer
+from visibility import frontend_version, household_viewer
 
 from meshcore_home_gateway import dashboard, i18n
 from meshcore_home_gateway.config import Config
@@ -336,11 +337,26 @@ def documented(
 
 
 def keep(language: str, outputs: dict[str, str]) -> None:
-    """The cards' outputs for tests/manual/markdown_pipeline.mjs, when MARKDOWN names a
-    directory (docs/testing.md)."""
+    """The cards' outputs for markdown_pipeline.mjs, when MARKDOWN names a directory
+    (docs/testing.md)."""
     if folder := os.environ.get(MARKDOWN):
         target = Path(folder) / f"markdown-{language}.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(outputs, ensure_ascii=False, indent=0), encoding="utf-8")
+
+
+def test_the_markdown_pipeline_follows_the_frontend_home_assistant_pins() -> None:
+    """The series' copy of the frontend's Markdown pipeline names the frontend that the installed
+    Home Assistant pins, and markdown_pipeline.mjs holds that frontend's allow list: a new pin
+    fails here until both are compared with the new frontend (ADR 0034, docs/testing.md)."""
+    folder = Path(__file__).parent
+    pinned = f"\nhomeassistant=={const.__version__} "
+    locks = folder.parent.glob("requirements*.txt")
+    (lock,) = [p for p in locks if pinned in p.read_text(encoding="utf-8")]
+    package = folder.parent / lock.stem.replace("requirements", "markdown") / "package.json"
+    assert json.loads(package.read_text(encoding="utf-8"))["frontend"] == frontend_version()
+    script = (folder / "markdown_pipeline.mjs").read_text(encoding="utf-8")
+    assert f'"{frontend_version()}": {{' in script
 
 
 def place(folder: Path, files: dict[str, str]) -> None:

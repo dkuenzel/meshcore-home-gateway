@@ -57,10 +57,11 @@ jobs:
           python-version: "3.14" # the pinned Home Assistant needs 3.14.2 or newer
       - name: Discovery, payloads and the documented automations against Home Assistant
         run: make ha-test HA_PYTHON=python
+      # the runner's own Node; marked and xss from home-assistant/markdown/package-lock.json
+      - name: The dashboard's cards in the frontend's Markdown pipeline
+        run: make ha-markdown
 
   # The same suite on Home Assistant 2026.11, with its own test plugin and lock (docs/testing.md).
-  # `make ha-lock HA_SERIES=2026.11` writes the lock once the cooldown admits the series; the
-  # suite runs from the commit that adds it, and until then the job only says so.
   homeassistant-2026-11:
     name: Home Assistant contract (2026.11)
     runs-on: ubuntu-24.04
@@ -69,16 +70,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Not tested yet
-        if: hashFiles('home-assistant/requirements-2026.11.txt') == ''
-        run: echo "::notice::no home-assistant/requirements-2026.11.txt yet (make ha-lock HA_SERIES=2026.11 after the cooldown)"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: hashFiles('home-assistant/requirements-2026.11.txt') != ''
         with:
           python-version: "3.14"
       - name: Discovery, payloads and the documented automations against Home Assistant 2026.11
-        if: hashFiles('home-assistant/requirements-2026.11.txt') != ''
         run: make ha-test HA_SERIES=2026.11 HA_PYTHON=python
+      - name: The dashboard's cards in the frontend's Markdown pipeline (2026.11)
+        run: make ha-markdown HA_SERIES=2026.11
 
   # docs/testing.md#tests-against-the-real-firmware: MeshCore's firmware at the pinned release,
   # fetched from GitHub by tag and checked against its commit, built natively; the gateway talks

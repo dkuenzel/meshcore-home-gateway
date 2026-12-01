@@ -339,8 +339,9 @@ overrides hold (whether Dependabot applies them is not checked).
 `home-assistant/requirements-2026.11.txt`, from `requirements-2026.11.in` (Home Assistant's own
 plugin, `pytest-homeassistant`; [testing.md](testing.md#home-assistant-contract-tests)), under the
 same cooldown.
-After a Home Assistant update, run `make ha-test` and adjust "tested with" in
-`docs/home-assistant.md`. Review the diff like code.
+After a Home Assistant update, run `make ha-test ha-markdown` and adjust "tested with" in
+`docs/home-assistant.md`. Review the diff like code. A new frontend needs its marked and xss
+and its allow list ([testing.md](testing.md#the-dashboard-in-the-frontends-markdown-pipeline)).
 
 `make audit` (CI; it needs the network) looks up every locked version in the Python Packaging
 Advisory Database with pip-audit (SUP-005). A known vulnerability in a tool chain fails it. One in

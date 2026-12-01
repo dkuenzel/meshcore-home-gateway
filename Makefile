@@ -24,6 +24,9 @@ HA_PYTHON ?= python3.14
 HA_SERIES ?=
 HA_LOCK := requirements$(if $(HA_SERIES),-$(HA_SERIES))
 HA_VENV ?= .venv-homeassistant$(if $(HA_SERIES),-$(HA_SERIES))
+# the series' marked and xss for `make ha-markdown`, and where `make ha-test` writes the cards
+HA_MARKDOWN := home-assistant/markdown$(if $(HA_SERIES),-$(HA_SERIES))
+MARKDOWN_DIR ?= build/markdown$(if $(HA_SERIES),-$(HA_SERIES))
 # the branch a pull request goes into: `make release-plan` checks the version against it
 RELEASE_BASE ?= origin/main
 PYZ := meshcore-home-gateway.pyz
@@ -35,8 +38,8 @@ FIRMWARE_BUILD ?= build/firmware
 FIRMWARE_TESTS ?= tests/firmware
 
 .PHONY: help venv lock ha-lock lint shellcheck workflows unit-check unit-run test matrix ha-test \
-  interface translations firmware-fetch firmware firmware-test firmware-play dist pyz release \
-  release-plan check hooks \
+  ha-markdown interface translations firmware-fetch firmware firmware-test firmware-play dist pyz \
+  release release-plan check hooks \
   clean audit
 
 help: ## List the targets
@@ -128,12 +131,22 @@ home-assistant/requirements-%.txt:
 # Home Assistant's own test plugin (pytest-homeassistant, since 2026.11) keeps the test
 # configuration in home-assistant/tests/testing_config unless told otherwise: a temporary folder
 # here, so that no test writes into the checkout. The older plugin does not know the option.
+# The dashboard's cards with the hostile names go to MARKDOWN_DIR, for `make ha-markdown`.
 ha-test: $(HA_VENV)/.installed ## Contract tests against the pinned Home Assistant, or HA_SERIES's (Python 3.14.2+)
+	rm -rf $(MARKDOWN_DIR)
 	tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && options=() && \
 	  if $(HA_VENV)/bin/python -c 'import pytest_homeassistant' 2>/dev/null; then \
 	    options=(-o "ha_test_config_dir=$$tmp"); fi && \
+	  MESHCORE_HOME_GATEWAY_MARKDOWN_DIR=$(MARKDOWN_DIR) \
 	  $(HA_VENV)/bin/python -m pytest -c home-assistant/pytest.ini -p no:cacheprovider \
 	    "$${options[@]}" home-assistant/tests
+
+# The frontend's Markdown pipeline, rebuilt in Node with marked and xss from the series' lock
+# (ADR 0034, docs/testing.md), on the cards the last `make ha-test` of the series wrote. Node and
+# npm are needed only here; npm runs no package's scripts.
+ha-markdown: ## The cards of `make ha-test` in the frontend's Markdown pipeline (HA_SERIES; Node, npm)
+	npm ci --ignore-scripts --no-audit --no-fund --prefix $(HA_MARKDOWN)
+	node home-assistant/tests/markdown_pipeline.mjs $(HA_MARKDOWN) $(MARKDOWN_DIR)/markdown-*.json
 
 # The firmware tests are not part of `make check`: they need git access to the pinned sources (or a
 # local clone in MESHCORE_SOURCE and CAYENNELPP_SOURCE), a C++ compiler and OpenSSL's headers.
