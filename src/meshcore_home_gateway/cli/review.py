@@ -149,8 +149,8 @@ def _report(items: list[Item]) -> list[str]:
 WIDTH = 74  # the cells of a line in a 78-column box: whiptail's text area is the box less 4
 LABEL = 72  # the cells of a choice in that menu
 ITEM_LINES = {2: 11, 3: 10, 4: 9}  # the lines of text a 20-line menu shows above its choices
-PLAN_LINES = 11  # of the final screen's 14 above 3 choices: the installer's first line, the
-# blank line under it and the line on the kept file take the others
+PLAN_LINES = 9  # of the final screen's 14 above 3 choices: the installer's first line and the
+# line on the kept file take up to two each, and a blank line one (tests/test_dialog_texts.py)
 BULK = 4  # this many items to ask, or more, get a menu first
 
 
@@ -385,13 +385,15 @@ def _list(items: list[Item], installed: str | None, language: str, deleted: int 
     `choice`, `bulk` and `bulk_choice`; the text last, and new kinds may follow."""
     ask = [i for i in items if asked(i)]
     print(f"header\t{_version()}\t{installed or '-'}\t{language}\t{len(items)}\t{len(ask)}")
-    numbers = {i.key.key: n for n, i in enumerate(ask, start=1)}
+    rest = [i for i in items if not asked(i)]  # numbered on their own, for one by one
+    numbers = {i.key.key: (n, len(ask)) for n, i in enumerate(ask, start=1)}
+    numbers |= {i.key.key: (n, len(rest)) for n, i in enumerate(rest, start=1)}
     for item in items:
-        number = numbers.get(item.key.key)
-        text = "" if number is None else "\n".join(item_text(item, number, len(ask), deleted))
+        number, total = numbers[item.key.key]
+        text = "\n".join(item_text(item, number, total, deleted))
         print(
             f"item\t{item.key.key}\t{item.kind}\t{item.effect}\t{item.preselected}"
-            f"\t{'yes' if number else 'no'}\t{_listed(text)}"
+            f"\t{'yes' if asked(item) else 'no'}\t{_listed(text)}"
         )
         for answer, label in choices(item):
             print(f"choice\t{item.key.key}\t{answer}\t{_listed(label)}")

@@ -30,11 +30,17 @@ msgstr "--release und --ref schließen sich gegenseitig aus"
 msgid "--release needs a version, e.g. 0.1.0"
 msgstr "--release braucht eine Version, z. B. 0.1.0"
 
+msgid "--review needs a container ID"
+msgstr "--review braucht eine Container-ID"
+
 msgid "--update needs a container ID"
 msgstr "--update braucht eine Container-ID"
 
 msgid "Announce the radio to Home Assistant (MQTT discovery)?"
 msgstr "Das Funkgerät bei Home Assistant anmelden (MQTT-Erkennung)?"
+
+msgid "Apply now"
+msgstr "Jetzt übernehmen"
 
 msgid "At its next connect the service sets the radio:"
 msgstr "Beim nächsten Verbinden setzt der Dienst am Funkgerät:"
@@ -61,8 +67,15 @@ msgstr ""
 "Neu einrichten:  {reconfigure}\n"
 "Aktualisieren:   {update}"
 
+msgid "Cancel"
+msgstr "Abbrechen"
+
 msgid "Channels to send to"
 msgstr "Kanäle, an die gesendet wird"
+
+#, python-brace-format
+msgid "Choice [{number}]:"
+msgstr "Auswahl [{number}]:"
 
 msgid "Command words, comma-separated (e.g. status,arm,disarm)"
 msgstr "Befehlswörter, durch Kommas getrennt (z. B. status,arm,disarm)"
@@ -134,6 +147,9 @@ msgstr "Größe des Datenträgers in GB"
 msgid "Error: {message}"
 msgstr "Fehler: {message}"
 
+msgid "Go through the changes one by one"
+msgstr "Die Änderungen einzeln durchgehen"
+
 #, python-brace-format
 msgid "ID {id} is already used by a container or virtual machine"
 msgstr "ID {id} wird schon von einem Container oder einer virtuellen Maschine verwendet"
@@ -143,6 +159,10 @@ msgstr "IPv4-Adresse mit Präfix (z. B. 192.0.2.20/24) oder dhcp"
 
 msgid "IPv4 gateway"
 msgstr "IPv4-Gateway"
+
+#, python-brace-format
+msgid "If anything changes, the configuration before is kept as {file}."
+msgstr "Ändert sich etwas, bleibt die Konfiguration von vorher als {file} erhalten."
 
 msgid "Language of the names in Home Assistant"
 msgstr "Sprache der Namen in Home Assistant"
@@ -209,6 +229,10 @@ msgstr "Verbindung zum Funkgerät"
 
 msgid "Send ASCII only (for handhelds without Unicode fonts)?"
 msgstr "Nur ASCII senden (für Handgeräte ohne Unicode-Schriften)?"
+
+#, python-brace-format
+msgid "Settings of container {ctid}, meshcore-home-gateway {version}."
+msgstr "Einstellungen von Container {ctid}, meshcore-home-gateway {version}."
 
 msgid "Setup"
 msgstr "Einrichtung"
@@ -289,6 +313,13 @@ msgstr ""
 msgid "The service leaves alone:"
 msgstr "Der Dienst lässt unverändert:"
 
+#, python-brace-format
+msgid "Update container {ctid} from {old} to {new}."
+msgstr "Container {ctid} von {old} auf {new} aktualisieren."
+
+msgid "Update now"
+msgstr "Jetzt aktualisieren"
+
 #. security text (docs/translations.md): translate all of it, add nothing.
 msgid "Use TLS for the broker connection? Without it the password, the messages, the positions and the commands cross the network in the clear."
 msgstr "TLS für die Verbindung zum Broker verwenden? Ohne TLS gehen das Passwort, die Nachrichten, die Positionen und die Befehle unverschlüsselt durch das Netzwerk."
@@ -323,6 +354,10 @@ msgstr "Antwortdatei: targets.contacts: öffentliche Schlüssel erwartet (64 Hex
 #, python-brace-format
 msgid "answers file: unknown answer {key}"
 msgstr "Antwortdatei: unbekannte Antwort {key}"
+
+#, python-brace-format
+msgid "answers file: {key}: expected recommended, keep, later or export"
+msgstr "Antwortdatei: {key}: erwartet recommended, keep, later oder export"
 
 msgid "cancelled"
 msgstr "abgebrochen"
@@ -542,6 +577,9 @@ msgstr "als root auf dem Proxmox-Host ausführen"
 msgid "serial device {device} not found"
 msgstr "serielles Gerät {device} nicht gefunden"
 
+msgid "the answers to the settings review were refused (see above)"
+msgstr "die Antworten zur Prüfung der Einstellungen wurden abgelehnt (siehe oben)"
+
 #, python-brace-format
 msgid "the broker settings were not accepted: {reason}"
 msgstr "die Broker-Einstellungen wurden nicht akzeptiert: {reason}"
@@ -557,6 +595,13 @@ msgstr "die Dialoge brauchen das Terminal als Eingabe: Führe {command} aus, sta
 msgid "the installer of a newer release ({releases}) with -- --update {ctid}"
 msgstr "der Installer eines neueren Release ({releases}) mit -- --update {ctid}"
 
+msgid "the reviewed configuration was not accepted (see above)"
+msgstr "die geprüfte Konfiguration wurde nicht angenommen (siehe oben)"
+
+#, python-brace-format
+msgid "the reviewed configuration was not put in place in container {ctid} (see above)"
+msgstr "die geprüfte Konfiguration wurde in Container {ctid} nicht eingesetzt (siehe oben)"
+
 #, python-brace-format
 msgid "the service did not restart; see: {command}"
 msgstr "der Dienst ist nicht neu gestartet; siehe: {command}"
@@ -564,6 +609,9 @@ msgstr "der Dienst ist nicht neu gestartet; siehe: {command}"
 #, python-brace-format
 msgid "the service did not start; see: {command}"
 msgstr "der Dienst ist nicht gestartet; siehe: {command}"
+
+msgid "the settings review failed (see above)"
+msgstr "die Prüfung der Einstellungen ist fehlgeschlagen (siehe oben)"
 
 #, python-brace-format
 msgid "unknown dialog kind {kind}"

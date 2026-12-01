@@ -914,6 +914,15 @@ Refinements of this record, for the review of this pull request:
   `--keep FILE`, where the old configuration goes, with `--config-new`, so that `--update`
   (`config.toml.<old version>`) and `--review` (`config.toml.<version>.review`) name it; without
   `--unit` the units stay as installed.
+* Amended on 2026-12-01 (#186): the installer's part. The staged program switches itself only
+  when the script runs as root in the container, as `pct exec` does (the shell's lines otherwise,
+  and for a version before 2.3). A menu of the review is a whiptail menu of 20 lines (24 for the
+  final screen) or numbered prompts, both in `review_menu`; the model of whiptail's wrap leaves
+  their texts to `config review`'s own fit test, and `test_the_review_screens_fit` checks the
+  final screen's lines: the installer's first line and the line on the kept file take up to two
+  lines each, so the plan has 9. The final screen says "If anything changes, the configuration
+  before is kept as …", since the answers decide whether a file is written. Still to come: the
+  installer stops pinning preference defaults (rule 7), and the notes for after the update.
 
 ### Open decisions
 

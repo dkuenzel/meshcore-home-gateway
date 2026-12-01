@@ -107,6 +107,25 @@ def test_without_a_new_configuration_only_the_program_switches(host: Host) -> No
     assert target.read_bytes() == b"new program"
 
 
+def test_the_installed_program_switches_only_the_configuration(
+    host: Host, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`--review`: run through current.pyz, a link to the versioned file, which stays."""
+    target = host.lib / f"meshcore-home-gateway-{__version__}.pyz"
+    host.staged.rename(target)
+    (host.lib / "current.pyz").symlink_to(target.name)
+    monkeypatch.setattr(sys, "argv", [str(host.lib / "current.pyz")])
+    kept = host.config.with_name(f"config.toml.{__version__}.review")
+    argv = ["install", "switch", "--config", str(host.config), "--config-new", str(host.new)]
+    assert main([*argv, "--keep", str(kept)]) == EX_OK
+    assert target.read_bytes() == b"new program"
+    assert os.readlink(host.lib / "current.pyz") == target.name
+    assert (host.config.read_text(encoding="utf-8"), kept.read_text(encoding="utf-8")) == (
+        "new\n",
+        "old\n",
+    )
+
+
 def test_the_switch_is_refused_but_to_root_running_the_program_from_its_directory(
     host: Host, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

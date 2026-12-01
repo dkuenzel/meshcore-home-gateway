@@ -24,8 +24,15 @@ format, the command line and Home Assistant discovery are public interfaces
   ([configuration.md](docs/configuration.md#recommended-values-and-changed-defaults), #186).
 - `meshcore-home-gateway install switch`, run as root by the staged program in the container:
   the program under its versioned name, `current.pyz` and the command pointing at it, the unit,
-  then the configuration the review wrote, the old one kept with its mode and owner. The
-  installer uses it from the next step of #186 on.
+  then the configuration the review wrote, the old one kept with its mode and owner.
+- The Proxmox installer reviews the settings at `--update`: before the switch, the new version
+  asks in a terminal about each setting it changed in a way that gives a right, publishes more or
+  deletes stored data, and about each of its recommendations, with a final screen to update or
+  cancel; without a terminal or with `--answers` it applies the rules of an update without a
+  person and the answers' new keys `review` and `review.<key>`. A new configuration is put in
+  place after the program, the old one kept as `config.toml.<old version>`. `--review CTID` asks
+  the same with the installed version, and `--reconfigure` ends with it
+  ([deployment.md](docs/deployment.md#update-reconfigure-remove), #186).
 
 ### Changed
 

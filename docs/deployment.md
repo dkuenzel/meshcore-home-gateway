@@ -321,6 +321,11 @@ starting with `#` are ignored. There are two kinds of keys:
   --list`). An unknown key of this kind, or a malformed index or key, stops the script before it
   creates anything. An index or key that the radio does not offer becomes a target all the same,
   with a warning in the log.
+* **Answers to the settings review** of `--update`, `--review` and `--reconfigure`
+  ([below](#update-reconfigure-remove)): `review` (`recommended`, `keep` or `later`) for every
+  item, and `review.<key>` (`recommended`, `keep`, `later` or, for an item that deletes stored
+  data, `export`) for one, such as `review.messages.clean_received=recommended`. Another word
+  stops the script; a key that is no item of the review stops it before anything is written.
 * **Every other key is a configuration setting** (`radio.host`, `mqtt.host`, `mqtt.password`,
   `airtime.budget_s_per_hour`, `commands.senders`, `commands.words`, …; see configuration.md) and
   goes into the configuration as given. The configuration check refuses unknown settings and
@@ -350,6 +355,8 @@ While the repository is private, run these from a clone at the release's tag ins
 installer=https://github.com/dkuenzel/meshcore-home-gateway/releases/latest/download/meshcore-home-gateway-lxc.sh
 # new version, same configuration
 bash -c "$(wget -qO- $installer)" -- --update 105
+# the settings the installed version recommends, asked again
+bash -c "$(wget -qO- $installer)" -- --review 105
 # dialogs again
 bash -c "$(wget -qO- $installer)" -- --reconfigure 105
 # an earlier release again (X.Y.Z is its version)
@@ -380,6 +387,23 @@ pct stop 105 && pct destroy 105
   installation gets `unattended-upgrades` with it. After the restart it runs the same self-test
   as an installation; with problems the new version keeps running, and the log shows the report
   and points to [Roll back](#update-reconfigure-remove).
+* **The settings review** (from 2.3.0,
+  [ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)):
+  before the switch, the new version reads the configuration and lists what it changed since the
+  installed version and what it recommends otherwise
+  ([configuration.md](configuration.md#recommended-values-and-changed-defaults)). In a terminal,
+  each setting whose change gives a right, publishes more or deletes stored data, and each
+  recommendation, gets a menu in the language of `[homeassistant] language`, with *Keep* chosen
+  unless taking it changes none of these; a final screen lists the changes and the answers,
+  with *Update now*, *Go through the changes one by one* and *Cancel*, which leaves the old version
+  running. Without whiptail the same texts come as numbered prompts. Without a terminal, or with
+  `--answers`, a changed default applies unless it gives a right or publishes more (then its old
+  value is written), and only the answers' `review` lines decide the rest; the log names what was
+  left open. A new configuration is checked with the new version and put in place after the
+  program, the old one kept as `config.toml.<old version>`. `--review 105` asks the same with the
+  installed version and keeps the old file as `config.toml.<version>.review`; `--reconfigure` ends
+  with it. Configuration settings in an answers file are ignored by `--update`, with a line in the
+  log.
 * **A setting that only the new version knows:** from 1.x to 2.0, a radio over TCP needs
   `tcp_unauthenticated = true` in `[radio]`, and commands over a broker connection without a user
   name, or without TLS to a broker beyond the gateway's host, need `insecure = true` in `[mqtt]`.

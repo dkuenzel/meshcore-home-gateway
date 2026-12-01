@@ -125,6 +125,15 @@ STUBS = {
                 exit "$code" ;;
               *'--output $dir/config.toml'*)  # the settings check
                 [[ -z ${CHECK_FAILS-} ]] || { say bad >&2; exit 78; } ;;
+              *"--interpreter"*)  # the staging: the staged version
+                [[ -z ${INSTALL_FAILS-} ]] || exit 1
+                echo "${STUB_VERSION:-0.0.0}" ;;
+              *"config review"*"--list"*) printf '%b' "${REVIEW_LIST-}" ;;
+              *"config review"*"--plan"*) printf '%b' "${REVIEW_PLAN-}" ;;
+              *"config review"*"--apply"*)  # the answers in $STUB/input
+                [[ -z ${REVIEW_REFUSES-} ]] || exit 2
+                [[ -z ${REVIEW_WRITES-} ]] || : >"$STUB/config-new" ;;
+              "test -f /etc/meshcore-home-gateway/config.toml.new") [[ -e $STUB/config-new ]] ;;
               *"daemon-reload"*)  # the installation step
                 [[ -z ${INSTALL_FAILS-} ]] || exit 1
                 echo "${STUB_VERSION:-0.0.0}" ;;
@@ -508,12 +517,14 @@ class Container:
         """Put the file the installer sent to `path` (through a command's input) there."""
         shutil.copy(host.root / "pushed" / Path(path).name, self.path(path))
 
-    def run(self, script: str, stdin: str = "") -> subprocess.CompletedProcess[str]:
+    def run(
+        self, script: str, stdin: str = "", args: tuple[str, ...] = ()
+    ) -> subprocess.CompletedProcess[str]:
         absolute = r"(?<![\w.-])/(?=(?:etc|root|usr/local)/)"
         script = re.sub(absolute, lambda _: f"{self.root}/", script)
         script = re.sub(r"(?<=\s)/usr/bin/python3\b", lambda _: sys.executable, script)
         return subprocess.run(  # noqa: S603 - a script of the installer
-            [BASH, "-c", script],
+            [BASH, "-c", script, "-", *args],
             env={"PATH": f"{self.root / 'stubs'}:{os.environ['PATH']}"},
             input=stdin,
             capture_output=True,
@@ -521,6 +532,18 @@ class Container:
             timeout=60,
             check=False,
         )
+
+
+def install_in(
+    host: Host, container: Container, prefix: str = ""
+) -> subprocess.CompletedProcess[str]:
+    """The staging, then the switch the installer sent into the container: the shell's, since
+    the program's needs root (tests/test_install_switch.py). Returns the staging's run."""
+    staged = container.run(prefix + host.script("build_pyz.py"))
+    if staged.returncode == 0:
+        switched = container.run(host.script("install switch"), args=(staged.stdout.strip(), ""))
+        assert switched.returncode == 0, switched.stderr
+    return staged
 
 
 @pytest.fixture
@@ -1628,7 +1651,7 @@ def test_update_installs_this_checkout_and_restarts_the_service(
     container.receive(host, "/root/meshcore-home-gateway-src.tar.gz")
     config = render_config(CURRENT.format(serial=host.serial))
     container.path(CONFIG).write_text(config, encoding="utf-8")
-    run = container.run("umask 077\n" + host.script("build_pyz.py"))  # pct exec keeps the host's
+    run = install_in(host, container, "umask 077\n")  # pct exec keeps the host's
     assert run.returncode == 0, run.stderr
     lib = container.path(LIB)
     assert stat.S_IMODE(lib.stat().st_mode) == 0o755  # the service user reads the program
@@ -1733,7 +1756,176 @@ def test_update_refuses_a_container_without_an_installation(host: Host) -> None:
     result = run_installer(host, "--update", "106")
     assert result.returncode == 1
     assert "no meshcore-home-gateway installation" in result.stderr
-    assert not [c for c in host.inside() if "apt-get" in c]
+
+
+# --- the settings review (ADR 0036) ------------------------------------------------------------
+
+# `config review --list` as the stub prints it with printf %b: a neutral changed default, which the
+# final screen lists, and a recommendation that widens, which is asked
+REVIEW_LIST = "\\n".join(
+    [
+        "header\\t2.3.0\\t0.0.0\\ten\\t2\\t1",
+        (
+            "item\\tmessages.clean_received\\tchanges_now\\tneutral\\trecommended\\tno"
+            "\\t1 of 1: Clean names\\\\n[messages] clean_received"
+        ),
+        "choice\\tmessages.clean_received\\trecommended\\tTake the new behaviour: true",
+        "choice\\tmessages.clean_received\\tkeep\\tKeep the old behaviour: false",
+        (
+            "item\\tcontacts.heard_nodes\\tdeviates\\twidens\\tkeep\\tyes"
+            "\\t1 of 1: Radios nearby\\\\n[contacts] heard_nodes"
+        ),
+        "choice\\tcontacts.heard_nodes\\trecommended\\tTake the recommended: full",
+        "choice\\tcontacts.heard_nodes\\tkeep\\tKeep mine: keys (not asked again)",
+        "choice\\tcontacts.heard_nodes\\tlater\\tDecide later (asked at the next update)",
+        "",
+    ]
+)
+REVIEW_ENV = {"REVIEW_LIST": REVIEW_LIST, "REVIEW_WRITES": "1", "REVIEW_PLAN": "Your answers:"}
+
+
+def review_commands(host: Host, action: str) -> list[str]:
+    return [c for c in host.inside() if "config review" in c and action in c]
+
+
+def test_an_unattended_update_takes_the_answers_review_lines(host: Host) -> None:
+    """Without a terminal or with --answers the program applies the rules of an update without a
+    person, with the answers file's review lines; the configuration it wrote is checked with the
+    staged program and switched after it, the old one kept under the installed version."""
+    existing_container(host)
+    answers = answers_file(host, "review=recommended\nreview.contacts.heard_nodes=keep\n")
+    result = run_installer(host, "--answers", str(answers), "--update", "105", env=REVIEW_ENV)
+    assert result.returncode == 0, result.stderr
+    (listed,) = review_commands(host, "--list")
+    assert f"/usr/bin/python3 -I {LIB}/.meshcore-home-gateway.pyz.new config review" in listed
+    assert f"--from-version {__version__} --state-dir /var/lib/meshcore-home-gateway --list" in (
+        listed
+    )
+    (applied,) = review_commands(host, "--apply")
+    assert f"--unattended --apply - --output {CONFIG}.new --group meshcore-home-gateway" in applied
+    assert sorted((host.root / "input").read_text(encoding="utf-8").split()) == [
+        "review.contacts.heard_nodes=keep",
+        "review=recommended",
+    ]
+    inside = host.inside()
+    checked = inside.index(
+        f"/usr/bin/python3 -I {LIB}/.meshcore-home-gateway.pyz.new "
+        f"check-config --config {CONFIG}.new"
+    )
+    switched = [n for n, c in enumerate(inside) if "install switch" in c]
+    assert switched
+    assert switched[0] > checked
+    assert inside[switched[0]].endswith(f" - {__version__} {CONFIG}.{__version__}")
+    assert f"the configuration before is kept as {CONFIG}.{__version__}" in result.stderr
+    assert "--update ignores the settings in the answers file" not in result.stderr
+
+
+def test_an_update_without_an_answer_to_write_switches_the_program_only(host: Host) -> None:
+    existing_container(host)
+    env = {**REVIEW_ENV, "REVIEW_WRITES": ""}
+    result = run_installer(host, "--update", "105", env=env)
+    assert result.returncode == 0, result.stderr
+    (switch,) = [c for c in host.inside() if "install switch" in c]
+    assert switch.endswith(f" - {__version__} ")  # no file to keep
+    assert not any(
+        "check-config --config /etc/meshcore-home-gateway/config.toml.new" in c
+        for c in host.inside()
+    )
+
+
+def test_review_answers_are_checked_and_settings_are_not_applied_by_an_update(host: Host) -> None:
+    existing_container(host)
+    answers = answers_file(host, "review=maybe\n")
+    result = run_installer(host, "--answers", str(answers), "--update", "105")
+    assert result.returncode == 1
+    assert "answers file: review: expected recommended, keep, later or export" in result.stderr
+    answers = answers_file(host, "mqtt.host=elsewhere.example.org\n")
+    result = run_installer(host, "--answers", str(answers), "--update", "105")
+    assert result.returncode == 0, result.stderr
+    assert "--update ignores the settings in the answers file; --reconfigure 105" in result.stderr
+
+
+def test_answers_the_program_refuses_stop_the_update_before_the_switch(host: Host) -> None:
+    existing_container(host)
+    answers = answers_file(host, "review.mqtt.host=keep\n")
+    env = {**REVIEW_ENV, "REVIEW_REFUSES": "1"}
+    result = run_installer(host, "--answers", str(answers), "--update", "105", env=env)
+    assert result.returncode == 1
+    assert "the answers to the settings review were refused" in result.stderr
+    assert not any("install switch" in c for c in host.inside())
+    assert host.inside()[-1] == (
+        f"rm -rf {STAGE} {STAGE}.tar.gz {LIB}/.meshcore-home-gateway.pyz.new {CONFIG}.new"
+    )
+
+
+def test_review_asks_with_the_installed_program_and_restarts(host: Host) -> None:
+    """`--review CTID`: no packages, no staging; the new file put in place by the installed
+    program, the old one kept as config.toml.VERSION.review."""
+    existing_container(host)
+    answers = answers_file(host, "review.contacts.heard_nodes=recommended\n")
+    result = run_installer(host, "--answers", str(answers), "--review", "105", env=REVIEW_ENV)
+    assert result.returncode == 0, result.stderr
+    (listed,) = review_commands(host, "--list")
+    assert f"/usr/bin/python3 -I {LIB}/current.pyz config review" in listed
+    assert not any("apt-get" in c for c in host.inside())
+    assert (
+        f"/usr/bin/python3 -I {LIB}/current.pyz install switch --config-new {CONFIG}.new "
+        f"--keep {CONFIG}.{__version__}.review"
+    ) in host.inside()
+    assert "systemctl restart meshcore-home-gateway" in host.inside()
+    assert "--review CTID" in run_installer(host, "--help").stdout
+
+
+def run_in_a_terminal(host: Host, *args: str, keys: str = "", env: dict[str, str]) -> int:
+    """The installer with a terminal as its input (an interactive run); `keys` typed into it."""
+    controller, terminal = pty.openpty()
+    process = subprocess.Popen(  # noqa: S603 - our script with fixed arguments
+        [BASH, str(host.installer), *args],
+        env=installer_env(host, env),
+        stdin=terminal,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    os.close(terminal)
+    os.write(controller, keys.encode())
+    try:
+        return process.wait(timeout=60)
+    finally:
+        os.close(controller)
+
+
+def test_an_update_in_a_terminal_asks_and_shows_the_final_screen(host: Host) -> None:
+    """Each item that is asked gets a menu with its preselected answer; the final screen shows
+    the plan and goes on with the update; the answers go to --apply."""
+    existing_container(host)
+    (host.root / "dialog").write_text("later\nnow\n", encoding="utf-8")
+    assert run_in_a_terminal(host, "--update", "105", env=REVIEW_ENV) == 0
+    item, final = [c for c in host.dialogs() if "--menu" in c]
+    assert item[item.index("--default-item") + 1] == "keep"
+    assert "1 of 1: Radios nearby\n[contacts] heard_nodes" in item
+    text = final[final.index("--") + 1]
+    version = __version__
+    assert text.startswith(f"Update container 105 from {version} to {version}.\n\nYour answers:\n")
+    assert f"config.toml.{version}." in text
+    assert final[final.index("--") + 5 :] == [
+        "now",
+        "Update now",
+        "each",
+        "Go through the changes one by one",
+        "cancel",
+        "Cancel",
+    ]
+    assert (host.root / "input").read_text(encoding="utf-8") == "contacts.heard_nodes=later\n"
+    (applied,) = review_commands(host, "--apply")
+    assert "--unattended" not in applied
+
+
+def test_without_whiptail_the_review_asks_with_numbered_prompts(host: Host) -> None:
+    """An empty line takes the preselected answer: Keep mine for an item that widens."""
+    existing_container(host)
+    env = {**REVIEW_ENV, "PATH": path_without(host, "whiptail")}
+    assert run_in_a_terminal(host, "--update", "105", keys="\n\n", env=env) == 0
+    assert (host.root / "input").read_text(encoding="utf-8") == "contacts.heard_nodes=keep\n"
 
 
 def test_reconfigure_keeps_the_settings_it_does_not_ask_for(host: Host) -> None:
@@ -2662,7 +2854,7 @@ def test_a_release_file_is_installed_as_it_was_published(
     published = (stage / "meshcore-home-gateway.pyz").read_bytes()
     config = render_config(CURRENT.format(serial=host.serial))
     container.path(CONFIG).write_text(config, encoding="utf-8")
-    run = container.run(host.script("build_pyz.py"))
+    run = install_in(host, container)
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip() == __version__  # reported to the installer
     installed = container.path(LIB) / f"meshcore-home-gateway-{__version__}.pyz"
@@ -2683,7 +2875,7 @@ def test_the_source_of_a_ref_is_built_in_the_container(host: Host, container: Co
     container.path(f"{STAGE}.tar.gz").write_bytes(b"left behind")
     config = render_config(CURRENT.format(serial=host.serial))
     container.path(CONFIG).write_text(config, encoding="utf-8")
-    run = container.run(host.script("build_pyz.py"))
+    run = install_in(host, container)
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip() == __version__
     assert zipfile.is_zipfile(container.path(LIB) / f"meshcore-home-gateway-{__version__}.pyz")
