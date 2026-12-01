@@ -921,8 +921,21 @@ Refinements of this record, for the review of this pull request:
   their texts to `config review`'s own fit test, and `test_the_review_screens_fit` checks the
   final screen's lines: the installer's first line and the line on the kept file take up to two
   lines each, so the plan has 9. The final screen says "If anything changes, the configuration
-  before is kept as …", since the answers decide whether a file is written. Still to come: the
-  installer stops pinning preference defaults (rule 7), and the notes for after the update.
+  before is kept as …", since the answers decide whether a file is written. The installer stops
+  pinning the three preferences (rule 7) in the next pull request, which also adds `broker acl`:
+  the notes for after the update come from `config review --plan` (at most 4 lines on the final
+  screen) and `--apply` (in full, for the log), not from `note` lines of `--list`.
+* Amended on 2026-12-01 (#186): the marks of *Settings* follow the maintainer's decisions of
+  2026-11-16 and 2026-11-21: the top line ends "Nothing is wrong, and nothing changes until your
+  administrator decides."; a mark stands under the meaning of its setting, the recommended value
+  first, then *Why:* with the reason the generator writes into the dashboard (`["@reasons@"]`),
+  what taking it would allow for a widening or granting item, and how the administrator decides;
+  a kept value says "This value is kept on purpose by your administrator; another is recommended
+  since …". The rows with marks are those of the shown keys with a recommendation
+  (`publish_channels`, `clean_received`, `heard_nodes`); the airtime row's mark comes with the
+  derived burst (#181). The configuration remembers which registry keys the file sets
+  (`settings.present`, read from the file, never written), so that the document tells `deviates`
+  from `offered`.
 
 ### Open decisions
 

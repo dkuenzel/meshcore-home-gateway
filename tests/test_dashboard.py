@@ -863,6 +863,7 @@ _PLACEHOLDERS = {
     "@trackers@",
     "@chats@",
     "@models@",
+    "@reasons@",
     "@guide@",
     "@decimal@",
 }
@@ -944,7 +945,7 @@ def rule_findings(template: str) -> list[str]:  # noqa: PLR0912 - one rule after
             for placeholder in re.findall(r"@[\w.]+@", line)
             if placeholder not in _PLACEHOLDERS and not _of_item(placeholder, each.get(number))
         ]
-        for listed in ("@trackers@", "@chats@", "@models@"):
+        for listed in ("@trackers@", "@chats@", "@models@", "@reasons@"):
             if listed in line and f'["{listed}"]' not in line:
                 found.append(f"{number}: {listed} is a whole list")
         tags = [match.span() for match in _TAG.finditer(line)]

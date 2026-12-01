@@ -15,6 +15,7 @@ from meshcore_home_gateway.cli import review as cli_review
 from meshcore_home_gateway.cli.common import EX_CONFIG, EX_OK, EX_USAGE, _speaking
 from meshcore_home_gateway.cli.review import HISTORY_FILE, _version
 from meshcore_home_gateway.config import parse_config, read_text
+from meshcore_home_gateway.config_view import effective, review_section
 from meshcore_home_gateway.core import settings
 from meshcore_home_gateway.core.review import Answer, Item, Kind, decided, review, unattended
 from meshcore_home_gateway.core.settings import REGISTRY, Effect
@@ -25,6 +26,7 @@ from tests.dialog_texts import reflow, text_width
 from tests.hostile_corpus import HOSTILE
 
 T = 1_800_000_000.0
+ROOT = Path(__file__).resolve().parent.parent
 
 BASE = (
     '[radio]\ntransport = "tcp"\nhost = "192.0.2.10"\ntcp_unauthenticated = true\n'
@@ -161,7 +163,7 @@ def _every_item() -> list[Item]:
     """Every recommendation asked, and every default changed since 2.0.0."""
     recommended = {key.key for key in REGISTRY if key.recommended is not None}
     assert set(DEVIATING) == recommended, "a new recommendation needs a value here"
-    defaults = cli_review.effective(parse_config(BASE))
+    defaults = effective(parse_config(BASE))
     deviates = review(DEVIATING, defaults | DEVIATING, None)
     changes_now = review({}, defaults, "2.0.0")
     return [*deviates, *changes_now]
@@ -191,6 +193,11 @@ def test_every_dialog_text_fits_its_box(language: str) -> None:
             lines = cli_review.plan(items, decisions)
             assert len(lines) <= cli_review.PLAN_LINES, lines
             assert all(text_width(line) <= cli_review.WIDTH for line in lines), lines
+        notes = cli_review.after_update(parse_config(BASE), "0.0.1")  # every ACL line is new
+        lines = cli_review.plan(items, {}, notes)
+        assert len(lines) <= cli_review.PLAN_LINES, lines
+        assert all(text_width(line) <= cli_review.WIDTH for line in lines), lines
+        assert "\u2026" not in "".join(cli_review.plan([], {}, notes[:2])), notes  # whole
 
 
 def test_an_installed_pre_release_is_asked_again_what_grants_or_widens() -> None:
@@ -333,3 +340,71 @@ def test_the_installer_reads_the_review_as_lines(
         main([*argv, "--apply", str(decisions), "--unattended", "--output", str(output)])
         == EX_USAGE
     )
+
+
+def test_the_config_document_shows_open_and_kept_recommendations() -> None:
+    """ADR 0036: codes and values only, of the settings the document shows; the others counted;
+    a key the file does not set but whose default is not the recommendation is offered."""
+    config = parse_config(
+        BASE
+        + '[messages]\nclean_received = false\n[contacts]\nheard_nodes = "keys"\n'
+        + '[diagnostics]\nlog_level = "debug"\n'
+        + '[settings]\nkept = ["contacts.heard_nodes@2.2.0"]\n'
+    )
+    assert config.settings.present >= {"messages.clean_received", "diagnostics.log_level"}
+    assert "messages.publish_channels" not in config.settings.present
+    assert review_section(config) == {
+        "version": _version(),
+        "open": [
+            {
+                "key": "messages.clean_received",
+                "kind": "deviates",
+                "current": False,
+                "recommended": True,
+                "derived": False,
+                "since": "2.3.0",
+                "concern": "security",
+                "effect": "neutral",
+            }
+        ],
+        "kept": [{"key": "contacts.heard_nodes", "since": "2.2.0"}],
+        "other_open": 1,  # log_level: the document does not show it
+    }
+    assert review_section(parse_config(BASE))["open"] == []
+
+
+def _documented_acl() -> list[str]:
+    """The lines of Home Assistant's user in docs/mqtt-api.md's example ACL."""
+    text = (ROOT / "docs" / "mqtt-api.md").read_text(encoding="utf-8")
+    block = text.split("\nuser homeassistant\n", 1)[1].split("\n\n", 1)[0]
+    return block.split("\n")
+
+
+def test_broker_acl_is_the_documented_one_and_says_what_an_update_needs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ADR 0036: one table of Home Assistant's topics with the release each appeared in; the
+    docs' example comes from it, and an update names the lines that are new since."""
+    path = tmp_path / "config.toml"
+    path.write_text(BASE, encoding="utf-8")
+    assert main(["broker", "acl", "--config", str(path)]) == EX_OK
+    assert capsys.readouterr().out.splitlines() == _documented_acl()
+    assert main(["broker", "acl", "--config", str(path), "--since", "2.1.1"]) == EX_OK
+    assert capsys.readouterr().out.splitlines() == ["topic write meshcore/radio1/advert/send"]
+    assert main(["broker", "acl", "--config", str(path), "--since", "two"]) == EX_USAGE
+    config = parse_config(BASE)
+    assert cli_review.after_update(config, _version()) == []
+    assert cli_review.after_update(config, None) == []
+    notes = cli_review.after_update(config, "2.0.0")
+    assert notes == [
+        "Home Assistant's MQTT user needs these lines (not its Mosquitto app):",
+        "  topic write meshcore/radio1/homeassistant/draft/+/+/request",
+        "  topic write meshcore/radio1/advert/send",
+        "Make the dashboard again: docs/home-assistant.md#dashboard",
+    ]
+    assert cli_review.plan([], {}, notes) == [
+        "After the update:",
+        "  Home Assistant's MQTT user needs these lines (not its Mosquitto app):",
+        "    topic write meshcore/radio1/homeassistant/draft/+/+/request",
+        "  and 2 more (in the log)",
+    ]

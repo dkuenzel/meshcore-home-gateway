@@ -33,7 +33,7 @@ from meshcore_home_gateway.advertiser import Advertiser
 from meshcore_home_gateway.announcer import Announcer
 from meshcore_home_gateway.config import Config
 from meshcore_home_gateway.config_checks import start_warnings
-from meshcore_home_gateway.config_view import shown_settings, target_settings
+from meshcore_home_gateway.config_view import review_section, shown_settings, target_settings
 from meshcore_home_gateway.contact_manager import ContactManager
 from meshcore_home_gateway.health import FAILURES
 from meshcore_home_gateway.inbox import Inbox, target_channels
@@ -249,7 +249,8 @@ class Bridge:
     def _configuration(self, info: RadioInfo | None) -> None:
         """The `config` document, each target's room as the radio's name leaves it (None: not
         connected yet)."""
-        self.observer.configuration(target_settings(self.config, info), shown_settings(self.config))
+        settings = {**shown_settings(self.config), "review": review_section(self.config)}
+        self.observer.configuration(target_settings(self.config, info), settings)
 
     def _may_restart(self) -> bool:
         """Whether the session may restart the radio now to set its clock back: no message is

@@ -178,6 +178,13 @@ telemetry (`telemetry.ask = household`); the answer `contacts.heard_nodes=keys` 
 `contacts.heard_nodes=off` in an answers file keeps less of other people's radios, and
 `telemetry.ask=all` and `messages.publish_channels=all` keep more.
 
+The installer writes Home Assistant discovery, the device name and ASCII only into the
+configuration only when an answer, a dialog or the file before set another value than the
+default, or the answers file names them: otherwise the file follows the program's defaults, also
+when a later version changes one (since 2.3.0, ADR 0036). The base topic, the node id, the
+broker port, TLS and the language of the names are always written: the broker, its ACL and the
+entity IDs depend on them.
+
 The script asks for confirmation before it creates anything. Then it downloads the newest Debian
 13 template if needed, creates and starts the container, installs the program, checks the
 settings with the program's own configuration code (when it installs a clone: already before the

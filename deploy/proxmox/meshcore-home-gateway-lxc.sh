@@ -1137,15 +1137,25 @@ ask_bridge() {  # broker, topics, Home Assistant and message settings
   OUT[mqtt.base_topic]=$(ask_advanced mqtt.base_topic input "$(t 'Base topic')" "meshcore")
   OUT[mqtt.node_id]=$(ask_advanced mqtt.node_id input \
     "$(t 'Node id (in topics and entity IDs)')" "radio1")
-  OUT[homeassistant.discovery]=$(ask_advanced homeassistant.discovery yesno \
-    "$(t 'Announce the radio to Home Assistant (MQTT discovery)?')" "true")
-  if [[ ${OUT[homeassistant.discovery]} == true ]]; then
-    OUT[homeassistant.device_name]=$(ask_advanced homeassistant.device_name input \
-      "$(t 'Device name in Home Assistant')" "MeshCore radio")
+  prefer homeassistant.discovery yesno \
+    "$(t 'Announce the radio to Home Assistant (MQTT discovery)?')" "true"
+  if [[ ${OUT[homeassistant.discovery]-true} == true ]]; then
+    prefer homeassistant.device_name input "$(t 'Device name in Home Assistant')" "MeshCore radio"
     if knows_language; then ask_names_language; fi   # unknown version: asked, maybe dropped
   fi
-  OUT[messages.ascii_only]=$(ask_advanced messages.ascii_only yesno \
-    "$(t 'Send ASCII only (for handhelds without Unicode fonts)?')" "false")
+  prefer messages.ascii_only yesno \
+    "$(t 'Send ASCII only (for handhelds without Unicode fonts)?')" "false"
+}
+
+prefer() {  # prefer KEY KIND TEXT DEFAULT: a preference, written only when the file or the
+  # answers set it, or when it was answered otherwise than its default (ADR 0036, rule 7)
+  local value
+  value=$(ask_advanced "$@")
+  if [[ -v "CURRENT[$1]" || -v "ANSWERS[$1]" || $value != "$4" ]]; then
+    OUT[$1]=$value
+  else
+    unset "OUT[$1]"
+  fi
 }
 
 ask_names_language() {  # homeassistant.language: on a new installation the language menu's

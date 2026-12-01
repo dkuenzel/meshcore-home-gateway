@@ -33,9 +33,25 @@ format, the command line and Home Assistant discovery are public interfaces
   place after the program, the old one kept as `config.toml.<old version>`. `--review CTID` asks
   the same with the installed version, and `--reconfigure` ends with it
   ([deployment.md](docs/deployment.md#update-reconfigure-remove), #186).
+- `meshcore-home-gateway broker acl [--since X.Y.Z]`: the topic ACL lines of Home Assistant's
+  broker user for the configuration, from one table with the version each line came with; the
+  example in `docs/mqtt-api.md` comes from it. An update names the lines that are new since the
+  installed version, and that the dashboard should be made again (#186).
+- The `config` document gains `review`: the recommendations the file leaves open and those the
+  administrator kept, of the settings it shows, as codes and values; the others are counted
+  ([mqtt-api.md](docs/mqtt-api.md#configuration-config), #186). The sensor *Configuration* in
+  Home Assistant has it as an attribute.
+- *Settings* on the dashboard marks a setting that differs from what this version recommends:
+  a line at the top, what is recommended since when and why under the setting, a value kept on
+  purpose, and how many recommendations concern settings the page does not show. Nothing
+  changes until the administrator decides. Make the dashboard again to get it (#186).
 
 ### Changed
 
+- The Proxmox installer no longer writes `homeassistant.discovery`, `homeassistant.device_name`
+  and `messages.ascii_only` at their defaults, at a new installation and at `--reconfigure`: a
+  file that does not set them follows the program's defaults. A value that an answer, a dialog or
+  the file before set stays written (#186).
 - `[messages] clean_received` is on by default: names and texts from the mesh are canonical where
   they enter ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md)). Nothing stored
   is deleted; the history keeps what it kept. A file that sets `clean_received = false` keeps

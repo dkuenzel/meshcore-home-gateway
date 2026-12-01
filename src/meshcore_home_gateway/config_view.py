@@ -10,9 +10,13 @@ change them.
 
 from __future__ import annotations
 
+import dataclasses
 from typing import TYPE_CHECKING, Any
 
+from meshcore_home_gateway import __version__
 from meshcore_home_gateway.config import Config
+from meshcore_home_gateway.core import settings
+from meshcore_home_gateway.core.review import review
 from meshcore_home_gateway.mqtt.discovery import text_room
 from meshcore_home_gateway.views import TargetSetting
 
@@ -94,4 +98,53 @@ def shown_settings(config: Config) -> dict[str, dict[str, Any]]:
             "codes": commands.codes_file is not None,
             "reply": commands.reply,
         },
+    }
+
+
+def effective(config: Config) -> dict[str, object]:
+    """Every registry key's value in effect, lists as lists."""
+    values: dict[str, object] = {}
+    for key in settings.REGISTRY:
+        node: Any = config
+        for part in key.key.split("."):
+            node = getattr(node, part)
+        if isinstance(node, frozenset | set):
+            node = sorted(node, key=str)
+        elif isinstance(node, tuple) and not dataclasses.is_dataclass(node):
+            node = list(node)
+        values[key.key] = node
+    return values
+
+
+def review_section(config: Config) -> dict[str, Any]:
+    """The document's `review` (ADR 0036): the recommendations the file leaves open and those its
+    administrator kept, of the settings the document shows; the others are counted. Codes and
+    values only: the dashboard takes the texts from its catalogs by key."""
+    shown = {
+        f"{section}.{name}" for section, names in shown_settings(config).items() for name in names
+    }
+    present = dict.fromkeys(config.settings.present)
+    items = review(present, effective(config), None, config.settings.kept)
+    listed = [item for item in items if item.key.key in shown]
+    return {
+        "version": __version__,
+        "open": [
+            {
+                "key": item.key.key,
+                "kind": str(item.kind),
+                "current": item.current,
+                "recommended": item.proposed,
+                "derived": False,
+                "since": item.since,
+                "concern": str(item.key.recommended.concern) if item.key.recommended else None,
+                "effect": str(item.effect),
+            }
+            for item in listed
+        ],
+        "kept": [
+            {"key": key, "since": since}
+            for key, since in sorted(settings.kept_marks(config.settings.kept).items())
+            if key in shown
+        ],
+        "other_open": len(items) - len(listed),
     }

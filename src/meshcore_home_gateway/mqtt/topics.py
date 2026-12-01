@@ -107,6 +107,25 @@ class Topics:
         return _levels(topic, self._draft, "/request")
 
 
+def home_assistant_acl(topics: Topics, prefix: str) -> list[tuple[str, str, str]]:
+    """Home Assistant's broker user (docs/mqtt-api.md, Securing the broker): each line of its
+    topic ACL as access, topic and the release that first needed it, for `broker acl` and the
+    notes of an update (ADR 0036). The release is the first tag whose docs had the line."""
+    return [
+        ("readwrite", f"{prefix}/#", "0.1.0"),
+        ("read", f"{topics.root}/#", "0.1.0"),
+        ("write", topics.send("#"), "0.1.0"),
+        ("write", topics.contact_send("+"), "0.1.0"),
+        ("write", topics.add_contact, "0.1.0"),
+        ("write", topics.contact_remove("+"), "0.1.0"),
+        ("write", topics.contact_telemetry("+"), "1.1.0"),
+        ("write", topics.show_hidden, "0.1.0"),
+        ("write", topics.add_node, "0.1.0"),
+        ("write", topics.draft_request_subscription, "2.1.0"),
+        ("write", topics.advert_request, "2.2.0"),
+    ]
+
+
 def _levels(topic: str, prefix: str, suffix: str) -> tuple[str, str] | None:
     if not (topic.startswith(prefix) and topic.endswith(suffix)):
         return None

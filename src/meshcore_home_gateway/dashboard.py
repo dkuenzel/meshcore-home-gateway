@@ -46,6 +46,7 @@ from importlib import resources
 from typing import TYPE_CHECKING, Final
 
 from meshcore_home_gateway import __version__, i18n
+from meshcore_home_gateway.core import settings
 from meshcore_home_gateway.core.mesh import type_name
 from meshcore_home_gateway.core.model import MessageKind, Target
 from meshcore_home_gateway.mqtt.contact_devices import MODELS
@@ -110,6 +111,7 @@ _PLACEHOLDER: Final = re.compile(r"@[\w.]+@")
 _ITEM: Final = re.compile(r"@(\w+)\.(\w+)@")
 _SLUG: Final = re.compile(r"[a-z0-9_]+")  # as the gateway gives them: a part of an entity ID
 _NAME: Final = re.compile(r"[A-Za-z_]\w*")  # a field's name: a Jinja variable
+_SETTING: Final = re.compile(r"[a-z_]+(?:\.[a-z_]+)+")  # a setting, as configuration.md writes it
 # stands for a Jinja variable while a text is checked: private use characters, in no text
 _STAND_IN: Final = chr(0xE000) + "{}" + chr(0xE001)
 # a full stop and a letter, digit or '-' right after a field, as written or standing in: with a
@@ -423,6 +425,7 @@ def render(
     switches: Sequence[Item] = (),
     removes: Sequence[Item] = (),
     models: Sequence[tuple[str, str]] = (),
+    reasons: Sequence[tuple[str, str]] = (),
     decimal: str = ".",
 ) -> str:
     """The template filled in; `text(msgid, values)` gives a text in the dashboard's language,
@@ -436,6 +439,7 @@ def render(
             if (bad := refused(name, each)) is not None:
                 raise TemplateError(f"an item of {name}: {bad[0]} {bad[1]!r} is not allowed")
     named = _models(models)
+    why = _reasons(reasons)
     numbers = re.match(r"(\d+)\.(\d+)", version)
     if numbers is None:
         raise TemplateError(f"the version {version!r} has no major and minor number")
@@ -450,6 +454,7 @@ def render(
             line.replace('["@trackers@"]', json.dumps(sorted(trackers)))
             .replace('["@chats@"]', pages)
             .replace('["@models@"]', named)
+            .replace('["@reasons@"]', why)
             .replace("@gw@", gw)
             .replace("@node@", node_id)
             .replace("@version@", version)
@@ -587,6 +592,7 @@ def build(config: Config, state_dir: Path) -> Built:
         switches=switches(records, prefix),
         removes=removes(records, prefix),
         models=models(translator),
+        reasons=reasons(translator),
         decimal=i18n.DECIMAL_MARKS[config.homeassistant.language],
     )
     return Built(yaml, len(listed), pages, _written_at(path), left_out(records, prefix))
@@ -602,6 +608,29 @@ def models(translator: i18n.Translator) -> list[tuple[str, str]]:
         name = translator.ha_name(english)
         named.append((english if unsafe(name) is not None else name, type_name(node_type)))
     return named
+
+
+def reasons(translator: i18n.Translator) -> list[tuple[str, str]]:
+    """Why each setting has its recommended value (core.settings), in this language, for the
+    marks of Settings (ADR 0036); a reason that holds what no text of the dashboard may
+    (unsafe()) is the English one."""
+    found = []
+    for key in settings.REGISTRY:
+        if key.recommended is not None:
+            reason = translator.render(key.recommended.reason)
+            if unsafe(reason) is not None:
+                reason = i18n.ENGLISH.render(key.recommended.reason)
+            found.append((key.key, reason))
+    return found
+
+
+def _reasons(reasons: Sequence[tuple[str, str]]) -> str:
+    """["@reasons@"]: the pairs as JSON, each key dotted words and each reason as a text of the
+    dashboard may be (unsafe()); else an error of the caller."""
+    for key, reason in reasons:
+        if unsafe(reason) is not None or not _SETTING.fullmatch(key):
+            raise TemplateError(f"a reason: {reason!r} of {key!r} is not allowed")
+    return json.dumps([[key, reason] for key, reason in reasons], ensure_ascii=False)
 
 
 def _models(models: Sequence[tuple[str, str]]) -> str:

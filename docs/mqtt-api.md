@@ -1150,7 +1150,13 @@ default where the file sets none.
  "airtime": {"budget_s_per_hour": 36.0, "burst_s": 10.0},
  "history": {"enabled": true, "messages_days": 30.0, "positions_days": 30.0,
              "readings_days": 30.0},
- "commands": {"senders": 1, "codes": false, "reply": "none"}}
+ "commands": {"senders": 1, "codes": false, "reply": "none"},
+ "review": {"version": "2.3.0",
+            "open": [{"key": "messages.clean_received", "kind": "deviates", "current": false,
+                      "recommended": true, "derived": false, "since": "2.3.0",
+                      "concern": "security", "effect": "neutral"}],
+            "kept": [{"key": "contacts.heard_nodes", "since": "2.2.0"}],
+            "other_open": 0}}
 ```
 
 | Key | Meaning |
@@ -1166,6 +1172,7 @@ default where the file sets none.
 | `homeassistant` | `controls`, `radio_controls`, `contact_entity_prefix`, `language`, `contact_devices`; `hidden_targets` is how many targets are hidden |
 | `radio` | `transport` (`serial` is USB), `tcp_unauthenticated`, `set_clock`, and `profile.manage` (`auto`, `observe` or `always`) |
 | `commands` | `senders`: how many senders may send commands; `codes`: whether `codes_file` is set, so that the senders with a code secret need codes (and, while the gateway ignores a secret in it, the senders without one cannot command: [configuration.md](configuration.md#commands)); `reply` |
+| `review` | what this version recommends for the settings shown here ([configuration.md](configuration.md#recommended-values-and-changed-defaults), [ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)): `version` of the gateway; `open`, each key whose value is not the recommended one, with its `kind` (`deviates`: the file sets it; `offered`: the default is not the recommendation), the value in effect (`current`), the `recommended` one, `derived` (`true` with `recommended` `null`: let the gateway decide), the recommendation's `since`, its `concern` and the `effect` of taking it; `kept`, each key whose recommendation up to `since` the administrator answered with *Keep mine*; `other_open`, how many recommendations concern settings not shown here. Codes and values only: a front end takes the texts from its own catalogs. Home Assistant applies nothing; the administrator decides with the installer |
 
 Settings that are not listed here are left out on purpose; a later version may add keys.
 
@@ -1336,7 +1343,9 @@ topic write meshcore/radio1/send/alerts
 
 Write the node ID as configured, also in the discovery topics: for node `radio-1` it is
 `homeassistant/device/meshcore_home_gateway_radio-1/config`. Only Home Assistant's entity IDs
-have `_` for `-`.
+have `_` for `-`. `meshcore-home-gateway broker acl` prints Home Assistant's lines for the
+configuration, from the table this example comes from; with `--since X.Y.Z` only the lines a
+later version added, which an update through the Proxmox installer names after the update.
 
 Home Assistant needs `homeassistant/#` for discovery and its own birth and status messages. Only
 the gateway may write the event topics (`received`, `command`, `delivery`, `contact`, `node`,

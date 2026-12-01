@@ -1344,6 +1344,10 @@ msgid "--apply needs --output"
 msgstr "--apply braucht --output"
 
 #: src/meshcore_home_gateway/cli/review.py
+msgid "After the update:"
+msgstr "Nach dem Update:"
+
+#: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "Answer: {key}={answer} (or {answers})"
 msgstr "Antwort: {key}={answer} (oder {answers})"
@@ -1370,6 +1374,12 @@ msgid "Export the history first, then take it"
 msgstr "Zuerst den Verlauf exportieren, dann übernehmen"
 
 #: src/meshcore_home_gateway/cli/review.py
+msgid "Home Assistant's MQTT user needs this line (not its Mosquitto app):"
+msgid_plural "Home Assistant's MQTT user needs these lines (not its Mosquitto app):"
+msgstr[0] "HA-Benutzer am Broker braucht diese Zeile (nicht bei Mosquitto-App):"
+msgstr[1] "HA-Benutzer am Broker braucht diese Zeilen (nicht bei Mosquitto-App):"
+
+#: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
 msgid "Keep mine: {value} (not asked again)"
 msgstr "Meinen behalten: {value} (nicht mehr gefragt)"
@@ -1378,6 +1388,10 @@ msgstr "Meinen behalten: {value} (nicht mehr gefragt)"
 #, python-brace-format
 msgid "Keep the old behaviour: {value}"
 msgstr "Altes Verhalten behalten: {value}"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "Make the dashboard again: docs/home-assistant.md#dashboard"
+msgstr "Das Dashboard neu erstellen: docs/home-assistant.md#dashboard"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
@@ -1506,6 +1520,11 @@ msgid "nothing to write: the configuration stays as it is"
 msgstr "nichts zu schreiben: Die Konfiguration bleibt, wie sie ist"
 
 #: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "only the lines a version after this one needs"
+msgstr "nur die Zeilen, die eine Version nach dieser braucht"
+
+#: src/meshcore_home_gateway/cli/review.py
 msgid "privacy"
 msgstr "Datenschutz"
 
@@ -1554,6 +1573,16 @@ msgstr "die Punkte als JSON"
 #, python-format
 msgid "the state directory, read only: what taking an item would delete"
 msgstr "das Zustandsverzeichnis, nur gelesen: was das Übernehmen eines Punkts löschen würde"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "the topic ACL lines of Home Assistant's broker user (Mosquitto's syntax)"
+msgstr "die Topic-ACL-Zeilen des Broker-Benutzers von Home Assistant (Mosquittos Syntax)"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "what the broker needs for the gateway"
+msgstr "was der Broker für das Gateway braucht"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
@@ -2140,10 +2169,22 @@ msgctxt "dashboard"
 msgid "(person)"
 msgstr "(Person)"
 
+#. other is a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "1 more recommendation concerns a setting this page does not show. Your administrator's next update asks."
+msgstr "1 weitere Empfehlung betrifft eine Einstellung, die diese Seite nicht zeigt. Das nächste Update durch die Admins fragt danach."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "1 s or more: the computer gives the gateway too little time, such as during a backup."
 msgstr "1 s oder mehr: Der Computer gibt dem Gateway zu wenig Zeit, etwa während eines Backups."
+
+#. opened is a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "1 setting differs from what this version recommends."
+msgstr "1 Einstellung weicht von der Empfehlung dieser Version ab."
 
 #. the facts of the gateway's radio: mhz and khz are numbers such as 869.618 and 62.5, written with this language's decimal mark, cr the coding rate's second number, such as 8 in 4/8, dbm the transmit power, such as 22
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -3819,6 +3860,12 @@ msgctxt "dashboard"
 msgid "Nothing is sent or received. Messages stay readable."
 msgstr "Es wird nichts gesendet oder empfangen. Nachrichten bleiben lesbar."
 
+#. opened is a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Nothing is wrong, and nothing changes until your administrator decides."
+msgstr "Alles in Ordnung: Nichts ändert sich, bis die Admins entscheiden."
+
 #. reason says why the gateway refused the message, such as text too long. Return (↵) is the keyboard's key: the same word as in the page's help on writing and in the name beside the Send button (Return, then Send); Send as the button's label is translated
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4194,6 +4241,13 @@ msgctxt "dashboard"
 msgid "Received texts cleaned"
 msgstr "Empfangene Texte bereinigt"
 
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Recommended since {since}:"
+msgstr "Empfohlen seit {since}:"
+
 #. Needs a look is the start of the first line in yellow, and Help the page of that name: say both as translated there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4405,6 +4459,18 @@ msgstr "Verhindert, dass eine Nachricht versehentlich doppelt gesendet wird."
 msgctxt "dashboard"
 msgid "Such a contact can change the radio's settings and read its contacts from afar. Give it only to a radio you control."
 msgstr "Ein solcher Kontakt kann aus der Ferne die Einstellungen des Funkgeräts ändern und seine Kontakte lesen. Gib diese Berechtigung nur einem Funkgerät, das du kontrollierst."
+
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Taking it gives someone a right."
+msgstr "Übernehmen gibt jemandem ein Recht."
+
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Taking it publishes or keeps more of other people's data."
+msgstr "Übernehmen veröffentlicht oder behält mehr Daten anderer Leute."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -5180,6 +5246,13 @@ msgctxt "dashboard"
 msgid "This page: what spans the whole dashboard. Each card has its own help in its fold."
 msgstr "Diese Seite: was das ganze Dashboard betrifft. Jede Karte hat ihre eigene Hilfe zum Aufklappen."
 
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "This value is kept on purpose by your administrator; another is recommended since {since}."
+msgstr "Diesen Wert behalten die Admins bewusst; seit {since} wird ein anderer empfohlen."
+
 #. the help on writing. Return (↵) is the keyboard's key: the word the phone keyboards of your language show, with the sign ↵, and the same word as in the name beside the Send button (Return, then Send); Send and Write to {name} as their labels are translated. name is the chat's title; minutes, room, window and seconds are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -5637,6 +5710,13 @@ msgctxt "dashboard"
 msgid "Why you cannot write now"
 msgstr "Warum du gerade nicht schreiben kannst"
 
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Why: {reason}"
+msgstr "Warum: {reason}"
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "With two gateways, a contact of the same name on both can show the other gateway's device."
@@ -5691,6 +5771,12 @@ msgstr "Du kannst von hier aus nicht an {name} schreiben."
 msgctxt "dashboard"
 msgid "Your administrator can turn the contacts' controls off for everyone who uses Home Assistant; Settings shows it."
 msgstr "Die Admins können die Bedienelemente der Kontakte für alle abschalten, die Home Assistant nutzen; das steht unter Einstellungen."
+
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Your administrator decides at the next update, or now with the installer's --review."
+msgstr "Die Admins entscheiden beim nächsten Update oder jetzt mit --review des Installers."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -5765,6 +5851,7 @@ msgctxt "dashboard"
 msgid "airtime used up"
 msgstr "Sendezeit aufgebraucht"
 
+#. since is a version, such as 2.3.0; reason says why, a sentence
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6085,12 +6172,14 @@ msgctxt "dashboard"
 msgid "its adverts carry its position"
 msgstr "seine Adverts enthalten seine Position"
 
+#. since is a version, such as 2.3.0; reason says why, a sentence
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "keys only"
 msgstr "nur Schlüssel"
 
+#. since is a version, such as 2.3.0; reason says why, a sentence
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6300,6 +6389,7 @@ msgctxt "dashboard"
 msgid "not heard for {days} days"
 msgstr "seit {days} Tagen nicht gehört"
 
+#. since is a version, such as 2.3.0; reason says why, a sentence
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6354,6 +6444,7 @@ msgid "not taken by the radio"
 msgstr "vom Funkgerät nicht übernommen"
 
 #. the parts of the gateway and their states. slow is in seconds and free in MB, such as 0.4 and 5120, written with this language's decimal mark; d how far the clock is off, such as 12 min; why why asking is paused; total and waiting are whole numbers; spare and hour seconds of airtime, such as 9 and 36
+#. since is a version, such as 2.3.0; reason says why, a sentence
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
@@ -6382,6 +6473,7 @@ msgid "off: your administrator manages contacts outside Home Assistant"
 msgstr "aus: Die Admins verwalten Kontakte außerhalb von Home Assistant"
 
 #. the parts of the gateway and their states. slow is in seconds and free in MB, such as 0.4 and 5120, written with this language's decimal mark; d how far the clock is off, such as 12 min; why why asking is paused; total and waiting are whole numbers; spare and hour seconds of airtime, such as 9 and 36
+#. since is a version, such as 2.3.0; reason says why, a sentence
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
@@ -6415,6 +6507,7 @@ msgctxt "dashboard"
 msgid "only people turned on"
 msgstr "nur Personen mit Schalter an"
 
+#. since is a version, such as 2.3.0; reason says why, a sentence
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6934,6 +7027,20 @@ msgstr "{notes} Hinweise weiter unten."
 msgctxt "dashboard"
 msgid "{n} parts need a look: {named}."
 msgstr "{n} Teile sind zu prüfen: {named}."
+
+#. opened is a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "{opened} settings differ from what this version recommends."
+msgstr "{opened} Einstellungen weichen von der Empfehlung dieser Version ab."
+
+#. other is a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "{other} more recommendations concern settings this page does not show. Your administrator's next update asks."
+msgstr "{other} weitere Empfehlungen betreffen Einstellungen, die diese Seite nicht zeigt. Das nächste Update durch die Admins fragt danach."
 
 #. who wrote a message of Latest messages: sender is the name the sender gave, chat the chat it came in
 #: src/meshcore_home_gateway/dashboard.yaml
