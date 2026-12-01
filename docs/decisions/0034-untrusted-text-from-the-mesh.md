@@ -450,3 +450,30 @@ Revisit when:
 * Debian's Python moves to a newer Unicode, or Unicode adds direction or tag characters;
 * 3.0: names canonical whatever `clean_received` says, or the switch goes;
 * a sink appears that interprets text and takes it from elsewhere than the module.
+
+Amendments:
+
+* Amended on 2026-12-01 (#179): what draws as nothing is bounded too. The repertoire keeps the
+  tags of the three subdivision flags of RGI emoji only (England, Scotland, Wales), not every run
+  that spells a CLDR subdivision ID; drops the default-ignorable code points that Unicode 15.1.0
+  leaves unassigned; keeps a character that draws as nothing (the format characters among the
+  default-ignorables, the grapheme joiner, the Khmer inherent vowels, the Hangul fillers) only
+  alone between two visible characters; keeps at most one variation selector after a visible
+  base, never after a space, a line feed, the start or another such character, and VS17 to VS256
+  only right after a unified ideograph (Unicode 16.0, written out); counts the braille blank as a
+  space. Every sequence Unicode defines stays. The joiner rule above is this rule. After these
+  bounds a text of 150 bytes can still hide about 31 bytes, one such character beside each visible
+  one, which only a decoder made for it reads back; the threat model's B4 says so. `shown`, the
+  command line's JSON and the CSV export keep a joiner inside a sequence and a flag's tags.
+  `contact_name` makes a name canonical again after its cut.
+* Amended on 2026-12-01 (#198, the maintainer's decision): one direction mark (LRM, RLM, ALM) may
+  also stand alone at an edge of a text or a line or beside a space, where it decides on which
+  side a `!` or a `-` of a right-to-left text shows; the musical controls stay bounded. A run of
+  any spaces (Zs) and braille blanks becomes its first character, as a run of U+0020 does.
+  VS1 to VS16 only after the bases Unicode lists: not now, the gain is small against the upkeep of
+  version-bound tables.
+* Amended on 2026-12-01 (#199, the maintainer's decision): the radio's own name from SELF_INFO,
+  a contact record's name, a heard node's name from its advert and the sender a channel text
+  claims are cut at decode to the radio's bound of 31 bytes, between whole characters
+  (`cut_utf8`); [mqtt-api.md](../mqtt-api.md#received-messages-received) says so. The lengths
+  table above ("a claimed channel name at 32 characters") now ends in this cut.

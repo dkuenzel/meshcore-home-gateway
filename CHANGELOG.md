@@ -8,6 +8,30 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Changed
+
+- A name is at most the 31 bytes the radio keeps of one, cut between whole characters where the
+  gateway reads it: the radio's own name (`radio_name`), a contact's, a heard node's from its
+  advert, and the sender a channel text claims (`sender_name`), which could be longer (#199).
+- A name or text that a sender cut inside a character ends without that character instead of
+  with the replacement character U+FFFD (#179).
+- The command line, the labels of *Add heard node* and the CSV export keep emoji sequences and
+  the flags of England, Scotland and Wales whole instead of breaking them at their joiners. A
+  CSV cell that starts with a fullwidth `＝`, or with spaces or a tab before `=`, `+`, `-` or
+  `@`, is also marked as text (#179).
+
+### Security
+
+- With `[messages] clean_received`, names and texts from the mesh are canonical
+  ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md)): besides control, escape and
+  direction characters they lose Unicode tags outside the three subdivision flags, which hide
+  text from people but not from a language model, combining marks past 30 on a letter, and
+  characters that draw as nothing unless they stand alone between two visible ones (a direction
+  mark also at an edge, #198); a run of spaces of any kind is one. Emoji and every script stay.
+  The `history` document now shows the messages the history kept before canonical too. Texts the
+  gateway sends and names it writes to the radio follow the same rules, whatever the setting
+  says (#179).
+
 ### Fixed
 
 - On a phone, the label of a chat page's field, *Write to …* with the chat's name, was wider

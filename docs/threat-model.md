@@ -127,11 +127,12 @@ data: never markup, never templates ([text from the mesh](development.md#text-fr
 
 **Controls:** cards escape mesh text and show it as text, never as a link; device names of the
 same name carry key digits; labels show key digits; with `[messages] clean_received`, recommended,
-names and texts lose control and direction characters where they enter
-([configuration.md](configuration.md#messages)). Since 2.3 (proposed,
-[ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md)): names and texts are canonical by
-default (`clean_received = true`), without control, escape or direction characters and without
-tags outside a valid subdivision flag; names that read alike, digits for letters included, compare
+names and texts are canonical where they enter ([configuration.md](configuration.md#messages)):
+since 2.3 without control, escape or direction characters, without tags outside the three
+subdivision flags, and with a character that draws as nothing only alone between two visible
+ones (`core.untrusted`, [ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md)); names from
+the radio are cut to 31 bytes at decode. Planned for 2.3 (proposed): names and texts canonical by
+default (`clean_received = true`); names that read alike, digits for letters included, compare
 equal by the UTS #39 skeleton; a name that holds a direction override counts as taken whatever the
 setting says.
 
@@ -146,9 +147,10 @@ gateway does not control how ([what reaches Home Assistant](home-assistant.md#na
   Homie's `$name` carries every such character raw, and the JSON documents the C1 controls and
   direction characters, to whatever reads them. Since 2.3 (proposed), such a name counts as taken
   whatever the setting says, so only its key digits tell it apart;
-* invisible characters, Unicode tag characters among them, pass even `clean_received`; a person
-  does not see them, a language model behind Assist reads them. Since 2.3 (proposed), tag
-  characters pass only in a valid subdivision flag;
+* invisible characters pass where `clean_received` is off; a person does not see them, a language
+  model behind Assist reads them. With it on, since 2.3, tags pass only in the three subdivision
+  flags, and a text of 150 bytes can still hide about 31 bytes: one character that draws as
+  nothing beside each visible character, which only a decoder made for it reads back (#179);
 * an automation that forwards a mesh text to a phone hands it to the companion app, which renders
   HTML in a message and acts on a message that is one of its command words.
 

@@ -203,18 +203,27 @@ own transmit time ([design §7.4](design.md#74-residual-risks)).
 Texts and names are published as they came: control and direction characters included, which a
 terminal, a file or a page must not take for instructions
 ([development.md](development.md#text-from-the-mesh-and-the-bus)). `[messages] clean_received`
-drops them from texts before publishing, and so from the name a channel message claims
+makes texts canonical before publishing, and so the name a channel message claims
 ([configuration.md](configuration.md#messages)); commands are judged on the text as it came.
 Since 2.2 it also cleans the names of contacts and heard nodes, on one line, where the gateway
 takes them from the radio: in `sender_name`, `command` events, `refused_commands`, `history`,
 `pending`, the contacts' documents, `nodes`, the `node`, `contact` and `telemetry` events, the
-device names in Home Assistant and Homie (#137). Messages the history kept before keep their
-names. Without it, a contact's name stays as its adverts gave it; the command line prints such
-characters escaped in JSON and as spaces in lists and CSV (#114). Turning it on is recommended:
-a right-to-left override in a name can make it read as another, and Home Assistant shows device
-names, attributes and events as they come
-([names and texts from the mesh](home-assistant.md#names-and-texts-from-the-mesh)). It removes
-no invisible characters such as zero-width spaces or Unicode tag characters.
+device names in Home Assistant and Homie (#137). Canonical, since 2.3: without control, escape
+and direction characters, without tags outside the three subdivision flags, and with a character
+that draws as nothing only alone between two visible ones; emoji sequences and every script stay
+([design §6.14](design.md#614-untrusted-text)). The `history` document shows the messages the
+history kept before canonical too; the history's rows keep them as they came. Without it, a
+contact's name stays as its adverts gave it; the command line prints such characters escaped in
+JSON and as spaces in lists and CSV, and keeps emoji sequences whole (#114, #179). Turning it on is
+recommended: a right-to-left override in a name can make it read as another, and Home Assistant
+shows device names, attributes and events as they come
+([names and texts from the mesh](home-assistant.md#names-and-texts-from-the-mesh)).
+
+Since 2.3 a name is at most the 31 bytes the radio keeps of one, cut between whole characters
+where the gateway reads it: the radio's own (`radio_name`), a contact's, a heard node's from its
+advert, and the sender a channel text claims (`sender_name`), which the text may give at up to
+32 characters (#199). A name the radio's table never held, such as a claimed sender's, may so
+lose its end.
 
 ```json
 {"event_type": "contact", "text": "status please", "text_type": "plain",
