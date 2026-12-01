@@ -2024,14 +2024,14 @@ msgid "Add a contact"
 msgstr ""
 
 #. the label of the list of nodes heard nearby; picking one adds it
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Add at once: pick a node heard nearby"
 msgstr ""
 
 #. the label of the field to paste a key or a contact link into
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Add by key or contact link"
@@ -2079,7 +2079,7 @@ msgstr ""
 #. the label of the row that makes this home's radio send its advert
 #. once, which only the radios in direct range hear; at most 23 letters, or it is
 #. cut beside Send on a phone
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Advert to radios nearby"
@@ -2175,7 +2175,7 @@ msgctxt "dashboard"
 msgid "Apr"
 msgstr ""
 
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #. volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -2272,7 +2272,7 @@ msgctxt "dashboard"
 msgid "At its last message it was {hops} hops away, at a signal of {snr} dB."
 msgstr ""
 
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "At the bottom of a chat's page: type, tap Return (↵), then tap Send. Return only keeps the text at the gateway; Send sends it, once."
@@ -2289,7 +2289,7 @@ msgid "Automations send in their own way, which your administrator sets up; they
 msgstr ""
 
 #. the label of the radio's noise floor, what it hears when nobody sends
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Background noise"
@@ -2589,7 +2589,7 @@ msgctxt "dashboard"
 msgid "Events lost while the broker was away; no fault of the gateway."
 msgstr ""
 
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Every button and switch"
@@ -2641,7 +2641,7 @@ msgstr ""
 
 #. a line of a graph: how long the radio sent in the last hour, its
 #. adverts and acknowledgements included
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Everything the radio sent, last hour"
@@ -2801,7 +2801,7 @@ msgstr ""
 
 #. a line of a graph: how long the gateway's own messages took on air
 #. in the last hour
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Gateway's messages, last hour"
@@ -2868,7 +2868,7 @@ msgstr ""
 
 #. the label of the row that brings back the contacts hidden by
 #. deleting their device in Home Assistant
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Hidden contacts"
@@ -3476,49 +3476,49 @@ msgctxt "dashboard"
 msgid "Older messages are no longer kept for Home Assistant."
 msgstr ""
 
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On Contacts, a switch per person: on, the gateway asks that person's device now and then for its position and battery. Only for people who agreed."
 msgstr ""
 
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On Contacts, under Let someone add this home: the radio tells the radios in direct range its name and key, once."
 msgstr ""
 
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On Contacts: adds the node you pick to the radio at once."
 msgstr ""
 
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On Contacts: brings back every contact whose device was deleted in Home Assistant."
 msgstr ""
 
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On Contacts: paste a key or a contact link from the MeshCore app, then tap Return (↵)."
 msgstr ""
 
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On Contacts: takes a contact off the radio; its chat and the gateway's history of it stay. It asks first."
 msgstr ""
 
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On Gateway: tap one for its history."
 msgstr ""
 
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On Gateway: the radio's airtime over the last 24 hours."
@@ -3735,7 +3735,7 @@ msgid "Radio and airtime"
 msgstr ""
 
 #. the label of the battery of this home's radio
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Radio battery"
@@ -3828,7 +3828,7 @@ msgstr ""
 
 #. the label of the button that takes a contact off the radio
 #. the button of the question that removes the contact
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Remove"
@@ -3857,7 +3857,7 @@ msgctxt "dashboard"
 msgid "Remove: the contact leaves the radio; to talk again, add it again."
 msgstr ""
 
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #. the name beside a chat's send button: the keyboard's key in the words
 #. the phones of your language show, then the button's label exactly as translated
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -3872,7 +3872,7 @@ msgid "Same text again"
 msgstr ""
 
 #. the label of the button that sends the advert, as a chat's Send
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #. the label on a chat's send button; keep it one short word
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3944,7 +3944,7 @@ msgid "Settings"
 msgstr ""
 
 #. the label of the button that brings back the hidden contacts
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Show again"
@@ -4454,7 +4454,7 @@ msgctxt "dashboard"
 msgid "The line above says what happened, also why a request did not work."
 msgstr ""
 
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The links, and the badges Gateway, Settings and Help, open a page of this dashboard; the back arrow returns to where you came from."
@@ -4836,9 +4836,8 @@ msgstr ""
 
 #. the help on writing. Return (↵) is the keyboard's key: the word the phone keyboards of your language show, with the sign ↵, and the same word as in the name beside the Send button (Return, then Send); Send and Write to {name} as their labels are translated. name is the chat's title; minutes, room, window and seconds are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
-#, python-brace-format
 msgctxt "dashboard"
-msgid "Type in the field “Write to {name}” at the bottom, tap Return (↵), then tap Send. Return only keeps the text; Send sends it."
+msgid "Type in the field “Write here” at the bottom, tap Return (↵), then tap Send. Return only keeps the text; Send sends it."
 msgstr ""
 
 #. the facts of the gateway's radio: mhz and khz are numbers such as 869.618 and 62.5, written with this language's decimal mark, cr the coding rate's second number, such as 8 in 4/8, dbm the transmit power, such as 22
@@ -5278,18 +5277,12 @@ msgctxt "dashboard"
 msgid "Write a shorter text."
 msgstr ""
 
-#. the label of a chat's message field; name is the chat's title, a
-#. channel or a person
-#: src/meshcore_home_gateway/dashboard.yaml
-#, python-brace-format
-msgctxt "dashboard"
-msgid "Write to {name}"
-msgstr ""
-
-#. Write to … is the label of a chat's message field without the chat's name: write it as you translated Write to {name}; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. the label of a chat's message field, which the page's title names; it
+#. stands on one line in the field: on a phone about 40 letters
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "Write to …"
+msgid "Write here"
 msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml

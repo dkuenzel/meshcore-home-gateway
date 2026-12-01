@@ -250,9 +250,10 @@ async def test_a_chat_shows_its_own_messages_oldest_first_on_two_sides(
     [
         ([20] * 6, 6),
         ([20] * 8, 6),
-        ([150] * 6, 2),
-        ([400, 20, 20, 20, 20, 20], 2),
+        ([150] * 6, 3),
+        ([400, 20, 20, 20, 20, 20], 3),
         ([100, 100, 100, 100, 10, 10], 3),  # from the newest: the fourth does not fit, and stops
+        ([60] * 6, 5),  # #149: six of these stood 20 px behind the field at 360x800
     ],
 )
 async def test_the_newest_messages_stay_open_at_most_six_fewer_when_long(
@@ -265,9 +266,10 @@ async def test_the_newest_messages_stay_open_at_most_six_fewer_when_long(
     sizes: list[int],
     opened: int,
 ) -> None:
-    """D-17: from the newest, at most 6 open, past the second only while their texts stay
-    within 360 characters; the others in a fold that counts them and the problems among them
-    (M47)."""
+    """D-17 (#149): from the newest, at most 6 open, while they fit above the field on a
+    360x800 phone as estimated: 46 px a row, 21 px for each line of 32 characters of its text,
+    492 px in all; the newest always. The others in a fold that counts them and the problems
+    among them (M47)."""
     loaded = await chats_of(hass, hass_ws_client, tmp_path)
     alerts = thread(loaded, "alerts")
     history = [received(10 * i + 10, chr(ord("a") + i) * size) for i, size in enumerate(sizes)]
@@ -278,6 +280,30 @@ async def test_the_newest_messages_stay_open_at_most_six_fewer_when_long(
     assert texts(output)[-1] == "a" * sizes[0] or "\u200b" in texts(output)[-1]
     folded = len(history) - opened
     assert earlier(output) == f"Earlier messages ({folded}) · with problems: 1"
+    assert problems(caplog) == []
+
+
+async def test_a_problem_and_the_note_of_older_messages_leave_fewer_rows_open(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """#149: a message not delivered takes a line more for its reason, and the note that older
+    messages are no longer kept takes 44 px of the room: of six rows of 60 characters, the newest
+    two not delivered, four stay open under the note, five without it (the browser check
+    measured six such rows 61 px behind the field, 106 px under the note)."""
+    loaded = await chats_of(hass, hass_ws_client, tmp_path)
+    alerts = thread(loaded, "alerts")
+    failed = {"state": "failed", "reason": "no_acknowledgement"}
+    history = [final(10, "a" * 60, **failed), final(20, "b" * 60, **failed)]
+    history += [received(10 * i + 30, chr(ord("c") + i) * 60) for i in range(4)]
+    documented(hass, HISTORY, history, truncated=True)
+    assert len(rows(render(hass, alerts))) == 4
+    documented(hass, HISTORY, history)
+    assert len(rows(render(hass, alerts))) == 5
     assert problems(caplog) == []
 
 
@@ -727,7 +753,7 @@ async def test_a_chats_head_says_who_and_how_to_write(
     assert said.startswith("<div><b>Bob</b></div>\n<details><summary>How to write<")  # unheard
     alice = render(hass, card(cards(loaded, "alice"), "How to write"))
     assert re.match(r"<div><b>Alice</b> · heard \d\d:\d\d</div>\n<details>", alice)
-    assert "Type in the field “Write to Bob” at the bottom, tap Return (↵), then tap Send." in said
+    assert "Type in the field “Write here” at the bottom, tap Return (↵), then tap Send." in said
     assert "cleared after 15 minutes" in said
     assert "About 160 letters; a longer text is cut and ends in ..." in said
     assert "within a few minutes is not sent again" in said
@@ -1011,8 +1037,8 @@ async def test_latest_messages_show_each_message_once_as_its_chat_does(
     documented(hass, PENDING, [])
     documented(hass, HISTORY, [received(10 * i + 10, chr(ord("a") + i) * 150) for i in range(6)])
     output = render(hass, everything)
-    assert len(rows(output)) == 2
-    assert earlier(output) == "Earlier messages (4)"
+    assert len(rows(output)) == 3  # by the thread's rule: three of 151 px fit its 492 px
+    assert earlier(output) == "Earlier messages (3)"
     assert problems(caplog) == []
 
 

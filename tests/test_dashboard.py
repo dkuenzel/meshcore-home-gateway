@@ -651,7 +651,8 @@ THREAD_RULES = (
     "ns.ids",  # the history's ids, and a pending message among them skipped (PC 20)
     "ns.rows",  # every message of the chat, by acceptance or arrival (D-17)
     "sort(attribute='k')",
-    "ns.open",  # the open rows: at most 6, past the second within 360 characters (D-17)
+    "ns.open",  # the open rows: at most 6, while they fit above a chat's field (D-17, #149)
+    "ns.room",  # the room they fit in, less under the note that older messages are gone
     "set earlier",
     "ns.trouble",  # the problems among the folded ones
 )
@@ -672,7 +673,7 @@ def test_latest_messages_keep_the_threads_rules_as_the_same_text() -> None:
         every = (line.replace(f" and {THREAD_FILTER}", "") for line in lines)
         return [line.replace(THREAD_FILTER, "true") for line in every]
 
-    assert len(ruled(thread)) == 11
+    assert len(ruled(thread)) == 12
     assert ruled(latest) == ruled(thread)
     dropped = [line for card in found for line in card if THREAD_RULES[0] in line]
     assert len(dropped) == 4  # the thread, Latest messages, Latest chats, All chats
@@ -1812,7 +1813,7 @@ def test_the_dashboard_has_a_page_per_chat(tmp_path: Path) -> None:
     assert text.count(pair) == 2
     for a, b in (("a-b", "a_b"), ("a_b", "a-b")):  # each page names its own target first
         assert f"{{%- set a = m('{a}') -%}}\n              {{%- set b = m('{b}') -%}}" in text
-    assert 'name: "Write to Family"\n' in text
+    assert 'name: "Write here"\n' in text
     assert built.written_at == (tmp_path / "state.json").stat().st_mtime
     assert dashboard.build(config(), tmp_path / "none").written_at is None
 
@@ -2567,6 +2568,48 @@ def test_the_advert_rows_label_fits_a_phone_in_every_shipped_language() -> None:
     assert len(rules.ADVERT_ROW) == 23
 
 
+def test_the_label_widths_meet_what_chromium_measured() -> None:
+    """The width model of a text field's label against the browser check (#200, #204): "Add by
+    key or contact link" measured 113.6 px; a chat's old label with a title of 32 letters ran
+    past its field at 312 px, and with a short title it stood on one line."""
+    assert rules.label_px("Add by key or contact link") == pytest.approx(113.6, abs=1)
+    assert rules.label_px("Write to {name}") > rules.LABEL_ROOM_PX
+    assert rules.label_px("Write to Family") < rules.LABEL_ROOM_PX
+    assert rules.label_px("{name}") == dashboard.TITLE_CHARS * rules.TITLE_PX
+    assert rules.label_px("\u2603") == max(rules.LABEL_PX.values())  # a letter it lacks: widest
+
+
+def test_every_text_fields_label_stands_on_one_line_in_every_shipped_language() -> None:
+    """#204: Home Assistant writes a text field's label in 10 px letters on one line of about
+    238 px on a 360x800 phone and draws a longer one over the field. A chat's "Write to {name}"
+    did so with every title of more than about 20 letters; "Write here" stands on one line, the
+    page's title names the chat. Each label of each shipped catalog has room, a title in it
+    counted as 32 of its widest letters."""
+    labels = rules.text_field_labels(shipped())
+    assert labels == ["Add by key or contact link", "Write here"]
+    for language in i18n.LANGUAGES:
+        for label in labels:
+            shown = rules.said(i18n.translator(language), label)
+            assert rules.label_px(shown) <= rules.LABEL_ROOM_PX, (language, shown)
+    again = shipped().replace('name: _("Write here")', 'name: _("Write to {name}")')
+    assert rules.text_field_labels(again)[1] == "Write to {name}"
+
+
+@pytest.mark.real_catalogs
+def test_a_text_quotes_only_the_labels_the_dashboard_has() -> None:
+    """Rule 16 (#204): a text that quotes a label no control has, as after a label was renamed
+    and its help was not, is found; so is an entry of QUOTES for a text the template lacks."""
+    renamed = shipped().replace('name: _("Write here")', 'name: _("Write now")')
+    found = rules.quote_findings(renamed, rules.QUOTES, [i18n.ENGLISH], rules.PLAIN)
+    assert f"rule 16: {HOW!r} quotes 'Write here', the label of no control" in found
+    assert f"rule 16: {HOW!r} quotes 'Write here', not in QUOTES" not in found
+    gone = shipped().replace(HOW, "Type below.")
+    assert rules.quote_findings(gone, rules.QUOTES, [i18n.ENGLISH], rules.PLAIN) == [
+        f"rule 16: QUOTES has {HOW!r}, not a text of the template"
+    ]
+    assert rules.quote_findings(shipped(), rules.QUOTES, [i18n.ENGLISH], rules.PLAIN) == []
+
+
 @pytest.mark.real_catalogs
 def test_an_over_long_tab_title_is_caught() -> None:
     long = translated({"Overview": "Übersicht", "Chats": "Unterhaltungen", "Contacts": "Kontakte"})
@@ -2583,7 +2626,7 @@ def test_an_over_long_tab_title_is_caught() -> None:
 
 
 # the chat's help and the line of a Send without text, which name the button and the key
-HOW = next(help_ for help_, labels in rules.QUOTES.items() if "Write to {name}" in labels)
+HOW = next(help_ for help_, labels in rules.QUOTES.items() if "Write here" in labels)
 NOTHING = next(help_ for help_ in rules.QUOTES if help_.startswith("Nothing was sent"))
 
 
@@ -2603,9 +2646,9 @@ GERMAN = {  # a catalog that says the labels and the key as its controls do
     "Send": "Abschicken",
     "Contacts": "Kontakte",
     "Return, then Send": "Eingabe, dann Abschicken",
-    "Write to {name}": "An {name} schreiben",
+    "Write here": "Hier schreiben",
     HOW: (
-        "Tippe ins Feld „An {name} schreiben“ unten, tippe Eingabe (↵), dann Abschicken. "
+        "Tippe ins Feld „Hier schreiben“ unten, tippe Eingabe (↵), dann Abschicken. "
         "Eingabe behält nur den Text; Abschicken sendet ihn."
     ),
     NOTHING: "Nichts gesendet. Tippe im Feld Eingabe (↵), dann Abschicken.",
@@ -2730,7 +2773,7 @@ def test_the_name_beside_send_says_the_buttons_label() -> None:
     found = rules.quote_findings(shipped(), {}, [i18n.ENGLISH], rules.PLAIN)
     for finding in (
         "rule 16: 'Return, then Send' names 'Send', not in QUOTES",  # also on Help
-        f"rule 16: {HOW!r} quotes 'Write to {{name}}', not in QUOTES",
+        f"rule 16: {HOW!r} quotes 'Write here', not in QUOTES",
         "rule 16: 'Remove a contact' names 'Remove', not in QUOTES",
         "rule 16: 'Remove {name} from the radio?' names 'Remove', not in QUOTES",
     ):
@@ -2782,7 +2825,7 @@ def test_the_help_says_send_and_return_as_the_button_and_its_name_do() -> None:
     button Send as it is labelled, and the keyboard's key before ↵ in the word of the name
     beside the button; a German catalog whose help says "Senden" while the button says
     "Abschicken", or "Zeilenumbruch" while the name says "Eingabe", fails."""
-    assert rules.QUOTES[HOW] == ("Write to {name}", "Send")
+    assert rules.QUOTES[HOW] == ("Write here", "Send")
     assert rules.QUOTES[NOTHING] == ("Send",)
     texts = {**GERMAN, HOW: GERMAN[HOW].replace("Abschicken", "Senden")}
     german = compiled("de", [Entry(k, (v,), i18n.DASHBOARD) for k, v in texts.items()])
@@ -3379,7 +3422,7 @@ def test_the_status_line_and_its_card_tell_a_silent_companion_alike() -> None:
 
 def test_help_names_every_page_and_every_control() -> None:
     """DR-14 (rule 8): Help names every view and every name and button label of the dashboard:
-    Chats, Contacts, Map, Gateway, Settings, Write to …, Return, then Send, and those of stage 5;
+    Chats, Contacts, Map, Gateway, Settings, Write here, Return, then Send, and those of stage 5;
     it has the topics of the system, also what this dashboard cannot do and the kinds of
     messages (HC 23, HC 33). Without one of them, rule 8 finds it."""
     help_ = view_of("help")
@@ -3396,7 +3439,7 @@ def test_help_names_every_page_and_every_control() -> None:
         "Map",
         "Gateway",
         "Settings",
-        "Write to …",
+        "Write here",
         "Return, then Send",
         "Ask for position and battery",
         "Add at once: pick a node heard nearby",

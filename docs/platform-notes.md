@@ -207,6 +207,7 @@ One line per fact, by section.
 * Every user can open any entity from the entity search (`e`) and use its controls: a button's dialog has *Press*, a switch's dialog its toggle; only the device and command searches, and the *Settings* panel with the device pages, are for administrators.
 * A card that hides itself leaves the page for good: a Markdown card with `show_empty: false` whose template renders nothing is taken out by its wrapper, which ends its template, so it does not show again until the page is loaded again. A card hidden by its visibility conditions comes back once they hold.
 * The card in a view's footer is at most a quarter of the screen high (`25dvh`); what is taller runs past the bottom of the screen, where nothing scrolls it into view.
+* A text field's label stands in 10 px letters on one line, about 238 px wide in a chat page's field on a 360x800 phone; a longer label is drawn over the field, neither wrapped nor cut.
 * Core strips what a template renders, so a Markdown card whose content renders only spaces or line breaks counts as empty; markup without text, an HTML entity such as `&nbsp;` and a zero-width character do not.
 * `has_value()` is false for an entity whose state is `unknown`: a timestamp sensor without a value, a button never pressed and a notify entity never used.
 * An entities card's text row sends its value with `text.set_value` at every `change` of its field, which comes with Return and also when the field is left: a tap elsewhere, Tab, the page's back arrow, the browser's back; then it takes the focus from the field.
@@ -2083,6 +2084,16 @@ src() { curl -s "https://raw.githubusercontent.com/home-assistant/core/$1/homeas
   line shows, the thread starts 60 to 101 px lower, so on a phone more of its newest rows stand
   behind the field until the page is scrolled. *Check:* `grep -n max-height
   src/panels/lovelace/views/hui-view-footer.ts` in the frontend's source.
+* **A text field's label stands in 10 px letters on one line, about 238 px wide in a chat page's
+  field on a 360x800 phone; a longer label is drawn over the field, neither wrapped nor cut.**
+  *Verified:* frontends `20260930.4` and `20261028.4`, in Chromium against Home Assistant
+  2026.10.2 and 2026.11.0 (#204): *Write to …* with a title of 32 letters measured about 312 px
+  in a field of 270 px; *Add by key or contact link* measured 113.6 px, and Roboto Regular's
+  advance widths at 10 px give 113.8 px. *Here:* a chat's field is labelled *Write here*, and
+  `make check` measures every text field's label of every shipped catalog with those widths
+  (`LABEL_PX` in `tests/dashboard_rules.py`), a title as 32 of its widest letters
+  ([translations.md](translations.md#the-dashboard)). *Check:* a chat page at 360x800 in the
+  [browser check](testing.md#the-dashboard-in-a-browser).
 * **Core strips what a template renders, so a Markdown card whose content renders only spaces or
   line breaks counts as empty; markup without text, an HTML entity such as `&nbsp;` and a
   zero-width character do not.** *Verified:* Home Assistant 2026.10.2 and 2026.11.0,

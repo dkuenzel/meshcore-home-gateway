@@ -53,6 +53,32 @@ SEND_NAME_LETTERS = 17
 # the label of the advert nearby's row on Contacts: at 360 px it has room beside its button for
 # the English label, 23 letters; German's "Advert an Funkgeräte in der Nähe" was cut
 ADVERT_ROW = "Advert to radios nearby"
+# Roboto Regular's advance widths at 10 px, the letters of a text field's label in Home
+# Assistant: "Add by key or contact link" measured 113.6 px in Chromium, 113.8 px by this table.
+# Each group of _LETTERS has its widths, in px, on the line of _WIDTHS with the same comment.
+_LETTERS = (
+    " !\"#$%&'()*+,-./"  # space to /
+    "0123456789:;<=>?"  # 0 to ?
+    "@ABCDEFGHIJKLMNO"  # @ to O
+    "PQRSTUVWXYZ"  # P to Z
+    "abcdefghijklmnop"  # a to p
+    "qrstuvwxyz"  # q to z
+    "ÄÖÜäöüß\u2013—…„“”\u2018\u2019·"  # Ä to ·
+)
+_WIDTHS = (
+    "2.48 2.57 3.20 6.16 5.62 7.32 6.22 1.74 3.42 3.48 4.31 5.67 1.96 2.76 2.63 4.12 "  # space to /
+    "5.62 5.62 5.62 5.62 5.62 5.62 5.62 5.62 5.62 5.62 2.42 2.11 5.08 5.49 5.22 4.72 "  # 0 to ?
+    "8.98 6.52 6.23 6.51 6.56 5.68 5.53 6.81 7.13 2.72 5.52 6.27 5.38 8.73 7.13 6.88 "  # @ to O
+    "6.31 6.88 6.16 5.93 5.97 6.48 6.36 8.87 6.27 6.01 5.99 "  # P to Z
+    "5.44 5.61 5.23 5.64 5.30 3.47 5.61 5.51 2.43 2.39 5.07 2.43 8.76 5.52 5.70 5.61 "  # a to p
+    "5.68 3.38 5.16 3.27 5.51 4.84 7.51 4.96 4.73 4.96 "  # q to z
+    "6.52 6.88 6.48 5.44 5.70 5.51 5.95 6.56 7.81 6.69 3.44 3.54 3.57 2.00 2.00 2.61"  # Ä to ·
+)
+LABEL_PX = dict(zip(_LETTERS, map(float, _WIDTHS.split()), strict=True))
+TITLE_PX = LABEL_PX["W"]  # the widest letter a page's title may have (dashboard._TITLE)
+# a text field's label stands on one line of about 238 px at 360x800; Home Assistant draws a
+# longer one over its field (#204: a chat's "Write to {name}" with 32 letters, 312 px)
+LABEL_ROOM_PX = 238
 # rule 2: the mapping macros, each over a closed list; the gateway's list where one exists
 MAPPINGS = (
     "said",
@@ -82,9 +108,9 @@ QUOTES: dict[str, tuple[str, ...]] = {
     "Remove a contact": ("Remove",),
     "Remove {name} from the radio?": ("Remove",),
     (
-        "Type in the field “Write to {name}” at the bottom, tap Return (↵), then tap Send. "
+        "Type in the field “Write here” at the bottom, tap Return (↵), then tap Send. "
         "Return only keeps the text; Send sends it."
-    ): ("Write to {name}", "Send"),
+    ): ("Write here", "Send"),
     (
         "Nothing was sent: the gateway had no text. Tap Return (↵) in the field (on a phone this "
         "also closes the keyboard), then Send."
@@ -1134,6 +1160,20 @@ def said(translator: i18n.Translator, msgid: str) -> str:
     return translator.pgettext(i18n.DASHBOARD, msgid, **fields)
 
 
+def label_px(label: str) -> float:
+    """The width of a text field's label: a field such as {name} as a page's title of
+    TITLE_CHARS of its widest letters, a letter LABEL_PX lacks as the widest it has."""
+    widest = max(LABEL_PX.values())
+    titles = len(re.findall(r"\{\w+\}", label)) * dashboard.TITLE_CHARS * TITLE_PX
+    return titles + sum(LABEL_PX.get(c, widest) for c in re.sub(r"\{\w+\}", "", label))
+
+
+def text_field_labels(template: str) -> list[str]:
+    """The labels of the template's text fields: the names of the rows of its text entities."""
+    row = r'^\s*- entity: "?(?:text\.|@chats\.write@)[^\n]*\n(?:\s*#[^\n]*\n)*\s*name: _\("(.+)"\)$'
+    return [json.loads(f'"{m}"') for m in re.findall(row, template, re.MULTILINE)]
+
+
 def key_findings(template: str, translators: Sequence[i18n.Translator]) -> list[str]:
     """Each text that asks for the keyboard's key says, in every catalog, a word of the name
     beside the Send button just before the sign ↵ (D-65)."""
@@ -1187,10 +1227,15 @@ def quote_findings(
     texts = dict.fromkeys([*helps, *values])
     bare = [label for label in sorted(NAMED, key=len, reverse=True) if label in texts]
     for help_ in texts:
-        cited: dict[str, str] = {}
-        for quoted in re.findall(r'"([^"]+)"|„([^“]+)“|“([^”]+)”', help_):
-            if (label := next(q for q in quoted if q)) in labels:
-                cited[label] = "quotes"
+        quoted = [
+            next(q for q in m if q) for m in re.findall(r'"([^"]+)"|„([^“]+)“|“([^”]+)”', help_)
+        ]
+        cited = dict.fromkeys((label for label in quoted if label in labels), "quotes")
+        found += [  # a label renamed while a text kept the old one (#204)
+            f"rule 16: {help_!r} quotes {label!r}, the label of no control"
+            for label in quoted
+            if label not in labels
+        ]
         if help_ in values:  # a name beside a control that names a button's label, bare
             for label in sorted(buttons - {help_}):
                 if re.search(rf"(?<!\w){re.escape(label)}(?!\w)", help_):
@@ -1212,6 +1257,11 @@ def quote_findings(
         for label in words
         if help_ not in texts
         or not re.search(rf"(?<![\w']){re.escape(label)}(?![\w'])", _menus(help_))
+    ]
+    found += [
+        f"rule 16: QUOTES has {help_!r}, not a text of the template"
+        for help_ in quotes
+        if help_ not in texts
     ]
     for help_, listed in quotes.items():
         for translator in translators:

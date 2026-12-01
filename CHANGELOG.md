@@ -8,6 +8,20 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Fixed
+
+- On a phone, the label of a chat page's field, *Write to …* with the chat's name, was wider
+  than the field once the name had about 20 letters, and Home Assistant drew it over the field.
+  The field is now labelled *Write here* (de *Hier schreiben*), and the page's title names the
+  chat; the chat's help and *Help* quote the new label. The entities keep their names. Make the
+  dashboard again to get it (#204).
+- On a 360x800 phone, the newest open message of a full chat stood partly behind the field and
+  *Send* until the page was scrolled: a thread opened six messages of 60 characters. A thread
+  now opens its newest messages as far as they fit above the field on a phone, at most six, as
+  estimated from the length of their texts and the reasons of problems, and fewer under the note
+  that older messages are no longer kept; the others are in its fold. *Latest messages* follows
+  the same rule. Make the dashboard again to get it (#149).
+
 ## [2.2.1] - 2026-12-01
 
 The fixes from the maintainer's use of 2.2.0rc2 and from a review of names and texts from the
