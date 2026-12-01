@@ -82,8 +82,10 @@ def test_a_hundred_of_the_longest_messages_go_out_without_waiting_for_airtime() 
     radio = tool.household_radio(1_800_000_000)
     lora = meshcore_lora(62_500, radio.spreading_factor, radio.coding_rate)
     longest = direct_attempt_airtime_s(MAX_TEXT_BYTES, 0, True, lora)
-    assert 100 * longest <= config.airtime.burst_s
-    assert config.airtime.budget_s_per_hour >= config.airtime.burst_s  # refilled within the hour
+    burst = config.airtime.burst_s
+    assert burst is not None  # set by the browser check's configuration, not derived
+    assert 100 * longest <= burst
+    assert config.airtime.budget_s_per_hour >= burst  # refilled within the hour
 
 
 def test_every_direct_message_is_acknowledged_as_over_its_path() -> None:

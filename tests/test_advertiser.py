@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import functools
 import json
 import logging
 import math
@@ -532,7 +533,7 @@ def test_the_connect_names_the_burst_an_advert_beside_a_long_message_needs(
             JsonStateFile(tmp_path / "derived" / "state.json").save({"airtime": stored})
         caplog.clear()
         with caplog.at_level(logging.INFO):
-            scenario(lambda burst=burst: main(burst))
+            scenario(functools.partial(main, burst))
         assert burst_warnings(caplog) == []
         assert "for airtime" not in caplog.text
 
