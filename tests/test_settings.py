@@ -18,7 +18,7 @@ from meshcore_home_gateway.core.settings import REGISTRY, SAME, Effect
 from tests.test_config import FULL, MINIMAL, settings_read
 
 ROOT = Path(__file__).resolve().parent.parent
-LANGUAGES = ("en", "de", "xx")
+LANGUAGES = (*i18n.LANGUAGES, "xx")  # the languages this version ships, and the pseudo-language
 
 
 def _value(parsed: object, key: str) -> object:

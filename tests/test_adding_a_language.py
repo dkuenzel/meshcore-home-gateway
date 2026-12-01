@@ -42,6 +42,7 @@ SUITES = [
     "tests/test_installer_language.py",
     "tests/test_public_interface.py",
     "tests/test_release_plan.py",
+    "tests/test_settings.py",
     "tests/test_translations.py",
 ]
 READS_THE_LANGUAGES = re.compile(r"\bLANGUAGES\b|\bL10N_|public_interface|speaking\(")
