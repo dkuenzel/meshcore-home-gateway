@@ -67,6 +67,7 @@
     "radio.set_clock_max_days",
     "radio.tcp_unauthenticated",
     "radio.transport",
+    "settings.kept",
     "target.<alias>",
     "target.<alias>.prefix",
     "target.<alias>.suffix",
@@ -1107,7 +1108,7 @@
   },
   "messages.clean_received": {
    "answer": "bool",
-   "default": false,
+   "default": true,
    "type": "boolean"
   },
   "messages.confirm_nonce": {
@@ -1316,6 +1317,13 @@
    ],
    "required": true,
    "type": "string"
+  },
+  "settings": {
+   "type": "table"
+  },
+  "settings.kept": {
+   "answer": "list",
+   "type": "list[string]"
   },
   "targets": {
    "type": "table"

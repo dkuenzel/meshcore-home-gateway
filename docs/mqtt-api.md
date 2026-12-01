@@ -1138,7 +1138,7 @@ default where the file sets none.
                         "key_start": "a1b2c3d4", "prefix": "", "suffix": "", "alert": true,
                         "hidden": false, "room": 160}]},
  "messages": {"publish_channels": "targets", "ignore_channels": [], "confirm_nonce": false,
-              "clean_received": false, "truncate": true, "ascii_only": false,
+              "clean_received": true, "truncate": true, "ascii_only": false,
               "dedup_window_s": 300.0, "queue_size": 20, "queue_ttl_s": 600.0,
               "max_attempts": 3},
  "contacts": {"manage": true, "heard_nodes": "full"},

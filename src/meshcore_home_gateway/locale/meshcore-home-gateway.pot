@@ -1575,6 +1575,12 @@ msgstr ""
 msgid "{key}: no blank at the start or end, got {value!r}"
 msgstr ""
 
+#. an entry of [settings] kept, such as messages.clean_received@2.3.0
+#: src/meshcore_home_gateway/config.py
+#, python-brace-format
+msgid "{key}: not KEY@X.Y.Z: {value!r}"
+msgstr ""
+
 #. choices are the values the setting takes, such as "debug, info, warning, error".
 #: src/meshcore_home_gateway/config.py
 #, python-brace-format
@@ -1755,6 +1761,46 @@ msgstr ""
 #: src/meshcore_home_gateway/core/contacts.py
 #, python-brace-format
 msgid "public key must be {digits} hex digits, got {key!r}"
+msgstr ""
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Channel messages published"
+msgstr ""
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Clean names and texts from the mesh"
+msgstr ""
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Debug writes texts, positions and keys into the journal."
+msgstr ""
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Every packet heard, on the broker"
+msgstr ""
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Keeps the name, signal and time of each radio heard nearby, so Contacts can offer it to add."
+msgstr ""
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Log level"
+msgstr ""
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Only the channels of this home's chats: on the Public channel most messages are strangers'."
+msgstr ""
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Publishes every packet the radio hears, strangers' too, to the broker."
+msgstr ""
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Removes control, direction and hidden characters from what strangers write; emoji stay."
+msgstr ""
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "What is kept of the radios heard nearby"
 msgstr ""
 
 #. a target of the configuration in the list of chats: n is its channel's number

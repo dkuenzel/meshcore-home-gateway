@@ -316,6 +316,8 @@ ask_types = ["chat", "sensor"]
 [homie]
 enabled = true
 contacts = 10
+[settings]
+kept = ["contacts.heard_nodes@2.2.0"]
 """
 
 

@@ -829,13 +829,15 @@ def test_names_from_the_mesh_cannot_forge_log_lines(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Contact names come from the mesh: quoted in the log, they cannot start a line of their
-    own, turn a line around or send escapes to a terminal."""
+    own, turn a line around or send escapes to a terminal, also kept as they came
+    (`clean_received = false`; by default the name is canonical before it is logged)."""
     caplog.set_level(logging.INFO)
     eve = EmulatedContact(bytes.fromhex("e5" * 32), "Eve" + FORGED)
     radio = EmulatedRadio(contacts=[ALICE, eve])
 
     async def main() -> None:
-        async with running(make_config(), radio, tmp_path) as (_, bus, _notes):
+        raw = make_config(messages="clean_received = false")
+        async with running(raw, radio, tmp_path) as (_, bus, _notes):
             radio.queue_direct_message(eve.public_key[:6], "hello", NOW - 5)
             received = await bus.wait_for("/received", lambda r: True)
             assert received["sender_name"] == "Eve" + FORGED  # the event has the name as it is
@@ -1297,7 +1299,8 @@ def test_a_refused_senders_name_kept_by_a_run_without_cleaning_is_cleaned_when_a
     radio = EmulatedRadio(contacts=[ALICE, forger])
 
     async def main() -> None:
-        async with running(make_config(), radio, tmp_path) as (_, bus, _notes):
+        kept = make_config(messages="clean_received = false")
+        async with running(kept, radio, tmp_path) as (_, bus, _notes):
             radio.queue_direct_message(forger.public_key[:6], "arm", NOW - 5)
             await bus.wait_for("radio1/refused_commands", lambda d: d["total"] == 1)
         config = make_config(messages=f"clean_received = {str(clean).lower()}")

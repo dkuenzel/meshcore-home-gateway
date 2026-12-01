@@ -1577,6 +1577,12 @@ msgstr "{key}: braucht username"
 msgid "{key}: no blank at the start or end, got {value!r}"
 msgstr "{key}: kein Leerzeichen am Anfang oder Ende, angegeben: {value!r}"
 
+#. an entry of [settings] kept, such as messages.clean_received@2.3.0
+#: src/meshcore_home_gateway/config.py
+#, python-brace-format
+msgid "{key}: not KEY@X.Y.Z: {value!r}"
+msgstr "{key}: nicht KEY@X.Y.Z: {value!r}"
+
 #. choices are the values the setting takes, such as "debug, info, warning, error".
 #: src/meshcore_home_gateway/config.py
 #, python-brace-format
@@ -1758,6 +1764,46 @@ msgstr "max_age_s darf nicht negativ sein, angegeben: {value}"
 #, python-brace-format
 msgid "public key must be {digits} hex digits, got {key!r}"
 msgstr "der öffentliche Schlüssel muss {digits} Hex-Ziffern haben, angegeben: {key!r}"
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Channel messages published"
+msgstr "Veröffentlichte Kanalnachrichten"
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Clean names and texts from the mesh"
+msgstr "Namen und Texte aus dem Mesh bereinigen"
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Debug writes texts, positions and keys into the journal."
+msgstr "Debug schreibt Texte, Positionen und Schlüssel ins Journal."
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Every packet heard, on the broker"
+msgstr "Jedes gehörte Paket auf dem Broker"
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Keeps the name, signal and time of each radio heard nearby, so Contacts can offer it to add."
+msgstr "Behält Name, Signal und Zeit jedes Funkgeräts in der Nähe, damit Kontakte es zum Hinzufügen anbieten kann."
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Log level"
+msgstr "Protokollstufe"
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Only the channels of this home's chats: on the Public channel most messages are strangers'."
+msgstr "Nur die Kanäle der Chats dieses Zuhauses: Im Kanal Public stammen die meisten Nachrichten von Fremden."
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Publishes every packet the radio hears, strangers' too, to the broker."
+msgstr "Veröffentlicht jedes Paket, das das Funkgerät hört, auch von Fremden, auf dem Broker."
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Removes control, direction and hidden characters from what strangers write; emoji stay."
+msgstr "Entfernt Steuer-, Richtungs- und versteckte Zeichen aus dem, was Fremde schreiben; Emoji bleiben."
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "What is kept of the radios heard nearby"
+msgstr "Was von Funkgeräten in der Nähe bleibt"
 
 #. a target of the configuration in the list of chats: n is its channel's number
 #: src/meshcore_home_gateway/dashboard.yaml

@@ -194,7 +194,7 @@ while the radio's record holds one (press *Advert* near the gateway after the up
 switching sharing off, [companions.md](companions.md#positions-in-adverts)).
 
 * **Device names** are the contacts' names as the radio's table has them, with `[messages]
-  clean_received` without control and direction characters. A name that shows nothing gives the
+  clean_received` (the default since 2.3) canonical. A name that shows nothing gives the
   device the first 12 digits of the key, as an empty name always did; since 2.2 also a name made
   only of invisible characters, such as a zero-width space, or drawn as nothing, such as a Hangul
   filler. A name another device has gets 8 of them ([below](#adding-and-removing-contacts)).
@@ -748,11 +748,12 @@ Assistant shows them as text, with these exceptions:
   the default), and `heard_nodes = "keys"` keeps strangers' names out of Home Assistant
   ([configuration.md](configuration.md#contacts)).
 * **Characters that change how a name reads.** With `[messages] clean_received = false`, the
-  default, names and texts keep control and direction characters: a right-to-left override can
-  make a contact's device name read as another contact's, without the key digits that mark a
-  name another device has. Set `clean_received = true`: the gateway then drops them from texts
-  and names where they enter ([configuration.md](configuration.md#messages)). Invisible
-  characters, such as zero-width spaces and Unicode tag characters, stay even then.
+  default before 2.3, names and texts keep control and direction characters: a right-to-left
+  override can make a contact's device name read as another contact's; since 2.3 such a name
+  carries the key digits that mark a name another device has. With `clean_received = true`, the
+  default since 2.3, the gateway makes texts and names canonical where they enter
+  ([configuration.md](configuration.md#messages)): without these characters, without hidden
+  Unicode tags, and with a character that draws as nothing only between two visible ones.
 * **Notifications to a phone.** An automation that passes a mesh text or name to the companion
   app hands it to an app that interprets its message: on Android it renders HTML tags in it, and
   a message that is exactly one of its command words, such as `request_location_update` or

@@ -17,9 +17,10 @@ import unicodedata
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, Final, Literal, cast
 
 from meshcore_home_gateway import i18n
+from meshcore_home_gateway.core import settings
 from meshcore_home_gateway.core.commands import MIN_SECRET_BYTES, REPLIES, CommandRules
 from meshcore_home_gateway.core.contacts import HEARD_NODES, HeardNodes, normalise_key
 from meshcore_home_gateway.core.model import MessageKind, Target
@@ -144,7 +145,7 @@ class MessagesConfig:
     ignore_channels: frozenset[int] = frozenset()
     # "targets": only the channels of `[targets.*]` entries are published and kept (SEC-012)
     publish_channels: Literal["all", "targets"] = "targets"
-    clean_received: bool = False  # control and direction characters out of received texts
+    clean_received: bool = True  # canonical received texts and names (ADR 0034), since 2.3
     confirm_nonce: bool = False  # a random suffix on direct messages: unforgeable acks (SEC-001)
     # targets whose messages overtake the others in the outgoing queue (IMP-032)
     alert_targets: frozenset[str] = frozenset()
@@ -212,6 +213,14 @@ class HomieConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class SettingsConfig:
+    """What the update review remembers (ADR 0036): `kept`, the recommendations an administrator
+    answered "Keep mine" to, as `KEY@X.Y.Z`. It changes no behaviour of the gateway."""
+
+    kept: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class Config:
     radio: RadioConfig
     mqtt: MqttConfig
@@ -225,6 +234,7 @@ class Config:
     telemetry: TelemetryConfig = field(default_factory=TelemetryConfig)
     diagnostics: DiagnosticsConfig = field(default_factory=DiagnosticsConfig)
     homie: HomieConfig = field(default_factory=HomieConfig)
+    settings: SettingsConfig = field(default_factory=SettingsConfig)
 
 
 def load_config(path: Path) -> Config:
@@ -494,6 +504,7 @@ def _build(root: _Section) -> Config:
         telemetry=_checked(root.section("telemetry"), _telemetry),
         diagnostics=_checked(root.section("diagnostics"), _diagnostics),
         homie=_checked(root.section("homie"), _homie),
+        settings=_checked(root.section("settings"), _settings),
     )
     root.check_unknown()
     _check_commands_broker(config)
@@ -796,7 +807,7 @@ def _messages(s: _Section) -> MessagesConfig:
         flood_after=s.integer("flood_after", 2, 1, max(1, max_attempts)),
         ignore_channels=frozenset(s.integers("ignore_channels", 0, CHANNEL_INDEX_MAX)),
         publish_channels=cast(Literal["all", "targets"], publish_channels),
-        clean_received=s.boolean("clean_received", False),
+        clean_received=s.boolean("clean_received", True),
         confirm_nonce=s.boolean("confirm_nonce", False),
         alert_targets=frozenset(s.strings("alert_targets")),
     )
@@ -917,78 +928,21 @@ def _homie(s: _Section) -> HomieConfig:
     )
 
 
+def _settings(s: _Section) -> SettingsConfig:
+    """`[settings] kept`: each entry `KEY@X.Y.Z`; a key this version does not know is accepted,
+    as a newer version may have written it."""
+    kept = s.strings("kept")
+    for entry in kept:
+        if settings.KEPT.fullmatch(entry) is None:
+            # Translators: an entry of [settings] kept, such as messages.clean_received@2.3.0
+            raise ConfigError("{key}: not KEY@X.Y.Z: {value!r}", key=s.key("kept"), value=entry)
+    return SettingsConfig(kept=tuple(kept))
+
+
 # --- rendering from installer answers -------------------------------------------------------
 
-_ANSWER_TYPES: dict[str, type] = {
-    "radio.transport": str,
-    "radio.device": str,
-    "radio.host": str,
-    "radio.port": int,
-    "radio.tcp_unauthenticated": bool,
-    "radio.set_clock": bool,
-    "radio.set_clock_max_days": int,
-    "radio.profile.manage": str,
-    "radio.profile.name": str,
-    "radio.profile.duty_cycle_percent": float,
-    "radio.profile.protect_contacts": bool,
-    "mqtt.host": str,
-    "mqtt.port": int,
-    "mqtt.username": str,
-    "mqtt.password": str,
-    "mqtt.password_file": str,
-    "mqtt.tls": bool,
-    "mqtt.ca_file": str,
-    "mqtt.cert_file": str,
-    "mqtt.key_file": str,
-    "mqtt.client_id": str,
-    "mqtt.keepalive_s": int,
-    "mqtt.base_topic": str,
-    "mqtt.node_id": str,
-    "mqtt.insecure": bool,
-    "mqtt.protocol": str,
-    "homeassistant.discovery": bool,
-    "homeassistant.prefix": str,
-    "homeassistant.device_name": str,
-    "homeassistant.status_topic": str,
-    "homeassistant.contact_devices": int,
-    "homeassistant.language": str,
-    "homeassistant.controls": bool,
-    "homeassistant.radio_controls": bool,
-    "homeassistant.hidden_targets": list,
-    "homeassistant.contact_entity_prefix": str,
-    "messages.ascii_only": bool,
-    "messages.truncate": bool,
-    "messages.dedup_window_s": float,
-    "messages.queue_size": int,
-    "messages.queue_ttl_s": float,
-    "messages.max_attempts": int,
-    "messages.flood_after": int,
-    "messages.ignore_channels": list,
-    "messages.publish_channels": str,
-    "messages.clean_received": bool,
-    "messages.confirm_nonce": bool,
-    "messages.alert_targets": list,
-    "airtime.budget_s_per_hour": float,
-    "airtime.burst_s": float,
-    "commands.senders": list,
-    "commands.words": list,
-    "commands.max_age_s": float,
-    "commands.codes_file": str,
-    "commands.reply": str,
-    "history.enabled": bool,
-    "history.messages_days": float,
-    "history.positions_days": float,
-    "history.readings_days": float,
-    "contacts.manage": bool,
-    "contacts.heard_nodes": str,
-    "telemetry.enabled": bool,
-    "telemetry.ask": str,
-    "telemetry.ask_types": list,
-    "diagnostics.publish_rx_log": bool,
-    "diagnostics.log_level": str,
-    "homie.enabled": bool,
-    "homie.contacts": int,
-}
+# from the settings registry (ADR 0036): one table of keys and their answer types
+_ANSWER_TYPES: Final[dict[str, type]] = settings.answer_types()
 
 HEADER = """\
 # meshcore-home-gateway configuration, written by the installer.

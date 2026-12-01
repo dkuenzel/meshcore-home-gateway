@@ -162,7 +162,7 @@ suffix of a direct message too, and duplicates are judged on the text without it
 | `flood_after` | `2` | unacknowledged attempts after which the stored path is reset, so the next attempt floods; 1 to `max_attempts` (equal to it: never floods) |
 | `ignore_channels` | `[]` | channel indices (0–255) whose messages are not published (busy public channels); they do not hold telemetry back |
 | `publish_channels` | `targets` | `targets`: only the messages of channels that are a [target](#targetsalias) are published and kept in the history, the others are dropped like those of `ignore_channels` (the *Public* channel's key is in the firmware: there, most messages are strangers'); at every start the gateway deletes from the history, for good, the messages received on the other channels that an earlier version or `all` kept, and those of the ignored ones; its own messages stay, and a mistyped `channel_index` of a target deletes the received messages of the channel it was meant to name ([privacy](privacy.md#other-people)); `all`: every channel's, and the start deletes nothing |
-| `clean_received` | `false` | make received texts canonical before they are published and kept in the history, as outgoing ones always are, and so the name a channel message claims; since 2.2 also the names of contacts and heard nodes, on one line, wherever the gateway publishes or keeps them (documents, events, the history, Home Assistant's device names and labels, Homie); the radio's table keeps them as they came. Canonical ([text from the mesh](development.md#text-from-the-mesh-and-the-bus)): without control, escape and direction characters (escape sequences, the right-to-left override), without Unicode tags outside the three subdivision flags, with at most 30 marks on a letter and a character that draws as nothing (a zero-width space, a joiner) only alone between two visible ones; emoji and every script stay. Since 2.3 the `history` document also shows the messages received before canonical; the history's rows stay as they came. Off, texts and names are data and stay as they came ([mqtt-api.md](mqtt-api.md#received-messages-received)). Recommended: set it to `true`. With `heard_nodes = "full"`, the default since 2.2, strangers' names reach Home Assistant, and off, a right-to-left override in a contact's name can make its device name read as another contact's ([names and texts from the mesh](home-assistant.md#names-and-texts-from-the-mesh)) |
+| `clean_received` | `true` | make received texts canonical before they are published and kept in the history, as outgoing ones always are, and so the name a channel message claims; since 2.2 also the names of contacts and heard nodes, on one line, wherever the gateway publishes or keeps them (documents, events, the history, Home Assistant's device names and labels, Homie); the radio's table keeps them as they came. Canonical ([text from the mesh](development.md#text-from-the-mesh-and-the-bus)): without control, escape and direction characters (escape sequences, the right-to-left override), without Unicode tags outside the three subdivision flags, with at most 30 marks on a letter and a character that draws as nothing (a zero-width space, a joiner) only alone between two visible ones; emoji and every script stay. Since 2.3 the `history` document also shows the messages received before canonical; the history's rows stay as they came. Off, texts and names are data and stay as they came ([mqtt-api.md](mqtt-api.md#received-messages-received)). The default since 2.3 (before: `false`); the update into 2.3 asks about it ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)). With `heard_nodes = "full"`, the default since 2.2, strangers' names reach Home Assistant, and off, a right-to-left override in a contact's name can make its device name read as another contact's ([names and texts from the mesh](home-assistant.md#names-and-texts-from-the-mesh)) |
 | `confirm_nonce` | `false` | end every direct message with a random suffix, ` #` and 8 hex digits, the same on each attempt, which the recipient sees: the acknowledgement is a hash of the text, so then only a radio that received the message can send it, not one that guesses a fixed text such as an alarm's ([mqtt-api.md](mqtt-api.md#what-confirmed-proves)). A direct text is then limited to 150 bytes. The suffix is the only secret of the acknowledgement, so the gateway publishes it only once the delivery ended: in the final delivery event and the history, which carry the text as sent; `queued`, `sent` and `pending` show the text without it. Since 2.2 each entry of the history says whether its message got the suffix (`nonce`, [mqtt-api.md](mqtt-api.md#history-history)): the dashboard cuts it there and nowhere else, so switching the setting leaves the messages sent before as they were sent (a message of 2.1 goes by the setting of now). Duplicates are judged without the suffix |
 | `alert_targets` | `[]` | [targets](#targetsalias) whose messages leave before the others: an alert overtakes the waiting messages, also one taken out of the queue that waits for the radio or for airtime before its first attempt, and goes between two attempts of one in flight, which continues after it. A request chooses by its target, so a second target for the same recipient gives a client both ([design §6.2](design.md#62-outbound-path)) |
 
@@ -523,6 +523,37 @@ connection to the broker is a second one, with the settings of `[mqtt]`.
 | --- | --- | --- |
 | `enabled` | `false` | publish the device `homie/meshcore-<node_id>` (`_` as `-`); the broker's ACL needs `homie/meshcore-<node_id>/#` for the gateway's user. A node ID with `_` shares the device with the node ID that has `-` for it (`radio_1` and `radio-1`: `homie/meshcore-radio-1`), so the service at every start, `check-config` and `doctor` warn about it. Switched off, the device stays on the broker until you clear it ([Homie](mqtt-api.md#homie-homiehomie_device)) |
 | `contacts` | `50` | contacts with a node, 0 to 1000, chosen as for their devices in Home Assistant (`homeassistant.contact_devices`) |
+
+## `[settings]`
+
+What the update review remembers
+([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)). It
+changes no behaviour of the gateway: it decides only what an update asks and what *Settings*
+marks. Editing it by hand is safe.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `kept` | `[]` | the recommendations answered with *Keep mine*, each as `"KEY@X.Y.Z"`, such as `"messages.clean_received@2.3.0"`: the key's recommendations up to that version are not asked again, a newer one is. A key this version does not know is accepted, as a newer version may have written it |
+
+## Recommended values and changed defaults
+
+The keys whose default changed during 2.x, and those with a recommended value: the update review
+asks about each where the file differs
+([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)). The
+effect says what a change does: *deletes* stored data, *grants* a right, *widens* what is
+published, kept or sent; *neutral* none of these. Written from the settings registry
+(`core/settings.py`).
+
+<!-- recommendations: tools/recommendations.py -->
+| Key | Default | History of the default | Recommended | Why |
+| --- | --- | --- | --- | --- |
+| `[homeassistant] radio_controls` | `true` | `false` before 2.2.0, `true` (2.2.0, grants) | – | – |
+| `[messages] publish_channels` | `"targets"` | – | `"targets"` since 2.0.0 (privacy) | Only the channels of this home's chats: on the Public channel most messages are strangers'. |
+| `[messages] clean_received` | `true` | `false` (2.0.0), `true` (2.3.0) | `true` since 2.3.0 (security) | Removes control, direction and hidden characters from what strangers write; emoji stay. |
+| `[contacts] heard_nodes` | `"full"` | `"keys"` (2.0.0), `"full"` (2.2.0, widens) | `"full"` since 2.2.0 (feature) | Keeps the name, signal and time of each radio heard nearby, so Contacts can offer it to add. |
+| `[diagnostics] publish_rx_log` | `false` | – | `false` since 2.0.0 (privacy) | Publishes every packet the radio hears, strangers' too, to the broker. |
+| `[diagnostics] log_level` | `"info"` | – | `"info"` since 2.0.0 (privacy) | Debug writes texts, positions and keys into the journal. |
+<!-- end of the recommendations -->
 
 ## Installer answers
 
