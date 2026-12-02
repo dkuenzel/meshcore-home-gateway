@@ -26,7 +26,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
-from test_contract import PREFIX, RADIO, fire, make_config, problems, state_document
+from test_contract import PREFIX, RADIO, fire, make_config, problems, published, state_document
 from test_overview import index
 from visibility import Viewer, household_viewer
 
@@ -38,7 +38,6 @@ from meshcore_home_gateway.mqtt.discovery import discovery_payload, discovery_to
 from meshcore_home_gateway.protocol.codes import NodeType
 from meshcore_home_gateway.views import (
     config_document,
-    contact_document,
     contact_event,
     iso,
     self_advert_event,
@@ -193,7 +192,7 @@ async def test_people_and_devices_lists_this_gateways_contacts_with_the_words_of
     mesh = household(ALICE_NODE, Node(BOB, "Bob", COMPANION))
     now = time.time()
     for key, ago in ((BOB, 60), (ALICE, 3600)):
-        document = contact_document(mesh.contacts[key], telemetry_state="answering")
+        document = published(mesh.contacts[key], telemetry_state="answering")
         await fire(hass, topics.contact(key), document | {"heard_at": iso(now - ago)})
     said = render(hass, people)
     assert said.index(">Bob<") < said.index(">Alice<") < said.index(">Hilltop<")  # newest first
@@ -238,7 +237,7 @@ async def test_a_sensor_nodes_voltage_is_a_reading_and_no_battery(
     await gateway(hass, config)
     await deliver(hass, config, broker, mesh)
     for key in (ALICE, SHED):
-        document = contact_document(mesh.contacts[key], telemetry_state="answering")
+        document = published(mesh.contacts[key], telemetry_state="answering")
         await fire(hass, topics_of(config).contact(key), document, retain=False)
     voltage = hass.states.get("sensor.mesh_shed_sensor_ch2_voltage")
     assert voltage is not None

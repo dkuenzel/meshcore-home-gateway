@@ -1062,7 +1062,12 @@ def test_an_expiry_reaches_the_broker_after_a_run_that_never_reached_it(tmp_path
     store.save(saved)
     scenario(unreached)
     scenario(reached)
-    expired = {"telemetry_state": "away", "telemetry_current": False, "position_current": False}
+    expired = {
+        "telemetry_state": "away",
+        "telemetry_current": False,
+        "position_current": False,
+        "position_state": "last_known",  # a silence (ADR 0035)
+    }
     assert published == [{**stored, **expired}]
 
 
@@ -2742,7 +2747,12 @@ def test_a_restart_without_the_radio_still_expires_her_answers_and_position(
             r.observer.tick()
             published = r.bus.payloads(f"/contacts/{KEY}")
             assert len(published) == 1 + (r.poller.state_of(KEY) not in telemetry.CURRENT)
-        expired = {"telemetry_state": "away", "telemetry_current": False, "position_current": False}
+        expired = {
+            "telemetry_state": "away",
+            "telemetry_current": False,
+            "position_current": False,
+            "position_state": None,  # a silence; the rig shows no last known position
+        }
         assert published == [retained[0], {**retained[0], **expired}]
         assert r.held() == ("paused", "no_radio")
 

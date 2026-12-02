@@ -16,7 +16,15 @@ from typing import Any
 
 import pytest
 from homeassistant.core import HomeAssistant
-from test_contract import PREFIX, TARGETS, fire, make_config, problems, state_document
+from test_contract import (
+    PREFIX,
+    TARGETS,
+    fire,
+    make_config,
+    problems,
+    published,
+    state_document,
+)
 from visibility import household_viewer
 
 from meshcore_home_gateway import __version__
@@ -24,7 +32,7 @@ from meshcore_home_gateway.config import Config, parse_config
 from meshcore_home_gateway.config_view import shown_settings
 from meshcore_home_gateway.core.mesh import Node
 from meshcore_home_gateway.mqtt.topics import Topics
-from meshcore_home_gateway.views import config_document, contact_document, iso
+from meshcore_home_gateway.views import config_document, iso
 from test_contact_devices import ALICE, ALICE_NODE, COMPANION, HILL_NODE, Broker
 from test_dashboard import (
     BOB,
@@ -490,7 +498,7 @@ async def test_a_companion_not_heard_for_a_day_is_silent_and_leaves_the_advert_p
 
     async def heard(key: str, ago: float | None) -> float | None:
         at = None if ago is None else now - ago
-        document = contact_document(mesh.contacts[key], telemetry_state="answering")
+        document = published(mesh.contacts[key], telemetry_state="answering")
         await fire(hass, topics.contact(key), document | {"heard_at": iso(at) if at else None})
         return at
 

@@ -21,7 +21,7 @@ from typing import Any
 import pytest
 from homeassistant.core import HomeAssistant
 from test_chats import received
-from test_contract import RADIO, fire, problems
+from test_contract import RADIO, fire, problems, published
 from test_gateway import FACTS, HEALTH, PROFILE, profile
 from test_overview import health
 
@@ -29,7 +29,7 @@ from meshcore_home_gateway import i18n
 from meshcore_home_gateway.config_view import shown_settings, target_settings
 from meshcore_home_gateway.core import lpp
 from meshcore_home_gateway.core.mesh import Node, Readings
-from meshcore_home_gateway.views import config_document, contact_document
+from meshcore_home_gateway.views import config_document
 from test_contact_devices import ALICE, ALICE_NODE, COMPANION, NOW, Broker
 from test_contacts import PEOPLE, SENSORS
 from test_dashboard import (
@@ -131,7 +131,7 @@ async def test_numbers_follow_the_dashboards_language(  # noqa: PLR0915 - card b
 
     # Contacts: Alice's battery to a tenth of a volt, her reading as it came; Bob's name
     for key in (ALICE, BOB):
-        document = contact_document(mesh.contacts[key], telemetry_state="answering")
+        document = published(mesh.contacts[key], telemetry_state="answering")
         await fire(hass, topics_of(config).contact(key), document)
     shown = render(hass, card(cards(loaded, "contacts"), PEOPLE))
     assert said(config, "{volts} V", volts=written("3.9")) in shown

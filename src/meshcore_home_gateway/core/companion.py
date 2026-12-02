@@ -14,6 +14,11 @@ fixed:
 * `long_quiet`: silent for L or longer; `never`: no report since it became a contact.
 
 `recent` is the telemetry day alone: silent for less than 24 h, asked or not.
+
+The position state (#184) says whether the gateway still stands behind a contact's position:
+`current` and `ageing` while it is confirmed, `last_known` once reports stopped and until the
+horizon (`[telemetry] last_known_days`), `fixed` for the site of a repeater, room server or
+sensor, `None` for none, one withdrawn or one past the horizon.
 """
 
 from __future__ import annotations
@@ -35,6 +40,13 @@ UNANSWERED_MAX: Final = 2  # requests unanswered in a row that end `heard` for a
 Presence = Literal["heard", "quiet", "long_quiet", "never"]
 PRESENCES: Final[tuple[Presence, ...]] = get_args(Presence)
 Source = Literal["advert", "message", "telemetry", "path"]
+PositionState = Literal["current", "ageing", "last_known", "fixed"]
+POSITION_STATES: Final[tuple[PositionState, ...]] = get_args(PositionState)
+ADVERT_CURRENT_S: Final = HOUR_S  # a companion's advert position (ADR 0024's least bound)
+AGEING_INTERVALS: Final = 2  # a telemetry position not reported for 2 intervals is ageing
+# the telemetry states that end a position from telemetry at once, without a last known one:
+# answers without a fix for over an hour, an exclusion, telemetry off; None: not asked at all
+WITHDRAWN: Final = frozenset({"no_position", "excluded", "off"})
 
 
 @dataclass(slots=True)
@@ -55,6 +67,39 @@ def heard_window_s(interval_s: float | None) -> float:
 def _age(value: float) -> float:
     """An age as kept: below zero (the clock went back) or not finite counts as zero."""
     return value if math.isfinite(value) and value > 0 else 0.0
+
+
+def position_state(
+    source: str | None,
+    reported_at: float | None,
+    now: float,
+    *,
+    companion: bool,
+    telemetry_state: str | None,
+    interval_s: float | None,
+    horizon_s: float,
+) -> PositionState | None:
+    """The state of a position from `source` ("advert", "telemetry", None: no position),
+    reported at `reported_at` (the gateway's clock). From adverts: a companion's is current for
+    an hour after its report, a repeater's, room server's or sensor's is `fixed`. From telemetry:
+    current while its answers are (`telemetry_state` answering, ADR 0024), `ageing` once no fix
+    came for two of its intervals (`interval_s`, None while the poller asks nobody: current);
+    withdrawn at once (WITHDRAWN). Any other ends in `last_known` for the horizon (a retention:
+    the wall clock), then None."""
+    if source is None:
+        return None
+    if source == "advert" and not companion:
+        return "fixed"
+    age = _age(now - reported_at) if reported_at is not None else math.inf
+    if source == "advert":
+        if age < ADVERT_CURRENT_S:
+            return "current"
+    elif telemetry_state is None or telemetry_state in WITHDRAWN:
+        return None
+    elif telemetry_state == "answering":
+        ageing = interval_s is not None and age >= AGEING_INTERVALS * interval_s
+        return "ageing" if ageing else "current"
+    return "last_known" if age < horizon_s else None
 
 
 class Companions:

@@ -491,6 +491,8 @@ all ([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)).
  "latitude": 53.55, "longitude": 9.99, "altitude_m": 12.0,
  "position_at": "2026-10-18T08:40:05+00:00", "position_source": "telemetry",
  "position_accuracy_m": 15, "position_received_at": "2026-10-18T09:00:05+00:00",
+ "position_state": "current", "position_reported_at": "2026-10-18T09:00:05+00:00",
+ "advert_heard_at": null,
  "advert_position": false, "advert_carries_position": false,
  "advert_checked_at": "2026-10-18T08:55:00+00:00", "telemetry_state": "answering",
  "telemetry_excluded": false,
@@ -515,13 +517,16 @@ all ([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)).
 | `latitude`, `longitude`, `altitude_m`, `position_at`, `position_source` | its newest known position: from its adverts (`advert`) while the radio's record holds one and its last checked advert, if any, carried one (`null` after a checked advert without one, unless telemetry gives one; before a first check, and for repeaters, room servers and sensors, which are not checked, the record's position), or reported by itself (`telemetry`). `position_at` is when the position last changed (for telemetry: moved 20 m or more; from adverts: at a run's first table read, at an exclusion that drops one from telemetry, and when a checked advert brings it back after one without, the time of the newest advert; the time of the table read when it replaces one from telemetry, or appears or moves while the last check carries or before a first check), never when the companion took it: a position in an advert or an answer can be one the companion saved long ago, and neither carries the fix's age. A position from telemetry expires (`position_current`); the document keeps it. A latitude outside ±90° or a longitude outside ±180°, which the firmware passes on unchecked, is no position from either source |
 | `position_accuracy_m` | 15 for a position from telemetry (the 0.0001° cell it is sent in, and the receiver's own error), else `null` |
 | `position_received_at` | the newest telemetry answer that carried a position (also when it did not move); after a restart from the saved schedule (`null` if the clock went back meanwhile) |
+| `position_state` | whether the gateway still stands behind the position ([positions](#positions)): `current`, `ageing`, `last_known`, `fixed`, or `null` (none, withdrawn, past the horizon); `null` in a document of an earlier version too |
+| `position_reported_at` | when the contact last reported the position, on the gateway's clock: `position_received_at` for one from telemetry, `advert_heard_at` for one from adverts; where that is `null`, `position_at` |
+| `advert_heard_at` | for a position from adverts: the gateway's time of the newest advert it heard from the contact in this run; `null` for another position, and before an advert is heard |
 | `advert_position` | the radio's record of the contact holds a position from one of its adverts (within ±90° and ±180°: the gateway takes any other pair for none). The radio keeps it after the contact stops sharing, until an advert with another one; an advert that shares 0, 0 (a companion that never had a position) clears it, and a contact just added by the gateway has none until its next advert. Whether the newest advert carries one is `advert_carries_position` |
 | `advert_carries_position` | for a companion: its newest advert carries its position (flag 0x10, also 0, 0 from a companion that never had one), which everyone in range can read, as the gateway checked it ([ADR 0025](decisions/0025-positions-in-adverts-checked-from-the-packet-log.md)). While its newest advert is not checked (before the first check, or an advert the gateway missed: `advert_checked_at` is `null` or older than `last_advert_at`), the last check's flag, or `true` when the radio's record holds a position from an earlier advert: it errs to warn. `null` for repeaters, room servers and sensors, which share theirs by design |
 | `advert_checked_at` | the contact's clock at the newest advert the gateway checked (for a companion it added after hearing it: that advert); `null` before a check, and for repeaters, room servers and sensors. Older than `last_advert_at` when a newer advert could not be checked (its report or log lost, or the gateway stopped) |
 | `telemetry_state` | its telemetry state ([below](#telemetry-states)); `null` for a repeater or room server, which are never asked, and for a sensor unless `[telemetry] ask_types` names sensors |
 | `telemetry_excluded` | it is not asked for telemetry: the household excluded it, or with `[telemetry] ask = "household"` did not include it ([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)); `false` for other types |
 | `telemetry_current` | its answers are current: `telemetry_state` is `answering` or `no_position`; `null` for other types |
-| `position_current` | a position from telemetry that is current (`telemetry_state` `answering`); `false`: from telemetry, no longer confirmed; `null`: no position, or one from adverts, which does not expire by time but goes once a checked advert no longer carries it |
+| `position_current` | a position from telemetry that is current (`telemetry_state` `answering`); `false`: from telemetry, no longer confirmed; `null`: no position, or one from adverts, whose currency `position_state` tells; a checked advert without a position ends one from adverts |
 | `readings_at` | the gateway's time of the answer that the next three keys come from (never the companion's); after a restart the newest answer the history kept, unless telemetry is on and its saved schedule knows a later one the history missed (then `null`, and no values; after the clock went back while the gateway was stopped, it cannot tell, and the history's newest comes back, not as current) |
 | `battery_v` | its battery: the answer's first value if it is the channel 1 voltage; the companion truncates it to 0.01 V (4.20 V reads 4.19) |
 | `mcu_temperature_c` | its processor's temperature: the answer's last value if it is a channel 1 temperature (on a board without a processor sensor, a channel 1 sensor that comes last is named so) |
@@ -587,6 +592,25 @@ telemetry answer (the saved schedule), and the time of its newest advert on the 
 that lies in the future. Its silence counts to the last stop of the gateway, or, without a saved
 stop, to the start. An advert of a contact with a saved silence that came while the gateway was
 stopped is a report too.
+
+### Positions
+
+`position_state` says whether the gateway still stands behind a contact's position
+([ADR 0035](decisions/0035-the-companion-state-model.md)); `position_reported_at` says when the
+contact last reported it.
+
+| Value | Meaning |
+| --- | --- |
+| `current` | from telemetry: its answers are current ([telemetry states](#telemetry-states), `answering`) and a fix came within two of its intervals; from a companion's adverts: reported less than an hour ago |
+| `ageing` | from telemetry: its answers are still current, but no fix came for two of its intervals or longer |
+| `last_known` | not current any more because the reports stopped (two requests unanswered, the bound of its answers, telemetry paused, the radio away, its advert over an hour old), and reported less than the horizon ago: `[telemetry] last_known_days`, 7 by default, with the history on at most its `positions_days` ([configuration.md](configuration.md#telemetry)) |
+| `fixed` | the position in the adverts of a repeater, room server or sensor: a site, which does not expire |
+| `null` | no position; withdrawn: a checked advert without one, answers without one for over an hour (`no_position`), an exclusion, telemetry off in the configuration; or past the horizon |
+
+The coordinate keys keep their rule: the document still carries a position from telemetry that
+expired, in `last_known` and past the horizon, as before 2.3. Every front end follows
+`position_state`: Home Assistant's tracker is available while it is `current`, `ageing` or
+`fixed`, and *Last known position* shows the position while it is `last_known`.
 
 ### Reading keys
 
@@ -1186,7 +1210,8 @@ default where the file sets none.
               "dedup_window_s": 300.0, "queue_size": 20, "queue_ttl_s": 600.0,
               "max_attempts": 3},
  "contacts": {"manage": true, "heard_nodes": "full"},
- "telemetry": {"enabled": true, "ask": "household", "ask_types": ["chat"]},
+ "telemetry": {"enabled": true, "ask": "household", "ask_types": ["chat"],
+               "last_known_days": 7},
  "homeassistant": {"controls": true, "radio_controls": true, "hidden_targets": 0,
                    "contact_entity_prefix": "mesh", "language": "en", "contact_devices": 50},
  "radio": {"transport": "serial", "tcp_unauthenticated": false, "set_clock": true,
@@ -1303,6 +1328,7 @@ in `_` and `-`, such as `radio_1` and `radio-1`, share a Homie device.
 | --- | --- | --- | --- |
 | `battery` | `float`, unit `V` | `battery_v` | |
 | `position` | `string` | `latitude`, `longitude` | `<latitude>,<longitude>` in degrees, openHAB's location format |
+| `position-state` | `enum` | `position_state` | `current`, `ageing`, `last_known`, `fixed` ([positions](#positions)) as `$format` |
 | `last-heard` | `string` | `heard_at` | ISO 8601 in UTC |
 | `presence` | `enum` | `presence` | `heard`, `quiet`, `long_quiet`, `never` ([presence](#presence)) as `$format` |
 | `telemetry-state` | `enum` | `telemetry_state` | its values ([telemetry states](#telemetry-states)) as `$format` |

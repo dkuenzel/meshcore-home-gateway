@@ -18,6 +18,7 @@ import pytest
 
 from meshcore_home_gateway import history as history_module
 from meshcore_home_gateway import observer as observer_module
+from meshcore_home_gateway import wiring
 from meshcore_home_gateway.config import ContactsConfig
 from meshcore_home_gateway.config_checks import protected_keys
 from meshcore_home_gateway.core import lpp
@@ -1730,6 +1731,7 @@ def restarted(
     telemetry is off)."""
     bus = FakeBus()
     observer = Observer(bus, TOPICS, current=CurrentDocuments(store), wall_clock=lambda: NOW + 60)
+    observer.last_known_s = 7 * 86400.0  # the default horizon (ADR 0035)
     if states is not None:
         observer.telemetry_state = states.get
     return observer, bus
@@ -1757,6 +1759,15 @@ FORGOTTEN = {
     "position_source": None,
     "position_accuracy_m": None,
     "position_received_at": None,
+    "position_reported_at": None,
+    "position_state": None,
+}
+# a silence: the position is last known (ADR 0035)
+EXPIRED = {
+    "telemetry_state": "away",
+    "telemetry_current": False,
+    "position_current": False,
+    "position_state": "last_known",
 }
 
 
@@ -1773,7 +1784,7 @@ def test_a_document_of_the_last_run_expires_also_while_the_radio_is_away(tmp_pat
     assert last(bus, f"{ROOT}/contacts/{key}") == before[key]  # unchanged: the broker may lack it
     states[key] = "away"  # her bound passed
     observer.tick()
-    expired = {"telemetry_state": "away", "telemetry_current": False, "position_current": False}
+    expired = EXPIRED
     assert last(bus, f"{ROOT}/contacts/{key}") == {**before[key], **expired}
     assert on_disk(store) == {key: {**before[key], **expired}}  # at once
     observer.tick()
@@ -1834,7 +1845,7 @@ def test_an_expiry_the_broker_missed_is_published_at_the_next_connect(tmp_path: 
     observer.flush()  # the stop, before the broker connected
     observer, bus = restarted(store, states)
     observer.publish_all()
-    expired = {"telemetry_state": "away", "telemetry_current": False, "position_current": False}
+    expired = EXPIRED
     assert last(bus, f"{ROOT}/contacts/{alice}") == {**before[alice], **expired}
     assert len(retained(bus, f"{ROOT}/contacts/{bob}")) == 1
     assert last(bus, f"{ROOT}/contacts/{bob}") == before[bob]
@@ -1854,10 +1865,11 @@ def test_a_position_expiry_the_broker_missed_is_published_at_the_next_connect(
     observer.flush()  # the stop, before the broker connected
     observer, bus = restarted(store, states)
     observer.publish_all()
-    expired = {
+    expired = {  # answers without a fix for an hour: withdrawn, no last known position
         "telemetry_state": "no_position",
         "telemetry_current": True,
         "position_current": False,
+        "position_state": None,
     }
     assert last(bus, f"{ROOT}/contacts/{alice}") == {**before[alice], **expired}
 
@@ -1869,7 +1881,12 @@ def test_with_telemetry_off_a_document_of_the_last_run_is_off_at_the_connect(
     key = ALICE.public_key.hex()
     observer, bus = restarted(store, None)
     observer.publish_all()
-    off = {"telemetry_state": "off", "telemetry_current": False, "position_current": False}
+    off = {
+        "telemetry_state": "off",
+        "telemetry_current": False,
+        "position_current": False,
+        "position_state": None,  # telemetry off: withdrawn
+    }
     assert last(bus, f"{ROOT}/contacts/{key}") == {**before[key], **off}
     assert on_disk(store) == {key: {**before[key], **off}}
 
@@ -3456,3 +3473,85 @@ def test_a_start_after_2_2_takes_the_last_reports_the_gateway_kept(tmp_path: Pat
     observer.tick()
     assert presence_of(bus, alice)[:2] == ("quiet", False)
     history.close()
+
+
+# --- positions (ADR 0035, #184) -------------------------------------------------------------------
+
+WEEK_S = 7 * 86400.0
+
+
+def where_of(bus: FakeBus, key: str) -> tuple[Any, ...]:
+    document = last(bus, f"{ROOT}/contacts/{key}")
+    return document["position_state"], document["position_reported_at"], document["latitude"]
+
+
+def test_a_telemetry_position_ages_turns_last_known_and_goes_with_the_horizon() -> None:
+    """Current while the answers bring fixes, ageing once none came for two of its intervals,
+    last known once the answers stop (the coordinates stay in the document, as in 2.2), and gone
+    past the horizon, at the tick. Its report time is the newest answer with a position."""
+    observer, bus, clock, _mono = listening()
+    observer.last_known_s = WEEK_S
+    key = ALICE.public_key.hex()
+    states: dict[str, TelemetryState] = {key: "answering"}
+    observer.telemetry_state = states.get
+    observer.telemetry_interval = {key: 600.0}.get
+    observer.radio_event(ContactsRead(table(ALICE), NOW))
+    observer.telemetry(key, answer(NOW + 10))
+    assert where_of(bus, key) == ("current", iso(NOW + 10), 50.12345)
+    document = last(bus, f"{ROOT}/contacts/{key}")
+    assert document["position_reported_at"] == document["position_received_at"]
+    clock.now = NOW + 10 + 1199
+    observer.tick()
+    assert where_of(bus, key)[0] == "current"
+    clock.now = NOW + 10 + 1200
+    observer.tick()
+    assert where_of(bus, key)[0] == "ageing"
+    states[key] = "away"  # two requests unanswered
+    observer.telemetry_state_changed(key)
+    assert where_of(bus, key) == ("last_known", iso(NOW + 10), 50.12345)
+    clock.now = NOW + 10 + WEEK_S
+    observer.tick()
+    assert where_of(bus, key) == (None, iso(NOW + 10), 50.12345)  # the coordinates stay
+    states[key] = "no_position"  # answers again, without a fix for an hour: withdrawn
+    observer.telemetry(key, answer(clock.now, bytes.fromhex("0174018b016700d9")))
+    assert where_of(bus, key)[0] is None
+
+
+def test_an_advert_position_is_current_for_an_hour_and_a_site_is_fixed() -> None:
+    """A companion's advert position counts from the advert the gateway heard
+    (`advert_heard_at`); a repeater's never expires."""
+    observer, bus, clock, _mono = listening()
+    observer.last_known_s = WEEK_S
+    greenhouse, carol = GREENHOUSE.public_key.hex(), CAROL.public_key.hex()
+    observer.radio_event(ContactsRead(table(GREENHOUSE, CAROL), NOW))
+    advert = codec.Advert(GREENHOUSE.public_key, False)
+    observer.radio_event(AdvertHeard(advert, NOW + 5, 1, 1))
+    document = last(bus, f"{ROOT}/contacts/{greenhouse}")
+    assert (document["advert_heard_at"], document["position_source"]) == (iso(NOW + 5), "advert")
+    assert where_of(bus, greenhouse)[:2] == ("current", iso(NOW + 5))
+    assert where_of(bus, carol)[0] == "fixed"
+    clock.now = NOW + 5 + 3600
+    observer.tick()
+    assert where_of(bus, greenhouse)[:2] == ("last_known", iso(NOW + 5))
+    assert where_of(bus, carol)[0] == "fixed"
+    clock.now = NOW + 30 * 86400
+    observer.tick()
+    assert where_of(bus, greenhouse)[0] is None
+    assert where_of(bus, carol)[0] == "fixed"
+
+
+@pytest.mark.parametrize(
+    ("days", "history", "expected"),
+    [(7, True, 7.0), (30, True, 30.0), (30, False, 30.0), (0, True, 0.0), (7, None, 2.5)],
+)
+def test_the_horizon_is_never_longer_than_the_history_keeps_positions(
+    days: int, history: bool | None, expected: float
+) -> None:
+    """`[telemetry] last_known_days`, with the history on at most `positions_days` (30 by
+    default; 2.5 days here where `history` is None)."""
+    extra = f"[telemetry]\nlast_known_days = {days}\n"
+    if history is False:
+        extra += "[history]\nenabled = false\n"
+    elif history is None:
+        extra += "[history]\npositions_days = 2.5\n"
+    assert wiring._last_known_s(make_config(extra, telemetry=None)) == expected * 86400

@@ -122,11 +122,20 @@ def test_a_recommendation_has_a_title_and_texts_that_fit() -> None:
 
 def test_the_changes_after_a_version() -> None:
     changed = {key.key: entry.value for key, entry in settings.changed_after("2.2.1")}
-    # [settings] kept changes nothing; the burst's None: derived by the gateway (#181)
-    assert changed == {"messages.clean_received": True, "airtime.burst_s": None}
+    # [settings] kept changes nothing; the burst's None: derived by the gateway (#181); the last
+    # known positions widen what Home Assistant shows (ADR 0035)
+    assert changed == {
+        "messages.clean_received": True,
+        "airtime.burst_s": None,
+        "telemetry.last_known_days": 7,
+    }
     since_2_1 = {key.key for key, _ in settings.changed_after("2.1.1")}
     assert {"contacts.heard_nodes", "homeassistant.radio_controls"} <= since_2_1
-    assert settings.changed_after("2.3.0rc1") == []  # a pre-release counts as its release
+    # a pre-release counts as its release; a change that widens is asked again after one (#186)
+    assert [key.key for key, _ in settings.changed_after("2.3.0rc1")] == [
+        "telemetry.last_known_days"
+    ]
+    assert settings.changed_after("2.3.0") == []
 
 
 def test_the_docs_table_of_recommendations_is_current() -> None:

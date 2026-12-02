@@ -315,6 +315,7 @@ log_level = "debug"
 enabled = true
 ask = "household"
 ask_types = ["chat", "sensor"]
+last_known_days = 3
 [homie]
 enabled = true
 contacts = 10
@@ -1806,6 +1807,7 @@ def _tracked(node_type: int, key: str = KEY) -> Tracked:
         readings=Readings(T, Named(4.12, 23.4, LPP_ALL_READINGS)),
         advert=AdvertCheck(int(T) - 60, True),
         heard_again=True,
+        advert_heard_at=T - 30,
     )
     _filled(tracked)
     return tracked

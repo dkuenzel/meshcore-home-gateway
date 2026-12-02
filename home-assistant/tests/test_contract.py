@@ -12,6 +12,7 @@ import asyncio
 import json
 import logging
 import re
+import time
 from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
@@ -35,7 +36,9 @@ from meshcore_home_gateway import __version__
 from meshcore_home_gateway.config import Config, parse_config
 from meshcore_home_gateway.config_view import shown_settings, target_settings
 from meshcore_home_gateway.core.commands import REFUSALS_KEPT, Command, Refusal
+from meshcore_home_gateway.core.companion import position_state
 from meshcore_home_gateway.core.contacts import Contact
+from meshcore_home_gateway.core.mesh import Tracked, reported_at
 from meshcore_home_gateway.core.model import (
     DeliveryEvent,
     DeliveryState,
@@ -54,12 +57,14 @@ from meshcore_home_gateway.mqtt.payloads import (
 from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.ports import RadioInfo
 from meshcore_home_gateway.protocol.codec import DeviceInfo, SelfInfo
+from meshcore_home_gateway.protocol.codes import NodeType
 from meshcore_home_gateway.protocol.links import contact_link
 from meshcore_home_gateway.views import (
     ATTRIBUTE_LIMIT_BYTES,
     HistoryEntry,
     PendingEntry,
     config_document,
+    contact_document,
     encode,
     history_document,
     pending_document,
@@ -167,6 +172,26 @@ async def fire(hass: HomeAssistant, topic: str, payload: Any, *, retain: bool = 
 
 async def announce(hass: HomeAssistant, document: dict[str, Any]) -> None:
     await fire(hass, discovery_topic(CONFIG), document)
+
+
+LAST_KNOWN_S = 7 * 86400.0  # the default horizon of last known positions (ADR 0035)
+
+
+def published(tracked: Tracked, *, now: float | None = None, **options: Any) -> dict[str, Any]:
+    """`contacts/<key>` as the gateway publishes it: with the position state the observer gives
+    it (ADR 0035), the poller asking nobody, the default horizon; at `now`, else the wall clock.
+    `options`: those of contact_document()."""
+    fix = tracked.fix
+    state = position_state(
+        fix.source if fix is not None else None,
+        reported_at(tracked),
+        time.time() if now is None else now,
+        companion=tracked.node.node_type == NodeType.CHAT,
+        telemetry_state=options.get("telemetry_state"),
+        interval_s=None,
+        horizon_s=LAST_KNOWN_S,
+    )
+    return contact_document(tracked, position_state=state, **options)
 
 
 def entity_ids(hass: HomeAssistant) -> set[str]:
