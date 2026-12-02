@@ -191,6 +191,10 @@ class EmulatedRadio:
     unknown: set[int] = field(default_factory=set)  # older firmware: ERR "unsupported", always
     ignored: set[int] = field(default_factory=set)  # setters answered OK without effect
     held: set[int] = field(default_factory=set)  # command codes answered only on release()
+    # frames written once before (after) the answer to a command code: the radio handled them
+    # just before (after) the command (MyMesh::loop, MyMesh.cpp:2415-2434)
+    before: dict[int, list[bytes]] = field(default_factory=dict)
+    after: dict[int, list[bytes]] = field(default_factory=dict)
     firmware_code: int = 14  # FIRMWARE_VER_CODE of companion 1.18
     max_contacts: int = 100  # DEVICE_INFO reports half of it
     frequency_khz: int = 869_618  # in the 10 % sub-band
@@ -204,6 +208,8 @@ class EmulatedRadio:
         self.silent, self.drop_on = set(self.silent), set(self.drop_on)
         self.disabled, self.unknown = set(self.disabled), set(self.unknown)
         self.ignored, self.held = set(self.ignored), set(self.held)
+        self.before = {code: list(frames) for code, frames in self.before.items()}
+        self.after = {code: list(frames) for code, frames in self.after.items()}
         self._holding: list[bytes] = []  # the held commands, in order
         self.opened = False
         self.received: list[bytes] = []  # every command payload, in order
@@ -450,7 +456,14 @@ class EmulatedRadio:
             return
         self._answer(p)
 
-    def _answer(self, p: bytes) -> None:  # noqa: PLR0912 - one branch per command
+    def _answer(self, p: bytes) -> None:
+        for pushed in self.before.pop(p[0], []):
+            self.emit(pushed)
+        self._answer_only(p)
+        for pushed in self.after.pop(p[0], []):
+            self.emit(pushed)
+
+    def _answer_only(self, p: bytes) -> None:  # noqa: PLR0912 - one branch per command
         code = p[0]
         if code in self.silent:
             return
@@ -515,6 +528,9 @@ class EmulatedRadio:
             self.emit(bytes([Response.OK]))
         elif code == Command.ADD_UPDATE_CONTACT:
             self._add_update_contact(p)
+        elif code == Command.GET_CONTACT_BY_KEY:  # by the full key (MyMesh.cpp:1371-1378)
+            found = next((c for c in self.contacts if c.public_key == p[1:33]), None)
+            self.emit(found.record() if found is not None else bytes([Response.ERR, 2]))
         elif code == Command.REMOVE_CONTACT:  # by the full key, no length check (MyMesh.cpp:1349)
             gone = next((c for c in self.contacts if c.public_key == p[1:33]), None)
             if gone is None:

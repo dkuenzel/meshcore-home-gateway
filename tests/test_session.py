@@ -26,6 +26,7 @@ from meshcore_home_gateway.ports import (
     PacketLogged,
     PathChanged,
     PathReset,
+    PositionCleared,
     RadioError,
     RadioEvent,
     RadioRestartedError,
@@ -1043,6 +1044,162 @@ def test_channel_send_and_path_reset() -> None:
         assert before[BOB.public_key.hex()].path_known  # a table reported keeps its record
         assert queued(events, (PathReset,)) == [PathReset(BOB.public_key)]
         assert not session.contacts_outdated  # no re-read for it
+
+    run(radio, scenario)
+
+
+# --- the clear of an old advert position (ADR 0035) ----------------------------------------------
+
+SHARED = replace(
+    BOB, latitude_e6=53_550_000, longitude_e6=9_990_000, out_path=b"\x07\x08", flags=0x01
+)
+
+
+def test_a_clear_reads_the_record_and_writes_it_back_without_its_position() -> None:
+    radio = EmulatedRadio(contacts=[SHARED])
+
+    async def scenario(session: CompanionSession, _: asyncio.Queue[RadioEvent]) -> None:
+        await session.start(fetch_messages=False)
+        radio.received.clear()
+        result = await session.clear_position(SHARED.public_key, SHARED.last_advert)
+        assert result == PositionCleared("cleared")
+        assert radio.commands() == [Command.GET_CONTACT_BY_KEY, Command.ADD_UPDATE_CONTACT]
+        record = radio.contacts[0]
+        assert (record.latitude_e6, record.longitude_e6) == (0, 0)
+        assert record.last_modified == radio.clock  # the radio stamped the change
+        assert (record.name, record.flags, record.out_path, record.last_advert) == (
+            "Bob",
+            0x01,
+            b"\x07\x08",
+            SHARED.last_advert,
+        )
+        assert session.contacts_outdated  # the table read that shows it follows
+
+    run(radio, scenario)
+
+
+@pytest.mark.parametrize(
+    ("held", "result"),
+    [
+        (None, "gone"),  # removed meanwhile: ERR not_found
+        (replace(SHARED, latitude_e6=0, longitude_e6=0), "changed"),
+        (replace(SHARED, last_advert=SHARED.last_advert + 60), "changed"),  # a newer advert
+    ],
+    ids=["gone", "no-position", "newer-advert"],
+)
+def test_a_clear_writes_nothing_once_the_record_changed(
+    held: EmulatedContact | None, result: str
+) -> None:
+    radio = EmulatedRadio(contacts=[SHARED])
+
+    async def scenario(session: CompanionSession, _: asyncio.Queue[RadioEvent]) -> None:
+        await session.start(fetch_messages=False)
+        radio.contacts = [held] if held is not None else []
+        radio.received.clear()
+        assert await session.clear_position(SHARED.public_key, SHARED.last_advert) == (
+            PositionCleared(result)
+        )
+        assert radio.commands() == [Command.GET_CONTACT_BY_KEY]
+
+    run(radio, scenario)
+
+
+def test_a_clear_is_withdrawn_after_a_push_for_the_contact() -> None:
+    """A push for the contact after the read's answer, or less than PUSH_QUIET_S before:
+    nothing is written."""
+    pushed = bytes([Push.PATH_UPDATED]) + SHARED.public_key
+    radio = EmulatedRadio(contacts=[SHARED], after={Command.GET_CONTACT_BY_KEY: [pushed]})
+
+    async def scenario(session: CompanionSession, _: asyncio.Queue[RadioEvent]) -> None:
+        await session.start(fetch_messages=False)
+        radio.received.clear()
+        result = await session.clear_position(SHARED.public_key, SHARED.last_advert)
+        assert result == PositionCleared("withdrawn")
+        assert radio.commands() == [Command.GET_CONTACT_BY_KEY]
+        radio.emit(bytes([Push.ADVERT]) + ALICE.public_key)  # another contact: no matter
+        await asyncio.sleep(0.05)
+        radio.received.clear()
+        result = await session.clear_position(SHARED.public_key, SHARED.last_advert)
+        assert result == PositionCleared("withdrawn")  # the path push was a moment ago
+        assert radio.commands() == [Command.GET_CONTACT_BY_KEY]
+
+    run(radio, scenario)
+
+
+def test_a_push_long_ago_does_not_withdraw_a_clear(monkeypatch: pytest.MonkeyPatch) -> None:
+    radio = EmulatedRadio(contacts=[SHARED])
+
+    async def scenario(session: CompanionSession, _: asyncio.Queue[RadioEvent]) -> None:
+        await session.start(fetch_messages=False)
+        radio.emit(bytes([Push.PATH_UPDATED]) + SHARED.public_key)
+        await asyncio.sleep(0.05)
+        monkeypatch.setattr(session_module, "PUSH_QUIET_S", 0.01)
+        result = await session.clear_position(SHARED.public_key, SHARED.last_advert)
+        assert result == PositionCleared("cleared")
+
+    run(radio, scenario)
+
+
+@pytest.mark.parametrize(
+    ("push", "undo"),
+    [
+        (Push.CONTACT_DELETED, [Command.REMOVE_CONTACT]),  # the write added it again
+        (Push.PATH_UPDATED, [Command.RESET_PATH]),  # the write put the older path back
+        (Push.ADVERT, []),  # the caller treats that advert as not checked
+    ],
+    ids=["deleted", "path", "advert"],
+)
+def test_a_push_between_the_read_and_the_writes_answer_is_undone(
+    push: int, undo: list[int]
+) -> None:
+    """The radio writes pushes and answers in the order it handles them: a push for the contact
+    before the write's OK is a change it made between the read and the write."""
+    pushed = bytes([push]) + SHARED.public_key
+    radio = EmulatedRadio(contacts=[SHARED], before={Command.ADD_UPDATE_CONTACT: [pushed]})
+
+    async def scenario(session: CompanionSession, _: asyncio.Queue[RadioEvent]) -> None:
+        await session.start(fetch_messages=False)
+        radio.received.clear()
+        result = await session.clear_position(SHARED.public_key, SHARED.last_advert)
+        kind = {Push.CONTACT_DELETED: "deleted", Push.PATH_UPDATED: "path", Push.ADVERT: "advert"}
+        assert result == PositionCleared("cleared", frozenset({kind[push]}))
+        assert radio.commands() == [Command.GET_CONTACT_BY_KEY, Command.ADD_UPDATE_CONTACT, *undo]
+
+    run(radio, scenario)
+
+
+def test_no_other_command_comes_between_the_read_and_the_write() -> None:
+    radio = EmulatedRadio(contacts=[SHARED, ALICE], held={Command.GET_CONTACT_BY_KEY})
+
+    async def scenario(session: CompanionSession, _: asyncio.Queue[RadioEvent]) -> None:
+        await session.start(fetch_messages=False)
+        radio.received.clear()
+        clear = asyncio.create_task(session.clear_position(SHARED.public_key, SHARED.last_advert))
+        await asyncio.sleep(0.02)
+        reset = asyncio.create_task(session.reset_path(ALICE.public_key))
+        await asyncio.sleep(0.02)
+        radio.release(Command.GET_CONTACT_BY_KEY)
+        await asyncio.gather(clear, reset)
+        assert radio.commands() == [
+            Command.GET_CONTACT_BY_KEY,
+            Command.ADD_UPDATE_CONTACT,
+            Command.RESET_PATH,
+        ]
+
+    run(radio, scenario)
+
+
+def test_a_refused_clear_is_a_command_failure() -> None:
+    radio = EmulatedRadio(contacts=[SHARED], errors={Command.ADD_UPDATE_CONTACT: 3})
+
+    async def scenario(session: CompanionSession, _: asyncio.Queue[RadioEvent]) -> None:
+        await session.start(fetch_messages=False)
+        with pytest.raises(CommandFailedError, match="table_full"):
+            await session.clear_position(SHARED.public_key, SHARED.last_advert)
+        assert session.contacts_outdated
+        radio.errors[Command.GET_CONTACT_BY_KEY] = 1
+        with pytest.raises(CommandFailedError, match="unsupported_cmd"):
+            await session.clear_position(SHARED.public_key, SHARED.last_advert)
 
     run(radio, scenario)
 

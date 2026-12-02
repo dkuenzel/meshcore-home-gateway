@@ -63,6 +63,8 @@ def payload(frame_hex: str) -> bytes:
         (codec.get_stats(StatsType.PACKETS), "3C 02 00 38 02"),
         # telemetry request (MyMesh.cpp:1680-1682): three unread bytes, then the full key
         (codec.send_telemetry_request(h("a1" * 32)), "3C 24 00 27 00 00 00 " + "a1" * 32),
+        # one record by its full key (MyMesh.cpp:1371-1378)
+        (codec.get_contact_by_key(PEER), "3C 21 00 1E " + PEER.hex()),
     ],
 )
 def test_request_frames(request_bytes: bytes, frame_hex: str) -> None:
@@ -92,6 +94,7 @@ def test_the_self_advert_has_no_flood_byte() -> None:
         (lambda: codec.send_telemetry_request(b""), "public key"),
         (lambda: codec.send_telemetry_request(PEER[:6]), "public key"),
         (lambda: codec.set_device_time(-1), "timestamp"),
+        (lambda: codec.get_contact_by_key(PEER[:6]), "public key"),
     ],
 )
 def test_requests_refuse_values_the_firmware_mishandles(call: object, message: str) -> None:
@@ -244,6 +247,30 @@ def test_contacts_stream() -> None:
     assert (contact.path_known, contact.path_hops, contact.path_hashes) == (False, None, [])
     new_advert = codec.decode(payload(bob.replace("3E 94 00 03", "3E 94 00 8A", 1)))
     assert new_advert == codec.Advert(public_key=PEER, new=True, record=contact)
+
+
+def test_a_record_without_its_position_is_the_record_up_to_its_advert_time_then_zeroes() -> None:
+    """ADD_UPDATE_CONTACT (MyMesh.cpp:194-217): the record's own bytes up to its advert time, the
+    position 0, 0 and no last-modified time, which the radio then sets itself (:1328-1348)."""
+    bob = (
+        "3E 94 00 03 "
+        + PEER.hex()
+        + " 01 10 01 7F "
+        + "00" * 63
+        + " 42 6F 62 "
+        + "00" * 29
+        + " F0 69 E7 68  B0 1B 31 03  70 6F 98 00  C4 77 E7 68"
+    )
+    record = codec.decode(payload(bob))
+    assert isinstance(record, codec.ContactRecord)
+    frame = codec.contact_without_position(record)
+    expected = (
+        "09 " + PEER.hex() + " 01 10 01 7F " + "00" * 63 + " 42 6F 62 " + "00" * 29
+    ) + " F0 69 E7 68  00 00 00 00  00 00 00 00"
+    assert frame == h(expected)
+    assert len(frame) == 144  # the radio takes the last-modified time only from 148 bytes on
+    with pytest.raises(ValueError, match="contact_without_position needs a record"):
+        codec.contact_without_position(replace(record, raw=b""))
 
 
 @pytest.mark.parametrize(

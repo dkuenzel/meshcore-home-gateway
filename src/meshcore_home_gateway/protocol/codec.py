@@ -42,6 +42,7 @@ DIRECT_PATH = 0xFF  # path_len of a message that arrived by direct route
 NO_PATH = 0xFF  # out_path_len of a contact without a known path: the radio floods
 MAX_PATH_BYTES = 64  # MAX_PATH_SIZE, src/MeshCore.h:22
 CONTACT_RECORD_BYTES = 147  # the contact layout after the code byte (MyMesh.cpp:171-192)
+RECORD_POSITION_AT = 135  # its latitude and longitude, after the advert time
 MAX_NAME_BYTES = 31  # node_name is 32 bytes with its NUL (NodePrefs.h); longer is cut
 
 
@@ -182,6 +183,23 @@ def contact_time(record: ContactRecord, last_modified: int) -> bytes:
         + record.raw[:143]
         + _u32(last_modified, "last-modified time")
     )
+
+
+def get_contact_by_key(public_key: bytes) -> bytes:
+    """GET_CONTACT_BY_KEY (MyMesh.cpp:1371-1378): one record by the full key, answered as
+    CONTACT, or ERR not_found."""
+    if len(public_key) != KEY_BYTES:
+        raise ValueError("get_contact_by_key needs the full 32-byte public key")
+    return bytes([Command.GET_CONTACT_BY_KEY]) + public_key
+
+
+def contact_without_position(record: ContactRecord) -> bytes:
+    """A contact record as the radio sent it, up to its advert time, then the position 0, 0 and
+    no last-modified time, so the radio stamps the change (MyMesh.cpp:194-217, 1328-1348). The
+    gateway clears an advert position the newest advert no longer carries (ADR 0035)."""
+    if len(record.raw) != CONTACT_RECORD_BYTES:
+        raise ValueError("contact_without_position needs a record read from the radio")
+    return bytes([Command.ADD_UPDATE_CONTACT]) + record.raw[:RECORD_POSITION_AT] + bytes(8)
 
 
 def radio_name(name: str) -> str:

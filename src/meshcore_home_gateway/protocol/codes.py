@@ -29,6 +29,7 @@ class Command(IntEnum):
     GET_BATT_AND_STORAGE = 20
     SET_TUNING_PARAMS = 21
     DEVICE_QUERY = 22
+    GET_CONTACT_BY_KEY = 30  # one record, before the gateway clears its position (ADR 0035)
     GET_CHANNEL = 31
     SET_OTHER_PARAMS = 38
     SEND_TELEMETRY_REQ = 39  # the one remote request the gateway sends (ADR 0018)
