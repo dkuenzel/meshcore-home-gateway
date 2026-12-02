@@ -38,6 +38,11 @@ class Firmware:
     companion: Path
     repeater: Path
     version: str  # what the companion reports, from the pinned tag: companion-v1.18.0 is v1.18.0
+    # the companion with patches/clears.patch: an advert without a position clears the stored one
+    clears: Path
+
+    def companion_of(self, variant: str) -> Path:
+        return {"stock": self.companion, "clears": self.clears}[variant]
 
 
 def pinned_companion_version() -> str:
@@ -49,8 +54,13 @@ def pinned_companion_version() -> str:
 @pytest.fixture(scope="session")
 def firmware() -> Firmware:
     binaries = BUILD / "bin"
-    found = Firmware(binaries / "companion", binaries / "repeater", pinned_companion_version())
-    for binary in (found.companion, found.repeater):
+    found = Firmware(
+        binaries / "companion",
+        binaries / "repeater",
+        pinned_companion_version(),
+        binaries / "companion-clears",
+    )
+    for binary in (found.companion, found.repeater, found.clears):
         if not os.access(binary, os.X_OK):
             pytest.fail(f"{binary} is missing: `make firmware-test` fetches and builds it")
     return found
@@ -63,6 +73,13 @@ def air(tmp_path: Path) -> Iterator[AirThread]:
         yield running
 
 
+@pytest.fixture
+def variant() -> str:
+    """The companion the nodes run: `stock`, the pinned release. A module whose outcome depends
+    on the variant overrides this fixture with the parameters `stock` and `clears`."""
+    return "stock"
+
+
 class Nodes:
     """Starts nodes on the air, each in a directory named after it; stops them all at the end.
     Node IDs count from 1; a node's seed is its ID, so its keys are the same at every run.
@@ -70,14 +87,17 @@ class Nodes:
     A node is ready when it is returned. With `wait=False` it boots while the next one starts;
     `ready()` then waits for all of them (a node without GPS boots in about 5 s)."""
 
-    def __init__(self, firmware: Firmware, air: AirThread, directory: Path) -> None:
+    def __init__(
+        self, firmware: Firmware, air: AirThread, directory: Path, variant: str = "stock"
+    ) -> None:
         self._firmware = firmware
+        self._companion = firmware.companion_of(variant)
         self._air = air
         self.directory = directory
         self.started: list[Node] = []
 
     def companion(self, name: str, *, gps: str | None = None, wait: bool = True) -> Node:
-        return self._start(self._firmware.companion, name, gps, wait=wait)
+        return self._start(self._companion, name, gps, wait=wait)
 
     def repeater(self, name: str, *, gps: str | None = None, wait: bool = True) -> Node:
         return self._start(self._firmware.repeater, name, gps, wait=wait)
@@ -112,9 +132,13 @@ NODES = pytest.StashKey[Nodes]()
 
 @pytest.fixture
 def nodes(
-    firmware: Firmware, air: AirThread, tmp_path: Path, request: pytest.FixtureRequest
+    firmware: Firmware,
+    air: AirThread,
+    tmp_path: Path,
+    variant: str,
+    request: pytest.FixtureRequest,
 ) -> Iterator[Nodes]:
-    started = Nodes(firmware, air, tmp_path)
+    started = Nodes(firmware, air, tmp_path, variant)
     request.node.stash[NODES] = started
     try:
         yield started

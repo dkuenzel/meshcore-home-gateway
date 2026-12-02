@@ -215,8 +215,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--for", dest="seconds", type=float, help="stop after this many seconds")
     parser.add_argument("--no-input", action="store_true", help="read no lines from standard input")
     args = parser.parse_args(argv)
+    bin_dir = BUILD / "bin"
     firmware = Firmware(
-        BUILD / "bin" / "companion", BUILD / "bin" / "repeater", pinned_companion_version()
+        bin_dir / "companion",
+        bin_dir / "repeater",
+        pinned_companion_version(),
+        bin_dir / "companion-clears",
     )
     for binary in (firmware.companion, firmware.repeater):
         if not os.access(binary, os.X_OK):

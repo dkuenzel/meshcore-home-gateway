@@ -758,6 +758,16 @@ after a contact's time, how long it was not heard while it is `quiet` or `long_q
 yet* for `never`. The other rows of the precedence table (battery, position state, the map's
 lists) follow with the positions (#184), whose `position_state` they read.
 
+**The advert check on radios that clear (G0, #184).** `core/adverts.py` lets the adjacent log
+decide when the record turned to none, as decided. The patched companion is
+`companion-clears`: the pinned sources with `tests/firmware/patches/clears.patch`, three lines in
+`BaseChatMesh.cpp`, built beside the stock one by `tests/firmware/Makefile`; `sources.toml` names
+it, and gets no table of its own, since the fetch reads each of its tables as a repository. The
+tests whose outcome depends on the variant run on both companions, not the whole suite twice, as
+#180 plans for its builds: the firmware's facts of adverts (the variant clears, the release
+keeps), and the advert check's stop and restart, where the variant shows no older position in
+the record and the check is the same.
+
 ### Open decisions
 
 Two decisions of the release plan for 2.3 are still open

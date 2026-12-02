@@ -35,6 +35,10 @@ format, the command line and Home Assistant discovery are public interfaces
   yet. *Contacts* says, after the time, how long a contact with *Heard* was not heard while it is
   quiet, and *not yet* for one never heard. Make the dashboard again after the update (#168).
   `recent` and `recent_total` are `null` while the index comes from a gateway before 2.3.
+- The check for positions in adverts keeps working on a radio whose firmware clears a contact's
+  position when its advert carries none, a change proposed for MeshCore: a record that turned to
+  no position is no longer proof on its own of an advert with one while that advert's own log
+  decides, so the warning ends when the companion stops sharing (#184).
 
 ## [2.3.0a1] - 2026-12-01
 

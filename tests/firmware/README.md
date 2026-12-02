@@ -5,7 +5,8 @@ Linux unchanged and run as processes on a simulated LoRa air
 ([ADR 0026](../../docs/decisions/0026-gateway-tested-against-the-real-firmware-built-natively.md),
 [testing.md](../../docs/testing.md#tests-against-the-real-firmware)). `make firmware-test` from the
 top of the repository fetches the sources, builds them with the `Makefile` here and runs the
-tests.
+tests. One variant of the companion, `companion-clears`, adds the change in `patches/clears.patch`
+([testing.md](../../docs/testing.md#builds-of-the-firmware)).
 
 The firmware's own files are compiled as they are. What it expects from an Arduino board and
 from its libraries is replaced by the stand-ins below; each is the smallest part of the original

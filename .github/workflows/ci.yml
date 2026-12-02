@@ -109,7 +109,7 @@ jobs:
           python-version: "3.13"
       - name: Install the compiler and OpenSSL's headers for the native build, and the broker
         if: steps.reach.outputs.run == 'true'
-        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends g++ libssl-dev mosquitto
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends g++ libssl-dev patch mosquitto
       - name: Fetch and build the firmware, then the tests against it
         if: steps.reach.outputs.run == 'true'
         run: make --jobs="$(nproc)" firmware-test
