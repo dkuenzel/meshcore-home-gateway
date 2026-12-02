@@ -22,8 +22,9 @@ from meshcore_home_gateway.config import ContactsConfig
 from meshcore_home_gateway.config_checks import protected_keys
 from meshcore_home_gateway.core import lpp
 from meshcore_home_gateway.core.adverts import MAX_LOGGED
+from meshcore_home_gateway.core.contacts import Contact
 from meshcore_home_gateway.core.mesh import AdvertCheck, Fix, Heard, Signal
-from meshcore_home_gateway.core.model import Position
+from meshcore_home_gateway.core.model import InboundMessage, MessageKind, Position
 from meshcore_home_gateway.core.telemetry import Answer, TelemetryState
 from meshcore_home_gateway.history import History
 from meshcore_home_gateway.mqtt.topics import Topics
@@ -40,6 +41,7 @@ from meshcore_home_gateway.protocol.codes import Push
 from meshcore_home_gateway.state import (
     EXCLUSIONS_FILE,
     AdvertChecks,
+    CompanionAges,
     CurrentDocuments,
     JsonStateFile,
     RetainedKeys,
@@ -3293,3 +3295,164 @@ def test_a_companion_heard_and_then_added_is_checked_at_the_add(tmp_path: Path) 
     added = next(c for c in radio.contacts if c.public_key == DAVE.public_key)
     assert (added.latitude_e6, added.longitude_e6) == (0, 0)
     assert EXPORT_CONTACT not in radio.commands()
+
+
+# --- presence (ADR 0035) --------------------------------------------------------------------------
+
+
+def presence_of(bus: FakeBus, key: str) -> tuple[Any, ...]:
+    document = last(bus, f"{ROOT}/contacts/{key}")
+    return document["presence"], document["recent"], document["heard_at"], document["heard_via"]
+
+
+def listening(
+    store: JsonStateFile | None = None, *, wall: float = NOW
+) -> tuple[Observer, FakeBus, Clock, Clock]:
+    """An observer with the companions' ages, its wall clock and its monotonic clock, the radio
+    connected."""
+    bus, clock, mono = FakeBus(), Clock(wall), Clock(1000.0)
+    ages = CompanionAges(store) if store is not None else None
+    observer = Observer(bus, TOPICS, wall_clock=clock, monotonic=mono, companions=ages)
+    observer.radio_connected(350, None)
+    return observer, bus, clock, mono
+
+
+def test_silence_counts_only_while_the_radio_is_live(tmp_path: Path) -> None:
+    """A contact nobody asks is heard for a day, quiet for a week, then long quiet; time with the
+    radio away is no silence, whatever the wall clock says. The index counts the companions
+    whose adverts carry a position and that were heard within the day."""
+    observer, bus, clock, mono = listening()
+    key = GREENHOUSE.public_key.hex()
+    observer.radio_event(ContactsRead(table(GREENHOUSE), NOW))
+    observer.radio_event(AdvertHeard(codec.Advert(GREENHOUSE.public_key, False), NOW, 1, 1))
+    assert presence_of(bus, key) == ("heard", True, iso(NOW), "advert")
+    index = last(bus, f"{ROOT}/contacts")
+    assert index["advert_carries_position_recent"] == [key]
+    assert index["advert_carries_position_recent_total"] == 1
+    mono.now += 86_399
+    observer.tick()
+    assert presence_of(bus, key)[:2] == ("heard", True)
+    mono.now += 1
+    observer.tick()
+    assert presence_of(bus, key)[:2] == ("quiet", False)
+    assert last(bus, f"{ROOT}/contacts")["advert_carries_position_recent_total"] == 0
+    observer.radio_lost()
+    mono.now += 30 * 86_400
+    clock.now += 30 * 86_400
+    observer.tick()
+    assert presence_of(bus, key)[:2] == ("quiet", False)
+    observer.radio_connected(350, None)
+    mono.now += 6 * 86_400 - 1
+    observer.tick()
+    assert presence_of(bus, key)[:2] == ("quiet", False)
+    mono.now += 1
+    observer.tick()
+    assert presence_of(bus, key)[:2] == ("long_quiet", False)
+    observer.message(
+        InboundMessage(
+            MessageKind.CONTACT, "hi", int(clock.now), clock.now, sender_prefix=key[:12]
+        ),
+        Contact(key, "Greenhouse"),
+    )
+    assert presence_of(bus, key) == ("heard", True, iso(clock.now), "message")
+
+
+def test_an_asked_companion_is_quiet_after_its_window_or_two_unanswered_requests() -> None:
+    """W is ADR 0024's bound, max(1 h, 3 of its intervals); two requests unanswered in a row
+    since its last report end `heard` at once. `recent` stays for the day. Once it is quiet,
+    `heard_at` catches up to its last answer, which answers alone move only hourly."""
+    observer, bus, clock, mono = listening()
+    key = ALICE.public_key.hex()
+    intervals: dict[str, float] = {key: 1800.0}
+    observer.telemetry_interval = intervals.get
+    observer.radio_event(ContactsRead(table(ALICE), NOW))
+    observer.telemetry(key, answer(NOW + 10))
+    observer.telemetry(key, answer(NOW + 1200))  # within the hour: `heard_at` stays
+    assert presence_of(bus, key) == ("heard", True, iso(NOW + 10), "telemetry")
+    mono.now += 5399
+    observer.tick()
+    assert presence_of(bus, key)[0] == "heard"
+    mono.now += 1
+    observer.tick()
+    assert presence_of(bus, key) == ("quiet", True, iso(NOW + 1200), "telemetry")
+    clock.now = NOW + 7000
+    observer.telemetry(key, answer(NOW + 7000))
+    assert presence_of(bus, key)[0] == "heard"
+    observer.companion_unanswered(key)
+    assert presence_of(bus, key)[0] == "heard"
+    observer.companion_unanswered(key)
+    assert presence_of(bus, key)[:2] == ("quiet", True)
+    del intervals[key]  # telemetry paused: nobody is asked, the day counts
+    observer.tick()
+    assert presence_of(bus, key)[:2] == ("heard", True)
+
+
+def test_a_path_the_contact_sent_is_hearing_from_it() -> None:
+    """At once also in `heard_at`, with the signal of the last advert or message."""
+    observer, bus, clock, _mono = listening()
+    key = ALICE.public_key.hex()
+    observer.radio_event(ContactsRead(table(ALICE), NOW))
+    clock.now = NOW + 60
+    observer.path_heard(key)
+    assert presence_of(bus, key) == ("heard", True, iso(NOW + 60), "path")
+    observer.path_heard("e5" * 32)  # not a contact: nothing
+    assert not retained(bus, f"{ROOT}/contacts/{'e5' * 32}")
+
+
+def test_the_ages_survive_a_restart_and_the_stop_is_no_silence(tmp_path: Path) -> None:
+    """The stop saves them; a contact added while the gateway was stopped takes its last report
+    from its record's advert, which counts to the stop; one without any report is `never`. The
+    advert of a contact with ages that came during the stop is a report at its own time."""
+    store = JsonStateFile(tmp_path / "state.json")
+    observer, bus, clock, mono = listening(store)
+    alice, bob = ALICE.public_key.hex(), BOB.public_key.hex()
+    observer.radio_event(ContactsRead(table(ALICE, BOB), NOW))
+    observer.radio_event(AdvertHeard(codec.Advert(ALICE.public_key, False), NOW, 1, 1))
+    mono.now += 3 * 86_400
+    observer.tick()
+    assert presence_of(bus, alice)[:2] == ("quiet", False)
+    observer.stopped()
+    assert store.flush()
+    stop = clock.now
+    later = stop + 10 * 86_400
+    returned = replace(BOB, last_advert=int(stop + 3600))  # an advert while it was stopped
+    added = replace(CAROL, last_advert=int(stop - 3600))
+    stranger = EmulatedContact(bytes.fromhex("f6" * 32), "Stranger", last_advert=0)
+    observer, bus, _clock, _mono = listening(JsonStateFile(tmp_path / "state.json"), wall=later)
+    observer.radio_event(ContactsRead(table(ALICE, returned, added, stranger), later))
+    assert presence_of(bus, alice)[:2] == ("quiet", False)
+    assert presence_of(bus, bob)[:2] == ("heard", True)
+    assert presence_of(bus, CAROL.public_key.hex())[:2] == ("heard", True)
+    assert presence_of(bus, stranger.public_key.hex())[:2] == ("never", False)
+
+
+def test_a_start_after_2_2_takes_the_last_reports_the_gateway_kept(tmp_path: Path) -> None:
+    """No ages yet: the history's last heard, the saved schedule's last answer and the record's
+    advert, the newest of them, never one in the future; the silence counts to the stop of the
+    last run, which the other sections recorded."""
+    path = tmp_path / "state.json"
+    stop = NOW - 2 * 86_400
+    JsonStateFile(path).save({"telemetry": {"saved_at": stop}})
+    history = History.open(tmp_path / "history.sqlite3")
+    assert history is not None
+    alice, bob = ALICE.public_key.hex(), BOB.public_key.hex()
+    history.node_heard(alice, "Alice", 1, Heard(stop - 7 * 86_400, "advert"), 0)
+    bus, mono = FakeBus(), Clock(1000.0)
+    observer = Observer(
+        bus,
+        TOPICS,
+        history=history,
+        wall_clock=lambda: NOW,
+        monotonic=mono,
+        companions=CompanionAges(JsonStateFile(path)),
+    )
+    observer.restore_answered(alice, stop - 3600)
+    observer.radio_connected(350, None)
+    future = replace(BOB, last_advert=int(NOW + 86_400))
+    observer.radio_event(ContactsRead(table(ALICE, future), NOW))
+    assert presence_of(bus, alice)[:2] == ("heard", True)  # an hour before the stop
+    assert presence_of(bus, bob)[:2] == ("never", False)
+    mono.now += 82_800
+    observer.tick()
+    assert presence_of(bus, alice)[:2] == ("quiet", False)
+    history.close()

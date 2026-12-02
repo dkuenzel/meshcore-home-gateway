@@ -431,7 +431,7 @@ class TelemetryPoller:
         key, self._sending = self._sending, None
         self._waiter.disarm()
         if key is not None and self._early_path:
-            self.heard(key)
+            self._path_heard(key)
 
     def _hold(self, session: RadioPort) -> float | None:
         """How long to wait before deciding while telemetry is off for this session, paused,
@@ -538,7 +538,7 @@ class TelemetryPoller:
         else:
             self._reply_watch = (poll.key, until)
             if self._early_path:  # not the path of its own flood after all
-                self.heard(poll.key)
+                self._path_heard(poll.key)
             if self._early_reply:
                 self._scheduler.flooded_reply(poll.key, now)
         self._save(at_once=self._scheduler.urgent)  # a flood is stored before the wait
@@ -619,6 +619,11 @@ class TelemetryPoller:
             )
         before = self._scheduler.failures(key)
         after = self._scheduler.unanswered(key, now, uncertain=uncertain)
+        if after > before:  # counted: its presence counts it too (ADR 0035)
+            try:
+                self._observer.companion_unanswered(key)
+            except Exception:
+                log.exception("observer failed")
         self._state_changed(key)
         self._report_states([key])
         if before < 2 <= after and self._scheduler.answered_within_day(key, now):
@@ -878,7 +883,16 @@ class TelemetryPoller:
             return
         own = self._own_flood
         if own is None or own[0] != key or now > own[1]:
-            self.heard(key)
+            self._path_heard(key)
+
+    def _path_heard(self, key: str) -> None:
+        """A path the contact sent, not the path of the gateway's own flood: heard by other
+        means, and by the observer (ADR 0035)."""
+        self.heard(key)
+        try:
+            self._observer.path_heard(key)
+        except Exception:
+            log.exception("observer failed")
 
     def packet_logged(self, rx: codec.RxLog) -> None:
         """The packet log: a flooded answer to the last direct request is charged."""
@@ -901,6 +915,14 @@ class TelemetryPoller:
         """excluded, look_alike, or the schedule's state now; None if the schedule does not
         know the contact."""
         return self._state(key, self._mesh_prefixes(), self._mono())
+
+    def interval_of(self, key: str) -> float | None:
+        """The interval at which the poller asks the contact now, for its presence (ADR 0035);
+        None while it asks nobody (telemetry paused or unsupported) or not this contact (not a
+        candidate: excluded, a look-alike, not of a type asked)."""
+        if self.status != "on" or key in self._exclusions:
+            return None
+        return self._scheduler.interval_s(key, self._mono())
 
     @property
     def status(self) -> TelemetryStatus:

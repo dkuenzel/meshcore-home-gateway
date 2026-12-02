@@ -24,7 +24,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, TypeGuard
 
-from meshcore_home_gateway.core import telemetry
+from meshcore_home_gateway.core import companion, telemetry
 from meshcore_home_gateway.core.airtime import LoRaParams, meshcore_lora
 from meshcore_home_gateway.core.commands import (
     CODE_FAILURE_LIMIT,
@@ -510,6 +510,62 @@ def _advert_check(key: object, entry: object) -> AdvertCheck | None:
     # the sender's clock, 32 bits as the record's `last_advert`
     if _small(at, 0xFFFFFFFF) and isinstance(carries, bool):
         return AdvertCheck(at, carries)
+    return None
+
+
+class CompanionAges:
+    """Each contact's presence record (ADR 0035): ages, not times, so that a restart neither
+    expires nor revives anything: `companions` = {"saved_at": time, "contacts": {key:
+    {"silence_s": seconds or null, "unanswered": int}}}. No position, no name. `stopped_at`: when
+    the last run stopped, as far as the file tells: the newest `saved_at` of its sections
+    (telemetry, airtime, outbox, companions); None without one."""
+
+    _KEY = "companions"
+
+    def __init__(self, store: JsonStateFile) -> None:
+        """Loads at once; an entry that is not valid is left out, as for a contact without one."""
+        self._store = store
+        document = store.load()
+        times = [
+            float(section["saved_at"])
+            for section in document.values()
+            if isinstance(section, dict) and _finite(section.get("saved_at"))
+        ]
+        self.stopped_at: float | None = max(times, default=None)
+        raw = document.get(self._KEY)
+        entries = raw.get("contacts") if isinstance(raw, dict) else None
+        self._records = {
+            key: record
+            for key, entry in (entries.items() if isinstance(entries, dict) else ())
+            if (record := _companion(key, entry)) is not None
+        }
+
+    @property
+    def records(self) -> dict[str, companion.Record]:
+        return {key: replace(record) for key, record in self._records.items()}
+
+    def save(self, records: Mapping[str, companion.Record], wall_now: float) -> None:
+        """Hand the ages to the state file, which writes them with its next flush (the bridge's
+        status tick and its stop)."""
+        self._store.put(
+            self._KEY,
+            {
+                "saved_at": wall_now,
+                "contacts": {
+                    key: {"silence_s": record.silence_s, "unanswered": record.unanswered}
+                    for key, record in records.items()
+                },
+            },
+        )
+        self._records = {key: replace(record) for key, record in records.items()}
+
+
+def _companion(key: object, entry: object) -> companion.Record | None:
+    if not (isinstance(key, str) and is_key(key) and isinstance(entry, dict)):
+        return None
+    silence, unanswered = entry.get("silence_s"), entry.get("unanswered", 0)
+    if _age_or_none(silence) and _small(unanswered, 1_000_000):
+        return companion.Record(None if silence is None else float(silence), unanswered)
     return None
 
 

@@ -724,6 +724,32 @@ Refinements of this record, for the review of this pull request:
 * **The horizon's default asks existing installations** (*Positions*), by the consent rules the
   maintainer decided for a default that widens.
 
+### As built
+
+The record is built in steps within 2.3.0a2. Each step adds here what it built and where it
+differs from the text above.
+
+**Presence (#168).** `core/companion.py` keeps the records; the observer feeds them and owns the
+listening clock (the session's connect to its end, monotonic), and the state file keeps the
+ages in its section `companions`, written every 5 minutes and at the stop, with a `saved_at`
+that counts as a stop like the others'. Built as decided, with these readings of the text:
+
+* **A contact added while the gateway runs** takes its last report from what the gateway kept,
+  as one added while it was stopped: the time it was heard as a node, its record's advert.
+  `never` is for a contact with none of these, so that *Heard* and *Last heard* agree for a
+  contact added just after its advert was heard.
+* **An advert during the stop** of a contact with saved ages is a report with a silence of zero
+  at the first table read: the stop is no silence, so the time from the advert to the start is
+  none either.
+* **The silence of a seeded contact** counts to the stop, and on from there with the time the
+  radio was live in this run, for a contact added late in a run; a report from this run counts
+  from itself.
+* **Asked** is the poller's: its status is `on`, and the contact is one of its candidates, which
+  leaves out the excluded, look-alikes and types not asked. W uses the interval the poller would
+  use now (`Scheduler.interval_s`).
+* **The rows of the dashboard** (*What the dashboard shows*) are a later step; this one publishes
+  `presence` and `recent` for them, and *Heard*.
+
 ### Open decisions
 
 Two decisions of the release plan for 2.3 are still open

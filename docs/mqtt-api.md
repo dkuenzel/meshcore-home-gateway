@@ -455,7 +455,8 @@ empty retained message, also if that happened while the gateway was stopped.
 {"total": 2, "max": 350, "manage": true, "manage_reason": null, "remote_cli": [],
  "remote_cli_total": 0,
  "advert_position": [], "advert_position_total": 0, "advert_carries_position": [],
- "advert_carries_position_total": 0, "telemetry_excluded": ["c3d4…"],
+ "advert_carries_position_total": 0, "advert_carries_position_recent": [],
+ "advert_carries_position_recent_total": 0, "telemetry_excluded": ["c3d4…"],
  "telemetry_excluded_total": 1, "truncated": false,
  "contacts": [{"key": "a1b2…", "name": "Alice", "type": "chat",
                "heard_at": "2026-10-18T09:00:02+00:00", "protected": true}]}
@@ -472,7 +473,10 @@ Home Assistant shows it as an attribute of *Contacts*. `remote_cli` lists (up to
 record on the radio holds a position from their adverts. `advert_carries_position` lists (up to
 16, sorted) the companions not excluded from telemetry whose `advert_carries_position` is `true`:
 the household's companions whose adverts carry their position, which everyone in range can read;
-`advert_carries_position_total` counts them all. `telemetry_excluded` lists (up to 16, sorted) the
+`advert_carries_position_total` counts them all. `advert_carries_position_recent` lists (up to
+16, sorted) those of them that are `recent` (heard within the last day, [presence](#presence)),
+whose broadcast position matters now; `advert_carries_position_recent_total` counts them all.
+`telemetry_excluded` lists (up to 16, sorted) the
 keys excluded from telemetry, also those not on the radio, and with `[telemetry] ask =
 "household"` the contacts not included; `telemetry_excluded_total` counts them
 all ([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)).
@@ -483,6 +487,7 @@ all ([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)).
  "removable": false, "verified": true, "path_known": true, "path_hops": 2, "last_advert_at": "2026-10-18T08:55:00+00:00",
  "first_heard_at": "2026-10-11T18:00:00+00:00", "heard_at": "2026-10-18T09:00:02+00:00",
  "heard_via": "message", "hops": 2, "snr_db": 7.25, "rssi_dbm": null,
+ "presence": "heard", "recent": true,
  "latitude": 53.55, "longitude": 9.99, "altitude_m": 12.0,
  "position_at": "2026-10-18T08:40:05+00:00", "position_source": "telemetry",
  "position_accuracy_m": 15, "position_received_at": "2026-10-18T09:00:05+00:00",
@@ -504,7 +509,9 @@ all ([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)).
 | `verified` | the radio holds the time of a signed advert of this key, so name and type are the key holder's own: a node the gateway heard advertising is `true` at once; one it had not heard (added from a link, a card or a bare key) is `false` until its first advert |
 | `path_known`, `path_hops` | whether the radio has a direct path, and its repeaters; without one it floods. After a path reset (a message's flood fallback) `false` at once |
 | `last_advert_at` | the contact's clock at its newest advert |
-| `heard_at`, `heard_via`, `hops`, `snr_db`, `rssi_dbm` | when and how the gateway last heard from it (`advert`, `message`, `telemetry`): its telemetry answers move `heard_at` at most once an hour; `hops`, `snr_db` and `rssi_dbm` are those of its last advert or message (an answer reports none), `hops` `null` for a direct route, `rssi_dbm` only from adverts. For an advert, while the radio's receive delay is 0 (its default), they come only from its own log, all three `null` without it; with a delay above 0, or one the radio does not report, from a log of its key within 10 s ([design §6.6](design.md#66-observer-documents-and-history)) |
+| `heard_at`, `heard_via`, `hops`, `snr_db`, `rssi_dbm` | when and how the gateway last heard from it (`advert`, `message`, `telemetry`, `path`: a path it sent, not the path of the gateway's own flood): its telemetry answers move `heard_at` at most once an hour, and once it is no longer `heard` ([presence](#presence)) `heard_at` catches up to its last report; `hops`, `snr_db` and `rssi_dbm` are those of its last advert or message (an answer or a path reports none), `hops` `null` for a direct route, `rssi_dbm` only from adverts. For an advert, while the radio's receive delay is 0 (its default), they come only from its own log, all three `null` without it; with a delay above 0, or one the radio does not report, from a log of its key within 10 s ([design §6.6](design.md#66-observer-documents-and-history)) |
+| `presence` | whether the gateway heard from it lately: `heard`, `quiet`, `long_quiet` or `never` ([presence](#presence)); `null` in a document of an earlier version |
+| `recent` | heard within the last day, the telemetry day, whether it is asked or not; `null` in a document of an earlier version |
 | `latitude`, `longitude`, `altitude_m`, `position_at`, `position_source` | its newest known position: from its adverts (`advert`) while the radio's record holds one and its last checked advert, if any, carried one (`null` after a checked advert without one, unless telemetry gives one; before a first check, and for repeaters, room servers and sensors, which are not checked, the record's position), or reported by itself (`telemetry`). `position_at` is when the position last changed (for telemetry: moved 20 m or more; from adverts: at a run's first table read, at an exclusion that drops one from telemetry, and when a checked advert brings it back after one without, the time of the newest advert; the time of the table read when it replaces one from telemetry, or appears or moves while the last check carries or before a first check), never when the companion took it: a position in an advert or an answer can be one the companion saved long ago, and neither carries the fix's age. A position from telemetry expires (`position_current`); the document keeps it. A latitude outside ±90° or a longitude outside ±180°, which the firmware passes on unchecked, is no position from either source |
 | `position_accuracy_m` | 15 for a position from telemetry (the 0.0001° cell it is sent in, and the receiver's own error), else `null` |
 | `position_received_at` | the newest telemetry answer that carried a position (also when it did not move); after a restart from the saved schedule (`null` if the clock went back meanwhile) |
@@ -550,6 +557,36 @@ expire at their bound: the gateway keeps the last document of each companion who
 current and publishes it again with its new state, within a minute of the bound. It keeps that
 document in its latest state until the radio's table is read again, also across further
 restarts; an exclusion or inclusion meanwhile changes it too.
+
+### Presence
+
+`presence` says whether the gateway heard from a contact lately, the same for every contact of
+the radio ([ADR 0035](decisions/0035-the-companion-state-model.md)). Every report counts: an
+advert, a message, a telemetry answer (with or without a position), and a path the contact sent
+(not the path of the gateway's own flood). Its silence is the time since its last report while
+the radio was connected: time with the gateway stopped or the radio away is no silence, as the
+gateway heard nothing then.
+
+| Value | Meaning |
+| --- | --- |
+| `heard` | silent for less than W, and, while the gateway asks it for telemetry, fewer than two requests in a row unanswered since its last report. For a contact the gateway asks, W is the bound of its answers, the longer of an hour and three of its intervals; for any other contact a day |
+| `quiet` | not `heard`, silent for less than a day if the gateway asks it, else for less than 7 days |
+| `long_quiet` | silent for longer |
+| `never` | no report since it became a contact |
+
+A contact counts as asked while the gateway asks it now: not while telemetry is off or paused,
+and not while it is excluded or a look-alike. `recent` is `true` while the contact is silent for
+less than a day, whether it is asked or not: a companion the gateway asks is `quiet` from W on and
+still `recent` until the day is over.
+
+A restart changes nothing: the gateway saves each contact's silence and its unanswered requests
+in the state file (no time, no position). At the first start of a version with presence, and
+for a contact that has no saved silence (one added while the gateway was stopped), the last
+report is the newest the gateway kept: when it last heard the contact (the history), its last
+telemetry answer (the saved schedule), and the time of its newest advert on the radio, unless
+that lies in the future. Its silence counts to the last stop of the gateway, or, without a saved
+stop, to the start. An advert of a contact with a saved silence that came while the gateway was
+stopped is a report too.
 
 ### Reading keys
 
@@ -1267,6 +1304,7 @@ in `_` and `-`, such as `radio_1` and `radio-1`, share a Homie device.
 | `battery` | `float`, unit `V` | `battery_v` | |
 | `position` | `string` | `latitude`, `longitude` | `<latitude>,<longitude>` in degrees, openHAB's location format |
 | `last-heard` | `string` | `heard_at` | ISO 8601 in UTC |
+| `presence` | `enum` | `presence` | `heard`, `quiet`, `long_quiet`, `never` ([presence](#presence)) as `$format` |
 | `telemetry-state` | `enum` | `telemetry_state` | its values ([telemetry states](#telemetry-states)) as `$format` |
 | `send` | `string`, settable, not retained | | companions only (type `chat`) |
 

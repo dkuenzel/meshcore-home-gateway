@@ -302,8 +302,12 @@ def test_the_path_of_its_own_flood_is_no_sign_of_life(tmp_path: Path, same_write
             advert = poller._heard[key]
             await bus.wait_for(f"/contacts/{key}", positioned)
             assert poller._heard[key] == advert
+            assert all(d["heard_via"] != "path" for d in bus.payloads(f"/contacts/{key}"))
             radio.emit(bytes([0x81]) + ALICE.public_key)  # a path it sent on its own
             await until(lambda: poller._heard[key] > advert)
+            # its presence hears it too, and `heard_at` follows at once (ADR 0035)
+            heard = await bus.wait_for(f"/contacts/{key}", lambda d: d["heard_via"] == "path")
+            assert heard["presence"] == "heard"
 
     scenario(main)
 
@@ -823,12 +827,15 @@ def test_a_companion_that_stops_answering_raises_one_event_and_one_when_back(
             assert (document["telemetry_state"], document["telemetry_current"]) == ("away", False)
             assert document["position_current"] is False
             assert document["battery_v"] == 4.12  # the values stay
+            # two requests in a row unanswered since its last report (ADR 0035)
+            assert (document["presence"], document["recent"]) == ("quiet", True)
             asked = requests(radio)
             await until(lambda: requests(radio) >= asked + 2)  # still asked, no second event
             assert [e["event_type"] for e in events(bus)] == ["answered", "unanswered"]
             remote.lpp = LPP_BME280
             back = await bus.wait_for("/telemetry", lambda e: True, since=2)
             assert (back["event_type"], back["state"]) == ("answered", "answering")
+            assert bus.payloads(f"/contacts/{KEY}")[-1]["presence"] == "heard"
 
     scenario(main)
 

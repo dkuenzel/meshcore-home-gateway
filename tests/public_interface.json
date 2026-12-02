@@ -1780,6 +1780,24 @@
      ],
      "platform": "device_tracker"
     },
+    "presence": {
+     "attributes": [
+      "recent"
+     ],
+     "device_class": "enum",
+     "entity_id": "sensor.mesh_<slug>_heard",
+     "node_types": [
+      "chat",
+      "sensor"
+     ],
+     "options": [
+      "heard",
+      "long_quiet",
+      "never",
+      "quiet"
+     ],
+     "platform": "sensor"
+    },
     "remove": {
      "entity_id": "button.mesh_<slug>_remove",
      "node_types": [
@@ -1869,6 +1887,8 @@
     "advert_position": {
      "attributes": [
       "contacts",
+      "recent",
+      "recent_total",
       "total"
      ],
      "device_class": "problem",
@@ -2335,6 +2355,8 @@
    ],
    "contacts": [
     "advert_carries_position",
+    "advert_carries_position_recent",
+    "advert_carries_position_recent_total",
     "advert_carries_position_total",
     "advert_position",
     "advert_position_total",
@@ -2380,6 +2402,7 @@
     "position_received_at",
     "position_source",
     "prefix",
+    "presence",
     "protected",
     "readings",
     "readings.ch1_luminosity",
@@ -2399,6 +2422,7 @@
     "readings.ch2_temperature_c",
     "readings.ch2_voltage_v",
     "readings_at",
+    "recent",
     "remote_cli",
     "removable",
     "rssi_dbm",
@@ -2927,6 +2951,30 @@
     "retained": true
    },
    "homie/<homie_device>/<key>/position/$name": {
+    "cleared": true,
+    "payload": "text",
+    "qos": 1,
+    "retained": true
+   },
+   "homie/<homie_device>/<key>/presence": {
+    "cleared": true,
+    "payload": "text",
+    "qos": 1,
+    "retained": true
+   },
+   "homie/<homie_device>/<key>/presence/$datatype": {
+    "cleared": true,
+    "payload": "text",
+    "qos": 1,
+    "retained": true
+   },
+   "homie/<homie_device>/<key>/presence/$format": {
+    "cleared": true,
+    "payload": "text",
+    "qos": 1,
+    "retained": true
+   },
+   "homie/<homie_device>/<key>/presence/$name": {
     "cleared": true,
     "payload": "text",
     "qos": 1,

@@ -187,6 +187,7 @@ def test_a_companion_can_be_messaged_and_sends_messages() -> None:
         "remove",
         "telemetry",
         "telemetry_state",
+        "presence",
         "advert_position",
     }
     assert cmps["send"]["name"] is None  # named like the device
@@ -207,6 +208,7 @@ def test_a_companion_can_be_messaged_and_sends_messages() -> None:
         "button.mesh_alice_remove",
         "switch.mesh_alice_telemetry",
         "sensor.mesh_alice_telemetry_state",
+        "sensor.mesh_alice_heard",
         "binary_sensor.mesh_alice_advert_position",
     }
     for key, component in cmps.items():
@@ -290,6 +292,28 @@ def test_a_room_server_sends_messages_but_takes_none() -> None:
     assert "send" not in cmps
 
 
+def test_heard_comes_with_every_companion_and_every_contact_asked() -> None:
+    """ADR 0035: an enum of the contact's presence, with `recent` as its attribute, enabled and
+    without a category (the household acts on it); unknown for a document before 2.3. A
+    repeater, which is never asked, has none; a sensor has one once sensors are asked."""
+    cmps = contact_payload(CONFIG, TOPICS, Tracked(node(ALICE, "Alice")), "alice")["cmps"]
+    heard = cmps["presence"]
+    assert (heard["p"], heard["name"], heard["device_class"]) == ("sensor", "Heard", "enum")
+    assert heard["options"] == ["heard", "quiet", "long_quiet", "never"]
+    assert heard["default_entity_id"] == "sensor.mesh_alice_heard"
+    assert heard["unique_id"] == f"{GATEWAY}_contact_{ALICE}_presence"
+    assert heard["state_topic"] == heard["json_attributes_topic"] == DOCUMENT
+    assert "entity_category" not in heard
+    assert "value_json.presence is string" in heard["value_template"]
+    assert "value_json.recent is boolean" in heard["json_attributes_template"]
+    repeater = contact_payload(CONFIG, TOPICS, Tracked(node(HILL, "Hill", 2)), "hill")
+    assert "presence" not in repeater["cmps"]
+    asked = parse_config(BASE_CONFIG + '[telemetry]\nask_types = ["chat", "sensor"]\n')
+    sensor = Tracked(node(HILL, "Shed", NodeType.SENSOR))
+    assert "presence" in contact_payload(asked, TOPICS, sensor, "shed")["cmps"]
+    assert "presence" in contact_payload(CONFIG, TOPICS, sensor, "shed", ["presence"])["cmps"]
+
+
 def test_every_template_reads_a_key_of_its_document() -> None:
     """Also each reading: `readings.<key>`."""
     mesh = mesh_of(node(ALICE, "Alice", position=Position(52.1, 9.2)))
@@ -304,7 +328,7 @@ def test_every_template_reads_a_key_of_its_document() -> None:
         TOPICS.state: STATE_KEYS,
         TOPICS.contact_draft(ALICE): {"text"},  # the draft the gateway holds (drafts.py)
     }
-    assert len(cmps) == 14 + len(LPP_ALL_READINGS)  # every component a contact can have
+    assert len(cmps) == 15 + len(LPP_ALL_READINGS)  # every component a contact can have
     for component in cmps.values():
         templates = [
             component.get("value_template", ""),
@@ -766,6 +790,7 @@ def test_a_removed_contact_loses_its_device(tmp_path: Path) -> None:
         "remove",
         "telemetry",
         "telemetry_state",
+        "presence",
         "advert_position",
     }
     assert all("enabled_by_default" not in c for c in bind["cmps"].values())

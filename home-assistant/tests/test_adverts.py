@@ -137,7 +137,8 @@ async def test_the_gateway_sensor_follows_the_households_companions(
     hass: HomeAssistant, mqtt: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
     """On for a companion whose checked advert carries its position and for one whose newest
-    advert is unchecked while its record holds one; an excluded one never counts.
+    advert is unchecked while its record holds one; an excluded one never counts. `recent` and
+    `recent_total` list those heard within the day (ADR 0035).
     An index of 1.1.0a2 reads `unknown`, without a warning."""
     await with_gateway(hass)
     bob = Node(BOB, "Bob", COMPANION, last_advert=TA, position=home(hass))  # never checked
@@ -145,7 +146,7 @@ async def test_the_gateway_sensor_follows_the_households_companions(
     mesh = mesh_of(ALICE_NODE, bob, carol)
     advert(mesh, TA, True, ALICE_NODE)
     advert(mesh, TA, True, carol)
-    index = contacts_document(mesh, excluded={CAROL})
+    index = contacts_document(mesh, excluded={CAROL}, recent={BOB, CAROL})
     await fire(hass, TOPICS.contacts, index, retain=True)
     sensor = hass.states.get(GATEWAY_SENSOR)
     assert (sensor.state, sensor.attributes["contacts"], sensor.attributes["total"]) == (
@@ -153,6 +154,7 @@ async def test_the_gateway_sensor_follows_the_households_companions(
         [ALICE, BOB],
         2,
     )
+    assert (sensor.attributes["recent"], sensor.attributes["recent_total"]) == ([BOB], 1)
 
     advert(mesh, TA + 60, False, ALICE_NODE)
     advert(mesh, TA + 60, False, bob)  # his record keeps the position
@@ -172,6 +174,7 @@ async def test_the_gateway_sensor_follows_the_households_companions(
         [],
         0,
     )
+    assert (sensor.attributes["recent"], sensor.attributes["recent_total"]) == ([], 0)
     assert problems(caplog) == []
 
 

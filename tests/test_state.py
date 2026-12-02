@@ -16,6 +16,7 @@ from meshcore_home_gateway.core.commands import (
     REFUSALS_KEPT,
     Refusal,
 )
+from meshcore_home_gateway.core.companion import Record
 from meshcore_home_gateway.core.mesh import AdvertCheck
 from meshcore_home_gateway.core.telemetry import Saved, SavedContact
 from meshcore_home_gateway.state import (
@@ -26,6 +27,7 @@ from meshcore_home_gateway.state import (
     AirtimeLevel,
     AnnouncedComponents,
     CommandLedger,
+    CompanionAges,
     ContactDeviceRecords,
     CurrentDocuments,
     DeviceRecord,
@@ -160,6 +162,70 @@ def test_a_corrupt_state_file_is_moved_aside_once_for_every_section(tmp_path: Pa
         {},
     )
     assert sorted(p.name for p in tmp_path.iterdir()) == ["state.json", "state.json.corrupt"]
+
+
+def test_the_companions_ages_survive_a_restart_without_times_or_positions(
+    tmp_path: Path,
+) -> None:
+    """ADR 0035: ages, not times, so a restart neither expires nor revives anything; written with
+    the next flush. Where the gateway learned of a report in its run stays in memory."""
+    path = tmp_path / "state.json"
+    store = JsonStateFile(path)
+    ages = CompanionAges(store)
+    assert (ages.records, ages.stopped_at) == ({}, None)
+    heard, never = "a1" * 32, "b2" * 32
+    ages.save(
+        {heard: Record(90.5, 1, 1_800_000_000.0, "message"), never: Record()}, 1_800_000_100.0
+    )
+    assert store.flush()
+    assert json.loads(path.read_text(encoding="utf-8")) == {
+        "companions": {
+            "saved_at": 1_800_000_100.0,
+            "contacts": {
+                heard: {"silence_s": 90.5, "unanswered": 1},
+                never: {"silence_s": None, "unanswered": 0},
+            },
+        }
+    }
+    again = CompanionAges(JsonStateFile(path))
+    assert again.records == {heard: Record(90.5, 1), never: Record()}
+    assert again.stopped_at == 1_800_000_100.0
+
+
+def test_the_last_stop_is_the_newest_save_of_any_section(tmp_path: Path) -> None:
+    """ADR 0035: a contact without ages counts its silence to the gateway's stop, which the
+    telemetry, airtime, outbox and companions sections each record when they save."""
+    path = tmp_path / "state.json"
+    JsonStateFile(path).save(
+        {
+            "telemetry": {"saved_at": 1_800_000_300.0},
+            "airtime": {"saved_at": 1_800_000_200.5},
+            "companions": {"saved_at": "later", "contacts": {}},
+            "other": [1],
+        }
+    )
+    assert CompanionAges(JsonStateFile(path)).stopped_at == 1_800_000_300.0
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"silence_s": -1, "unanswered": 0},
+        {"silence_s": float("inf"), "unanswered": 0},
+        {"silence_s": "1", "unanswered": 0},
+        {"silence_s": 1, "unanswered": -1},
+        {"silence_s": 1, "unanswered": True},
+        [],
+    ],
+)
+def test_an_age_that_is_not_valid_is_left_out(tmp_path: Path, entry: object) -> None:
+    """Left out as for a contact without one: it takes its last report from what the gateway
+    kept. A key the gateway does not write is left out too."""
+    path = tmp_path / "state.json"
+    good = {"silence_s": 5, "unanswered": 0}
+    contacts = {"a1" * 32: entry, "b2" * 32: good, "not a key": good}
+    JsonStateFile(path).save({"companions": {"saved_at": 1.0, "contacts": contacts}})
+    assert CompanionAges(JsonStateFile(path)).records == {"b2" * 32: Record(5.0, 0)}
 
 
 def test_ledger_remembers_the_newest_timestamp_per_sender(tmp_path: Path) -> None:

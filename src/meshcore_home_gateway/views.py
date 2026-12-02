@@ -15,6 +15,7 @@ from typing import Any
 
 from meshcore_home_gateway.core import profile
 from meshcore_home_gateway.core.commands import Refusal
+from meshcore_home_gateway.core.companion import Presence
 from meshcore_home_gateway.core.contacts import PREFIX_HEX_DIGITS, HeardNodes, name_key
 from meshcore_home_gateway.core.mesh import AirtimeMeter, Mesh, Node, Tracked, type_name
 from meshcore_home_gateway.core.telemetry import CURRENT, TelemetryEvent, TelemetryState
@@ -117,9 +118,12 @@ def contact_document(
     manage: bool = False,
     telemetry_state: TelemetryState | None = None,
     excluded: bool = False,
+    presence: Presence | None = None,
+    recent: bool | None = None,
 ) -> dict[str, Any]:
     """`contacts/<key>`: one contact of the radio and what the gateway learned about it.
-    `telemetry_state`: None for a contact that is never asked (no companion)."""
+    `telemetry_state`: None for a contact that is never asked (no companion). `presence` and
+    `recent`: the contact's in `core.companion` (ADR 0035)."""
     node, fix, readings = tracked.node, tracked.fix, tracked.readings
     check = tracked.advert if node.node_type == NodeType.CHAT else None  # companions only
     from_telemetry = fix is not None and fix.source == "telemetry"
@@ -142,6 +146,8 @@ def contact_document(
         "last_advert_at": iso(node.last_advert) if node.last_advert else None,
         "first_heard_at": iso(tracked.first_heard),
         **_heard(tracked),
+        "presence": presence,
+        "recent": recent,
         "latitude": fix.position.latitude if fix else None,
         "longitude": fix.position.longitude if fix else None,
         "altitude_m": fix.altitude_m if fix else None,
@@ -194,6 +200,8 @@ def restated(
     chat = document.get("type") == "chat"
     again.setdefault("advert_carries_position", document.get("advert_position") if chat else None)
     again.setdefault("advert_checked_at", None)
+    again.setdefault("presence", None)  # 2.3 (ADR 0035): a document of an older version
+    again.setdefault("recent", None)
     from_telemetry = document.get("position_source") == "telemetry"
     if excluded:
         again |= {**dict.fromkeys(_FORGOTTEN), "readings": {}}
@@ -217,11 +225,13 @@ def contacts_document(
     manage: bool = False,
     excluded: Collection[str] = (),
     manage_reason: str | None = None,
+    recent: Collection[str] = (),
 ) -> dict[str, Any]:
     """`contacts`: the index of the radio's contact table, most recently heard first.
     `excluded`: every key excluded from telemetry, also those not on the radio.
     `manage_reason`: why add and remove requests are refused now (management_off, no_radio,
-    untested_firmware), so Home Assistant can say why its controls are unavailable."""
+    untested_firmware), so Home Assistant can say why its controls are unavailable. `recent`:
+    the contacts heard within the telemetry day (ADR 0035)."""
     keep = set(protected)
 
     def heard_at(tracked: Tracked) -> float:
@@ -247,6 +257,8 @@ def contacts_document(
     stored_set = set(excluded)
     # companions not excluded whose adverts carry their position (ADR 0018): the household's
     carrying = sorted(k for k, t in contacts if k not in stored_set and advert_carries_position(t))
+    # of them, those heard within the day: whose broadcast position matters now (ADR 0035)
+    carrying_recent = [k for k in carrying if k in recent]
     stored = sorted(stored_set)
     return {
         "total": total,
@@ -259,6 +271,8 @@ def contacts_document(
         "advert_position_total": len(shared),
         "advert_carries_position": carrying[:WARNING_KEYS],
         "advert_carries_position_total": len(carrying),
+        "advert_carries_position_recent": carrying_recent[:WARNING_KEYS],
+        "advert_carries_position_recent_total": len(carrying_recent),
         "telemetry_excluded": stored[:WARNING_KEYS],
         "telemetry_excluded_total": len(stored),
         "truncated": len(kept) < total,

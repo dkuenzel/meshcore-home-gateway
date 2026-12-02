@@ -73,7 +73,7 @@ def test_a_contact_document_has_every_key_and_iso_times() -> None:
     )
     mesh.contacts_read([node], T)
     mesh.contact_heard(KEY, Heard(T + 5, "message", Signal(2, 6.25, -97)))
-    document = contact_document(mesh.contacts[KEY], protected=True)
+    document = contact_document(mesh.contacts[KEY], protected=True, presence="heard", recent=True)
     assert document == {
         "key": KEY,
         "prefix": "a1a1a1a1a1a1",
@@ -94,6 +94,8 @@ def test_a_contact_document_has_every_key_and_iso_times() -> None:
         "hops": 2,
         "snr_db": 6.25,
         "rssi_dbm": -97,
+        "presence": "heard",
+        "recent": True,
         "latitude": 53.55,
         "longitude": 9.99,
         "altitude_m": None,
@@ -161,6 +163,8 @@ def test_a_contact_never_heard_has_nulls() -> None:
         "hops",
         "snr_db",
         "rssi_dbm",
+        "presence",
+        "recent",
         "latitude",
         "longitude",
         "altitude_m",
@@ -1065,6 +1069,27 @@ def test_the_index_lists_the_households_companions_whose_adverts_carry_the_posit
     assert document["advert_carries_position_total"] == 21
     assert document["advert_position_total"] == 23  # every companion's record holds one
     assert document["telemetry_excluded"] == [excluded, "f1" * 32]  # unchanged
+    recent = (
+        document["advert_carries_position_recent"],
+        document["advert_carries_position_recent_total"],
+    )
+    assert recent == ([], 0)  # without `recent`: nobody heard within the day
+
+
+def test_the_index_counts_the_carrying_companions_heard_within_the_day() -> None:
+    """ADR 0035: `recent` decides whether a broadcast position is a problem now; a recent
+    contact that does not carry one, or one excluded, does not count."""
+    mesh = Mesh()
+    keys = [f"{i:064x}" for i in range(20)]
+    quiet, excluded, plain = "d1" * 32, "e1" * 32, "c1" * 32
+    nodes = [Node(k, "Alice", 1, last_advert=LAST, position=HERE) for k in [*keys, quiet]]
+    nodes += [Node(excluded, "Eve", 1, last_advert=LAST, position=HERE), Node(plain, "Bob", 1)]
+    mesh.contacts_read(nodes, T)
+    recent = {*keys, excluded, plain}
+    document = contacts_document(mesh, excluded={excluded}, recent=recent)
+    assert document["advert_carries_position_total"] == 21
+    assert document["advert_carries_position_recent"] == sorted(keys)[:16]
+    assert document["advert_carries_position_recent_total"] == 20
 
 
 @pytest.mark.parametrize(("node_type", "position"), [(1, HERE), (1, None), (2, HERE)])
@@ -1086,3 +1111,17 @@ def test_a_restated_document_keeps_its_check() -> None:
     stored = contact_document(Tracked(node, advert=AdvertCheck(LAST, False)))
     again = restated(stored, "waiting")
     assert tuple(again[k] for k in CHECK_KEYS) == (True, False, iso(LAST))
+
+
+def test_a_document_of_2_2_is_restated_with_an_unknown_presence() -> None:
+    """ADR 0035: what an older version stored has no presence; one stored by 2.3 keeps its own
+    until the first table read (time with the radio away is no silence)."""
+    tracked = Tracked(Node(KEY, "Alice", 1, last_advert=LAST))
+    built = contact_document(tracked, telemetry_state="answering")
+    stored = {k: v for k, v in built.items() if k not in ("presence", "recent")}
+    assert restated(stored, "answering") == built
+    kept = contact_document(tracked, telemetry_state="answering", presence="quiet", recent=True)
+    assert (restated(kept, "waiting")["presence"], restated(kept, "waiting")["recent"]) == (
+        "quiet",
+        True,
+    )

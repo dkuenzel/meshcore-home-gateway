@@ -731,9 +731,14 @@ def _mesh_components(
                 "value_json is defined and value_json.advert_carries_position_total is number "
                 "else None }}"
             ),
+            # `recent`: those of them heard within the day, whose broadcast position matters
+            # now (ADR 0035); an index before 2.3 lacks the keys
             json_attributes_template=(
                 "{{ {'contacts': value_json.get('advert_carries_position', []), "
-                "'total': value_json.get('advert_carries_position_total', 0)} | tojson }}"
+                "'total': value_json.get('advert_carries_position_total', 0), "
+                "'recent': value_json.get('advert_carries_position_recent', []), "
+                "'recent_total': value_json.get('advert_carries_position_recent_total', 0)} "
+                "| tojson }}"
             ),
             **contacts,
         ),
