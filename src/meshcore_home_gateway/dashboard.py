@@ -355,7 +355,8 @@ def _title(name: str) -> str:
 
 
 def trackers(records: ContactDeviceRecords, prefix: str = "mesh") -> list[str]:
-    """The trackers of the contacts announced with a position, sorted; `prefix`: how the
+    """The trackers announced, sorted: every companion's, another contact's once it had a
+    position (ADR 0035); `prefix`: how the
     contacts' entity IDs begin (`[homeassistant] contact_entity_prefix`). A contact deleted in
     Home Assistant is hidden, not announced; a slug that is no part of an entity ID never came
     from the gateway."""

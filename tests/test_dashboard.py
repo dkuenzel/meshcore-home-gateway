@@ -362,7 +362,8 @@ def test_an_english_text_the_guard_refuses_is_an_error_of_the_template() -> None
 
 def test_the_map_lists_the_contacts_announced_with_a_position(tmp_path: Path) -> None:
     """From the service's state: a contact deleted in Home Assistant (hidden) or no longer on the
-    radio has no tracker there."""
+    radio has no tracker there. A companion has one from the start (ADR 0035), Bob too, so the
+    map shows him once he has a position without a new dashboard."""
     contacts, _ = devices(tmp_path, clock=Clock())
     nodes = [
         node(HILL, "Zed hill", NodeType.REPEATER, position=HERE),
@@ -378,13 +379,15 @@ def test_the_map_lists_the_contacts_announced_with_a_position(tmp_path: Path) ->
     stopped(tmp_path)  # the service stopped and wrote its state
     records = ContactDeviceRecords(JsonStateFile(tmp_path / "state.json", read_only=True))
     assert set(records.announced) == {HILL, ALICE, BOB}
-    assert dashboard.trackers(records) == [
+    trackers = [
         "device_tracker.mesh_alice",
+        "device_tracker.mesh_bob",
         "device_tracker.mesh_zed_hill",
     ]
+    assert dashboard.trackers(records) == trackers
     text, count = dashboard.dashboard(config(), tmp_path)
-    assert count == 2
-    assert 'entities: ["device_tracker.mesh_alice", "device_tracker.mesh_zed_hill"]' in text
+    assert count == 3
+    assert f"entities: {json.dumps(trackers)}" in text
 
 
 def test_the_trackers_are_sorted_and_only_valid_entity_ids(tmp_path: Path) -> None:

@@ -829,10 +829,10 @@ msgstr "Schalter oder Schaltfläche eines Kontakts übersprungen: der Wert {fiel
 
 #: src/meshcore_home_gateway/cli/dashboard.py
 #, python-brace-format
-msgid "The map lists {count} contact with a position."
-msgid_plural "The map lists {count} contacts with a position."
-msgstr[0] "Die Karte zeigt {count} Kontakt mit Position."
-msgstr[1] "Die Karte zeigt {count} Kontakte mit Position."
+msgid "The map lists {count} contact."
+msgid_plural "The map lists {count} contacts."
+msgstr[0] "Die Karte zeigt {count} Kontakt."
+msgstr[1] "Die Karte zeigt {count} Kontakte."
 
 #. a and b are aliases of targets of the configuration; Home Assistant
 #. turns '-' into '_' in entity IDs, so both get the same

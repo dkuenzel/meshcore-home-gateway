@@ -32,8 +32,8 @@ def _dashboard(args: argparse.Namespace) -> int:
     found = built.chats
     lines = [
         trn(
-            "The map lists {count} contact with a position.",
-            "The map lists {count} contacts with a position.",
+            "The map lists {count} contact.",
+            "The map lists {count} contacts.",
             built.trackers,
         ),
         # Translators: after the dashboard was written: how many chat pages it has, for the
