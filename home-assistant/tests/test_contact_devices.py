@@ -154,9 +154,9 @@ ALICE_IDS = {
     "sensor.mesh_alice_heard",
     "sensor.mesh_alice_last_position",
     "binary_sensor.mesh_alice_advert_position",
+    "device_tracker.mesh_alice",  # from the start, unavailable until a position (ADR 0035)
 }
 ALICE_ANSWER_IDS = {  # with her answers (tests/test_telemetry.py): GPS and a BME280 on channel 2
-    "device_tracker.mesh_alice",
     "sensor.mesh_alice_battery",
     "sensor.mesh_alice_mcu_temperature",
     "sensor.mesh_alice_ch2_temperature",
@@ -196,6 +196,7 @@ async def test_every_contact_gets_a_device_below_the_gateway(
         ALICE,
     )
     assert set(contact_entities(hass, ALICE)) == ALICE_IDS
+    assert hass.states.get("device_tracker.mesh_alice").state == "unavailable"  # no position yet
     assert set(contact_entities(hass, HILL)) == HILL_IDS
     assert not any(entry.disabled_by for entry in contact_entities(hass, ALICE).values())
     assert friendly(hass, "notify.mesh_alice") == "Alice"
@@ -834,6 +835,7 @@ def test_the_telemetry_exclusions_keep_the_telemetry_out() -> None:
     globs = guide_recorder("device_tracker.mesh_*")
     telemetry = {
         "device_tracker.mesh_hilltop",
+        "device_tracker.mesh_alice",
         "switch.mesh_alice_telemetry",
         "sensor.mesh_alice_telemetry_state",
         "sensor.mesh_alice_heard",

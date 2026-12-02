@@ -827,8 +827,8 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/dashboard.py
 #, python-brace-format
-msgid "The map lists {count} contact with a position."
-msgid_plural "The map lists {count} contacts with a position."
+msgid "The map lists {count} contact."
+msgid_plural "The map lists {count} contacts."
 msgstr[0] ""
 msgstr[1] ""
 

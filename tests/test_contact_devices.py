@@ -191,6 +191,7 @@ def test_a_companion_can_be_messaged_and_sends_messages() -> None:
         "presence",
         "last_position",
         "advert_position",
+        "position",  # unavailable until it has one (ADR 0035)
     }
     assert cmps["send"]["name"] is None  # named like the device
     assert cmps["send"]["command_topic"] == f"meshcore/radio1/contacts/{ALICE}/send"
@@ -213,6 +214,7 @@ def test_a_companion_can_be_messaged_and_sends_messages() -> None:
         "sensor.mesh_alice_heard",
         "sensor.mesh_alice_last_position",
         "binary_sensor.mesh_alice_advert_position",
+        "device_tracker.mesh_alice",
     }
     for key, component in cmps.items():
         assert component["unique_id"] == f"{GATEWAY}_contact_{ALICE}_{key}"
@@ -668,6 +670,21 @@ def test_the_tracker_is_available_while_its_position_is_current() -> None:
     assert "value_json.position_current is not false" in POSITION_AVAILABLE
 
 
+def test_every_companion_has_its_tracker_from_the_start() -> None:
+    """ADR 0035 (#169, step 1): a companion, and a contact of a type the gateway asks, gets its
+    tracker with its device, unavailable while it has no position (its document has no
+    `position_state` then); a repeater gets one with its first position."""
+    sensors = replace(CONFIG.telemetry, ask_types=frozenset({"chat", "sensor"}))
+    config = replace(CONFIG, telemetry=sensors)
+    for tracked in (Tracked(node(ALICE, "Alice")), Tracked(node(BOB, "Weather", NodeType.SENSOR))):
+        cmps = contact_payload(config, TOPICS, tracked, "x")["cmps"]
+        assert cmps["position"]["p"] == "device_tracker"
+    hill = Tracked(node(BOB, "Hill", NodeType.REPEATER))
+    assert "position" not in contact_payload(CONFIG, TOPICS, hill, "hill")["cmps"]
+    placed = mesh_of(node(BOB, "Hill", NodeType.REPEATER, position=Position(52.1, 9.2)))
+    assert "position" in contact_payload(CONFIG, TOPICS, placed.contacts[BOB], "hill")["cmps"]
+
+
 def test_templates_of_keys_newer_than_the_documents_log_nothing() -> None:
     """A document an earlier version retained lacks them, and the empty message that clears a
     document is no JSON: `is defined`, `is false`, `is number` log nothing in Home Assistant."""
@@ -830,6 +847,7 @@ def test_a_removed_contact_loses_its_device(tmp_path: Path) -> None:
         "presence",
         "last_position",
         "advert_position",
+        "position",  # unavailable until it has one (ADR 0035)
     }
     assert all("enabled_by_default" not in c for c in bind["cmps"].values())
     assert bind["cmps"]["send"]["unique_id"] == f"{GATEWAY}_contact_{ALICE}_send"

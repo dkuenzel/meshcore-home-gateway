@@ -49,7 +49,8 @@ def config(tmp_path: Path) -> Path:
 
 
 def _state(directory: Path, *located: str) -> Path:
-    """The service's state with a device for Bob and a tracker for each of `located`."""
+    """The service's state with a device for Bob, a companion, which has its tracker from the
+    start (ADR 0035), and a tracker for each of `located`."""
     contacts, _ = devices(directory, clock=Clock())
     names = {ALICE: "Alice", HILL: "Hilltop"}
     contacts.update(
@@ -69,13 +70,13 @@ def test_the_dashboard_goes_to_standard_output(
     assert main(["dashboard", "--config", str(config), "--state-dir", str(state)]) == EX_OK
     printed = capsys.readouterr()
     expected, count = dashboard.dashboard(load_config(config), state)
-    assert count == 1
+    assert count == 2
     assert printed.out == expected
     assert printed.out.startswith("# meshcore-home-gateway dashboard for node radio-1, ")
     assert "binary_sensor.meshcore_home_gateway_radio_1_radio" in printed.out
-    assert 'entities: ["device_tracker.mesh_alice"]' in printed.out
+    assert 'entities: ["device_tracker.mesh_alice", "device_tracker.mesh_bob"]' in printed.out
     assert printed.err == (
-        "The map lists 1 contact with a position.\nChat pages: 0 for channels, 1 for people.\n"
+        "The map lists 2 contacts.\nChat pages: 0 for channels, 1 for people.\n"
         + read_at(state)
         + FLOOR
     )
@@ -91,9 +92,12 @@ def test_the_state_directory_is_the_services_by_default(
     monkeypatch.setenv("STATE_DIRECTORY", str(state))
     assert main(["dashboard", "--config", str(config)]) == EX_OK
     printed = capsys.readouterr()
-    assert 'entities: ["device_tracker.mesh_alice", "device_tracker.mesh_hilltop"]' in printed.out
+    trackers = (
+        '["device_tracker.mesh_alice", "device_tracker.mesh_bob", "device_tracker.mesh_hilltop"]'
+    )
+    assert f"entities: {trackers}" in printed.out
     assert printed.err == (
-        "The map lists 2 contacts with a position.\nChat pages: 0 for channels, 1 for people.\n"
+        "The map lists 3 contacts.\nChat pages: 0 for channels, 1 for people.\n"
         + read_at(state)
         + FLOOR
     )
@@ -102,8 +106,7 @@ def test_the_state_directory_is_the_services_by_default(
     printed = capsys.readouterr()
     assert "type: map" not in printed.out
     assert printed.err == (
-        "The map lists 0 contacts with a position.\nChat pages: 0 for channels, 0 for people.\n"
-        + FLOOR
+        "The map lists 0 contacts.\nChat pages: 0 for channels, 0 for people.\n" + FLOOR
     )
     assert not (tmp_path / "nothing").exists()  # read only
 
@@ -168,7 +171,7 @@ def test_standard_error_tells_the_floor_the_pages_and_the_state_it_read(
     assert main(["dashboard", "--config", str(config), "--state-dir", str(state)]) == EX_OK
     err = capsys.readouterr().err
     assert err == (
-        "The map lists 0 contacts with a position.\n"
+        "The map lists 0 contacts.\n"
         "Chat pages: 3 for channels, 30 for people.\n"
         "1 contact has no chat page; it shows in Chats without one.\n"
         "Skipped a chat page: its path 'contact-x\\x1b[2J' is not allowed.\n"
@@ -184,8 +187,7 @@ def test_without_a_state_standard_error_says_the_floor_and_no_contacts(
 ) -> None:
     assert main(["dashboard", "--config", str(config), "--state-dir", str(tmp_path)]) == EX_OK
     assert capsys.readouterr().err == (
-        "The map lists 0 contacts with a position.\nChat pages: 0 for channels, 0 for people.\n"
-        + FLOOR
+        "The map lists 0 contacts.\nChat pages: 0 for channels, 0 for people.\n" + FLOOR
     )
 
 

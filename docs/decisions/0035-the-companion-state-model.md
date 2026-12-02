@@ -806,6 +806,11 @@ Built as decided, with these readings of the text:
   and the write's `OK` stays inferred from the code, and the session's tests show what the
   gateway does for each order.
 
+**The tracker from the start (#184, #169 step 1).** Every companion's device, and that of a
+contact of a type the gateway asks, announces its tracker with the device; it is unavailable
+until the document has a position the tracker may show. A repeater's and a room server's comes
+with its first position, as before.
+
 ### Open decisions
 
 Two decisions of the release plan for 2.3 are still open

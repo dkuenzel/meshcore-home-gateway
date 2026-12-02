@@ -45,6 +45,9 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ### Changed
 
+- Every companion's device in Home Assistant has its tracker (`device_tracker.mesh_<name>`) from
+  the start, also a sensor's with `[telemetry] ask_types`, `unavailable` until it has a
+  position; a repeater's and a room server's still comes with its first position (#184, #169).
 - `heard_at` follows a path the contact sent at once, with `heard_via` `path`, and catches up to
   the last report once the contact is no longer `heard`: its telemetry answers alone still move it
   at most once an hour while it is (#168).

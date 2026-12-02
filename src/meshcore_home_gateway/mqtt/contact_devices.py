@@ -488,7 +488,9 @@ def contact_payload(
         tracked, keep, component, topics, document, ha_name=ha_name, asked=asked
     )
     components.update(sensors)
-    if tracked.fix is not None or "position" in kept:
+    # ADR 0035: every companion and every contact asked has it from the start, unavailable until
+    # it has a position; another contact gets it with its first position
+    if companion or asked or tracked.fix is not None or "position" in kept:
         components["position"] = component(
             "position",
             "device_tracker",
