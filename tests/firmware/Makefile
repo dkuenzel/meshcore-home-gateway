@@ -79,14 +79,15 @@ $(OUT)/obj/$(1)/board/%.o: board/%.cpp
 endef
 $(foreach firmware,companion repeater,$(eval $(call rules,$(firmware))))
 
+.PHONY: all clean
+all: $(OUT)/bin/companion $(OUT)/bin/repeater $(OUT)/bin/companion-clears
+
+# after `all`, which stays the default goal
 $(OUT)/patched/clears/BaseChatMesh.cpp: $(MC)/src/helpers/BaseChatMesh.cpp patches/clears.patch
 	@mkdir -p $(dir $@)
 	$(Q)cp $< $@ && patch -s $@ patches/clears.patch || { rm -f $@; exit 1; }
 $(OUT)/obj/clears/BaseChatMesh.o: $(OUT)/patched/clears/BaseChatMesh.cpp
 	$(compile)
-
-.PHONY: all clean
-all: $(OUT)/bin/companion $(OUT)/bin/repeater $(OUT)/bin/companion-clears
 
 $(OUT)/bin/%:
 	@mkdir -p $(dir $@)
