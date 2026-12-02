@@ -95,7 +95,8 @@ Golden frames built from these layouts are in [`tests/test_codec.py`](../tests/t
 | 58 | `SET_AUTOADD_CONFIG` | the auto-add flags; the optional hop limit byte is left out (`MyMesh.cpp:2023-2029`) | `OK` |
 | 21 | `SET_TUNING_PARAMS` | uint32 receive delay × 1000, uint32 airtime factor × 1000 (`MyMesh.cpp:1470-1480`); the gateway writes the receive delay back as read | `OK` |
 | 8 | `SET_ADVERT_NAME` | the name, at most 31 bytes are kept (`MyMesh.cpp:1259-1265`) | `OK` |
-| 9 | `ADD_UPDATE_CONTACT` | the contact layout of `CONTACT` without the last-modified time, 144 bytes with the code, which the radio then sets to its clock; with it, 148 bytes, to set a contact time the clock stamped ahead back (`MyMesh.cpp:194-217, 1328-1348`) | `OK` / `ERR 3` |
+| 9 | `ADD_UPDATE_CONTACT` | the contact layout of `CONTACT` without the last-modified time, 144 bytes with the code, which the radio then sets to its clock; with it, 148 bytes, to set a contact time the clock stamped ahead back (`MyMesh.cpp:194-217, 1328-1348`); the clear of an old advert position writes the record's own bytes up to its advert time and 0, 0 ([ADR 0035](decisions/0035-the-companion-state-model.md#the-automatic-clear-184)) | `OK` / `ERR 3` |
+| 30 | `GET_CONTACT_BY_KEY` | full 32-byte public key (`MyMesh.cpp:1371-1378`); the clear reads the one record with it | `CONTACT` / `ERR 2` |
 | 15 | `REMOVE_CONTACT` | full 32-byte public key (`MyMesh.cpp:1349-1358`) | `OK` / `ERR 2` |
 
 Answers `OK` (0) and `ERR` (1, followed by the error code) are generic (`MyMesh.cpp:153-163`).

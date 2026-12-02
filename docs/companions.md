@@ -179,6 +179,10 @@ Until the gateway has checked a companion's newest advert (after the update, an 
 or one made while it was stopped), it goes by the radio's record: the sensor is on while the last
 check carried a position or the record holds one from an earlier advert. The radio keeps that
 position after the companion stops sharing, so the sensor can be on although it no longer shares.
+Once the gateway has checked an advert without a position, it deletes the one the record kept
+(under the managed profile; not while it only observes, `[radio.profile] manage = "observe"`),
+and the event *Contact* `position_cleared` follows
+([ADR 0035](decisions/0035-the-companion-state-model.md#the-automatic-clear-184)).
 It can also be off although it shares, while the record holds no position: the companion never had
 one, or it was added (by the gateway before 1.1.0a3, from a key or a link before the gateway heard
 it, or after a restart of the gateway between hearing and adding it) and has not adverted since.

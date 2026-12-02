@@ -783,6 +783,29 @@ tests whose outcome depends on the variant run on both companions, not the whole
 keeps), and the advert check's stop and restart, where the variant shows no older position in
 the record and the check is the same.
 
+**The automatic clear (#184).** The session reads and writes in one hold of its command lock
+(`clear_position`), the contact manager's worker takes the clears, and the observer marks them.
+Built as decided, with these readings of the text:
+
+* **The marks follow each table read**: the observer names every companion whose record keeps a
+  position its newest checked advert lacks, with the record's advert time; the first read of a
+  session is the sweep. A mark waits 10 s before its first attempt, since the advert's push came
+  moments before, and the write would be withdrawn.
+* **The budget's half** is read as what a clear leaves: it takes a token only while half of the
+  burst stays for the requests after it, so a sweep clears five contacts from a full burst and
+  then one a minute.
+* **One attempt per contact and advert in a session**: a reconnect tries again; one withdrawn
+  by a push gets one more after 10 s.
+* **The advert of the race**: the contact's check counts as carrying until its next advert is
+  checked, without a `position_in_advert` event, as the record holds the older advert again.
+* **`probe --list profile`** prints `old_advert_position` lines (key, `clear` or `kept`, name)
+  from the radio's table and the checks the state file keeps; the installer does not show
+  them yet.
+* **The firmware tests** show command 30, the record written back without its position, its
+  last-modified time and a reboot, and the clear in the service at step 41; the order of a push
+  and the write's `OK` stays inferred from the code, and the session's tests show what the
+  gateway does for each order.
+
 ### Open decisions
 
 Two decisions of the release plan for 2.3 are still open

@@ -10,6 +10,15 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ### Added
 
+- The gateway deletes the position a companion's record on the radio keeps from an older
+  advert, once it checked that the companion's newest advert carries none: the radio no longer
+  keeps a place the person stopped sharing. Under the managed profile only (not with
+  `[radio.profile] manage = "observe"`), without a new setting, one contact at a time while no
+  contact request waits and within half of the radio-work budget. The `contact` event
+  `position_cleared` follows (key, prefix and name, never a coordinate); the `settings`
+  document lists the contacts still waiting (`contacts_old_advert_position`, `…_total`), and
+  `probe --list profile` prints them as `old_advert_position` lines (#184,
+  [ADR 0035](docs/decisions/0035-the-companion-state-model.md)).
 - Presence: whether the gateway heard from each contact lately, `heard`, `quiet`, `long_quiet`
   or `never`, from the time since its last report (advert, message, telemetry answer, or a path it
   sent) while the radio was connected; time with the gateway stopped or the radio away is no

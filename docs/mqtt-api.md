@@ -36,7 +36,7 @@ and no closed lists of values: this page stays normative.
 | `refused_commands` | gateway → | yes | JSON: the latest commands the gateway refused, without their words ([refused commands](#refused-commands-refused_commands)) |
 | `settings` | gateway → | yes | JSON: the managed radio profile at the last connect |
 | `config` | gateway → | yes | JSON: the settings of the configuration in effect, by an allowlist ([configuration](#configuration-config)) |
-| `contact` | gateway → | no | JSON, `event_type` = `added`, `removed`, `hidden`, `shown`, `excluded`, `included`, `refused`, `failed` or `position_in_advert` |
+| `contact` | gateway → | no | JSON, `event_type` = `added`, `removed`, `hidden`, `shown`, `excluded`, `included`, `refused`, `failed`, `position_in_advert` or `position_cleared` |
 | `telemetry` | gateway → | no | JSON, `event_type` = `answered` or `unanswered`: a companion answers again or stopped answering ([telemetry events](#telemetry-events-telemetry)) |
 | `advert` | gateway → | no | JSON, `event_type` = `sent`, `refused` or `failed`: what became of an advert request; adverts heard are `node` events and the `nodes` document |
 | `node` | gateway → | no | JSON, `event_type` = `new`: a node heard for the first time |
@@ -878,7 +878,11 @@ heard that advert before the add), and when it is included in telemetry again wh
 carries. It comes after the contact's document and the index, with `request`, `id` and `reason`
 `null`, and never carries a position. None for an excluded companion, for the radio's record
 while the newest advert is not checked, for a further advert that still carries one, when it
-stops, or at a restart. `node` reports a node heard for the first time
+stops, or at a restart. `position_cleared` reports that the gateway deleted the position the
+radio's record of a companion kept from an older advert, once it checked that the newest advert
+carries none ([ADR 0035](decisions/0035-the-companion-state-model.md#the-automatic-clear-184)):
+after the table read that shows the record without it, with `request`, `id` and `reason` `null`,
+and never with a coordinate. `node` reports a node heard for the first time
 in 7 days; at most one event every 5 seconds on average, in bursts of up to 10, so a flood of
 adverts with invented keys does not flood the bus. By default (`[contacts] heard_nodes = "full"`,
 since 2.2) it is filled, as in the example; with `"keys"` its `name`, `hops`, `snr_db`,
@@ -1162,7 +1166,8 @@ What the managed profile found and did at the last connect
    "name": {"live": "Kitchen radio", "desired": "Gateway", "state": "drift"}},
  "own_position": false,
  "protected_contacts": {"added": [], "favoured": ["a1b2…"], "missing": [], "failed": [],
-                        "not_favourite": []}}
+                        "not_favourite": []},
+ "contacts_old_advert_position": [], "contacts_old_advert_position_total": 0}
 ```
 
 | Key | Meaning |
@@ -1173,6 +1178,7 @@ What the managed profile found and did at the last connect
 | `autoadd` | `overwrite_oldest` and the contact types the radio adds by itself |
 | `own_position` | the radio keeps a position of its own (within ±90° and ±180°: the gateway takes any other pair for none; reported, never cleared by the gateway) |
 | `protected_contacts` | keys added to the radio, made favourites, refused by the radio (`failed`, usually a full table), and while only observing: missing from the radio, or on it but no favourite (`not_favourite`) |
+| `contacts_old_advert_position`, `…_total` | the companions whose record on the radio keeps a position their newest advert, as the gateway checked it, does not carry (at most 16 keys, sorted, and their number): waiting for the gateway to clear it, or kept because the profile only observes ([ADR 0035](decisions/0035-the-companion-state-model.md#the-automatic-clear-184)); the document goes out again when the list changes |
 
 `setting` reports what happened as an event, with `setting`, `reason` for `written`, `failed`
 and `not_taken` (`initial`: the gateway has nothing stored for this radio; `configured`: the

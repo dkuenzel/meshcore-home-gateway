@@ -147,9 +147,10 @@ def test_b_beside_a_shares_its_position_in_an_advert_and_stops(scene: Scene, var
     index's `advert_carries_position` (the gateway's sensor), the advert's position on B's
     document, one `position_in_advert` without a coordinate, and the info line. With sharing off
     the next Advert gives `false`, B out of the index, the advert position gone while the radio's
-    record keeps one (`advert_position` true), the info line that says so, and no event. A radio
-    whose firmware clears a withdrawn position (`clears`, ADR 0035) holds none then, and the
-    check is the same: its adjacent log decides."""
+    record keeps one (`advert_position` true), the info line that says so, and no event; within
+    seconds the gateway clears that position (ADR 0035): one `position_cleared`, and
+    `advert_position` false. A radio whose firmware clears a withdrawn position (`clears`) holds
+    none then, nothing is cleared, and the check is the same: its adjacent log decides."""
     household = start(scene.nodes, scene.air)
     alice = household.alice.node_id
     watcher = scene.watcher
@@ -171,12 +172,20 @@ def test_b_beside_a_shares_its_position_in_an_advert_and_stops(scene: Scene, var
                 index_off = await watcher.settled(
                     "contacts", lambda d: d["advert_carries_position_total"] == 0
                 )
+                cleared = None
+                if variant == "stock":  # the gateway clears what the record kept (ADR 0035)
+                    await watcher.wait(
+                        "contact",
+                        lambda e: (e["event_type"], e["key"]) == ("position_cleared", key),
+                        timeout_s=30,
+                    )
+                    cleared = watcher.latest(f"contacts/{key}")
         heard_at = scene.air.started + scene.air.again(on.transmission).ended[alice]
-        documents = [first, shared.json(), index_on, stopped, index_off]
+        documents = [first, shared.json(), index_on, stopped, index_off, cleared]
         return key, documents, [on, off], shared.at - heard_at
 
     key, documents, adverts, delay = asyncio.run(scenario())
-    first, shared, index_on, stopped, index_off = documents
+    first, shared, index_on, stopped, index_off, cleared = documents
     on, off = adverts
     assert (first["advert_carries_position"], first["advert_checked_at"]) == (False, None)
     assert landmark(on.advert)
@@ -207,6 +216,12 @@ def test_b_beside_a_shares_its_position_in_an_advert_and_stops(scene: Scene, var
     assert len(log_lines(scene.caplog, f"contact {key[:12]}: its advert carries no position")) == 1
     older = f"contact {key[:12]}: its advert carries no position (the radio's record keeps an older"
     assert len(log_lines(scene.caplog, older)) == int(kept)
+    events = [m.json() for m in scene.watcher.on("contact")]
+    cleared_events = [e for e in events if e["event_type"] == "position_cleared"]
+    assert len(cleared_events) == int(kept)  # the variant's record kept none to clear
+    if kept:
+        assert set(cleared_events[0]) == EVENT_KEYS
+        assert (cleared["advert_position"], cleared["advert_carries_position"]) == (False, False)
 
 
 @pytest.mark.broker
