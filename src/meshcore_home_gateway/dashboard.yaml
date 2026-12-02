@@ -910,7 +910,7 @@ views:
               {%- for d in ([] if gw is none else integration_entities('mqtt') | select('is_device_attr', 'via_device_id', gw) | map('device_id') | unique | list) -%}
               {%- set c = namespace(heard='', word='', battery=none, path='', presence='') -%}
               {%- for e in device_entities(d) if e is match('sensor\\.') -%}
-              {%- if state_attr(e, 'device_class') == 'timestamp' -%}{%- set c.heard = states(e) if states(e) not in ['unknown', 'unavailable'] else '' -%}
+              {%- if state_attr(e, 'device_class') == 'timestamp' and e is match('sensor\\.\\w+_last_heard(_\\d+)?$') -%}{%- set c.heard = states(e) if states(e) not in ['unknown', 'unavailable'] else '' -%}
               {%- elif 'answering' in (state_attr(e, 'options') or []) -%}{%- set c.word = states(e) -%}
               {%- elif 'long_quiet' in (state_attr(e, 'options') or []) -%}{%- set c.presence = states(e) -%}
               {%- elif e is match('sensor\\.\\w+_battery(_\\d+)?$') and state_attr(e, 'device_class') == 'voltage' -%}{%- set c.battery = states(e) | float(none) -%}
@@ -1017,7 +1017,7 @@ views:
               {%- set label = label[owner | length + 1:] if label.startswith(owner ~ ' ') else label -%}
               {%- set value = states(e) if states(e) not in ['unknown', 'unavailable'] else '–' -%}
               {%- set unit = (state_attr(e, 'unit_of_measurement') or '') if value != '–' else '' -%}
-              {%- if state_attr(e, 'device_class') == 'timestamp' -%}{%- set c.heard = states(e) if states(e) not in ['unknown', 'unavailable'] else '' -%}
+              {%- if state_attr(e, 'device_class') == 'timestamp' and e is match('sensor\\.\\w+_last_heard(_\\d+)?$') -%}{%- set c.heard = states(e) if states(e) not in ['unknown', 'unavailable'] else '' -%}
               {%- elif 'answering' in (state_attr(e, 'options') or []) -%}{%- set c.word = states(e) -%}
               {%- elif e is match('sensor\\.\\w+_ch\\d+_\\w+$') -%}{%- set c.readings = c.readings + 1 -%}{%- set c.values = c.values + [(label ~ ' ' ~ (num(value) if value | is_number else value) ~ ' ' ~ unit) | trim] -%}
               {%- elif e is match('sensor\\.\\w+_battery(_\\d+)?$') and state_attr(e, 'device_class') == 'voltage' -%}{%- set volts = num(value, 1) if value | is_number else value -%}{%- set c.values = c.values + [(label ~ ' ' ~ volts ~ ' ' ~ unit) | trim] -%}

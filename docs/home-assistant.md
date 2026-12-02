@@ -164,11 +164,12 @@ by another client of the radio, such as a phone app) gets it at once. The entiti
 | `sensor.mesh_alice_heard` | enum, attribute `recent` | *Heard*: whether the gateway heard from it lately: `heard`, `quiet`, `long_quiet` or `never`, counted only while the radio is connected ([mqtt-api.md](mqtt-api.md#presence)); `recent`: heard within the last day; companions, and sensors with `[telemetry] ask_types` |
 | `sensor.mesh_alice_hops` | diagnostic | repeaters the last advert or message passed (*unknown*: direct, or not known) |
 | `sensor.mesh_alice_snr` | signal strength (dB), diagnostic | its signal-to-noise ratio, of its last advert or message |
-| `device_tracker.mesh_alice` | GPS, attributes `latitude`, `longitude`, `altitude_m`, `position_at` (when it last changed), `position_source` (`advert`, `telemetry`); `gps_accuracy` 15 for a position from telemetry | the contact's position; only once one is known; `unavailable` while no position is known: a position from telemetry that is not current, or one from adverts that a checked advert no longer carries |
+| `device_tracker.mesh_alice` | GPS, attributes `latitude`, `longitude`, `altitude_m`, `position_at` (when it last changed), `position_source` (`advert`, `telemetry`); `gps_accuracy` 15 for a position from telemetry | the contact's position; only once one is known; available while the position is `current`, `ageing` or `fixed` ([mqtt-api.md](mqtt-api.md#positions)), `unavailable` otherwise: a position from telemetry that is not current, a companion's position from adverts over an hour after its advert, or one a checked advert no longer carries |
+| `sensor.mesh_alice_last_position` | timestamp, icon `mdi:map-clock-outline`; attributes `latitude`, `longitude`, `position_source`, and `gps_accuracy` for telemetry, only while the position is last known | *Last known position*: when the companion last reported its position, while it is `ageing` or `last_known`, else *unknown*; while it is last known, where it was, so the map shows it beside the unavailable tracker, for `[telemetry] last_known_days` ([configuration.md](configuration.md#telemetry)); a `person` never follows it; companions, and sensors with `[telemetry] ask_types` |
 | `button.mesh_alice_remove` | configuration | *Remove from radio* ([below](#adding-and-removing-contacts)); `unavailable` for a contact target or command sender |
 | `switch.mesh_alice_telemetry` | switch, configuration | *Telemetry*: on while the gateway may ask the companion for telemetry, off excludes it ([below](#telemetry-of-the-households-companions)); companions, and sensors with `[telemetry] ask_types` |
 | `sensor.mesh_alice_telemetry_state` | enum | *Telemetry state*: whether its answers are current, and why not; companions, and sensors with `[telemetry] ask_types` |
-| `binary_sensor.mesh_alice_advert_position` | problem | *Position in adverts*: on while the companion's newest advert carries its position, which everyone in range can read, as the gateway checked it; while that advert is not checked (before the first check, or one the gateway missed), on while the last check carried one or the radio's record holds a position from an earlier advert; companions only |
+| `binary_sensor.mesh_alice_advert_position` | problem | *Position in adverts*: on while the companion's newest advert carries its position, which everyone in range can read, as the gateway checked it; while that advert is not checked (before the first check, or one the gateway missed), on while the last check carried one or the radio's record holds a position from an earlier advert; attribute `advert_heard_at`, when the gateway heard the advert; companions only |
 | `sensor.mesh_alice_battery` | voltage (V) | its battery, from its telemetry answers |
 | `sensor.mesh_alice_mcu_temperature` | temperature (°C), diagnostic | its processor's temperature |
 | `sensor.mesh_alice_ch2_temperature`, … | the reading's class and unit | each further reading of its answers, such as those of an environment sensor on channel 2 |
@@ -179,9 +180,9 @@ first position, from the contact's telemetry ([companions.md](companions.md), `[
 its adverts.
 *Battery*, *MCU temperature* and the reading sensors appear with the first telemetry answer that
 carries them, at most 16 readings per contact. Every companion has the switch *Telemetry*,
-*Telemetry state*, *Heard* and *Position in adverts* at once, also while telemetry is off, so it
-can be included or excluded before it is asked; with `[telemetry] ask_types` a sensor has the
-first three.
+*Telemetry state*, *Heard*, *Last known position* and *Position in adverts* at once, also while
+telemetry is off, so it can be included or excluded before it is asked; with `[telemetry]
+ask_types` a sensor has the first four.
 Every contact has the remove button. A component, once there, stays as long as the
 contact does (Home Assistant would clear the whole device when the gateway removed a disabled
 one). The tracker is the only entity with coordinates,
@@ -1661,6 +1662,7 @@ recorder:
   exclude:
     entity_globs:
       - device_tracker.mesh_*
+      - sensor.mesh_*_last_position*
       - sensor.mesh_*_battery*
       - sensor.mesh_*_mcu_temperature*
       - sensor.mesh_*_ch[1-9]*
@@ -1672,7 +1674,8 @@ recorder:
 
 The `*` at the end also takes the IDs Home Assistant numbers with `_2`; with a
 `contact_entity_prefix` of your own, change `mesh` as above. The pattern for *Heard* takes *Last
-heard* too, which records when each contact was heard. Excluding `device_tracker.mesh_*`
+heard* too, which records when each contact was heard. Excluding `device_tracker.mesh_*` and
+`sensor.mesh_*_last_position*` (the last known positions, ADR 0035)
 keeps the positions out of the database, while a map card open at that moment still draws the
 points that come while it stays open. *Position in adverts* and the
 *Contact* event record when a companion's adverts started or stopped carrying its position, never

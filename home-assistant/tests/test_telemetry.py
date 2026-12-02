@@ -34,6 +34,7 @@ from test_contract import (
     guide_automations,
     guide_block,
     problems,
+    published,
     state_document,
 )
 
@@ -43,7 +44,7 @@ from meshcore_home_gateway.core.model import Position
 from meshcore_home_gateway.core.telemetry import STATES, STATUSES, TelemetryState
 from meshcore_home_gateway.mqtt.contact_devices import READING_ENTITIES, ContactDevices
 from meshcore_home_gateway.state import JsonStateFile
-from meshcore_home_gateway.views import contact_document, contact_event, telemetry_event
+from meshcore_home_gateway.views import contact_event, telemetry_event
 from test_contact_devices import (
     ALICE,
     ALICE_ANSWER_IDS,
@@ -111,7 +112,7 @@ def document(
     mesh: Mesh, state: TelemetryState | None = "answering", key: str = ALICE, **options: Any
 ) -> dict[str, Any]:
     """The contact's document; the observer pulls the state from the poller."""
-    return contact_document(mesh.contacts[key], telemetry_state=state, **options)
+    return published(mesh.contacts[key], telemetry_state=state, **options)
 
 
 async def with_alice(

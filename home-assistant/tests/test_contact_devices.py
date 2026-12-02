@@ -32,6 +32,7 @@ from test_contract import (
     announce,
     fire,
     problems,
+    published,
 )
 
 from meshcore_home_gateway.core.mesh import Heard, Mesh, Node, Signal
@@ -151,6 +152,7 @@ ALICE_IDS = {
     "switch.mesh_alice_telemetry",
     "sensor.mesh_alice_telemetry_state",
     "sensor.mesh_alice_heard",
+    "sensor.mesh_alice_last_position",
     "binary_sensor.mesh_alice_advert_position",
 }
 ALICE_ANSWER_IDS = {  # with her answers (tests/test_telemetry.py): GPS and a BME280 on channel 2
@@ -261,7 +263,7 @@ async def test_the_contact_document_fills_its_entities(
     await broker.deliver(hass)
     await online(hass)
     for key in (ALICE, HILL):
-        await fire(hass, TOPICS.contact(key), contact_document(mesh.contacts[key]), retain=True)
+        await fire(hass, TOPICS.contact(key), published(mesh.contacts[key]), retain=True)
     assert hass.states.get("sensor.mesh_alice_last_heard").state == "2027-01-15T08:00:00+00:00"
     assert hass.states.get("sensor.mesh_alice_hops").state == "2"
     assert hass.states.get("sensor.mesh_hilltop_last_heard").state == "unknown"
@@ -311,6 +313,59 @@ async def test_heard_shows_the_presence_and_whether_it_is_recent(
     assert problems(caplog) == []
 
 
+async def test_a_last_known_position_shows_where_it_was_with_its_age(
+    hass: HomeAssistant,
+    mqtt: Any,
+    broker: Broker,
+    store: JsonStateFile,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """ADR 0035: current, the tracker carries the position and *Last known position* is
+    unknown; ageing, the tracker still carries it and the sensor shows the report time; last
+    known, the tracker is unavailable and the sensor carries the coordinates: at most one entity
+    of a contact is on the map. Withdrawn or past the horizon, neither. A document without
+    `position_state`, of 2.2, keeps its rule for the tracker, and the sensor is unknown."""
+    await with_gateway(hass)
+    mesh = mesh_of(ALICE_NODE)
+    mesh.contact_answered(ALICE, NOW, Position(52.1, 9.2), 12.0)
+    gateway_devices(broker, store).update(mesh)
+    await broker.deliver(hass)
+    await online(hass)
+    tracked = mesh.contacts[ALICE]
+    tracker, last = "device_tracker.mesh_alice", "sensor.mesh_alice_last_position"
+
+    def on_map() -> set[str]:
+        return {
+            s.entity_id
+            for s in hass.states.async_all()
+            if "latitude" in s.attributes and s.entity_id.endswith(("mesh_alice", "_position"))
+        }
+
+    reported = "2027-01-15T08:00:00+00:00"
+    steps = (
+        ("current", "not_home", "unknown", {tracker}),
+        ("ageing", "not_home", reported, {tracker}),
+        ("last_known", "unavailable", reported, {last}),
+        (None, "unavailable", "unknown", set()),
+    )
+    for n, (state, where, shown, carrying) in enumerate(steps):
+        document = contact_document(tracked, telemetry_state="answering", position_state=state)
+        await fire(hass, TOPICS.contact(ALICE), document, retain=n == 0)
+        assert hass.states.get(tracker).state == where, state
+        assert hass.states.get(last).state == shown, state
+        assert on_map() == carrying, state
+        if state == "last_known":
+            attributes = hass.states.get(last).attributes
+            assert (attributes["latitude"], attributes["longitude"]) == (52.1, 9.2)
+            assert (attributes["gps_accuracy"], attributes["position_source"]) == (15, "telemetry")
+    older = contact_document(tracked, telemetry_state="answering")
+    del older["position_state"]
+    await fire(hass, TOPICS.contact(ALICE), older)
+    assert hass.states.get(tracker).state == "not_home"  # position_current, as in 2.2
+    assert hass.states.get(last).state == "unknown"
+    assert problems(caplog) == []
+
+
 async def test_a_position_from_telemetry_carries_its_accuracy(
     hass: HomeAssistant,
     mqtt: Any,
@@ -328,9 +383,9 @@ async def test_a_position_from_telemetry_carries_its_accuracy(
     gateway_devices(broker, store).update(mesh)
     await broker.deliver(hass)
     await online(hass)
-    first = contact_document(mesh.contacts[ALICE], telemetry_state="answering")  # current
+    first = published(mesh.contacts[ALICE], telemetry_state="answering")  # current
     await fire(hass, TOPICS.contact(ALICE), first, retain=True)
-    await fire(hass, TOPICS.contact(HILL), contact_document(mesh.contacts[HILL]), retain=True)
+    await fire(hass, TOPICS.contact(HILL), published(mesh.contacts[HILL]), retain=True)
     alice = hass.states.get("device_tracker.mesh_alice")
     assert alice.state == "home"
     assert alice.attributes["gps_accuracy"] == 15
@@ -341,19 +396,19 @@ async def test_a_position_from_telemetry_carries_its_accuracy(
     hill = hass.states.get("device_tracker.mesh_hilltop")
     assert hill.attributes["gps_accuracy"] == 0
     mesh.contact_answered(ALICE, NOW + 900, near_home, 12.0)  # the next answer, at rest
-    document = contact_document(mesh.contacts[ALICE], telemetry_state="answering")
+    document = published(mesh.contacts[ALICE], telemetry_state="answering")
     assert document != first  # its time received moved
     await fire(hass, TOPICS.contact(ALICE), document)
     assert hass.states.get("device_tracker.mesh_alice").last_updated == alice.last_updated
     moved = Position(near_home.latitude + 30 / 111_195, near_home.longitude)  # 30 m on
     mesh.contact_answered(ALICE, NOW + 1800, moved, 12.0)
-    moved_document = contact_document(mesh.contacts[ALICE], telemetry_state="answering")
+    moved_document = published(mesh.contacts[ALICE], telemetry_state="answering")
     await fire(hass, TOPICS.contact(ALICE), moved_document)
     assert hass.states.get("device_tracker.mesh_alice").attributes["latitude"] == pytest.approx(
         moved.latitude
     )
-    old = contact_document(mesh.contacts[HILL])  # a document of an earlier version: no warning
-    del old["position_accuracy_m"], old["position_received_at"]
+    old = published(mesh.contacts[HILL])  # a document of an earlier version: no warning
+    del old["position_accuracy_m"], old["position_received_at"], old["position_state"]
     await fire(hass, TOPICS.contact(HILL), {**old, "latitude": 52.2})
     hill = hass.states.get("device_tracker.mesh_hilltop")
     assert (hill.attributes["latitude"], hill.attributes["gps_accuracy"]) == (52.2, 0)
@@ -372,7 +427,7 @@ async def test_a_tracker_without_a_position_leaves_the_map(
     gateway_devices(broker, store).update(mesh)
     await broker.deliver(hass)
     await online(hass)
-    document = contact_document(mesh.contacts[HILL])
+    document = published(mesh.contacts[HILL])
     await fire(hass, TOPICS.contact(HILL), document, retain=True)
     assert hass.states.get("device_tracker.mesh_hilltop").state == "not_home"
     await fire(hass, TOPICS.contact(HILL), {**document, "latitude": None, "longitude": None})
@@ -783,6 +838,7 @@ def test_the_telemetry_exclusions_keep_the_telemetry_out() -> None:
         "sensor.mesh_alice_telemetry_state",
         "sensor.mesh_alice_heard",
         "sensor.mesh_alice_last_heard",
+        "sensor.mesh_alice_last_position",
         "sensor.mesh_hilltop_last_heard",
         *ALICE_ANSWER_IDS,
     }

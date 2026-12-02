@@ -758,6 +758,21 @@ after a contact's time, how long it was not heard while it is `quiet` or `long_q
 yet* for `never`. The other rows of the precedence table (battery, position state, the map's
 lists) follow with the positions (#184), whose `position_state` they read.
 
+**Positions, first step (#184).** `core/companion.py` gives `position_state` from the fix's
+source, its report time, the telemetry state, the poller's interval and the horizon; the observer
+recomputes it at each publish and its tick, and before the first table read for the documents of
+the last run. Built as decided, with these readings of the text:
+
+* **Ageing needs the poller's interval**: while the poller asks nobody (telemetry paused), a
+  telemetry position that ADR 0024 still counts as current stays `current`; the scheduler ends it
+  at the bound of its answers.
+* **`advert_heard_at` is this run's**: the gateway does not keep it across a restart; until the
+  next advert, the fix's own time stands in, as decided for a missing time.
+* **The tracker keeps needing a position**: available while `position_state` is `current`,
+  `ageing` or `fixed`, and the document has coordinates.
+* **Later steps**: the automatic clear and G0, the tracker of every companion from the start
+  (#169), the rows of the dashboard and its map, and motion (#177).
+
 **The advert check on radios that clear (G0, #184).** `core/adverts.py` lets the adjacent log
 decide when the record turned to none, as decided. The patched companion is
 `companion-clears`: the pinned sources with `tests/firmware/patches/clears.patch`, three lines in

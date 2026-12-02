@@ -445,6 +445,7 @@ A companion answers only contacts it allows: set the household's companions up
 | `enabled` | `true` | ask the companions (chat contacts) of the radio's table that `ask` names, one at a time, after the messages; battery, readings and positions go to `contacts/<key>` and the contact's device in Home Assistant |
 | `ask` | `"household"` | whom: `"household"` only the companions the household included (the switch *Telemetry*, `contacts telemetry KEY on`, `on` on `contacts/<key>/telemetry`) and the contact targets and command senders, unless excluded; `"all"` every companion not excluded |
 | `ask_types` | `["chat"]` | which contacts are asked, by type: `"chat"` the companions, `"sensor"` also the sensors (MeshCore's sensor firmware), as companions are: excluded, included, `ask`, switch and state alike. A sensor answers only a radio in its access list ([companions.md](companions.md#sensors)). Repeaters and room servers are never asked |
+| `last_known_days` | `7` | how many days a companion's position that nobody confirms any more (its answers stopped, its advert is over an hour old) stays *last known*: Home Assistant's *Last known position* shows it, with its age, to every user, and the map beside the tracker; `0` to `30`, `0` shows none, as up to 2.2. With the history on, never longer than its `positions_days`. A withdrawn position (an advert without one, answers without one for an hour, an exclusion, telemetry off) shows no last known one ([mqtt-api.md](mqtt-api.md#positions)) |
 
 **Household.** With `ask = "household"` a contact the radio adds is not asked until somebody
 includes it: its switch *Telemetry* is off and its state `excluded`, there is no first-start
@@ -557,6 +558,7 @@ published, kept or sent; *neutral* none of these. Written from the settings regi
 | `[messages] clean_received` | `true` | `false` (2.0.0), `true` (2.3.0) | `true` since 2.3.0 (security) | Removes control, direction and hidden characters from what strangers write; emoji stay. |
 | `[airtime] burst_s` | derived | `10.0` (2.0.0), derived (2.3.0) | derived since 2.3.0 (reliability) | The gateway fits it to the radio's settings, so that an advert and an alert fit in together. |
 | `[contacts] heard_nodes` | `"full"` | `"keys"` (2.0.0), `"full"` (2.2.0, widens) | `"full"` since 2.2.0 (feature) | Keeps the name, signal and time of each radio heard nearby, so Contacts can offer it to add. |
+| `[telemetry] last_known_days` | `7` | `0` before 2.3.0, `7` (2.3.0, widens) | `7` since 2.3.0 (feature) | A device no longer heard stays on the map where it was last, with its age, for a week; every user of Home Assistant sees it. |
 | `[diagnostics] publish_rx_log` | `false` | – | `false` since 2.0.0 (privacy) | Publishes every packet the radio hears, strangers' too, to the broker. |
 | `[diagnostics] log_level` | `"info"` | – | `"info"` since 2.0.0 (privacy) | Debug writes texts, positions and keys into the journal. |
 <!-- end of the recommendations -->

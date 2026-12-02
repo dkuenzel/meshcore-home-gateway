@@ -336,7 +336,26 @@ def bulk(items: list[Item]) -> tuple[list[str], list[tuple[str, str]]]:
         ("each", tr("Ask about each of the {count}", count=count)),
         ("later", tr("Decide later: ask again at the next update")),
     ]
-    return lines, [(word, _cut(label, LABEL)) for word, label in menu]
+    return _fitted(lines, ITEM_LINES[len(menu)]), [
+        (word, _cut(label, LABEL)) for word, label in menu
+    ]
+
+
+def _fitted(lines: list[str], limit: int) -> list[str]:
+    """At most `limit` lines: the blank lines go first, then the last lines of the lists of
+    keys, the one before them ending in … (each key is asked or listed after this menu)."""
+    lines = list(lines)
+    while len(lines) > limit and "" in lines:
+        lines.remove("")
+    while len(lines) > limit:
+        more = [n for n in range(1, len(lines)) if lines[n - 1].startswith("  ")]
+        more = [n for n in more if lines[n].startswith("  ")]
+        if not more:
+            break
+        cut = more[-1]
+        del lines[cut]
+        lines[cut - 1] = _cut(lines[cut - 1] + " …", WIDTH)
+    return lines
 
 
 def plan(items: list[Item], decisions: dict[str, Answer], after: Sequence[str] = ()) -> list[str]:

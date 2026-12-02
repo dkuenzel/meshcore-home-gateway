@@ -21,6 +21,7 @@ from meshcore_home_gateway.core.model import InboundMessage, MessageKind, Positi
 from meshcore_home_gateway.core.telemetry import STATES
 from meshcore_home_gateway.mqtt.contact_devices import (
     ACCURACY_KNOWN,
+    ADVERT_HEARD,
     ADVERT_POSITION,
     ECHO_S,
     MAX_READING_COMPONENTS,
@@ -188,6 +189,7 @@ def test_a_companion_can_be_messaged_and_sends_messages() -> None:
         "telemetry",
         "telemetry_state",
         "presence",
+        "last_position",
         "advert_position",
     }
     assert cmps["send"]["name"] is None  # named like the device
@@ -209,6 +211,7 @@ def test_a_companion_can_be_messaged_and_sends_messages() -> None:
         "switch.mesh_alice_telemetry",
         "sensor.mesh_alice_telemetry_state",
         "sensor.mesh_alice_heard",
+        "sensor.mesh_alice_last_position",
         "binary_sensor.mesh_alice_advert_position",
     }
     for key, component in cmps.items():
@@ -328,7 +331,7 @@ def test_every_template_reads_a_key_of_its_document() -> None:
         TOPICS.state: STATE_KEYS,
         TOPICS.contact_draft(ALICE): {"text"},  # the draft the gateway holds (drafts.py)
     }
-    assert len(cmps) == 15 + len(LPP_ALL_READINGS)  # every component a contact can have
+    assert len(cmps) == 16 + len(LPP_ALL_READINGS)  # every component a contact can have
     for component in cmps.values():
         templates = [
             component.get("value_template", ""),
@@ -423,6 +426,9 @@ def test_every_companion_shows_whether_its_adverts_carry_its_position(config: Co
         "device_class": "problem",
         "state_topic": DOCUMENT,
         "value_template": ADVERT_POSITION,
+        # when the advert with the position was heard, so a warning can say its age (ADR 0035)
+        "json_attributes_topic": DOCUMENT,
+        "json_attributes_template": ADVERT_HEARD,
     }
 
 
@@ -435,6 +441,37 @@ def test_position_in_adverts_reads_the_check_and_knows_no_value_without_one() ->
         "and value_json.advert_carries_position is boolean else None }}"
     )
     assert template_keys(ADVERT_POSITION) == {"advert_carries_position"}
+
+
+def test_the_last_known_position_shows_once_nobody_confirms_it() -> None:
+    """ADR 0035: a timestamp of the last report while the position is ageing or last known,
+    with the coordinates only while last known, when the tracker is unavailable: at most one
+    entity of a contact carries them. Every companion has it from the start; a repeater, whose
+    site is fixed, has none. The tracker follows the position state; a document before 2.3 keeps
+    the rule of 2.2."""
+    cmps = contact_payload(CONFIG, TOPICS, Tracked(node(ALICE, "Alice")), "alice")["cmps"]
+    last = cmps["last_position"]
+    assert (last["p"], last["name"], last["device_class"]) == (
+        "sensor",
+        "Last known position",
+        "timestamp",
+    )
+    assert (last["icon"], last["default_entity_id"]) == (
+        "mdi:map-clock-outline",
+        "sensor.mesh_alice_last_position",
+    )
+    assert last["state_topic"] == last["json_attributes_topic"] == DOCUMENT
+    assert "entity_category" not in last
+    assert "value_json.position_state in ['ageing', 'last_known']" in last["value_template"]
+    attributes = last["json_attributes_template"]
+    assert "value_json.position_state == 'last_known'" in attributes
+    assert template_keys(last["value_template"]) == {"position_state", "position_reported_at"}
+    assert {"latitude", "longitude", "position_source"} <= template_keys(attributes)
+    repeater = node(HILL, "Hilltop", NodeType.REPEATER, position=Position(52.1, 9.2))
+    assert "last_position" not in contact_payload(CONFIG, TOPICS, Tracked(repeater), "hill")["cmps"]
+    assert "value_json.position_state in ['current', 'ageing', 'fixed']" in POSITION_AVAILABLE
+    assert "if value_json.position_state is defined else" in POSITION_AVAILABLE
+    assert "value_json.advert_heard_at is string" in ADVERT_HEARD
 
 
 @pytest.mark.parametrize("node_type", [NodeType.REPEATER, NodeType.ROOM_SERVER, NodeType.SENSOR])
@@ -791,6 +828,7 @@ def test_a_removed_contact_loses_its_device(tmp_path: Path) -> None:
         "telemetry",
         "telemetry_state",
         "presence",
+        "last_position",
         "advert_position",
     }
     assert all("enabled_by_default" not in c for c in bind["cmps"].values())

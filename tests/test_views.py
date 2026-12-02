@@ -73,7 +73,9 @@ def test_a_contact_document_has_every_key_and_iso_times() -> None:
     )
     mesh.contacts_read([node], T)
     mesh.contact_heard(KEY, Heard(T + 5, "message", Signal(2, 6.25, -97)))
-    document = contact_document(mesh.contacts[KEY], protected=True, presence="heard", recent=True)
+    document = contact_document(
+        mesh.contacts[KEY], protected=True, presence="heard", recent=True, position_state="current"
+    )
     assert document == {
         "key": KEY,
         "prefix": "a1a1a1a1a1a1",
@@ -103,6 +105,9 @@ def test_a_contact_document_has_every_key_and_iso_times() -> None:
         "position_source": "advert",
         "position_accuracy_m": None,
         "position_received_at": None,
+        "position_state": "current",
+        "position_reported_at": "2027-01-15T07:59:00+00:00",  # no advert heard: the fix's time
+        "advert_heard_at": None,
         "advert_position": True,
         "advert_carries_position": True,
         "advert_checked_at": None,
@@ -172,6 +177,9 @@ def test_a_contact_never_heard_has_nulls() -> None:
         "position_source",
         "position_accuracy_m",
         "position_received_at",
+        "position_state",
+        "position_reported_at",
+        "advert_heard_at",
         "advert_carries_position",
         "advert_checked_at",
         "telemetry_state",

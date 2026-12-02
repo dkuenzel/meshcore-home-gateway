@@ -99,6 +99,7 @@ SHOWN = {
     "telemetry.enabled",
     "telemetry.ask",
     "telemetry.ask_types",
+    "telemetry.last_known_days",
     "homeassistant",
     *(
         f"homeassistant.{key}"
@@ -347,7 +348,12 @@ contact = "{KEY}"
         "max_attempts": 4,
     }
     assert shown["contacts"] == {"manage": False, "heard_nodes": "off"}
-    assert shown["telemetry"] == {"enabled": False, "ask": "all", "ask_types": ["chat", "sensor"]}
+    assert shown["telemetry"] == {
+        "enabled": False,
+        "ask": "all",
+        "ask_types": ["chat", "sensor"],
+        "last_known_days": 7,
+    }
     assert shown["homeassistant"] == {
         "controls": False,
         "radio_controls": False,

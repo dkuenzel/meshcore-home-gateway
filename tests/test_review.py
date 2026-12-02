@@ -226,6 +226,7 @@ DEVIATING = {
     "messages.clean_received": False,
     "airtime.burst_s": 10.0,
     "contacts.heard_nodes": "keys",
+    "telemetry.last_known_days": 0,
     "diagnostics.publish_rx_log": True,
     "diagnostics.log_level": "debug",
 }
@@ -294,6 +295,20 @@ def test_an_installed_pre_release_is_asked_again_what_grants_or_widens() -> None
     assert unattended([later], None, {}) == ({"contacts.heard_nodes": Answer.KEEP}, {later.key.key})
 
 
+def test_last_known_positions_wait_for_a_persons_answer() -> None:
+    """ADR 0035: up to 2.2 no last known position showed, as 0 does. The update into 2.3 asks
+    before it shows them, never preselected; unattended it keeps 2.2's behaviour and writes 0.
+    After 2.3.0a1, which had no such key, it is asked as well."""
+    item = _items({}, installed="2.2.1")["telemetry.last_known_days"]
+    assert (item.kind, item.old, item.proposed) == (Kind.CHANGES_NOW, 0, 7)
+    assert item.preselected is not Answer.RECOMMENDED
+    decisions, unmarked = unattended([item], None, {})
+    assert decisions == {"telemetry.last_known_days": Answer.KEEP}
+    values, _ = decided([item], decisions, [], unmarked)
+    assert values == {"telemetry.last_known_days": 0}
+    assert _items({}, installed="2.3.0a1")["telemetry.last_known_days"].kind is Kind.CHANGES_NOW
+
+
 def test_an_unattended_run_follows_the_consent_rules() -> None:
     """Rules 2 to 4 and the table of *Unattended runs*."""
     items = _items(
@@ -360,6 +375,7 @@ def test_the_installer_reads_the_review_as_lines(
     choices, and the menu before four items or more; `--plan` and an unattended `--apply`."""
     path = tmp_path / "config.toml"
     file = BASE + '[messages]\npublish_channels = "all"\nclean_received = false\n'
+    file += "[telemetry]\nlast_known_days = 7\n"  # taken already: three items, no menu
     path.write_text(file + '[diagnostics]\nlog_level = "debug"\n', encoding="utf-8")
     argv = ["config", "review", "--config", str(path), "--from-version", "2.2.1"]
     assert main([*argv, "--list"]) == EX_OK

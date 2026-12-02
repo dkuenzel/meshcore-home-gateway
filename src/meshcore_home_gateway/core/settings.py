@@ -133,6 +133,12 @@ def _key(
     return Key(key, answer, (Default(FIRST, default),), how, title, recommended)
 
 
+def _shows_longer(value: object) -> Effect:
+    """`last_known_days = 7` taken from a value: from fewer days, last known positions show
+    longer (ADR 0035); from more, shorter."""
+    return Effect.WIDENS if isinstance(value, int) and value < 7 else Effect.NEUTRAL
+
+
 def _from_all(value: object) -> Effect:
     """`publish_channels = "targets"` taken from "all": the next start deletes the messages of
     the channels that are not published."""
@@ -277,6 +283,24 @@ REGISTRY: Final[tuple[Key, ...]] = (
     _key("telemetry.enabled", bool, True),
     _key("telemetry.ask", str, "household"),
     _key("telemetry.ask_types", list, ["chat"]),
+    # ADR 0035: a companion no longer heard shows where it was last, for a week; up to 2.2 no
+    # last known position showed, as 0 does
+    Key(
+        "telemetry.last_known_days",
+        int,
+        (Default("2.3.0", 7, Effect.WIDENS, before=0),),
+        title=Text("Days a silent device shows where it was last"),
+        recommended=Recommendation(
+            7,
+            "2.3.0",
+            Concern.FEATURE,
+            Text(
+                "A device no longer heard stays on the map where it was last, with its age, "
+                "for a week; every user of Home Assistant sees it."
+            ),
+            _shows_longer,
+        ),
+    ),
     _key(
         "diagnostics.publish_rx_log",
         bool,

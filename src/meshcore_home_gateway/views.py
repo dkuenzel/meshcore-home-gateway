@@ -13,11 +13,18 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from meshcore_home_gateway.core import profile
+from meshcore_home_gateway.core import companion, profile
 from meshcore_home_gateway.core.commands import Refusal
-from meshcore_home_gateway.core.companion import Presence
+from meshcore_home_gateway.core.companion import PositionState, Presence
 from meshcore_home_gateway.core.contacts import PREFIX_HEX_DIGITS, HeardNodes, name_key
-from meshcore_home_gateway.core.mesh import AirtimeMeter, Mesh, Node, Tracked, type_name
+from meshcore_home_gateway.core.mesh import (
+    AirtimeMeter,
+    Mesh,
+    Node,
+    Tracked,
+    reported_at,
+    type_name,
+)
 from meshcore_home_gateway.core.telemetry import CURRENT, TelemetryEvent, TelemetryState
 from meshcore_home_gateway.core.untrusted import reorders
 from meshcore_home_gateway.protocol import codec
@@ -52,6 +59,16 @@ def iso(timestamp: float | None) -> str | None:
     if timestamp is None:
         return None
     return datetime.fromtimestamp(timestamp, tz=UTC).isoformat(timespec="seconds")
+
+
+def _timestamp(value: object) -> float | None:
+    """A time this module wrote with iso(); None for anything else."""
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.fromisoformat(value).timestamp()
+    except ValueError:
+        return None
 
 
 def flag_names(flags: int) -> list[str]:
@@ -120,13 +137,15 @@ def contact_document(
     excluded: bool = False,
     presence: Presence | None = None,
     recent: bool | None = None,
+    position_state: PositionState | None = None,
 ) -> dict[str, Any]:
     """`contacts/<key>`: one contact of the radio and what the gateway learned about it.
-    `telemetry_state`: None for a contact that is never asked (no companion). `presence` and
-    `recent`: the contact's in `core.companion` (ADR 0035)."""
+    `telemetry_state`: None for a contact that is never asked (no companion). `presence`,
+    `recent` and `position_state`: the contact's in `core.companion` (ADR 0035)."""
     node, fix, readings = tracked.node, tracked.fix, tracked.readings
     check = tracked.advert if node.node_type == NodeType.CHAT else None  # companions only
     from_telemetry = fix is not None and fix.source == "telemetry"
+    from_adverts = fix is not None and fix.source == "advert"
     telemetry_current, position_current = _current(telemetry_state, from_telemetry)
     named = readings.named if readings else None
     return {
@@ -155,6 +174,11 @@ def contact_document(
         "position_source": fix.source if fix else None,
         "position_accuracy_m": TELEMETRY_ACCURACY_M if from_telemetry else None,
         "position_received_at": iso(tracked.position_received_at),  # the newest answer with one
+        # whether the gateway still stands behind the position, and when it was last reported:
+        # `position_received_at` for telemetry, `advert_heard_at` for adverts (ADR 0035)
+        "position_state": position_state,
+        "position_reported_at": iso(reported_at(tracked)),
+        "advert_heard_at": iso(tracked.advert_heard_at) if from_adverts else None,
         # the radio's record holds a position from an advert, kept after sharing stops
         "advert_position": node.position is not None,
         "advert_carries_position": advert_carries_position(tracked),
@@ -185,16 +209,24 @@ _POSITION = (
     "position_at",
     "position_source",
     "position_accuracy_m",
+    "position_reported_at",
 )
 
 
 def restated(
-    document: Mapping[str, Any], state: TelemetryState | None, *, excluded: bool = False
+    document: Mapping[str, Any],
+    state: TelemetryState | None,
+    *,
+    excluded: bool = False,
+    now: float | None = None,
+    horizon_s: float = 0.0,
 ) -> dict[str, Any]:
     """`contacts/<key>` as last published, in another telemetry state: before the first table
     read of a run the stored document is all there is (ADR 0024). `excluded`: without what an
     exclusion forgets, as far as the document shows it (the position the contact's record carries
-    comes back with the table read); not excluded, what an exclusion forgot stays forgotten."""
+    comes back with the table read); not excluded, what an exclusion forgot stays forgotten.
+    `now` and `horizon_s`: the position state again, as `core.companion` gives it with the
+    poller asking nobody; without `now`, the stored one."""
     again = dict(document)
     # keys added since the document was stored (1.1.0a3): what the gateway would say without a check
     chat = document.get("type") == "chat"
@@ -203,6 +235,11 @@ def restated(
     again.setdefault("presence", None)  # 2.3 (ADR 0035): a document of an older version
     again.setdefault("recent", None)
     from_telemetry = document.get("position_source") == "telemetry"
+    # 2.3: when the position was last reported, from the keys an older document has
+    received = document.get("position_received_at") if from_telemetry else None
+    again.setdefault("position_reported_at", received or document.get("position_at"))
+    again.setdefault("advert_heard_at", None)
+    again.setdefault("position_state", None)
     if excluded:
         again |= {**dict.fromkeys(_FORGOTTEN), "readings": {}}
         if from_telemetry:
@@ -215,6 +252,16 @@ def restated(
         "position_current": position_current,
         "telemetry_excluded": excluded,
     }
+    if now is not None:
+        again["position_state"] = companion.position_state(
+            again.get("position_source"),
+            _timestamp(again["position_reported_at"]),
+            now,
+            companion=chat,
+            telemetry_state=state,
+            interval_s=None,
+            horizon_s=horizon_s,
+        )
     return again
 
 

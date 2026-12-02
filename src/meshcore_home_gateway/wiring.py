@@ -56,6 +56,7 @@ from meshcore_home_gateway.bridge import Bridge
 from meshcore_home_gateway.config import Config
 from meshcore_home_gateway.config_checks import protected_keys, protected_names
 from meshcore_home_gateway.contact_manager import ContactManager
+from meshcore_home_gateway.core.companion import DAY_S
 from meshcore_home_gateway.core.telemetry import LaneFactory
 from meshcore_home_gateway.drafts import Drafts
 from meshcore_home_gateway.history import History, Retention
@@ -242,6 +243,15 @@ def transport_for(config: Config) -> Transport:
     return TcpTransport(radio.host, radio.port)
 
 
+def _last_known_s(config: Config) -> float:
+    """How long a position nobody confirms stays last known: `[telemetry] last_known_days`, with
+    the history on at most its `positions_days` (ADR 0035)."""
+    days = float(config.telemetry.last_known_days)
+    if config.history.enabled:
+        days = min(days, config.history.positions_days)
+    return days * DAY_S
+
+
 def _observer(config: Config, observer: Observer) -> Observer:
     """The observer, set as the configuration says, before it publishes."""
     observer.manage, observer.manage_reason, observer.heard_nodes = (
@@ -250,6 +260,7 @@ def _observer(config: Config, observer: Observer) -> Observer:
         config.contacts.heard_nodes,
     )
     observer.telemetry_types = config.telemetry.node_types
+    observer.last_known_s = _last_known_s(config)
     observer.clean_names = config.messages.clean_received
     if config.messages.publish_channels == "targets":  # #136: the others' rows go for good
         observer.forget_unpublished_channels(published_channels(config))
