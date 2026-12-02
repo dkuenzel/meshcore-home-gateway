@@ -732,12 +732,12 @@ def _mesh_components(
                 "else None }}"
             ),
             # `recent`: those of them heard within the day, whose broadcast position matters
-            # now (ADR 0035); an index before 2.3 lacks the keys
+            # now (ADR 0035); `null` for an index before 2.3, so the dashboard errs to warn
             json_attributes_template=(
                 "{{ {'contacts': value_json.get('advert_carries_position', []), "
                 "'total': value_json.get('advert_carries_position_total', 0), "
-                "'recent': value_json.get('advert_carries_position_recent', []), "
-                "'recent_total': value_json.get('advert_carries_position_recent_total', 0)} "
+                "'recent': value_json.get('advert_carries_position_recent'), "
+                "'recent_total': value_json.get('advert_carries_position_recent_total')} "
                 "| tojson }}"
             ),
             **contacts,

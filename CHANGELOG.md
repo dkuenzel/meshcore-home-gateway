@@ -28,6 +28,13 @@ format, the command line and Home Assistant discovery are public interfaces
 - `heard_at` follows a path the contact sent at once, with `heard_via` `path`, and catches up to
   the last report once the contact is no longer `heard`: its telemetry answers alone still move it
   at most once an hour while it is (#168).
+- The dashboard: the gateway decides which companions leave the problem *a position broadcast to
+  everyone*, those not heard for a day while it listened (the attribute `recent`), instead of a
+  rule of the dashboard on *Last heard* and the gateway's start; the time the gateway was stopped
+  no longer counts for a day after each start, and a companion never heard is listed as not heard
+  yet. *Contacts* says, after the time, how long a contact with *Heard* was not heard while it is
+  quiet, and *not yet* for one never heard. Make the dashboard again after the update (#168).
+  `recent` and `recent_total` are `null` while the index comes from a gateway before 2.3.
 
 ## [2.3.0a1] - 2026-12-01
 

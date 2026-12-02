@@ -69,7 +69,7 @@ from test_dashboard import (
 from test_telemetry import elapse
 
 # the cards of Contacts, by a part of their template
-PEOPLE = "set c = namespace(heard='', word='', battery=none, path='')"
+PEOPLE = "set c = namespace(heard='', word='', battery=none, path='', presence='')"
 SENSORS = "set c = namespace(heard='', word='', values=[], readings=0)"
 ASKING = "(is_state(radio, 'unavailable') or off) -%}"  # why the switches are missing
 # why adding does not work

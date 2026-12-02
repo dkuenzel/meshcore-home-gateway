@@ -750,6 +750,14 @@ that counts as a stop like the others'. Built as decided, with these readings of
 * **The rows of the dashboard** (*What the dashboard shows*) are a later step; this one publishes
   `presence` and `recent` for them, and *Heard*.
 
+**The dashboard reads presence (#168).** The status line and the card of a position broadcast to
+everyone take the gateway's `recent` (the attributes of *Companion position in adverts*) instead
+of 2.2.1's rule on *Last heard* and the gateway's start; both attributes are `null` for an index
+of an older gateway, and then every companion counts (ADR 0025 errs to warn). *Contacts* says,
+after a contact's time, how long it was not heard while it is `quiet` or `long_quiet`, and *not
+yet* for `never`. The other rows of the precedence table (battery, position state, the map's
+lists) follow with the positions (#184), whose `position_state` they read.
+
 ### Open decisions
 
 Two decisions of the release plan for 2.3 are still open

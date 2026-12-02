@@ -399,13 +399,16 @@ SILENT = (
     "that was. It may be switched off, out of range, or flashed again with a new key; once it is "
     "heard again, the gateway reads its next advert."
 )
-# what the gateway cannot hear: what came while it was stopped, so every device counts for a
-# day after its start; an advert whose report the radio dropped, which an advert from it settles
+# one the gateway has not heard since it became a contact: listed as not heard yet
+NEVER = "A device the gateway has not heard since it became a contact is listed as not heard yet."
+# only the time the gateway listens counts (ADR 0035); an advert whose report the radio dropped,
+# which an advert from it settles
 UNHEARD = (
-    "For a day after the gateway starts, every device counts, as the gateway did not hear what "
-    "was sent while it was stopped. An advert this home's radio took but did not pass on to the "
-    "gateway, as can happen over a network link, does not count as heard: if a device listed as "
-    "not heard is on, send an advert from it near this home's radio."
+    "Only the time the gateway listens counts: while it is stopped or its radio is away, it hears "
+    "nothing, so a device is listed as not heard only after a day of listening without a word "
+    "from it. An advert this home's radio took but did not pass on to the gateway, as can happen "
+    "over a network link, does not count as heard: if a device listed as not heard is on, send "
+    "an advert from it near this home's radio."
 )
 # the blue note over silent devices only
 QUIET = (
@@ -446,7 +449,7 @@ async def test_the_advert_position_card_says_what_the_gateway_goes_by(
     lines = lines[:1] + lines[2:]
     paragraphs = "".join(
         f"<p>{' '.join(said(config, text) for text in texts)}</p>"
-        for texts in ((NOT_NEEDED,), (GOES_BY,), (GOES, COMES_BACK), (SILENT,), (UNHEARD,))
+        for texts in ((NOT_NEEDED,), (GOES_BY,), (GOES, COMES_BACK), (SILENT, NEVER), (UNHEARD,))
     )
     summary = said(config, "What this means")
     assert lines[1:] == [f"<details><summary>{summary}</summary>{paragraphs}</details>"]
@@ -465,17 +468,16 @@ async def test_a_companion_not_heard_for_a_day_is_silent_and_leaves_the_advert_p
     language: str,
 ) -> None:
     """#168: a companion that is no longer heard says so, and that takes precedence over the
-    position in its last advert. Not heard for 24 h (its *Last heard*), it leaves the Overview
-    problem *a position broadcast to everyone*: silent, it broadcasts nothing. Its row says how
-    long it has not been heard and since when; the advert fact stays under it, muted and dated.
-    With only silent companions the card is a blue note, which the status line counts. The
-    status line names the problem once; the card names who and what to do, never the problem
-    again. A companion heard again counts again; one never heard, or one beyond the gateway's
-    list, counts too (the gateway's list errs to warn, ADR 0025). The gateway did not hear what
-    came while it was stopped: for a day after its start (its Configuration), and while its
-    start is unknown, every listed companion counts, however old its Last heard, as the radio
-    may have taken its newest advert meanwhile. Devices beyond the list, with no listed device
-    heard, have a row of their own, not "and 1 more" after nothing."""
+    position in its last advert. The gateway decides it (ADR 0035): one it has not heard for a
+    day while it listened is not `recent`, and leaves the Overview problem *a position broadcast
+    to everyone*: silent, it broadcasts nothing. Its row says how long it has not been heard and
+    since when, by its *Last heard*; the advert fact stays under it, muted and dated; one never
+    heard is not heard yet. With only silent companions the card is a blue note, which the
+    status line counts. The status line names the problem once; the card names who and what to
+    do, never the problem again. A companion heard again counts again. Beyond the gateway's
+    list the recent ones count; an index of a gateway before 2.3 has no recent ones, and then
+    every companion counts (the list errs to warn, ADR 0025). Devices beyond the list, with no
+    listed device heard, have a row of their own, not "and 1 more" after nothing."""
     config = speaking(language, monkeypatch)
     broker, mesh = Broker(), household(ALICE_NODE, Node(BOB, "Bob", COMPANION))
     contacts_of(config, tmp_path, broker).update(mesh)
@@ -499,25 +501,22 @@ async def test_a_companion_not_heard_for_a_day_is_silent_and_leaves_the_advert_p
     alice_at = await heard(ALICE, 3 * 86400 + 3600)
     assert bob_at is not None
     assert alice_at is not None
-    both = index(advert_carries_position=[BOB, ALICE], advert_carries_position_total=2)
-    await fire(hass, topics.contacts, both, retain=True)
+
+    def told(recent: list[str], recent_total: int | None = None, total: int = 2) -> dict[str, Any]:
+        """The index: the companions whose adverts carry their position, and of them those the
+        gateway heard within the day while it listened."""
+        return index(
+            advert_carries_position=[BOB, ALICE],
+            advert_carries_position_total=total,
+            advert_carries_position_recent=recent,
+            advert_carries_position_recent_total=(
+                len(recent) if recent_total is None else recent_total
+            ),
+        )
+
+    await fire(hass, topics.contacts, told([BOB]), retain=True)
     bob = said(config, "heard {heard}", heard=d9(config, bob_at, now))
     alice_heard = said(config, "heard {heard}", heard=d9(config, alice_at, now))
-    settings = shown_settings(config)
-    for started in (None, now - 3600):  # start unknown, then an hour ago: Alice counts, as heard
-        if started is not None:  # the gateway was stopped for 3 days: an update, a host outage
-            await fire(hass, topics.config, config_document(started, [], settings))
-        assert first(render(hass, status))[:2] == (
-            "warning",
-            said(config, "Needs a look: {first}.", first=problem),
-        ), started
-        lines = render(hass, advert).split("\n")
-        assert first(lines[0]) == ("warning", said(config, "What to do:"), said(config, ON_EACH))
-        assert lines[1] == (
-            f"<ul><li><b><bdi>Bob</bdi></b><br>{carry} · <small>{bob}</small></li>"
-            f"<li><b><bdi>Alice</bdi></b><br>{carry} · <small>{alice_heard}</small></li></ul>"
-        ), started
-    await fire(hass, topics.config, config_document(now - 2 * 86400, [], settings))
     assert first(render(hass, status))[:2] == (
         "warning",
         said(config, "Needs a look: {first}.", first=problem),
@@ -536,7 +535,17 @@ async def test_a_companion_not_heard_for_a_day_is_silent_and_leaves_the_advert_p
         assert "broadcast their position" not in line
     assert lines[-1].startswith("<details><summary>")
 
+    # an index of a gateway before 2.3 tells no recent ones: every companion counts
+    earlier = index(advert_carries_position=[BOB, ALICE], advert_carries_position_total=2)
+    await fire(hass, topics.contacts, earlier)
+    assert first(render(hass, status))[0] == "warning"
+    assert render(hass, advert).split("\n")[1] == (
+        f"<ul><li><b><bdi>Bob</bdi></b><br>{carry} · <small>{bob}</small></li>"
+        f"<li><b><bdi>Alice</bdi></b><br>{carry} · <small>{alice_heard}</small></li></ul>"
+    )
+
     await heard(BOB, 86400 + 60)  # Bob silent too: no problem, a blue note the status counts
+    await fire(hass, topics.contacts, told([]))
     after = first(render(hass, status))
     assert after[:2] == ("success", said(config, "All fine."))
     assert after[2].endswith(said(config, "One note below."))
@@ -549,27 +558,30 @@ async def test_a_companion_not_heard_for_a_day_is_silent_and_leaves_the_advert_p
     assert lines[1].count(carried) == 2
 
     await heard(ALICE, 60)  # heard again: it counts again
+    await fire(hass, topics.contacts, told([ALICE]))
     assert first(render(hass, status))[0] == "warning"
     assert first(render(hass, advert))[0] == "warning"
-    await heard(ALICE, None)  # never heard: the gateway's list errs to warn
-    assert first(render(hass, status))[0] == "warning"
-    await heard(ALICE, 2 * 86400)
+    await heard(ALICE, None)  # never heard: not heard yet, no problem
+    await fire(hass, topics.contacts, told([]))
     assert first(render(hass, status))[0] == "success"
-    beyond = index(advert_carries_position=[BOB, ALICE], advert_carries_position_total=3)
-    await fire(hass, topics.contacts, beyond)  # one beyond the list: its heard time unknown
+    lines = render(hass, advert).split("\n")
+    assert f"<li><b><bdi>Alice</bdi></b><br>{said(config, 'not heard yet')}</li>" in lines[1]
+    assert lines[1].count(carried) == 1
+    await heard(ALICE, 2 * 86400)
+    await fire(hass, topics.contacts, told([], recent_total=1, total=3))  # one beyond, recent
     assert first(render(hass, status))[0] == "warning"
     lines = render(hass, advert).split("\n")  # no device named above it: an item of its own
     assert first(lines[0])[0] == "warning"
     one = said(config, "A device not listed here: its adverts carry its position")
     assert lines[1].startswith(f"<ul><li>{one}</li><li><b><bdi>Bob</bdi></b>")
     assert said(config, "and {more} more", more="1") not in lines[1]
-    beyond = index(advert_carries_position=[BOB, ALICE], advert_carries_position_total=4)
-    await fire(hass, topics.contacts, beyond)
+    await fire(hass, topics.contacts, told([], recent_total=2, total=4))
     two = said(
         config, "{more} devices not listed here: their adverts carry their position", more="2"
     )
     assert f"<li>{two}</li>" in render(hass, advert)
     await heard(ALICE, 60)  # after a device heard, the rest is "and 2 more"
+    await fire(hass, topics.contacts, told([ALICE], recent_total=3, total=4))
     lines = render(hass, advert).split("\n")
     assert f"<li>{said(config, 'and {more} more', more='2')}</li>" in lines[1]
     assert two not in lines[1]

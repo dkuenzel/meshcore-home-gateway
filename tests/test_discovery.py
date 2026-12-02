@@ -603,8 +603,8 @@ def test_the_companion_position_sensor_follows_the_households_companions() -> No
     assert sensor["json_attributes_template"] == (
         "{{ {'contacts': value_json.get('advert_carries_position', []), "
         "'total': value_json.get('advert_carries_position_total', 0), "
-        "'recent': value_json.get('advert_carries_position_recent', []), "
-        "'recent_total': value_json.get('advert_carries_position_recent_total', 0)} | tojson }}"
+        "'recent': value_json.get('advert_carries_position_recent'), "
+        "'recent_total': value_json.get('advert_carries_position_recent_total')} | tojson }}"
     )
     read = template_keys(sensor["value_template"] + sensor["json_attributes_template"])
     assert read == {

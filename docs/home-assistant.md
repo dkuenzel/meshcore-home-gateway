@@ -94,7 +94,7 @@ firmware and public key (as serial number). Its entities, with their IDs for nod
 | `sensor.meshcore_home_gateway_radio1_noise_floor` | signal strength (dBm), diagnostic | the radio's noise floor |
 | `sensor.meshcore_home_gateway_radio1_radio_airtime` | duration (s), diagnostic | what the radio itself counted as sent in the last hour, adverts and acknowledgements included; attributes `window_s`, `airtime_factor`, `duty_cycle_percent` |
 | `binary_sensor.meshcore_home_gateway_radio1_remote_cli` | problem, diagnostic | a contact may use the radio's command line over the air; attribute `contacts` ([ADR 0017](decisions/0017-contacts-on-the-radio-each-with-its-own-device.md)) |
-| `binary_sensor.meshcore_home_gateway_radio1_advert_position` | problem, diagnostic | *Companion position in adverts*: a companion not excluded from telemetry sends its position in its newest advert, which everyone in range can read (until the gateway has checked that advert: on while its last check carried one or the radio's record holds one); attributes `contacts` (at most 16 keys) and `total`, and `recent` (at most 16 keys) and `recent_total`: those of them heard within the last day, whose position matters now ([mqtt-api.md](mqtt-api.md#presence)) |
+| `binary_sensor.meshcore_home_gateway_radio1_advert_position` | problem, diagnostic | *Companion position in adverts*: a companion not excluded from telemetry sends its position in its newest advert, which everyone in range can read (until the gateway has checked that advert: on while its last check carried one or the radio's record holds one); attributes `contacts` (at most 16 keys) and `total`, and `recent` (at most 16 keys) and `recent_total`: those of them heard within the last day, whose position matters now ([mqtt-api.md](mqtt-api.md#presence)); both `null` while the index comes from a gateway before 2.3 |
 | `button.meshcore_home_gateway_radio1_show_hidden` | configuration | shows the contacts deleted in Home Assistant again (next section) |
 | `select.meshcore_home_gateway_radio1_add_node` | select, configuration | *Add heard node*: adds the heard node picked to the radio ([below](#adding-and-removing-contacts)) |
 | `text.meshcore_home_gateway_radio1_add_contact` | text, configuration | *Add contact (key or link)*: adds the contact of a public key or contact link |
@@ -927,14 +927,15 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   device's newest advert, it goes by the position the radio remembers, so the card can come back
   after an update or a restart ([companions.md](companions.md#positions-in-adverts)). It lists
   each device with its state and when it was last heard. The first line names the problem, the
-  card who and what to do. A device whose *Last heard* is more than a day old does not count
-  (#168): most likely it broadcasts nothing now. Its row says how long it has not been heard and
-  since when, with the fact that its adverts carried its position until then, muted; with only
-  such devices the card turns blue, and the first line counts it as a note. For a day after the
-  gateway starts (the state of its *Configuration*), every device counts, as the gateway did not
-  hear what came while it was stopped. An advert the radio took whose report did not reach the
-  gateway, such as one dropped over TCP, does not move *Last heard*: the card's fold says to send
-  an advert from a device listed as not heard that is on.
+  card who and what to do. A device the gateway has not heard for a day of listening does not
+  count (#168): most likely it broadcasts nothing now. The gateway decides it (the attribute
+  `recent` of *Companion position in adverts*, [presence](mqtt-api.md#presence)): the time it
+  was stopped or its radio was away is no silence. Its row says how long it has not been heard
+  and since when, with the fact that its adverts carried its position until then, muted, or that
+  it was not heard yet; with only such devices the card turns blue, and the first line counts it
+  as a note. An advert the radio took whose report did not reach the gateway, such as one
+  dropped over TCP, does not count as heard: the card's fold says to send an advert from a
+  device listed as not heard that is on.
   *Latest chats* shows the three chats with the newest messages, each a link to its page, "new"
   for a message received in the last 15 minutes, and a message not sent yet as on its way.
   *Where everyone is* lists the contacts with a position, in words, and links to the map.
