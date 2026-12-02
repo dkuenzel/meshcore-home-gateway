@@ -1,0 +1,17 @@
+The companion variant `clears` of the firmware tests (tests/firmware/Makefile): the pinned
+release with a change proposed for MeshCore (the gateway's ADR 0035). An advert without a
+position clears the position the contact's record holds, instead of keeping the older one. The
+gateway's advert check is tested against both. No release of MeshCore has this change.
+
+--- a/src/helpers/BaseChatMesh.cpp
++++ b/src/helpers/BaseChatMesh.cpp
+@@ -193,6 +193,9 @@
+   if (parser.hasLatLon()) {
+     from->gps_lat = parser.getIntLat();
+     from->gps_lon = parser.getIntLon();
++  } else {
++    from->gps_lat = 0;
++    from->gps_lon = 0;
+   }
+   from->last_advert_timestamp = timestamp;
+   from->lastmod = getRTCClock()->getCurrentTime();

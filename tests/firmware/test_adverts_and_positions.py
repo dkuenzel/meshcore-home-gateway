@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 from meshcore_home_gateway.core import lpp
 from meshcore_home_gateway.protocol import codec
 from meshcore_home_gateway.protocol.codes import Push, Response
@@ -47,13 +49,15 @@ async def advert_heard(sender: App, receiver: App, key: bytes, push: int) -> Adv
     return logged
 
 
+@pytest.mark.parametrize("variant", ["stock", "clears"])
 def test_an_advert_is_logged_right_before_its_push_and_sets_a_flagged_position(
-    nodes: Nodes, air: AirThread
+    nodes: Nodes, air: AirThread, variant: str
 ) -> None:
     """At receive delay 0, an accepted advert's packet log (0x88) is the frame directly before
     the radio's push (0x80 ADVERT); a node the radio does not add arrives as NEW_ADVERT (0x8A)
     right after its log. An advert flagged with a position (0x10) sets the record's position;
-    one without the flag leaves the old one; one flagged with 0, 0 zeroes it."""
+    one without the flag leaves the old one, or clears it on the companion `clears` (ADR 0035);
+    one flagged with 0, 0 zeroes it."""
     alice, bob, carol = (nodes.companion(name, wait=False) for name in ("A", "B", "C"))
     nodes.ready()
     for other in (bob, carol):
@@ -81,10 +85,8 @@ def test_an_advert_is_logged_right_before_its_push_and_sets_a_flagged_position(
             unflagged = await advert_heard(b, a, bob_key, Push.ADVERT)
             assert unflagged.latitude_e6 is None
             record = await a.contact(bob_key)
-            assert (record.latitude_e6, record.longitude_e6) == (
-                flagged.latitude_e6,
-                flagged.longitude_e6,
-            )
+            kept = (flagged.latitude_e6, flagged.longitude_e6) if variant == "stock" else (0, 0)
+            assert (record.latitude_e6, record.longitude_e6) == kept
             await b.set_position(0.0, 0.0)
             await b.settings(0, share_position=True)
             zeroed = await advert_heard(b, a, bob_key, Push.ADVERT)

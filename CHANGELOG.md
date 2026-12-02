@@ -51,6 +51,10 @@ format, the command line and Home Assistant discovery are public interfaces
   The tracker follows `position_state` (available while `current`, `ageing` or `fixed`); a
   document of an earlier version keeps the rule before. The site of a repeater, room server or
   sensor does not expire (#184).
+- The check for positions in adverts keeps working on a radio whose firmware clears a contact's
+  position when its advert carries none, a change proposed for MeshCore: a record that turned to
+  no position is no longer proof on its own of an advert with one while that advert's own log
+  decides, so the warning ends when the companion stops sharing (#184).
 
 ## [2.3.0a1] - 2026-12-01
 

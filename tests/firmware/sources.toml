@@ -2,7 +2,8 @@
 # tools/fetch_firmware.py fetches every tag, refuses one that points to another commit, and checks
 # out the paths of the commit. To test another release, change the tags and the commit together.
 
-# MeshCore tags the companion and the repeater firmware of a release on the same commit.
+# MeshCore tags the companion and the repeater firmware of a release on the same commit. The
+# variant companion-clears is these sources with patches/clears.patch (docs/testing.md).
 [meshcore]
 url = "https://github.com/meshcore-dev/MeshCore.git"
 tags = ["companion-v1.18.0", "repeater-v1.18.0"]

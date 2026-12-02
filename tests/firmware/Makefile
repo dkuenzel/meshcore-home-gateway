@@ -2,7 +2,7 @@
 # (docs/testing.md#tests-against-the-real-firmware). The top-level `make firmware` fetches the
 # pinned sources and calls this file:
 #   make -C tests/firmware SOURCES=<fetched sources> OUT=<build directory>
-# Needs g++ (C++17) and OpenSSL's headers and library (libssl-dev).
+# Needs g++ (C++17), OpenSSL's headers and library (libssl-dev) and patch.
 
 SOURCES ?= ../../build/firmware/src
 OUT ?= ../../build/firmware
@@ -53,7 +53,14 @@ COMPANION_OBJS := $(call objects,companion,$(COMPANION))
 REPEATER_OBJS := $(call objects,repeater,$(REPEATER))
 ED25519_OBJS := $(patsubst $(MC)/lib/ed25519/%.c,$(OUT)/obj/ed25519/%.o,$(ED25519))
 
+# The companion variant `clears`: the pinned sources with patches/clears.patch, a change proposed
+# for MeshCore (ADR 0035). Only BaseChatMesh.cpp differs; the other objects are the
+# companion's.
+CHAT_MESH := $(OUT)/obj/companion/meshcore/src/helpers/BaseChatMesh.o
+CLEARS_OBJS := $(filter-out $(CHAT_MESH),$(COMPANION_OBJS)) $(OUT)/obj/clears/BaseChatMesh.o
+
 $(OUT)/obj/companion/%.o: DEFS := $(COMPANION_DEFS) -I$(MC)/examples/companion_radio
+$(OUT)/obj/clears/%.o: DEFS := $(COMPANION_DEFS) -I$(MC)/examples/companion_radio
 $(OUT)/obj/repeater/%.o: DEFS := $(REPEATER_DEFS) -I$(MC)/examples/simple_repeater
 
 define compile
@@ -73,7 +80,14 @@ endef
 $(foreach firmware,companion repeater,$(eval $(call rules,$(firmware))))
 
 .PHONY: all clean
-all: $(OUT)/bin/companion $(OUT)/bin/repeater
+all: $(OUT)/bin/companion $(OUT)/bin/repeater $(OUT)/bin/companion-clears
+
+# after `all`, which stays the default goal
+$(OUT)/patched/clears/BaseChatMesh.cpp: $(MC)/src/helpers/BaseChatMesh.cpp patches/clears.patch
+	@mkdir -p $(dir $@)
+	$(Q)cp $< $@ && patch -s $@ patches/clears.patch || { rm -f $@; exit 1; }
+$(OUT)/obj/clears/BaseChatMesh.o: $(OUT)/patched/clears/BaseChatMesh.cpp
+	$(compile)
 
 $(OUT)/bin/%:
 	@mkdir -p $(dir $@)
@@ -81,6 +95,7 @@ $(OUT)/bin/%:
 	$(Q)$(CXX) -pthread -o $@ $^ -lcrypto
 
 $(OUT)/bin/companion: $(COMPANION_OBJS) $(ED25519_OBJS)
+$(OUT)/bin/companion-clears: $(CLEARS_OBJS) $(ED25519_OBJS)
 $(OUT)/bin/repeater: $(REPEATER_OBJS) $(ED25519_OBJS)
 
 $(OUT)/obj/ed25519/%.o: $(MC)/lib/ed25519/%.c
@@ -89,6 +104,7 @@ $(OUT)/obj/ed25519/%.o: $(MC)/lib/ed25519/%.c
 	$(Q)$(CC) $(FLAGS) -c $< -o $@
 
 clean:
-	rm -rf $(OUT)/bin $(OUT)/obj
+	rm -rf $(OUT)/bin $(OUT)/obj $(OUT)/patched
 
--include $(COMPANION_OBJS:.o=.d) $(REPEATER_OBJS:.o=.d) $(ED25519_OBJS:.o=.d)
+-include $(COMPANION_OBJS:.o=.d) $(REPEATER_OBJS:.o=.d) $(ED25519_OBJS:.o=.d) \
+  $(OUT)/obj/clears/BaseChatMesh.d
