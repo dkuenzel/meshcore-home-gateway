@@ -118,10 +118,13 @@ TELEMETRY_CURRENT = (
     "{{ 'offline' if value_json is defined and value_json.telemetry_current is false "
     "else 'online' }}"
 )
-POSITION_AVAILABLE = (  # also gone while a position from telemetry is not current
+POSITION_AVAILABLE = (  # a position, and by `position_state` (2.3, ADR 0035) current, ageing or
+    # fixed; for a document before it, also gone while a position from telemetry is not current
     "{{ 'online' if value_json is defined and "
     + POSITION_KNOWN
-    + " and value_json.position_current is not false else 'offline' }}"
+    + " and (value_json.position_state in ['current', 'ageing', 'fixed'] if "
+    "value_json.position_state is defined else value_json.position_current is not false) "
+    "else 'offline' }}"
 )
 TELEMETRY_STATE = (
     "{{ value_json.telemetry_state if value_json is defined "
@@ -140,6 +143,10 @@ PRESENCE = (  # unknown for a document before 2.3
 PRESENCE_ATTRIBUTES = (
     "{{ {'recent': value_json.recent if value_json is defined "
     "and value_json.recent is boolean else None} | tojson }}"
+)
+ADVERT_HEARD = (  # when the advert with the position was heard, for its age (ADR 0035)
+    "{{ {'advert_heard_at': value_json.advert_heard_at if value_json is defined "
+    "and value_json.advert_heard_at is string else None} | tojson }}"
 )
 MAX_READING_COMPONENTS = 16  # besides battery and MCU temperature: channels shift at a boot
 EXCLUDE_HINT = "unless excluded (meshcore-home-gateway contacts telemetry KEY off)"
@@ -201,6 +208,32 @@ POSITION_ATTRIBUTES = (
     + f" if {ACCURACY_KNOWN} else "
     + _position_attributes()
     + f") if value_json is defined and {POSITION_KNOWN} else {{}}) | tojson }}}}"
+)
+# *Last known position* (ADR 0035): the time of the last report while the position is ageing or
+# last known; its coordinates only while last known, when the tracker is unavailable, so that at
+# most one entity of a contact carries them; unknown for a document before 2.3
+_STATE_IS = "value_json is defined and value_json.position_state is string and "
+LAST_POSITION = (
+    "{{ value_json.position_reported_at if "
+    + _STATE_IS
+    + "value_json.position_state in ['ageing', 'last_known'] else None }}"
+)
+_LAST_KEYS = (
+    "'latitude': value_json.latitude, 'longitude': value_json.longitude, "
+    "'position_source': value_json.position_source"
+)
+LAST_POSITION_ATTRIBUTES = (
+    "{{ (({"
+    + _LAST_KEYS
+    + ", 'gps_accuracy': value_json.position_accuracy_m} if "
+    + ACCURACY_KNOWN
+    + " else {"
+    + _LAST_KEYS
+    + "}) if "
+    + _STATE_IS
+    + "value_json.position_state == 'last_known' and "
+    + POSITION_KNOWN
+    + " else {}) | tojson }}"
 )
 
 
@@ -422,6 +455,21 @@ def contact_payload(
             json_attributes_template=PRESENCE_ATTRIBUTES,
             **state,
         )
+    if companion or asked or "last_position" in kept:
+        components["last_position"] = component(
+            "last_position",
+            "sensor",
+            "_last_position",
+            # Translators: sensor (timestamp) of a companion: when it last reported the position
+            # the gateway still shows, once nobody confirms it any more; on the map, where it was
+            name=ha_name("Last known position"),
+            device_class="timestamp",
+            icon="mdi:map-clock-outline",
+            value_template=LAST_POSITION,
+            json_attributes_topic=document,
+            json_attributes_template=LAST_POSITION_ATTRIBUTES,
+            **state,
+        )
     if companion or "advert_position" in kept:  # the household acts on it: no category
         components["advert_position"] = component(
             # Translators: binary sensor (problem) of a companion: on while its adverts carry
@@ -432,6 +480,8 @@ def contact_payload(
             name=ha_name("Position in adverts"),
             device_class="problem",
             value_template=ADVERT_POSITION,
+            json_attributes_topic=document,
+            json_attributes_template=ADVERT_HEARD,
             **state,
         )
     sensors = _telemetry_sensors(

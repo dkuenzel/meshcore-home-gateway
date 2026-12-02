@@ -361,7 +361,8 @@
                 "properties": {
                   "ask": {},
                   "ask_types": {},
-                  "enabled": {}
+                  "enabled": {},
+                  "last_known_days": {}
                 }
               }
             }
@@ -498,6 +499,7 @@
             "properties": {
               "advert_carries_position": {},
               "advert_checked_at": {},
+              "advert_heard_at": {},
               "advert_position": {},
               "altitude_m": {},
               "battery_v": {},
@@ -527,7 +529,9 @@
               "position_at": {},
               "position_current": {},
               "position_received_at": {},
+              "position_reported_at": {},
               "position_source": {},
+              "position_state": {},
               "prefix": {},
               "presence": {},
               "protected": {},
@@ -1447,6 +1451,102 @@
       "messages": {
         "homie_key_position_name": {
           "name": "homie_key_position_name",
+          "contentType": "text/plain",
+          "summary": "text; an empty retained message: none, an unknown value, or a node that is gone",
+          "payload": {
+            "type": "string"
+          }
+        }
+      },
+      "parameters": {
+        "homie_device": {
+          "description": "the gateway's Homie device, `meshcore-<node_id>` with `_` as `-`",
+          "examples": [
+            "meshcore-radio1"
+          ]
+        },
+        "key": {
+          "description": "a contact's full public key: 64 hex digits in lower case"
+        }
+      }
+    },
+    "homie_key_position_state": {
+      "address": "homie/{homie_device}/{key}/position-state",
+      "messages": {
+        "homie_key_position_state": {
+          "name": "homie_key_position_state",
+          "contentType": "text/plain",
+          "summary": "text; an empty retained message: none, an unknown value, or a node that is gone",
+          "payload": {
+            "type": "string"
+          }
+        }
+      },
+      "parameters": {
+        "homie_device": {
+          "description": "the gateway's Homie device, `meshcore-<node_id>` with `_` as `-`",
+          "examples": [
+            "meshcore-radio1"
+          ]
+        },
+        "key": {
+          "description": "a contact's full public key: 64 hex digits in lower case"
+        }
+      }
+    },
+    "homie_key_position_state_datatype": {
+      "address": "homie/{homie_device}/{key}/position-state/$datatype",
+      "messages": {
+        "homie_key_position_state_datatype": {
+          "name": "homie_key_position_state_datatype",
+          "contentType": "text/plain",
+          "summary": "text; an empty retained message: none, an unknown value, or a node that is gone",
+          "payload": {
+            "type": "string"
+          }
+        }
+      },
+      "parameters": {
+        "homie_device": {
+          "description": "the gateway's Homie device, `meshcore-<node_id>` with `_` as `-`",
+          "examples": [
+            "meshcore-radio1"
+          ]
+        },
+        "key": {
+          "description": "a contact's full public key: 64 hex digits in lower case"
+        }
+      }
+    },
+    "homie_key_position_state_format": {
+      "address": "homie/{homie_device}/{key}/position-state/$format",
+      "messages": {
+        "homie_key_position_state_format": {
+          "name": "homie_key_position_state_format",
+          "contentType": "text/plain",
+          "summary": "text; an empty retained message: none, an unknown value, or a node that is gone",
+          "payload": {
+            "type": "string"
+          }
+        }
+      },
+      "parameters": {
+        "homie_device": {
+          "description": "the gateway's Homie device, `meshcore-<node_id>` with `_` as `-`",
+          "examples": [
+            "meshcore-radio1"
+          ]
+        },
+        "key": {
+          "description": "a contact's full public key: 64 hex digits in lower case"
+        }
+      }
+    },
+    "homie_key_position_state_name": {
+      "address": "homie/{homie_device}/{key}/position-state/$name",
+      "messages": {
+        "homie_key_position_state_name": {
+          "name": "homie_key_position_state_name",
           "contentType": "text/plain",
           "summary": "text; an empty retained message: none, an unknown value, or a node that is gone",
           "payload": {
@@ -3754,6 +3854,78 @@
       "messages": [
         {
           "$ref": "#/channels/homie_key_position_name/messages/homie_key_position_name"
+        }
+      ]
+    },
+    "send_homie_key_position_state": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/homie_key_position_state"
+      },
+      "bindings": {
+        "mqtt": {
+          "qos": 1,
+          "retain": true,
+          "bindingVersion": "0.2.0"
+        }
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/homie_key_position_state/messages/homie_key_position_state"
+        }
+      ]
+    },
+    "send_homie_key_position_state_datatype": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/homie_key_position_state_datatype"
+      },
+      "bindings": {
+        "mqtt": {
+          "qos": 1,
+          "retain": true,
+          "bindingVersion": "0.2.0"
+        }
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/homie_key_position_state_datatype/messages/homie_key_position_state_datatype"
+        }
+      ]
+    },
+    "send_homie_key_position_state_format": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/homie_key_position_state_format"
+      },
+      "bindings": {
+        "mqtt": {
+          "qos": 1,
+          "retain": true,
+          "bindingVersion": "0.2.0"
+        }
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/homie_key_position_state_format/messages/homie_key_position_state_format"
+        }
+      ]
+    },
+    "send_homie_key_position_state_name": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/homie_key_position_state_name"
+      },
+      "bindings": {
+        "mqtt": {
+          "qos": 1,
+          "retain": true,
+          "bindingVersion": "0.2.0"
+        }
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/homie_key_position_state_name/messages/homie_key_position_state_name"
         }
       ]
     },

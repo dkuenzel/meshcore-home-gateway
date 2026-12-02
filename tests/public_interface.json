@@ -73,7 +73,8 @@
     "target.<alias>.suffix",
     "telemetry.ask",
     "telemetry.ask_types",
-    "telemetry.enabled"
+    "telemetry.enabled",
+    "telemetry.last_known_days"
    ],
    "target.<alias>": [
     "channel:<index>",
@@ -1523,6 +1524,13 @@
    "answer": "bool",
    "default": true,
    "type": "boolean"
+  },
+  "telemetry.last_known_days": {
+   "answer": "int",
+   "default": 7,
+   "max": 30,
+   "min": 0,
+   "type": "integer"
   }
  },
  "format": 1,
@@ -1530,6 +1538,9 @@
   "components": {
    "contact": {
     "advert_position": {
+     "attributes": [
+      "advert_heard_at"
+     ],
      "device_class": "problem",
      "entity_id": "binary_sensor.mesh_<slug>_advert_position",
      "node_types": [
@@ -1735,6 +1746,21 @@
       "room",
       "sensor",
       "type_0"
+     ],
+     "platform": "sensor"
+    },
+    "last_position": {
+     "attributes": [
+      "gps_accuracy",
+      "latitude",
+      "longitude",
+      "position_source"
+     ],
+     "device_class": "timestamp",
+     "entity_id": "sensor.mesh_<slug>_last_position",
+     "node_types": [
+      "chat",
+      "sensor"
      ],
      "platform": "sensor"
     },
@@ -2341,7 +2367,8 @@
     "telemetry",
     "telemetry.ask",
     "telemetry.ask_types",
-    "telemetry.enabled"
+    "telemetry.enabled",
+    "telemetry.last_known_days"
    ],
    "contact": [
     "event_type",
@@ -2379,6 +2406,7 @@
    "contacts/<key>": [
     "advert_carries_position",
     "advert_checked_at",
+    "advert_heard_at",
     "advert_position",
     "altitude_m",
     "battery_v",
@@ -2400,7 +2428,9 @@
     "position_at",
     "position_current",
     "position_received_at",
+    "position_reported_at",
     "position_source",
+    "position_state",
     "prefix",
     "presence",
     "protected",
@@ -2939,6 +2969,30 @@
     "retained": true
    },
    "homie/<homie_device>/<key>/position": {
+    "cleared": true,
+    "payload": "text",
+    "qos": 1,
+    "retained": true
+   },
+   "homie/<homie_device>/<key>/position-state": {
+    "cleared": true,
+    "payload": "text",
+    "qos": 1,
+    "retained": true
+   },
+   "homie/<homie_device>/<key>/position-state/$datatype": {
+    "cleared": true,
+    "payload": "text",
+    "qos": 1,
+    "retained": true
+   },
+   "homie/<homie_device>/<key>/position-state/$format": {
+    "cleared": true,
+    "payload": "text",
+    "qos": 1,
+    "retained": true
+   },
+   "homie/<homie_device>/<key>/position-state/$name": {
     "cleared": true,
     "payload": "text",
     "qos": 1,

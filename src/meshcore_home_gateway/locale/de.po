@@ -2127,6 +2127,10 @@ msgid "public key must be {digits} hex digits, got {key!r}"
 msgstr "der öffentliche Schlüssel muss {digits} Hex-Ziffern haben, angegeben: {key!r}"
 
 #: src/meshcore_home_gateway/core/settings.py
+msgid "A device no longer heard stays on the map where it was last, with its age, for a week; every user of Home Assistant sees it."
+msgstr "Ein nicht mehr gehörtes Gerät bleibt eine Woche mit seinem Alter dort auf der Karte, wo es zuletzt war; alle in Home Assistant sehen es."
+
+#: src/meshcore_home_gateway/core/settings.py
 msgid "Airtime sent at once"
 msgstr "Sendezeit am Stück"
 
@@ -2137,6 +2141,10 @@ msgstr "Veröffentlichte Kanalnachrichten"
 #: src/meshcore_home_gateway/core/settings.py
 msgid "Clean names and texts from the mesh"
 msgstr "Namen und Texte aus dem Mesh bereinigen"
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Days a silent device shows where it was last"
+msgstr "Tage, die ein stilles Gerät zeigt, wo es zuletzt war"
 
 #: src/meshcore_home_gateway/core/settings.py
 msgid "Debug writes texts, positions and keys into the journal."
@@ -7370,6 +7378,13 @@ msgstr "Luftfeuchtigkeit"
 msgctxt "home assistant"
 msgid "Last heard"
 msgstr "Zuletzt gehört"
+
+#. sensor (timestamp) of a companion: when it last reported the position
+#. the gateway still shows, once nobody confirms it any more; on the map, where it was
+#: src/meshcore_home_gateway/mqtt/contact_devices.py
+msgctxt "home assistant"
+msgid "Last known position"
+msgstr "Letzte bekannte Position"
 
 #. a reading of a contact's sensor board, a sensor in Home Assistant. It shows the
 #. channel after the name ("Temperature 2"), and the occurrence when a channel has two

@@ -46,6 +46,7 @@ from test_contract import (
     guide_block,
     make_config,
     problems,
+    published,
     state_document,
 )
 from test_languages import offer
@@ -69,7 +70,7 @@ from meshcore_home_gateway.mqtt.manage_entities import manage_payload, manage_to
 from meshcore_home_gateway.mqtt.payloads import delivery_payload, received_payload
 from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.state import ContactDeviceRecords
-from meshcore_home_gateway.views import contact_document, contact_event, iso
+from meshcore_home_gateway.views import contact_event, iso
 from test_contact_devices import (
     ALICE,
     ALICE_NODE,
@@ -308,7 +309,7 @@ async def deliver(
     await fire(hass, topics.availability, "online", retain=True)
     for key, tracked in mesh.contacts.items():
         companion = tracked.node.node_type == COMPANION
-        document = contact_document(tracked, telemetry_state="answering" if companion else None)
+        document = published(tracked, telemetry_state="answering" if companion else None)
         await fire(hass, topics.contact(key), document | state, retain=True)
 
 
@@ -862,7 +863,7 @@ async def test_the_contacts_table_lists_fifty_contacts_newest_first(
     await deliver(hass, config, broker, mesh)
     now = time.time()
     for node, ago in zip(many, (330, 3.5 * 3600, 2.5 * 86400), strict=False):
-        document = contact_document(mesh.contacts[node.public_key], telemetry_state="answering")
+        document = published(mesh.contacts[node.public_key], telemetry_state="answering")
         await fire(hass, topics.contact(node.public_key), document | {"heard_at": iso(now - ago)})
     outputs = rendered(hass, loaded)
     table = render(hass, card(loaded, TABLE))
@@ -923,7 +924,7 @@ async def test_a_contacts_row_says_how_long_it_was_not_heard(
     )
     for node, (ago, presence) in zip(people, situations, strict=True):
         tracked = mesh.contacts[node.public_key]
-        document = contact_document(tracked, telemetry_state="answering", presence=presence)
+        document = published(tracked, telemetry_state="answering", presence=presence)
         heard = {"heard_at": iso(now - ago) if ago is not None else None}
         await fire(hass, topics.contact(node.public_key), document | heard)
     table = render(hass, card(loaded, TABLE))
@@ -1599,10 +1600,10 @@ async def test_steps_states_and_contact_events_show_as_texts(  # noqa: PLR0915 -
         return render(hass, table).split(start, 1)[1].split("</li>", 1)[0]
 
     for state, text in STATES.items():
-        document = contact_document(mesh.contacts[ALICE]) | {"telemetry_state": state}
+        document = published(mesh.contacts[ALICE], telemetry_state=state)
         await fire(hass, topics.contact(ALICE), document)
         assert alice().endswith(f"Battery: {NONE} · Asking: {text}</small>"), state
-    await fire(hass, topics.contact(ALICE), contact_document(mesh.contacts[ALICE]))
+    await fire(hass, topics.contact(ALICE), published(mesh.contacts[ALICE]))
     assert alice().endswith(f"Asking: {NONE}</small>")  # unknown
     hilltop = render(hass, table).split("<li><b><bdi>Hilltop</bdi></b> · repeater<br>")[1]
     assert hilltop.split("</li>")[0].endswith(f"Battery: {NONE} · Asking: {NONE}</small>")
@@ -1637,7 +1638,7 @@ async def test_the_cards_say_when(
     assert added is not None
     at = dt_util.parse_datetime(added.state)
     assert at is not None
-    document = contact_document(mesh.contacts[ALICE], telemetry_state="answering")
+    document = published(mesh.contacts[ALICE], telemetry_state="answering")
     await fire(hass, topics.contact(ALICE), document | {"heard_at": iso(now)})
     for seconds in (330, 3.5 * 3600 - 330, 2 * 86400):
         freezer.tick(timedelta(seconds=seconds))

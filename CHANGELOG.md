@@ -22,6 +22,17 @@ format, the command line and Home Assistant discovery are public interfaces
   state file keeps each contact's silence, no time and no position, so a restart changes
   nothing; the first start after an update takes the last reports from the history and the saved
   schedule (#168, [ADR 0035](docs/decisions/0035-the-companion-state-model.md)).
+- Positions that age: each contact's document has `position_state` (`current`, `ageing`,
+  `last_known`, `fixed` or `null`), `position_reported_at` and `advert_heard_at`. A position
+  nobody confirms any more stays last known for `[telemetry] last_known_days` (7 by default, 0
+  to 30, with the history on at most its `positions_days`): each companion's new sensor *Last
+  known position* (`sensor.mesh_<name>_last_position`) shows when it was reported and, while the
+  tracker is unavailable, where, on the map, to every user of Home Assistant. A withdrawn
+  position shows none. *Position in adverts* has the attribute `advert_heard_at`, each Homie node
+  the property `position-state`, the `config` document `telemetry.last_known_days` (#184,
+  [ADR 0035](docs/decisions/0035-the-companion-state-model.md)). The update into 2.3 asks before
+  it shows last known positions; an unattended update writes `last_known_days = 0`, which shows
+  none, as up to 2.2.
 
 ### Changed
 
@@ -35,6 +46,11 @@ format, the command line and Home Assistant discovery are public interfaces
   yet. *Contacts* says, after the time, how long a contact with *Heard* was not heard while it is
   quiet, and *not yet* for one never heard. Make the dashboard again after the update (#168).
   `recent` and `recent_total` are `null` while the index comes from a gateway before 2.3.
+- A companion's position from adverts is current for an hour after the gateway heard the
+  advert: its tracker then turns `unavailable`, and a `person` that relied on it turns `unknown`.
+  The tracker follows `position_state` (available while `current`, `ageing` or `fixed`); a
+  document of an earlier version keeps the rule before. The site of a repeater, room server or
+  sensor does not expire (#184).
 
 ## [2.3.0a1] - 2026-12-01
 

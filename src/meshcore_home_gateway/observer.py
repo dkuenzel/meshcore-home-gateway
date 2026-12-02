@@ -29,7 +29,13 @@ from typing import Any, Protocol
 from meshcore_home_gateway.core import adverts, lpp
 from meshcore_home_gateway.core.budget import RateLimit
 from meshcore_home_gateway.core.commands import Refusal
-from meshcore_home_gateway.core.companion import Companions, Presence, Source
+from meshcore_home_gateway.core.companion import (
+    Companions,
+    PositionState,
+    Presence,
+    Source,
+    position_state,
+)
 from meshcore_home_gateway.core.contacts import Contact, HeardNodes
 from meshcore_home_gateway.core.mesh import (
     COMPANION,
@@ -42,6 +48,7 @@ from meshcore_home_gateway.core.mesh import (
     Signal,
     TableChange,
     Tracked,
+    reported_at,
     type_name,
 )
 from meshcore_home_gateway.core.model import (
@@ -114,6 +121,8 @@ NODE_EVENTS_PER_S, NODE_EVENTS_BURST = 0.2, 10.0  # spoofed keys must not flood 
 NODES_DOCUMENT_INTERVAL_S = 30.0
 AGES_SAVE_S = 300.0  # the companions' ages go to the state file this often, and at the stop
 _KEPT = frozenset({DeliveryState.CONFIRMED, DeliveryState.FAILED, DeliveryState.EXPIRED})
+# what the documents show of a contact's presence and position state (ADR 0035)
+Shown = tuple[Presence | None, bool | None, PositionState | None]
 
 
 def observe(call: Callable[..., None], *args: Any) -> None:
@@ -130,6 +139,10 @@ class Publisher(Protocol):
 
 
 class Observer:
+    # how long a position nobody confirms stays last known (`[telemetry] last_known_days`, at most
+    # the history's `positions_days`, ADR 0035); 0: never. The wiring sets it.
+    last_known_s = 0.0
+
     def __init__(
         self,
         bus: Publisher,
@@ -228,7 +241,7 @@ class Observer:
         self._listening_since: float | None = None  # monotonic, while the radio is live
         self._listened_s, self._ages_saved = 0.0, monotonic()  # listened in this run
         self._answered: dict[str, float] = {}  # key -> its last answer in the saved schedule
-        self._shown: dict[str, tuple[Presence | None, bool | None]] = {}  # as last published
+        self._shown: dict[str, Shown] = {}  # as last published
         self._restore()
 
     def _restore(self) -> None:
@@ -609,7 +622,7 @@ class Observer:
             self._history.purge_in_thread(now, nodes=kept)  # the loop goes on (CODE-002)
             self._next_purge = now + PURGE_INTERVAL_S
         self._listen()
-        changed = [k for k in self.mesh.contacts if self._presence(k) != self._shown.get(k)]
+        changed = [k for k in self.mesh.contacts if self._status(k) != self._shown.get(k)]
         for key in changed:
             self._publish_contact(key)
         if changed:  # the count of those heard within the day may change with them
@@ -737,10 +750,23 @@ class Observer:
             key, end - report + self._listened_s if report <= end else now - report
         )
 
-    def _presence(self, key: str) -> tuple[Presence | None, bool | None]:
-        """The contact's presence and `recent` now."""
+    def _status(self, key: str) -> Shown:
+        """The contact's presence, `recent` and position state now. Its telemetry state counts
+        only for a position from telemetry."""
         interval = self.telemetry_interval(key)
-        return self.companions.presence(key, interval), self.companions.recent(key)
+        tracked = self.mesh.contacts[key]
+        fix = tracked.fix
+        source = fix.source if fix is not None else None
+        state = position_state(
+            source,
+            reported_at(tracked),
+            self._wall(),
+            companion=tracked.node.node_type == COMPANION,
+            telemetry_state=self._state_of(tracked) if source == "telemetry" else None,
+            interval_s=interval,
+            horizon_s=self.last_known_s,
+        )
+        return self.companions.presence(key, interval), self.companions.recent(key), state
 
     def _catch_up(self, key: str, tracked: Tracked) -> None:
         """A contact that is quiet: `heard_at` catches up to its last report, which its answers
@@ -1070,7 +1096,7 @@ class Observer:
         """Its document; before the first table read, the one of the last run, if it is kept."""
         tracked = self.mesh.contacts.get(key)
         if tracked is not None:
-            presence, recent = self._shown[key] = self._presence(key)
+            presence, recent, position = self._shown[key] = self._status(key)
             if presence in ("quiet", "long_quiet"):
                 self._catch_up(key, tracked)
             document = contact_document(
@@ -1081,6 +1107,7 @@ class Observer:
                 excluded=key in self.exclusions,
                 presence=presence,
                 recent=recent,
+                position_state=position,
             )
             self._publish(self._topics.contact(key), document)
             self._keep(key, document)
@@ -1101,7 +1128,13 @@ class Observer:
         as it came (#137)."""
         stored = self._current[key]
         excluded = key in self.exclusions
-        document = restated(stored, self._companion_state(key), excluded=excluded)
+        document = restated(
+            stored,
+            self._companion_state(key),
+            excluded=excluded,
+            now=self._wall(),
+            horizon_s=self.last_known_s,
+        )
         if self.clean_names and isinstance(document.get("name"), str):
             document["name"] = canonical_name(document["name"])
         if document != stored:

@@ -149,7 +149,15 @@ Telemetry is on by default (`[telemetry] enabled`, [configuration.md](configurat
 * **A position from adverts** stays only while the last advert the gateway checked carried it,
   or, before a first check (after the update), while the radio's record holds one: once the
   gateway checked an advert without it, its tracker turns `unavailable` unless telemetry gives a
-  position. A position in an advert can be one the companion saved long ago.
+  position. A position in an advert can be one the companion saved long ago. Since 2.3 a
+  companion's position from adverts is current for an hour after the gateway heard the advert;
+  after that its tracker turns `unavailable` too, and a `person` that relied on it turns
+  `unknown`.
+* **A position nobody confirms any more** (answers stopped, an advert over an hour old) stays
+  *last known* for `[telemetry] last_known_days`, 7 by default: *Last known position* shows when
+  it was reported and, on the map, where, to every user of Home Assistant; a `person` never
+  follows it. A withdrawn position (an advert without one, answers without one for an hour, an
+  exclusion, telemetry off) shows none ([mqtt-api.md](mqtt-api.md#positions)).
 * A position from telemetry is stored in the history (and written by Home Assistant's recorder)
   only when it moved 20 m or more: a companion at rest adds nothing per answer. Each advert with a
   changed position is stored, and so is a switch between adverts and telemetry. Beyond 100 000
@@ -192,14 +200,14 @@ without a position. That advert does not clear the radio's record: the firmware 
 position until an advert carries a new one or an app writes the record. So while the record holds
 it, every advert the gateway misses, such as one made during the next update or restart, turns
 the sensor on again, until the gateway checks the next advert without a position; the card's fold
-says that it can come back. A companion not heard for over a day (its *Last heard*: no advert,
-message or answer) most likely broadcasts nothing now, so the dashboard lists it as not heard,
-with the time it was last heard, and leaves it out of the problem; the sensor stays as it is
-until the gateway checks the companion's next advert (#168). This holds only while the gateway
-has run for over a day: it did not hear what came while it was stopped, so after a start each
-listed companion counts for a day. An advert the radio took whose report did not reach the
-gateway, such as one dropped over TCP or taken while the link to the radio was down, does not
-move *Last heard*; until the companion is heard again, the dashboard takes it for silent. The
+says that it can come back. A companion the gateway has not heard for a day while it listened
+(no advert, message, answer or path; [presence](mqtt-api.md#presence)) most likely broadcasts
+nothing now, so the dashboard lists it as not heard, with the time it was last heard, and leaves
+it out of the problem; the sensor stays as it is until the gateway checks the companion's next
+advert (#168). The time the gateway was stopped or its radio was away does not count. An advert
+the radio took whose report did not reach the gateway, such as one dropped over TCP or taken
+while the link to the radio was down, is no report; until the companion is heard again, the
+gateway takes it for silent. The
 lasting fix, and the one for a companion that cannot advert near the radio: remove its contact
 and add it again from the gateway
 ([home-assistant.md](home-assistant.md#adding-and-removing-contacts)), whose add writes no
@@ -209,9 +217,10 @@ advert carries one. A protected contact (a target or a command sender) cannot be
 Before a companion's first check (none stored: after the update to 1.1.0a3, after the state file
 was lost, or for a contact another app added with a position), the record's position is also its
 document's position, with `position_source` `advert`
-([mqtt-api.md](mqtt-api.md#contacts-contacts-and-contactskey)). A position from adverts does not
-expire by time: it stays on the map and in *Where everyone is* until a checked advert carries
-none.
+([mqtt-api.md](mqtt-api.md#contacts-contacts-and-contactskey)). A companion's position from
+adverts is current for an hour after the gateway heard the advert, then last known for
+`[telemetry] last_known_days`; the site of a repeater, room server or sensor does not expire
+(`position_state` `fixed`, [mqtt-api.md](mqtt-api.md#positions)).
 
 ## Sensors
 

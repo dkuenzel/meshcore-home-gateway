@@ -1,4 +1,5 @@
-"""Each contact's presence (ADR 0035, #168): the module's rules, without the observer."""
+"""Each contact's presence and position state (ADR 0035, #168, #184): the module's rules, without
+the observer."""
 
 from __future__ import annotations
 
@@ -11,10 +12,12 @@ from hypothesis import strategies as st
 from meshcore_home_gateway.core.companion import (
     DAY_S,
     HOUR_S,
+    POSITION_STATES,
     PRESENCES,
     Companions,
     Presence,
     heard_window_s,
+    position_state,
 )
 
 KEY = "a1" * 32
@@ -167,3 +170,77 @@ def test_the_states_do_not_depend_on_how_the_time_is_cut_into_ticks(
     boundaries = (heard_window_s(interval_s), DAY_S)
     if not any(math.isclose(sum(ticks), edge) for edge in boundaries):  # the last bit may differ
         assert stepped.presence(KEY, interval_s) == whole.presence(KEY, interval_s)
+
+
+WEEK = 7 * DAY_S
+
+
+def where(
+    source: str | None,
+    age_s: float | None,
+    *,
+    companion: bool = True,
+    state: str | None = "answering",
+    interval_s: float | None = 600.0,
+    horizon_s: float = WEEK,
+) -> str | None:
+    reported = None if age_s is None else NOW - age_s
+    return position_state(
+        source,
+        reported,
+        NOW,
+        companion=companion,
+        telemetry_state=state,
+        interval_s=interval_s,
+        horizon_s=horizon_s,
+    )
+
+
+@pytest.mark.parametrize(
+    ("source", "age_s", "options", "expected"),
+    [
+        (None, None, {}, None),  # no position
+        ("advert", 30 * DAY_S, {"companion": False}, "fixed"),  # a site: no expiry
+        ("advert", HOUR_S - 1, {}, "current"),  # a companion's advert: an hour
+        ("advert", HOUR_S, {}, "last_known"),
+        ("advert", WEEK, {}, None),  # past the horizon
+        ("advert", -60.0, {}, "current"),  # the clock went back: an age of zero
+        ("telemetry", 1199.0, {}, "current"),  # answering, a fix within two intervals
+        ("telemetry", 1200.0, {}, "ageing"),  # no fix for two of its 10 min intervals
+        ("telemetry", 5000.0, {"interval_s": None}, "current"),  # paused: nobody is asked
+        ("telemetry", 2 * HOUR_S, {"state": "away"}, "last_known"),  # silence
+        ("telemetry", 2 * DAY_S, {"state": "no_answer"}, "last_known"),
+        ("telemetry", 3 * DAY_S, {"state": "waiting"}, "last_known"),
+        ("telemetry", WEEK, {"state": "away"}, None),  # the horizon
+        ("telemetry", 60.0, {"state": "away", "horizon_s": 0.0}, None),  # 0: none, as 2.2
+        ("telemetry", 60.0, {"state": "no_position"}, None),  # withdrawn at once
+        ("telemetry", 60.0, {"state": "excluded"}, None),
+        ("telemetry", 60.0, {"state": "off"}, None),  # telemetry off in the configuration
+        ("telemetry", 60.0, {"state": None}, None),  # a type no longer asked
+    ],
+)
+def test_the_position_state_follows_reports_silence_and_withdrawal(
+    source: str | None, age_s: float | None, options: dict[str, object], expected: str | None
+) -> None:
+    """ADR 0035, *Positions*: silence ages a position, withdrawal ends it at once, the horizon
+    bounds how long a last known one shows."""
+    assert where(source, age_s, **options) == expected  # type: ignore[arg-type]
+    assert expected is None or expected in POSITION_STATES
+
+
+@PROPERTY
+@given(
+    st.sampled_from(["advert", "telemetry"]),
+    st.floats(0, 30 * DAY_S, allow_nan=False),
+    st.sampled_from(["answering", "away", "no_answer", "waiting", "no_path", "look_alike"]),
+    st.floats(0, 30 * DAY_S, allow_nan=False),
+)
+def test_without_a_report_a_position_never_moves_back_towards_current(
+    source: str, age_s: float, state: str, later_s: float
+) -> None:
+    """ADR 0035's property: time alone never brings a position back; the telemetry state only
+    turns from answering to a silence, as the scheduler's does without an answer."""
+    rank = {"current": 0, "ageing": 1, "last_known": 2, None: 3}
+    before = where(source, age_s, state="answering")
+    after = where(source, age_s + later_s, state=state)
+    assert rank[after] >= rank[before]

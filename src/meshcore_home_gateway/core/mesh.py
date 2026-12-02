@@ -111,6 +111,8 @@ class Tracked:
     # a heard node heard again (a newer advert) or that was a contact: invented keys, each heard
     # once, cannot push it out of the heard nodes (SEC-011)
     heard_again: bool = False
+    # the gateway's clock at the newest advert it heard in this run (ADR 0035, #184)
+    advert_heard_at: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,7 +224,12 @@ class Mesh:
             return
         node = replace(tracked.node, flags=0, path_hops=None, position=None)
         self.nodes[node.public_key] = Tracked(
-            node, tracked.first_heard, tracked.heard, advert=tracked.advert, heard_again=True
+            node,
+            tracked.first_heard,
+            tracked.heard,
+            advert=tracked.advert,
+            heard_again=True,
+            advert_heard_at=tracked.advert_heard_at,
         )
         ordered = sorted(self.nodes.items(), key=lambda item: _heard_at(item[1]))  # stable
         self.nodes = dict(ordered)
@@ -277,13 +284,15 @@ class Mesh:
         return tracked.fix != before
 
     def contact_heard(self, key: str, heard: Heard) -> bool:
-        """A contact was heard (advert, message, telemetry); False if it is no contact."""
+        """A contact was heard (advert, message, telemetry, path); False if it is no contact."""
         tracked = self.contacts.get(key)
         if tracked is None:
             return False
         tracked.heard = _newer(tracked.heard, heard)
         if tracked.first_heard is None:
             tracked.first_heard = heard.at
+        if heard.how == "advert":
+            tracked.advert_heard_at = max(tracked.advert_heard_at or heard.at, heard.at)
         return True
 
     def contact_answered(
@@ -378,6 +387,7 @@ class Mesh:
         if new or node.last_advert >= tracked.node.last_advert:  # a replayed older advert: kept
             tracked.node = replace(node, position=None)
         tracked.heard = heard
+        tracked.advert_heard_at = max(tracked.advert_heard_at or heard.at, heard.at)
         self.nodes[key] = tracked  # to the end: most recently heard
         self.forget_nodes(heard.at)
         return new
@@ -407,6 +417,18 @@ class Mesh:
 
 def _heard_at(tracked: Tracked) -> float:
     return tracked.heard.at if tracked.heard else 0.0
+
+
+def reported_at(tracked: Tracked) -> float | None:
+    """When the contact last reported its position, on the gateway's clock (ADR 0035): from
+    telemetry its newest answer with a position, from adverts the newest advert heard; where
+    that is unknown (none heard in this run, a schedule restored after the clock went back), the
+    fix's own time."""
+    fix = tracked.fix
+    if fix is None:
+        return None
+    known = tracked.position_received_at if fix.source == "telemetry" else tracked.advert_heard_at
+    return known if known is not None else fix.at
 
 
 def _from_telemetry(fix: Fix | None) -> bool:

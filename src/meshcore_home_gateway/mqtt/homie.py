@@ -26,7 +26,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from meshcore_home_gateway.core.companion import PRESENCES
+from meshcore_home_gateway.core.companion import POSITION_STATES, PRESENCES
 from meshcore_home_gateway.core.contacts import shows_a_name
 from meshcore_home_gateway.core.telemetry import STATES
 from meshcore_home_gateway.mqtt.retained import Cancellable
@@ -75,6 +75,7 @@ class Property:
 PROPERTIES: dict[str, Property] = {
     "battery": Property("Battery", "float", unit="V"),
     "position": Property("Position", "string"),  # latitude,longitude in degrees
+    "position-state": Property("Position state", "enum", format=",".join(POSITION_STATES)),
     "last-heard": Property("Last heard", "string"),  # ISO 8601 in UTC
     "presence": Property("Heard", "enum", format=",".join(PRESENCES)),  # ADR 0035
     "telemetry-state": Property("Telemetry", "enum", format=",".join(STATES)),
@@ -88,11 +89,13 @@ def values(document: Mapping[str, Any]) -> dict[str, bytes | None]:
     battery, state = document.get("battery_v"), document.get("telemetry_state")
     latitude, longitude = document.get("latitude"), document.get("longitude")
     heard, presence = document.get("heard_at"), document.get("presence")
+    where = document.get("position_state")
     return {
         "battery": None if battery is None else repr(float(battery)).encode(),
         "position": (
             None if latitude is None or longitude is None else f"{latitude},{longitude}".encode()
         ),
+        "position-state": None if where is None else str(where).encode(),
         "last-heard": None if heard is None else str(heard).encode(),
         "presence": None if presence is None else str(presence).encode(),
         "telemetry-state": None if state is None else str(state).encode(),
