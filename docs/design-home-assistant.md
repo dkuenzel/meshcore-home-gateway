@@ -174,24 +174,28 @@ their way, a draft and its *Send* for each chat and the configuration
   seemed gone (2.1.1). All are sections views, which reflow on a phone, so there is one variant;
   cards show by conditions on states and on templates, which the frontend evaluates since Home
   Assistant 2026.10.
-* **A companion no longer heard** (#168, 2.2.1): a companion's state takes precedence over older
-  facts about it. In 2.2.1 the dashboard decides it alone, from each companion's *Last heard*:
-  more than a day old is silent, once the gateway has run for over a day (the state of its
-  *Configuration*, its start). The gateway did not hear what came while it was stopped, so after
-  a start every listed companion counts for a day, and while the start is unknown, always. A
-  silent companion leaves the problem *a position broadcast to everyone*, since most likely it
-  broadcasts nothing now; the card of that problem, which since 2.2.1 names who and what to do,
-  not the problem again, lists it as not heard for so many days, since when, with the fact that
-  its adverts carried its position until then, muted. With only silent companions the card is a
-  blue note. The status line and the card decide it by the same lines, which a test compares.
-  One the gateway's list names without a device, one never heard and one beyond the list count
-  as heard: the list errs to warn (ADR 0025). The advert's own time is not in Home Assistant, so
-  the time shown is when the companion was last heard: its newest advert is no newer. The limit:
-  an advert the radio took whose report did not reach the gateway, such as one dropped over TCP
-  or taken while the link to the radio was down, does not move *Last heard*, so the dashboard
-  takes the companion for silent until it is heard again; the card's fold says to send an
-  advert from a device listed as not heard that is on. The gateway's companion state, with the
-  advert's time and the same rule on every card, follows in a minor version.
+* **A companion no longer heard** (#168, 2.2.1, 2.3): a companion's state takes precedence over
+  older facts about it. In 2.2.1 the dashboard decided it alone, from each companion's *Last
+  heard* and the gateway's start. Since 2.3 the gateway decides it ([ADR 0035](decisions/0035-the-companion-state-model.md)):
+  of the companions whose adverts carry their position, those it heard within the day while it
+  listened are `recent`, an attribute of *Companion position in adverts*; the time it was
+  stopped or its radio was away is no silence, so the dashboard needs no rule of its own for a
+  start. A silent companion leaves the problem *a position broadcast to everyone*, since most
+  likely it broadcasts nothing now; the card of that problem, which since 2.2.1 names who and
+  what to do, not the problem again, lists it as not heard for so many days, since when, with
+  the fact that its adverts carried its position until then, muted, or as not heard yet. With
+  only silent companions the card is a blue note. The status line and the card decide it by the
+  same lines, which a test compares. Beyond the gateway's list the recent ones count, which the
+  gateway counts too; an index of a gateway before 2.3 has no `recent`, and every companion
+  counts: the list errs to warn (ADR 0025). The advert's own time is not in Home Assistant, so
+  the time shown is when the companion was last heard (*Last heard*, which catches up to the
+  last report once the companion is quiet). The limit: an advert the radio took whose report
+  did not reach the gateway, such as one dropped over TCP or taken while the link to the radio
+  was down, is no report, so the gateway takes the companion for silent until it is heard again;
+  the card's fold says to send an advert from a device listed as not heard that is on.
+  *Contacts* says for each contact with *Heard* how long it was not heard, after the time, while
+  it is quiet, and *not yet* for one never heard. The rows of the other cards follow with the
+  positions of 2.3.
 * **Writing:** 2.0 offered the guide's script *Mesh message* (`script.mesh_message`) as a form
   in a tile, with a hint while the script was missing. Since 2.1 each chat page ends in the
   gateway's draft of that chat, the text entity *Write to …*, and its button *Send*: the gateway

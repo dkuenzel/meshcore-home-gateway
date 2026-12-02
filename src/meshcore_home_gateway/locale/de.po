@@ -2278,22 +2278,27 @@ msgctxt "dashboard"
 msgid "A device not heard for over a day, no advert, no message, no answer, is listed as not heard: most likely it broadcasts nothing now, and it is no problem. The line under it says that its adverts carried its position until it was last heard; the time beside it says when that was. It may be switched off, out of range, or flashed again with a new key; once it is heard again, the gateway reads its next advert."
 msgstr "Ein Gerät, das seit über einem Tag nicht gehört wurde, kein Advert, keine Nachricht, keine Antwort, steht als nicht gehört in der Liste: Sehr wahrscheinlich sendet es jetzt nichts, und es ist kein Problem. Die Zeile darunter sagt, dass seine Adverts seine Position enthielten, bis es zuletzt gehört wurde; die Zeit daneben sagt, wann das war. Es kann ausgeschaltet sein, außer Reichweite oder mit einem neuen Schlüssel neu geflasht; sobald es wieder gehört wird, liest das Gateway sein nächstes Advert."
 
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
-msgid "A device not heard for over a day, while the gateway has run for over a day, does not count: the card lists it as not heard, with the time it was last heard."
-msgstr "Ein Gerät, das seit über einem Tag nicht gehört wurde, während das Gateway seit über einem Tag läuft, zählt nicht: Die Karte führt es als nicht gehört, mit der Zeit, zu der es zuletzt gehört wurde."
-
 #. a device per item: its name, then its state and a time. heard and since are times, such as 10:31 or yesterday 10:31: when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "A device not listed here: its adverts carry its position"
 msgstr "Ein hier nicht aufgeführtes Gerät: Seine Adverts enthalten seine Position"
 
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "A device the gateway has not heard for a day of listening does not count: the card lists it as not heard, with the time it was last heard."
+msgstr "Ein Gerät, das das Gateway einen Tag lang beim Zuhören nicht gehört hat, zählt nicht: Die Karte führt es als nicht gehört, mit der Zeit, zu der es zuletzt gehört wurde."
+
 #. in blue, for information: the devices listed under it were not heard for over a day, so the position in their last adverts is no problem now
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "A device the gateway has not heard for that long most likely broadcasts nothing now. When it is heard again, the gateway reads its next advert."
 msgstr "Ein Gerät, das das Gateway so lange nicht gehört hat, sendet jetzt sehr wahrscheinlich nichts. Sobald es wieder gehört wird, liest das Gateway sein nächstes Advert."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "A device the gateway has not heard since it became a contact is listed as not heard yet."
+msgstr "Ein Gerät, das das Gateway nicht gehört hat, seit es ein Kontakt ist, steht als noch nicht gehört in der Liste."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -2642,7 +2647,7 @@ msgctxt "dashboard"
 msgid "Asked, but no answer for a day: it does not allow this home, does not have it as a contact, or is out of range."
 msgstr "Abgefragt, aber seit einem Tag keine Antwort: Es lässt dieses Zuhause nicht zu, hat es nicht als Kontakt oder ist außer Reichweite."
 
-#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark
+#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Asking"
@@ -2741,7 +2746,7 @@ msgctxt "dashboard"
 msgid "Bandwidth"
 msgstr "Bandbreite"
 
-#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark
+#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
 #. volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3100,11 +3105,6 @@ msgstr "Firmware"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "For a day after the gateway starts, every device counts, as the gateway did not hear what was sent while it was stopped. An advert this home's radio took but did not pass on to the gateway, as can happen over a network link, does not count as heard: if a device listed as not heard is on, send an advert from it near this home's radio."
-msgstr "Einen Tag lang nach dem Start des Gateways zählt jedes Gerät, denn das Gateway hat nicht gehört, was gesendet wurde, während es gestoppt war. Ein Advert, das das Funkgerät dieses Zuhauses empfangen, aber nicht an das Gateway weitergegeben hat, wie es über eine Netzwerkverbindung vorkommen kann, zählt nicht als gehört: Ist ein Gerät, das als nicht gehört in der Liste steht, eingeschaltet, sende in der Nähe des Funkgeräts dieses Zuhauses ein Advert von ihm."
-
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
 msgid "For whoever looks after the gateway: each part with its state, the radio and its settings, and the newest events."
 msgstr "Für alle, die sich um das Gateway kümmern: jeder Teil mit seinem Status, das Funkgerät und seine Einstellungen und die neuesten Ereignisse."
 
@@ -3259,7 +3259,7 @@ msgctxt "dashboard"
 msgid "Green: all fine."
 msgstr "Grün: alles in Ordnung."
 
-#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark
+#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Heard"
@@ -3839,6 +3839,11 @@ msgctxt "dashboard"
 msgid "Not heard for over a day."
 msgstr "Seit über einem Tag nicht gehört."
 
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Not heard for some time follows when, while it listened, the gateway heard nothing from the device for longer than it expects: about an hour for a device it asks, or one that left two requests unanswered, a day for any other; the time while the gateway is stopped or its radio is away does not count."
+msgstr "Seit einer Zeit nicht gehört folgt, wenn das Gateway beim Zuhören länger nichts von dem Gerät gehört hat, als es erwartet: etwa eine Stunde bei einem Gerät, das es fragt, oder einem, das zwei Anfragen unbeantwortet ließ, einen Tag bei jedem anderen; die Zeit, in der das Gateway gestoppt oder sein Funkgerät weg ist, zählt nicht."
+
 #. names are contacts' names, separated by commas
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
@@ -3872,6 +3877,11 @@ msgstr "Nicht gesendet: {reason}."
 msgctxt "dashboard"
 msgid "Not sent: {text}"
 msgstr "Nicht gesendet: {text}"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Not yet: not heard since it became a contact."
+msgstr "Noch nicht: nicht gehört, seit es ein Kontakt ist."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4063,6 +4073,11 @@ msgstr "Nur ein Advert alle 10 Minuten: Das letzte war um {last}."
 msgctxt "dashboard"
 msgid "Only the contacts your administrator chose may send commands, and only while no other node's key starts the same."
 msgstr "Nur die von den Admins gewählten Kontakte dürfen Befehle senden, und nur, solange der Schlüssel keines anderen Knotens genauso beginnt."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Only the time the gateway listens counts: while it is stopped or its radio is away, it hears nothing, so a device is listed as not heard only after a day of listening without a word from it. An advert this home's radio took but did not pass on to the gateway, as can happen over a network link, does not count as heard: if a device listed as not heard is on, send an advert from it near this home's radio."
+msgstr "Nur die Zeit, in der das Gateway zuhört, zählt: Solange es gestoppt oder sein Funkgerät weg ist, hört es nichts, also steht ein Gerät erst nach einem Tag des Zuhörens ohne ein Wort von ihm als nicht gehört in der Liste. Ein Advert, das das Funkgerät dieses Zuhauses aufgenommen, aber nicht an das Gateway weitergegeben hat, wie es über eine Netzwerkverbindung vorkommen kann, zählt nicht als gehört: Wenn ein als nicht gehört aufgeführtes Gerät eingeschaltet ist, sende von ihm ein Advert in der Nähe des Funkgeräts dieses Zuhauses."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6401,17 +6416,39 @@ msgid "not asked: look-alike"
 msgstr "nicht abgefragt: ähnlicher Schlüssel"
 
 #. a device per item: its name, then its state and a time. heard and since are times, such as 10:31 or yesterday 10:31: when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "not heard for a day"
 msgstr "seit einem Tag nicht gehört"
 
 #. a device per item: its name, then its state and a time. heard and since are times, such as 10:31 or yesterday 10:31: when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
 msgid "not heard for {days} days"
 msgstr "seit {days} Tagen nicht gehört"
+
+#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "not heard for {hours} h"
+msgstr "seit {hours} h nicht gehört"
+
+#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "not heard for {minutes} min"
+msgstr "seit {minutes} min nicht gehört"
+
+#. a device per item: its name, then its state and a time. heard and since are times, such as 10:31 or yesterday 10:31: when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "not heard yet"
+msgstr "noch nicht gehört"
 
 #. since is a version, such as 2.3.0; reason says why, a sentence
 #. the privacy settings; messages, positions and readings are whole numbers of days
@@ -6466,6 +6503,12 @@ msgstr "vom Funkgerät nicht unterstützt"
 msgctxt "dashboard"
 msgid "not taken by the radio"
 msgstr "vom Funkgerät nicht übernommen"
+
+#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "not yet"
+msgstr "noch nicht"
 
 #. the parts of the gateway and their states. slow is in seconds and free in MB, such as 0.4 and 5120, written with this language's decimal mark; d how far the clock is off, such as 12 min; why why asking is paused; total and waiting are whole numbers; spare and hour seconds of airtime, such as 9 and 36
 #. since is a version, such as 2.3.0; reason says why, a sentence
@@ -7128,7 +7171,7 @@ msgctxt "dashboard"
 msgid "{total} ({waiting} waiting over a minute)"
 msgstr "{total} (davon {waiting} seit über einer Minute wartend)"
 
-#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark
+#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
 #. volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format

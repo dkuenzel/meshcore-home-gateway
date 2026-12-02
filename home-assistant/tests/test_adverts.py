@@ -174,7 +174,7 @@ async def test_the_gateway_sensor_follows_the_households_companions(
         [],
         0,
     )
-    assert (sensor.attributes["recent"], sensor.attributes["recent_total"]) == ([], 0)
+    assert (sensor.attributes["recent"], sensor.attributes["recent_total"]) == (None, None)
     assert problems(caplog) == []
 
 

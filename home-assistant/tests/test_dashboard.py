@@ -189,7 +189,7 @@ VIEWS = frozenset({"masonry", "panel", "sidebar", "sections"})
 SECTIONS = frozenset({"grid"})
 # the Markdown cards, by a part of their content or visibility
 WRITE = "script.mesh_message"  # the guide's script, for automations: no card names it
-TABLE = "set c = namespace(heard='', word='', battery=none, path='')"  # People and devices
+TABLE = "set c = namespace(heard='', word='', battery=none, path='', presence='')"  # People
 REGISTRY = ("integration_entities(", "device_entities(")  # what reads the registry
 # the gateway's sensors of 2.1 that the cards read; a gateway of 2.0 has none of them
 HISTORY = f"sensor.{PREFIX}_message_history"
@@ -888,6 +888,63 @@ async def test_the_contacts_table_lists_fifty_contacts_newest_first(
     assert f" · {said(config, 'repeater')}<br>" in table
     assert listening(hass, loaded) == []
     assert form_findings(outputs) == []
+    assert problems(caplog) == []
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+async def test_a_contacts_row_says_how_long_it_was_not_heard(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    language: str,
+) -> None:
+    """ADR 0035: the Heard fact follows the contact's presence, as the gateway decides it.
+    Heard: the time alone; quiet or long quiet: the time and how long it was not heard, in
+    minutes, hours or days; never: not yet. A document without a presence, as a gateway before
+    2.3 publishes it, shows the time alone."""
+    config = speaking(language, monkeypatch)
+    loaded = await made(hass, hass_ws_client, config, tmp_path)
+    topics = await gateway(hass, config)
+    people = [Node(f"{i:02x}" * 32, f"Contact {i}", COMPANION) for i in range(16, 21)]
+    broker, mesh = Broker(), household(*people)
+    contacts_of(config, tmp_path, broker).update(mesh)
+    await deliver(hass, config, broker, mesh)
+    now = time.time()
+    situations = (  # ago, presence
+        (330, "heard"),
+        (20 * 60 + 5, "quiet"),
+        (3.5 * 3600, "quiet"),
+        (2.5 * 86400, "long_quiet"),
+        (None, "never"),
+    )
+    for node, (ago, presence) in zip(people, situations, strict=True):
+        tracked = mesh.contacts[node.public_key]
+        document = contact_document(tracked, telemetry_state="answering", presence=presence)
+        heard = {"heard_at": iso(now - ago) if ago is not None else None}
+        await fire(hass, topics.contact(node.public_key), document | heard)
+    table = render(hass, card(loaded, TABLE))
+    label = said(config, "Heard")
+
+    def row(node: Node) -> str:
+        found = re.search(re.escape(node.name) + r"(?:</a>)?</bdi></b>.*?</small>", table)
+        assert found is not None, node.name
+        return found.group(0)
+
+    times = [d9(config, now - ago, now) for ago, _ in situations[:4] if ago is not None]
+    assert f"<small>{label}: {times[0]} · " in row(people[0])
+    assert said(config, "not heard for {minutes} min", minutes="20") not in row(people[0])
+    minutes = said(config, "not heard for {minutes} min", minutes="20")
+    assert f"<small>{label}: {times[1]} · {minutes} · " in row(people[1])
+    hours = said(config, "not heard for {hours} h", hours="3")
+    assert f"<small>{label}: {times[2]} · {hours} · " in row(people[2])
+    days = said(config, "not heard for {days} days", days="2")
+    assert f"<small>{label}: {times[3]} · {days} · " in row(people[3])
+    assert f"<small>{label}: {said(config, 'not yet')} · " in row(people[4])
+    assert listening(hass, loaded) == []
     assert problems(caplog) == []
 
 
