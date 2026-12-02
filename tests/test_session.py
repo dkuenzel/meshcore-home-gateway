@@ -1162,7 +1162,7 @@ def test_a_push_between_the_read_and_the_writes_answer_is_undone(
         radio.received.clear()
         result = await session.clear_position(SHARED.public_key, SHARED.last_advert)
         kind = {Push.CONTACT_DELETED: "deleted", Push.PATH_UPDATED: "path", Push.ADVERT: "advert"}
-        assert result == PositionCleared("cleared", frozenset({kind[push]}))
+        assert result == PositionCleared("cleared", frozenset({kind[Push(push)]}))
         assert radio.commands() == [Command.GET_CONTACT_BY_KEY, Command.ADD_UPDATE_CONTACT, *undo]
 
     run(radio, scenario)

@@ -14,7 +14,9 @@ that the radio took it. A logged position is held only to compare it, for at mos
 minutes; the last check of each companion is kept in the state file.
 
 It feeds each contact's presence (ADR 0035, `core.companion`) with every report of it and the
-time the radio was live, and keeps the ages in the state file.
+time the radio was live, and keeps the ages in the state file. After each table read it names
+the companions whose record keeps a position their newest checked advert lacks, which the
+contact manager clears (ADR 0035).
 """
 
 from __future__ import annotations
@@ -39,6 +41,7 @@ from meshcore_home_gateway.core.companion import (
 from meshcore_home_gateway.core.contacts import Contact, HeardNodes
 from meshcore_home_gateway.core.mesh import (
     COMPANION,
+    AdvertCheck,
     AirtimeMeter,
     Fix,
     Heard,
@@ -97,6 +100,7 @@ from meshcore_home_gateway.views import (
     encode,
     history_document,
     iso,
+    keeps_old_position,
     look_alike_nodes,
     name_taken_nodes,
     nodes_document,
@@ -142,6 +146,13 @@ class Observer:
     # how long a position nobody confirms stays last known (`[telemetry] last_known_days`, at most
     # the history's `positions_days`, ADR 0035); 0: never. The wiring sets it.
     last_known_s = 0.0
+    # the report `settings` shows and when it was checked; the records that keep an old advert
+    # position as it lists them; called with them and their advert times after each table read:
+    # the contact manager, which clears them (ADR 0035)
+    _settings: tuple[ProfileReport, float] | None = None
+    _old_positions: tuple[str, ...] = ()
+    on_old_positions: list[Callable[[Mapping[str, int]], None]]
+    _profiles: dict[str, ProfileReport]  # radio key -> the profile's last report
 
     def __init__(
         self,
@@ -223,7 +234,7 @@ class Observer:
         # called with each document published as it changed, and None for one cleared: the
         # adapters of other front ends, fed by the same documents (the Homie adapter)
         self.on_document: list[Callable[[str, dict[str, Any] | None], None]] = []
-        self._profiles: dict[str, ProfileReport] = {}  # radio key -> the profile's last report
+        self._profiles, self.on_old_positions = {}, []
         # contact requests whose write went out: (event type, key) -> (request, id); the table
         # read that shows the change reports it as the request's result
         self._expected: dict[tuple[str, str], tuple[str, str]] = {}
@@ -340,7 +351,12 @@ class Observer:
         """The managed profile was reconciled at a connect: the `settings` document, and an
         event for each setting written or refused at this connect, and for each that is newly
         given up or newly found changed on the radio (once per run of the gateway)."""
-        self._publish(self._topics.settings, settings_document(report, self._wall()), force=True)
+        self._settings = (report, self._wall())
+        self._publish(
+            self._topics.settings,
+            settings_document(*self._settings, self._old_positions),
+            force=True,
+        )
         before = self._profiles.get(report.radio)
         self._profiles[report.radio] = report
         events = [
@@ -695,6 +711,7 @@ class Observer:
         self._contact_events(change, before)
         self._advert_events(started)
         self._store_advert_checks()
+        self._mark_old_positions()
         if self._retained is not None:
             self._retained.replace(set(self.mesh.contacts))
 
@@ -931,6 +948,42 @@ class Observer:
             self._advert_checks.replace(
                 {k: t.advert for k, t in self.mesh.contacts.items() if t.advert is not None}
             )
+
+    def _mark_old_positions(self) -> None:
+        """The companions whose record keeps a position their newest checked advert lacks, with
+        the record's advert time: to the listeners, and to `settings` once the set changed (ADR
+        0035)."""
+        marks = {
+            k: t.node.last_advert for k, t in self.mesh.contacts.items() if keeps_old_position(t)
+        }
+        for listener in self.on_old_positions:
+            try:
+                listener(marks)
+            except Exception:  # the documents still go out
+                log.exception("old advert position listener failed")
+        old = tuple(sorted(marks))
+        if old != self._old_positions:
+            self._old_positions = old
+            if self._settings is not None:
+                self._publish(self._topics.settings, settings_document(*self._settings, old))
+
+    def position_cleared(self, key: str) -> None:
+        """The gateway cleared the position the contact's record kept from an older advert, and
+        the table read after it shows none (ADR 0035): one event, one line."""
+        tracked = self.mesh.contacts.get(key)
+        log.info(
+            "contact %s: the radio's record no longer keeps an older advert's position", key[:12]
+        )
+        event = contact_event("position_cleared", key, tracked.node if tracked else None)
+        self._event(self._topics.contact_event, event)
+
+    def advert_unchecked(self, key: str) -> None:
+        """The radio took an advert of the contact while the gateway cleared its record, which
+        then holds the older advert again: until the next advert is checked, its adverts count
+        as carrying its position, which errs to warn (ADR 0025, ADR 0035)."""
+        tracked = self.mesh.contacts.get(key)
+        if tracked is not None:
+            self.mesh.advert_checked(key, AdvertCheck(tracked.node.last_advert, True), self._wall())
 
     def _no_rx_delay(self) -> bool:
         """The radio handles each received packet in the pass that logs it: its receive delay,
