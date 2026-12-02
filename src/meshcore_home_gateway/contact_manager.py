@@ -16,15 +16,23 @@ Every request ends in one `contact` event: `refused` (nothing was written), `fai
 refused the write, the read-back disagrees, or the connection ended after the write went out),
 or the table read that shows the change (`added`, `removed`), which carries the request's id; a
 telemetry request in `excluded`, `included`, `refused` or `failed`.
+
+The worker also clears the position a companion's record keeps from an older advert, once the
+gateway checked that its newest advert carries none (ADR 0035): the observer marks such contacts
+after each table read, beside the queue, never in it, and the worker takes one only while no
+request waits, the profile writes to the radio, and more than half of the radio-work budget is
+left. One attempt per contact and advert, a second one 10 s after a push withdrew it, and one
+clear per contact in 10 minutes.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import secrets
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -75,6 +83,10 @@ REFUSED_REPORT_INTERVAL_S = 60.0
 TELEMETRY_PER_S, TELEMETRY_BURST = 1.0, 30.0
 _RESULT = {"add": "added", "remove": "removed"}  # a request's kind -> its event in the table
 _EXCLUDED = {"off": True, "on": False}  # a telemetry request's text -> whether it excludes
+# the clear of old advert positions (ADR 0035)
+CLEAR_RETRY_S = 10.0  # a clear a push withdrew is tried once more after this
+CLEAR_EVERY_S = 600.0  # one clear per contact in this time
+CLEAR_TICK_S = 5.0  # how often the worker looks at its marks while it waits
 
 
 @dataclass(slots=True)
@@ -122,6 +134,14 @@ class ContactManager:
         self._unpublished = 0
         self._next_report = monotonic()
         self._writing = False  # the worker's request has reached its write
+        # the clear of old advert positions: the contacts to clear, with their record's advert
+        # time; per contact the session, advert and number of its attempts, when a withdrawn one
+        # is tried again, and when it was last cleared (monotonic)
+        self._marks: dict[str, int] = {}
+        self._tried: dict[str, tuple[int, int, int]] = {}
+        self._retry_at: dict[str, float] = {}
+        self._cleared_at: dict[str, float] = {}
+        self._wake = asyncio.Event()
 
     @property
     def manage(self) -> bool:
@@ -145,6 +165,11 @@ class ContactManager:
     def _firmware_allowed(self, info: RadioInfo) -> bool:
         tested = info.device.firmware_code in policy.TESTED_FIRMWARE
         return tested or self._config.radio.profile.manage == "always"
+
+    def _profile_writes(self, info: RadioInfo) -> bool:
+        """Whether the managed profile writes to this radio (ADR 0020): never while it only
+        observes, else under the firmware gate."""
+        return self._config.radio.profile.manage != "observe" and self._firmware_allowed(info)
 
     # --- accept ---------------------------------------------------------------------------------
 
@@ -329,7 +354,15 @@ class ContactManager:
 
     async def run(self) -> None:
         while True:
-            job = await self._jobs.get()
+            job = await self._next_job()
+            if job is None:
+                try:
+                    await self._clear_one()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:  # a bug: the worker goes on with the requests
+                    log.exception("clear of an old advert position failed")
+                continue
             self._writing = False
             try:
                 await self._handle(job)

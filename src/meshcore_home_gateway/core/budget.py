@@ -196,6 +196,11 @@ class RateLimit:
             return 0.0
         return (1.0 - self._tokens) / self._rate
 
+    def more_than(self, now: float, tokens: float) -> bool:
+        """Whether more than `tokens` are left, without taking one."""
+        self.ready(now)
+        return self._tokens > tokens
+
 
 class KeyedRateLimit:
     """A token bucket per key (a sender, a channel). At most `max_keys` buckets are kept, the
