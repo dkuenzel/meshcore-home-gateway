@@ -106,9 +106,10 @@ def test_a_record_read_by_its_key_and_written_back_without_its_position_stays_so
     nodes: Nodes, air: AirThread
 ) -> None:
     """The facts of the gateway's clear of an old advert position (ADR 0035): command 30 answers
-    the record as CONTACT, a key the radio does not hold ERR 2 (not found); the record written
-    back up to its advert time with 0, 0 and no last-modified time holds no position, keeps its
-    name and advert time, gets a newer last-modified time, and stays so across a reboot."""
+    the record as CONTACT; the record written back up to its advert time with 0, 0 and no
+    last-modified time holds no position, keeps its name and advert time, gets a newer
+    last-modified time, and stays so across a reboot; once the contact is removed, command 30
+    answers ERR 2 (not found), the gateway's `gone`."""
     alice, bob = (nodes.companion(name, wait=False) for name in ("A", "B"))
     nodes.ready()
     air.link(alice.node_id, bob.node_id, snr=SNR)
@@ -124,8 +125,6 @@ def test_a_record_read_by_its_key_and_written_back_without_its_position_stays_so
             request = codec.get_contact_by_key(bob_key)
             read = codec.decode(await a.command(request, {Response.CONTACT}, "contact by key"))
             assert isinstance(read, codec.ContactRecord)
-            unknown = codec.get_contact_by_key(bytes(32))
-            missing = await a.command(unknown, {Response.ERR}, "contact by key")
             await asyncio.sleep(1.2)  # the radio stamps the change in whole seconds
             await a.ok(codec.contact_without_position(read), "clear position")
             cleared = await a.contact(bob_key)
@@ -134,10 +133,13 @@ def test_a_record_read_by_its_key_and_written_back_without_its_position_stays_so
         async with App(alice) as a:
             await a.start()
             rebooted = await a.contact(bob_key)
+            await a.remove_contact(bob_key)
+            answers = {Response.CONTACT, Response.ERR}
+            missing = await a.command(request, answers, "contact by key, removed")
         return missing, [read, cleared, rebooted]
 
     missing, (read, cleared, rebooted) = asyncio.run(scenario())
-    assert missing[1] == 2  # ERR_CODE_NOT_FOUND
+    assert missing[:2] == bytes([Response.ERR, 2]), missing.hex()  # ERR_CODE_NOT_FOUND
     assert (read.latitude_e6, read.longitude_e6) == (
         round(latitude * 1e6),
         round(longitude * 1e6),
