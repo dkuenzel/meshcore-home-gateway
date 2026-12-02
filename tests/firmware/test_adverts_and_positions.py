@@ -102,6 +102,56 @@ def test_an_advert_is_logged_right_before_its_push_and_sets_a_flagged_position(
     asyncio.run(scenario())
 
 
+def test_a_record_read_by_its_key_and_written_back_without_its_position_stays_so(
+    nodes: Nodes, air: AirThread
+) -> None:
+    """The facts of the gateway's clear of an old advert position (ADR 0035): command 30 answers
+    the record as CONTACT; the record written back up to its advert time with 0, 0 and no
+    last-modified time holds no position, keeps its name and advert time, gets a newer
+    last-modified time, and stays so across a reboot; once the contact is removed, command 30
+    answers ERR 2 (not found), the gateway's `gone`."""
+    alice, bob = (nodes.companion(name, wait=False) for name in ("A", "B"))
+    nodes.ready()
+    air.link(alice.node_id, bob.node_id, snr=SNR)
+    latitude, longitude, _ = LANDMARK
+
+    async def scenario() -> tuple[bytes, list[codec.ContactRecord]]:
+        async with App(alice) as a, App(bob) as b:
+            await a.start()
+            bob_key = (await b.start()).public_key
+            await b.set_position(latitude, longitude)
+            await b.settings(0, share_position=True)
+            await advert_heard(b, a, bob_key, Push.ADVERT)  # a fresh radio adds it
+            request = codec.get_contact_by_key(bob_key)
+            read = codec.decode(await a.command(request, {Response.CONTACT}, "contact by key"))
+            assert isinstance(read, codec.ContactRecord)
+            await asyncio.sleep(1.2)  # the radio stamps the change in whole seconds
+            await a.ok(codec.contact_without_position(read), "clear position")
+            cleared = await a.contact(bob_key)
+            await asyncio.sleep(CONTACTS_SAVED_S)
+        await asyncio.to_thread(alice.reboot)
+        async with App(alice) as a:
+            await a.start()
+            rebooted = await a.contact(bob_key)
+            await a.remove_contact(bob_key)
+            answers = {Response.CONTACT, Response.ERR}
+            missing = await a.command(request, answers, "contact by key, removed")
+        return missing, [read, cleared, rebooted]
+
+    missing, (read, cleared, rebooted) = asyncio.run(scenario())
+    assert missing[:2] == bytes([Response.ERR, 2]), missing.hex()  # ERR_CODE_NOT_FOUND
+    assert (read.latitude_e6, read.longitude_e6) == (
+        round(latitude * 1e6),
+        round(longitude * 1e6),
+    )
+    for record in (cleared, rebooted):
+        assert record.position is None
+        assert (record.latitude_e6, record.longitude_e6) == (0, 0)
+        assert (record.name, record.last_advert) == (read.name, read.last_advert)
+    assert cleared.last_modified > read.last_modified
+    assert rebooted.last_modified == cleared.last_modified
+
+
 def forwarded(air: AirThread, repeater: int, key: bytes, *, after: int) -> list[Transmission]:
     """The repeater's transmissions of the node's adverts (not its own)."""
     found = []

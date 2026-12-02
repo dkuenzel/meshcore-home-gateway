@@ -674,6 +674,7 @@ def test_the_telemetry_entities_are_always_there() -> None:
             "excluded",
             "included",
             "position_in_advert",
+            "position_cleared",
         ]
 
 

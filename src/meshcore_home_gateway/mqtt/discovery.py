@@ -765,7 +765,7 @@ def _mesh_components(
             "contact",
             "event",
             # Translators: event entity of the gateway: a contact was added, removed, hidden,
-            # shown, refused, excluded or included
+            # shown, refused, excluded or included, or its old advert position cleared
             ha_name("Contact"),
             state_topic=topics.contact_event,
             event_types=[
@@ -778,6 +778,7 @@ def _mesh_components(
                 "excluded",
                 "included",
                 "position_in_advert",
+                "position_cleared",
             ],
         ),
         "node": component(

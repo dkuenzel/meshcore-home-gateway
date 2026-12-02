@@ -851,6 +851,7 @@ def _report(**changes: Any) -> dict[str, Any]:
                     strict=True,
                 )
             },
+            "old_advert_positions": {OTHER: {"name": "Alice", "action": "kept"}},
         },
     }
     return report | changes
@@ -859,7 +860,7 @@ def _report(**changes: Any) -> dict[str, Any]:
 def _profile(manage: str, configured: bool, *, changes: bool) -> dict[str, Any]:
     report: dict[str, Any] = _report()["profile"]
     if not changes:
-        report |= {"changes": {}, "contacts": {}}
+        report |= {"changes": {}, "contacts": {}, "old_advert_positions": {}}
     return report | {"manage": manage, "configured": configured}
 
 

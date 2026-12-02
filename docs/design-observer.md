@@ -282,12 +282,13 @@ rule lives in one table of the module; the views only map it to keys.
 
 **The clear of an old advert position.** When a companion's newest checked advert carries no
 position and the radio's record still holds one, the observer marks the contact for a clear by
-the contact manager's worker (at the log line "its advert carries no position (the radio's record
-keeps an older one)", and in a sweep when the session becomes live). The marks are a set beside
+the contact manager's worker: after each table read it names every such contact with its
+record's advert time, so the first read of a session is the sweep. The marks are a set beside
 the queue of household requests, never in it, and the worker takes one only while no request
-waits, so a sweep never makes a request fail `busy`. Under the managed profile,
-with the radio connected, at most once per contact per 10 minutes and while more than half of the
-radio-work budget's burst is left, the worker has the session:
+waits, so a sweep never makes a request fail `busy`. Under the managed profile (not
+`observe`, and on tested firmware unless it says `always`), with the radio connected, at most
+once per contact per 10 minutes, 10 s after the mark, and only while the clear leaves half of
+the radio-work budget's burst to the requests, the worker has the session:
 
 1. read the one record (`GET_CONTACT_BY_KEY`, 30), in one hold of the command lock; stop if it is
    gone, holds no position, or holds a newer advert;
@@ -296,11 +297,13 @@ radio-work budget's burst is left, the worker has the session:
    read, and try once more after 10 s;
 3. if a push for the key came between the read's answer and the write's `OK` (frame numbers),
    undo its effect: `CONTACT_DELETED` → `REMOVE_CONTACT`; `PATH_UPDATED` → `RESET_PATH`;
-   `ADVERT` → that advert counts as not checked, which errs to warn until the next one.
+   `ADVERT` → that advert counts as not checked: the contact's adverts count as carrying its
+   position until the next one is checked, which errs to warn.
 
-The table read the write triggers shows the record without a position; the `contact` event
+The table read after the write shows the record without a position; the `contact` event
 `position_cleared` and an info line follow. The `settings` document lists the contacts still
 waiting (`contacts_old_advert_position`); under `manage = "observe"` that is every such contact.
+`probe --list profile` lists them as `old_advert_position` lines, `clear` or `kept`.
 
 **Positions in adverts, with firmware that clears them.** A record whose position turned to none
 since the read before is evidence of a flagged advert only when no log of that advert is adjacent

@@ -4599,6 +4599,11 @@ msgstr "Das ist das eigene Funkgerät dieses Zuhauses."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "That person's device no longer tells everyone where it is, and the gateway deleted the position this home's radio still remembered for it."
+msgstr "Das Gerät dieser Person teilt nicht mehr allen mit, wo es ist, und das Gateway hat die Position gelöscht, die das Funkgerät dieses Zuhauses noch für das Gerät gespeichert hatte."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "That person's device tells everyone nearby where it is; Overview says what to do."
 msgstr "Das Gerät dieser Person teilt allen in der Nähe mit, wo es ist; die Übersicht sagt, was zu tun ist."
 
@@ -6547,6 +6552,11 @@ msgctxt "dashboard"
 msgid "off: your administrator manages contacts outside Home Assistant"
 msgstr "aus: Die Admins verwalten Kontakte außerhalb von Home Assistant"
 
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "old position cleared from the radio"
+msgstr "alte Position vom Funkgerät gelöscht"
+
 #. the parts of the gateway and their states. slow is in seconds and free in MB, such as 0.4 and 5120, written with this language's decimal mark; d how far the clock is off, such as 12 min; why why asking is paused; total and waiting are whole numbers; spare and hour seconds of airtime, such as 9 and 36
 #. since is a version, such as 2.3.0; reason says why, a sentence
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
@@ -7559,7 +7569,7 @@ msgid "Configuration"
 msgstr "Konfiguration"
 
 #. event entity of the gateway: a contact was added, removed, hidden,
-#. shown, refused, excluded or included
+#. shown, refused, excluded or included, or its old advert position cleared
 #: src/meshcore_home_gateway/mqtt/discovery.py
 msgctxt "home assistant"
 msgid "Contact"

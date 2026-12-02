@@ -16,15 +16,23 @@ Every request ends in one `contact` event: `refused` (nothing was written), `fai
 refused the write, the read-back disagrees, or the connection ended after the write went out),
 or the table read that shows the change (`added`, `removed`), which carries the request's id; a
 telemetry request in `excluded`, `included`, `refused` or `failed`.
+
+The worker also clears the position a companion's record keeps from an older advert, once the
+gateway checked that its newest advert carries none (ADR 0035): the observer marks such contacts
+after each table read, beside the queue, never in it, and the worker takes one only while no
+request waits, the profile writes to the radio, and the clear leaves half of the radio-work
+budget's burst to the requests. One attempt per contact and advert in a session, 10 s after it
+was marked, a second one 10 s after a push withdrew it, and one clear per contact in 10 minutes.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import secrets
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -75,6 +83,11 @@ REFUSED_REPORT_INTERVAL_S = 60.0
 TELEMETRY_PER_S, TELEMETRY_BURST = 1.0, 30.0
 _RESULT = {"add": "added", "remove": "removed"}  # a request's kind -> its event in the table
 _EXCLUDED = {"off": True, "on": False}  # a telemetry request's text -> whether it excludes
+# the clear of old advert positions (ADR 0035)
+CLEAR_RETRY_S = 10.0  # a clear a push withdrew is tried once more after this
+CLEAR_EVERY_S = 600.0  # one clear per contact in this time
+CLEAR_TICK_S = 5.0  # how often the worker looks at its marks while it waits
+CLEAR_LEAVES = WORK_BURST / 2  # the radio-work tokens a clear leaves to the requests
 
 
 @dataclass(slots=True)
@@ -122,6 +135,14 @@ class ContactManager:
         self._unpublished = 0
         self._next_report = monotonic()
         self._writing = False  # the worker's request has reached its write
+        # the clear of old advert positions: the contacts to clear, with their record's advert
+        # time; per contact the session, advert and number of its attempts, when a withdrawn one
+        # is tried again, and when it was last cleared (monotonic)
+        self._marks: dict[str, int] = {}
+        self._tried: dict[str, tuple[int, int, int]] = {}
+        self._retry_at: dict[str, float] = {}
+        self._cleared_at: dict[str, float] = {}
+        self._wake = asyncio.Event()
 
     @property
     def manage(self) -> bool:
@@ -145,6 +166,11 @@ class ContactManager:
     def _firmware_allowed(self, info: RadioInfo) -> bool:
         tested = info.device.firmware_code in policy.TESTED_FIRMWARE
         return tested or self._config.radio.profile.manage == "always"
+
+    def _profile_writes(self, info: RadioInfo) -> bool:
+        """Whether the managed profile writes to this radio (ADR 0020): never while it only
+        observes, else under the firmware gate."""
+        return self._config.radio.profile.manage != "observe" and self._firmware_allowed(info)
 
     # --- accept ---------------------------------------------------------------------------------
 
@@ -329,7 +355,15 @@ class ContactManager:
 
     async def run(self) -> None:
         while True:
-            job = await self._jobs.get()
+            job = await self._next_job()
+            if job is None:
+                try:
+                    await self._clear_one()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:  # a bug: the worker goes on with the requests
+                    log.exception("clear of an old advert position failed")
+                continue
             self._writing = False
             try:
                 await self._handle(job)
@@ -346,6 +380,113 @@ class ContactManager:
                         self._observer.contact_result(self._event("failed", job, "internal_error"))
                 except Exception:  # not even the result: the service must stay up
                     log.exception("contact request %s: no result published", job.request_id)
+
+    # --- the clear of old advert positions (ADR 0035) --------------------------------------------
+
+    def old_positions(self, marks: Mapping[str, int]) -> None:
+        """The companions whose record keeps a position their newest checked advert lacks, with
+        the record's advert time, as the last table read shows them (the observer). A contact
+        newly marked waits CLEAR_RETRY_S: the push of its advert came moments ago."""
+        now = self._mono()
+        for key, advert in marks.items():
+            if self._marks.get(key) != advert:
+                self._retry_at[key] = now + CLEAR_RETRY_S
+        self._marks = dict(marks)
+        for kept in (self._retry_at, self._tried):
+            for key in [k for k in kept if k not in marks]:
+                del kept[key]
+        for key in [k for k, at in self._cleared_at.items() if now - at >= CLEAR_EVERY_S]:
+            del self._cleared_at[key]
+        if marks:
+            self._wake.set()
+
+    async def _next_job(self) -> Job | None:
+        """The next request; None once none waits and a clear is due. Requests come first, and a
+        clear never takes a place in their queue."""
+        while True:
+            if not self._jobs.empty():
+                return self._jobs.get_nowait()
+            if self._due(self._session()) is not None:
+                return None
+            self._wake.clear()
+            job = asyncio.ensure_future(self._jobs.get())
+            wake = asyncio.ensure_future(self._wake.wait())
+            try:
+                await asyncio.wait(
+                    {job, wake},
+                    timeout=CLEAR_TICK_S if self._marks else None,
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+            finally:
+                wake.cancel()
+                if not job.done():
+                    job.cancel()  # a request it took stays in the queue
+            if job.done() and not job.cancelled():
+                return job.result()
+
+    def _due(self, session: RadioPort | None) -> str | None:
+        """The first marked contact to clear now: the radio is there and the profile writes to
+        it, the clear leaves CLEAR_LEAVES tokens to the requests, the contact was not cleared in
+        CLEAR_EVERY_S, and in this session its advert was not tried yet, or a push withdrew the
+        first attempt and CLEAR_RETRY_S have passed."""
+        if not self._marks or session is None or session.closed or session.info is None:
+            return None
+        now = self._mono()
+        if not self._profile_writes(session.info) or not self._work.at_least(now, CLEAR_LEAVES + 1):
+            return None
+        for key, advert in self._marks.items():
+            waits = now < self._retry_at.get(key, now)
+            if waits or now - self._cleared_at.get(key, -math.inf) < CLEAR_EVERY_S:
+                continue
+            serial, tried, attempts = self._tried.get(key, (-1, -1, 0))
+            if (serial, tried) != (session.serial, advert) or (
+                attempts == 1 and key in self._retry_at
+            ):
+                return key
+        return None
+
+    async def _clear_one(self) -> None:
+        """Clear the old advert position of the first contact due, then read the table: the
+        documents show the record without it, and one `position_cleared` follows them."""
+        session = self._session()
+        key = self._due(session)
+        if key is None or session is None or not self._work.allow(self._mono()):
+            return
+        advert = self._marks[key]
+        serial, tried, attempts = self._tried.get(key, (-1, -1, 0))
+        first = (serial, tried) != (session.serial, advert)
+        self._tried[key] = (session.serial, advert, 1 if first else attempts + 1)
+        self._retry_at.pop(key, None)
+        try:
+            result = await session.clear_position(bytes.fromhex(key), advert)
+        except CommandFailedError as exc:
+            log.info(
+                "contact %s: its old advert position was not cleared (%s)", key[:12], exc.reason
+            )
+            return
+        except RadioError:  # the session ended: the next one's first table read marks it again
+            return
+        if result.outcome == "withdrawn":
+            if first:
+                self._retry_at[key] = self._mono() + CLEAR_RETRY_S
+            log.debug("contact %s: the clear waits for the radio's push to settle", key[:12])
+            return
+        if result.outcome != "cleared":  # gone, or a newer advert: its own check decides
+            log.debug("contact %s: no old advert position to clear (%s)", key[:12], result.outcome)
+            return
+        self._cleared_at[key] = self._mono()
+        if "advert" in result.pushed:
+            self._observer.advert_unchecked(key)
+        try:
+            await session.refresh_contacts(newer_than=session.commands_sent)
+        except RadioError:
+            return
+        barrier = Barrier()  # the event after the documents of that read
+        await self._events.put(barrier)
+        await barrier.done.wait()
+        record = session.contact_records.get(key)
+        if record is not None and record.position is None:
+            self._observer.position_cleared(key)
 
     async def _handle(self, job: Job) -> None:
         session = self._session()

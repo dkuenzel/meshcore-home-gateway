@@ -405,6 +405,7 @@ def test_probe_shows_what_the_profile_changes(
                 "duty_cycle_percent": {"live": 50.0, "profile": 10.0, **initial},
             },
             "contacts": {},  # no configuration: no contact targets, no command senders
+            "old_advert_positions": {},
         }
         assert main(["probe", "--tcp", address, *state]) == EX_OK
         out = capsys.readouterr().out
@@ -427,6 +428,41 @@ def test_probe_shows_what_the_profile_changes(
         assert "profile    the radio matches the default observer profile\n" in (
             capsys.readouterr().out
         )
+
+
+def test_probe_lists_the_old_advert_positions_the_service_clears(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """ADR 0035: a companion whose record keeps a position its newest advert, as the service
+    checked it, lacks: `clear` while the profile writes, `kept` while it only observes. A record
+    whose newest advert was not checked is not listed."""
+    old = EmulatedContact(
+        bytes.fromhex("c3" * 32), "Carol", latitude_e6=1, longitude_e6=2, last_advert=1_000
+    )
+    newer = EmulatedContact(
+        bytes.fromhex("d4" * 32), "Dave", latitude_e6=1, longitude_e6=2, last_advert=2_000
+    )
+    checks = {
+        old.public_key.hex(): {"advert_at": 1_000, "carries": False},
+        newer.public_key.hex(): {"advert_at": 1_000, "carries": False},  # an older advert
+    }
+    (tmp_path / "state.json").write_text(json.dumps({"advert_checks": checks}))
+    config = tmp_path / "config.toml"
+    config.write_text(
+        '[radio]\ntransport = "tcp"\ntcp_unauthenticated = true\nhost = "h"\n'
+        '[radio.profile]\nmanage = "observe"\n[mqtt]\nhost = "h"\nnode_id = "n"\n'
+    )
+    key = old.public_key.hex()
+    with TcpRadioServer(EmulatedRadio(contacts=[old, newer])) as server:
+        address = ["--tcp", f"127.0.0.1:{server.port}", "--state-dir", str(tmp_path)]
+        assert main(["probe", *address, "--list", "profile"]) == EX_OK
+        lines = capsys.readouterr().out.splitlines()
+        assert [line for line in lines if line.startswith("old_advert")] == [
+            f"old_advert_position\t{key}\tclear\tCarol"
+        ]
+        assert main(["probe", *address, "--config", str(config), "--json"]) == EX_OK
+        listed = json.loads(capsys.readouterr().out)["profile"]["old_advert_positions"]
+        assert listed == {key: {"name": "Carol", "action": "kept"}}
 
 
 def test_probe_follows_what_the_service_stored(

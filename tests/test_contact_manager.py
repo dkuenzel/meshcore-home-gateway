@@ -17,11 +17,11 @@ from meshcore_home_gateway import announcer as announcer_module
 from meshcore_home_gateway import bridge as bridge_module
 from meshcore_home_gateway import contact_manager as manager_module
 from meshcore_home_gateway import observer as observer_module
-from meshcore_home_gateway.config import Config
+from meshcore_home_gateway.config import Config, ProfileConfig
 from meshcore_home_gateway.contact_manager import ContactManager
 from meshcore_home_gateway.core import lpp
 from meshcore_home_gateway.core.contacts import HeardNodes
-from meshcore_home_gateway.core.mesh import Heard, Node
+from meshcore_home_gateway.core.mesh import AdvertCheck, Heard, Node
 from meshcore_home_gateway.core.telemetry import Answer
 from meshcore_home_gateway.history import History
 from meshcore_home_gateway.mqtt import manage_entities
@@ -32,8 +32,23 @@ from meshcore_home_gateway.protocol import codec
 from meshcore_home_gateway.protocol.codes import Command, Push
 from meshcore_home_gateway.protocol.links import contact_link
 from meshcore_home_gateway.radio import session as session_module
-from meshcore_home_gateway.state import EXCLUSIONS_FILE, TelemetryExclusions
-from tests.bridge_harness import ALICE, BOB, NOW, FakeBus, make_config, running, scenario
+from meshcore_home_gateway.radio.profile import RadioProfile
+from meshcore_home_gateway.state import (
+    EXCLUSIONS_FILE,
+    AdvertChecks,
+    JsonStateFile,
+    TelemetryExclusions,
+)
+from tests.bridge_harness import (
+    ALICE,
+    BOB,
+    NOW,
+    FakeBus,
+    make_config,
+    run_state,
+    running,
+    scenario,
+)
 from tests.radio_emulator import LPP_BME280, SELF_KEY, EmulatedContact, EmulatedRadio
 from tests.test_session import SlowTable
 from tests.test_state import failing_rename
@@ -1319,3 +1334,218 @@ def test_a_bug_behind_the_exclusion_still_ends_the_request(
         "excluded",
         "not_forgotten",
     )
+
+
+# --- the clear of old advert positions (ADR 0035) ------------------------------------------------
+
+HOME_E6 = (50_123_456, 8_654_321)
+EVENT_KEYS = {"event_type", "key", "prefix", "name", "type", "request", "id", "reason"}
+
+
+@pytest.fixture
+def quick_clears(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The clear's waits in hundredths of a second; the session's quiet after a push off."""
+    monkeypatch.setattr(manager_module, "CLEAR_RETRY_S", 0.05)
+    monkeypatch.setattr(manager_module, "CLEAR_TICK_S", 0.02)
+    monkeypatch.setattr(session_module, "PUSH_QUIET_S", 0.0)
+
+
+def reads_by_key(radio: EmulatedRadio) -> list[bytes]:
+    return [p for p in radio.received if p[0] == Command.GET_CONTACT_BY_KEY]
+
+
+def cleared_events(bus: FakeBus) -> list[dict[str, Any]]:
+    return [e for e in bus.payloads(f"{ROOT}/contact") if e["event_type"] == "position_cleared"]
+
+
+@pytest.mark.usefixtures("quick_clears")
+def test_an_old_advert_position_is_cleared_once_an_advert_without_one_is_checked(
+    tmp_path: Path,
+) -> None:
+    """Alice shares her position in her adverts, then stops: the check says her newest advert
+    carries none, and the radio's record keeps the older position. `settings` lists her, and
+    the gateway clears it: GET_CONTACT_BY_KEY, then her record up to its advert time with 0, 0
+    and no last-modified time. Her document shows the record without a position, and one
+    `position_cleared` follows, without a coordinate; `settings` no longer lists her."""
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+    profile = RadioProfile(ProfileConfig())
+    alice = ALICE.public_key.hex()
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path, profile=profile) as (_, bus, _n):
+            radio.send_advert(ALICE, position=HOME_E6)
+            await bus.wait_for(f"{ROOT}/contact", lambda e: e["event_type"] == "position_in_advert")
+            radio.send_advert(ALICE)
+            event = await bus.wait_for(
+                f"{ROOT}/contact", lambda e: e["event_type"] == "position_cleared"
+            )
+            assert set(event) == EVENT_KEYS
+            assert (event["key"], event["name"], event["type"]) == (alice, "Alice", "chat")
+            document = bus.payloads(f"{ROOT}/contacts/{alice}")[-1]
+            assert (document["advert_position"], document["advert_carries_position"]) == (
+                False,
+                False,
+            )
+            shown = index_of(
+                bus, f"{ROOT}/contacts/{alice}", lambda p: json.loads(p)["advert_position"] is False
+            )
+            assert shown < index_of(bus, f"{ROOT}/contact", lambda p: b"position_cleared" in p)
+            listed = [d["contacts_old_advert_position"] for d in bus.payloads(f"{ROOT}/settings")]
+            assert listed[0] == []
+            assert [alice] in listed
+            assert listed[-1] == []
+            assert len(cleared_events(bus)) == 1
+
+    scenario(main)
+    (read,) = reads_by_key(radio)
+    assert read == bytes([Command.GET_CONTACT_BY_KEY]) + ALICE.public_key
+    write = contact_writes(radio)[-1]
+    assert (len(write), write[1:33], write[-8:]) == (1 + 135 + 8, ALICE.public_key, bytes(8))
+    held = next(c for c in radio.contacts if c.public_key == ALICE.public_key)
+    assert (held.latitude_e6, held.longitude_e6, held.name) == (0, 0, "Alice")
+
+
+@pytest.mark.usefixtures("quick_clears")
+def test_a_profile_that_only_observes_clears_nothing_and_lists_the_contact(
+    tmp_path: Path,
+) -> None:
+    """Under `manage = "observe"` the gateway writes nothing to the radio: `settings` lists the
+    record that keeps an old advert position, and it stays."""
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+    profile = RadioProfile(ProfileConfig(manage="observe"))
+    config = make_config('[radio.profile]\nmanage = "observe"')
+    alice = ALICE.public_key.hex()
+
+    async def main() -> None:
+        async with running(config, radio, tmp_path, profile=profile) as (_, bus, _n):
+            radio.send_advert(ALICE, position=HOME_E6)
+            await bus.wait_for(f"{ROOT}/contact", lambda e: e["event_type"] == "position_in_advert")
+            radio.send_advert(ALICE)
+            settings = await bus.wait_for(
+                f"{ROOT}/settings", lambda d: d["contacts_old_advert_position"] == [alice]
+            )
+            assert settings["contacts_old_advert_position_total"] == 1
+            await asyncio.sleep(0.3)
+            assert cleared_events(bus) == []
+
+    scenario(main)
+    assert reads_by_key(radio) == []
+    held = next(c for c in radio.contacts if c.public_key == ALICE.public_key)
+    assert (held.latitude_e6, held.longitude_e6) == HOME_E6
+
+
+def nine_old_positions(tmp_path: Path) -> list[EmulatedContact]:
+    """Nine companions whose records keep a position from an older advert, and the state file
+    of a last run that checked their newest advert without one: the sweep at connect."""
+    companions = [
+        EmulatedContact(
+            bytes([0x30 + n]) * 32,
+            f"C{n}",
+            latitude_e6=HOME_E6[0],
+            longitude_e6=HOME_E6[1],
+            last_advert=int(NOW) - 600 - n,
+        )
+        for n in range(9)
+    ]
+    store = JsonStateFile(tmp_path / "state.json")
+    AdvertChecks(store).replace(
+        {c.public_key.hex(): AdvertCheck(c.last_advert, False) for c in companions}
+    )
+    assert store.flush()
+    return companions
+
+
+@pytest.mark.usefixtures("quick_clears")
+def test_a_sweep_at_connect_takes_half_the_budget_and_requests_come_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nine records keep an old advert position at connect, more than the queue of requests
+    holds: the clears never take a request's place. The worker clears while more than half of
+    the radio-work budget is left, five of nine; an add and the removal of one not cleared yet,
+    sent meanwhile, are not refused `busy` and run before the clears left; `settings` lists
+    those."""
+    monkeypatch.setattr(manager_module, "WORK_PER_S", 1e-9)  # no token comes back meanwhile
+    companions = nine_old_positions(tmp_path)
+    radio = EmulatedRadio(contacts=[ALICE, BOB, *companions])
+    profile = RadioProfile(ProfileConfig())
+
+    def observer(bus: FakeBus) -> Observer:
+        checks = AdvertChecks(run_state(tmp_path))
+        return Observer(
+            bus, Topics("meshcore", "radio1"), advert_checks=checks, wall_clock=lambda: NOW
+        )
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path, profile=profile, observer=observer) as (
+            _,
+            bus,
+            _n,
+        ):
+            await bus.wait_for(f"{ROOT}/contact", lambda _e: len(cleared_events(bus)) == 5)
+            request(bus, "add", {"contact": DAVE.public_key.hex(), "id": "add"})
+            request(bus, "remove", {"id": "remove"}, key=companions[8].public_key.hex())
+            assert (await result(bus, "add"))["event_type"] == "added"
+            assert (await result(bus, "remove"))["event_type"] == "removed"
+            await asyncio.sleep(0.2)
+            assert len(cleared_events(bus)) == 5
+            left = bus.payloads(f"{ROOT}/settings")[-1]
+            assert left["contacts_old_advert_position_total"] == 3  # the removed one left
+
+    scenario(main)
+    assert len(reads_by_key(radio)) == 5
+
+
+@pytest.mark.usefixtures("quick_clears")
+def test_a_clear_a_push_withdrew_is_tried_once_more_and_no_third_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The session writes nothing within PUSH_QUIET_S of a push for the contact: the first
+    attempt is withdrawn, one more follows after CLEAR_RETRY_S, then none for this advert."""
+    monkeypatch.setattr(session_module, "PUSH_QUIET_S", 30.0)
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (_, bus, _n):
+            radio.send_advert(ALICE, position=HOME_E6)
+            await bus.wait_for(f"{ROOT}/contact", lambda e: e["event_type"] == "position_in_advert")
+            radio.send_advert(ALICE)
+            for _ in range(100):
+                if len(reads_by_key(radio)) == 2:
+                    break
+                await asyncio.sleep(0.02)
+            await asyncio.sleep(0.3)
+            assert cleared_events(bus) == []
+
+    scenario(main)
+    assert len(reads_by_key(radio)) == 2
+    assert not [w for w in contact_writes(radio) if w[1:33] == ALICE.public_key]
+
+
+@pytest.mark.usefixtures("quick_clears")
+def test_a_contact_is_cleared_once_in_ten_minutes(tmp_path: Path) -> None:
+    """After a clear, Alice shares again and stops again within CLEAR_EVERY_S: her record keeps
+    the position this time, and `settings` lists her."""
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+    profile = RadioProfile(ProfileConfig())
+    alice = ALICE.public_key.hex()
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path, profile=profile) as (_, bus, _n):
+            for _ in range(2):
+                radio.send_advert(ALICE, position=HOME_E6)
+                await bus.wait_for(
+                    f"{ROOT}/contacts/{alice}", lambda d: d["advert_carries_position"] is True
+                )
+                radio.send_advert(ALICE)
+                await bus.wait_for(
+                    f"{ROOT}/contacts/{alice}", lambda d: d["advert_carries_position"] is False
+                )
+                await bus.wait_for(f"{ROOT}/contact", lambda _e: len(cleared_events(bus)) == 1)
+            await bus.wait_for(
+                f"{ROOT}/settings", lambda d: d["contacts_old_advert_position"] == [alice]
+            )
+            await asyncio.sleep(0.3)
+            assert len(cleared_events(bus)) == 1
+
+    scenario(main)
+    assert len(reads_by_key(radio)) == 1

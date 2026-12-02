@@ -128,6 +128,19 @@ def advert_carries_position(tracked: Tracked) -> bool | None:
     return (check is not None and check.carries) or node.position is not None
 
 
+def keeps_old_position(tracked: Tracked) -> bool:
+    """Whether a companion's record holds a position its newest advert, checked, does not carry:
+    the radio keeps it from an older advert, and the gateway clears it (ADR 0035)."""
+    node, check = tracked.node, tracked.advert
+    return (
+        node.node_type == NodeType.CHAT
+        and node.position is not None
+        and check is not None
+        and check.at == node.last_advert
+        and not check.carries
+    )
+
+
 def contact_document(
     tracked: Tracked,
     *,
@@ -568,9 +581,12 @@ def setting_value(key: str, value: object) -> object:
     return value
 
 
-def settings_document(report: profile.ProfileReport, at: float) -> dict[str, Any]:
+def settings_document(
+    report: profile.ProfileReport, at: float, old_positions: Sequence[str] = ()
+) -> dict[str, Any]:
     """`settings`: the radio's managed settings as found at the last connect, what the profile
-    wants, and what happened to each (ADR 0020)."""
+    wants, and what happened to each (ADR 0020); `old_positions`: the companions whose record
+    keeps a position their newest checked advert lacks, which the gateway clears (ADR 0035)."""
     problems = (
         *report.not_converging,
         *report.unsupported,
@@ -636,6 +652,9 @@ def settings_document(report: profile.ProfileReport, at: float) -> dict[str, Any
             "failed": list(report.contacts_failed),
             "not_favourite": list(report.contacts_not_favourite),
         },
+        # waiting for the clear, failed, or not written while the profile only observes
+        "contacts_old_advert_position": sorted(old_positions)[:WARNING_KEYS],
+        "contacts_old_advert_position_total": len(old_positions),
     }
 
 

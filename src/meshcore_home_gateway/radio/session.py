@@ -45,6 +45,7 @@ from meshcore_home_gateway.ports import (
     PacketLogged,
     PathChanged,
     PathReset,
+    PositionCleared,
     RadioError,
     RadioEvent,
     RadioInfo,
@@ -97,6 +98,9 @@ CONTACTS_REFRESH_DELAY_S = 2.0
 # session, which the reconnect resynchronises (the radio is out of step, or no radio) (SEC-014)
 MALFORMED_REPORT_S = 60.0
 MALFORMED_RUN = 20
+# the gateway's clear of an old advert position writes nothing this soon after a push for the
+# contact (ADR 0035)
+PUSH_QUIET_S = 10.0
 
 ResponseCodes = frozenset[int]
 _SIMPLE = frozenset({Response.OK, Response.ERR, Response.DISABLED})
@@ -158,6 +162,9 @@ class CompanionSession:
         self._malformed_run = 0  # malformed pushes since the last good frame
         self._malformed_unreported = 0
         self._malformed_reported_at: float | None = None  # the event loop's clock
+        # per contact, its last push of each kind (`advert`, `path`, `deleted`): the frame's
+        # number and the event loop's clock (the clear of an old advert position, ADR 0035)
+        self._key_pushes: dict[str, dict[str, tuple[int, float]]] = {}
         self.serial = next(_SERIALS)  # tells this session's frame numbers from another's
         self.contact_records: dict[str, codec.ContactRecord] = {}
         self.channels: dict[int, str] = {}
@@ -253,6 +260,55 @@ class CompanionSession:
             await self._expect_ok("remove contact", codec.remove_contact(public_key))
         finally:
             self._contacts_changed()
+
+    async def clear_position(self, public_key: bytes, last_advert: int) -> PositionCleared:
+        """The gateway's clear of an old advert position (ADR 0035), in one hold of the command
+        lock, so that no other command comes between. GET_CONTACT_BY_KEY reads the record as
+        the radio has it now; its answer is frame s0. The record must hold a position and the
+        advert time `last_advert`, which the gateway checked; ADD_UPDATE_CONTACT then writes it
+        back with 0, 0, unless a push for the contact came after s0 or within PUSH_QUIET_S. The
+        radio writes pushes and answers in the order it handles them (MyMesh.cpp:2415-2434), so a
+        push between s0 and the write's OK is a change it made between the read and the write:
+        the session undoes its own effect, REMOVE_CONTACT for a contact it deleted, RESET_PATH
+        for a path it learnt; an advert it took is the caller's to treat as unchecked.
+        CommandFailedError: the radio refused a command; RadioError: lost."""
+        key, name = public_key.hex(), "clear position"
+        if self.closed:
+            raise self._not_sent()
+        async with self._lock:
+            read = codec.get_contact_by_key(public_key)
+            async with self._command(read, {Response.CONTACT}, held=True) as pending:
+                record = self._decode(await self._next(pending), name)
+                s0 = pending.seq
+            if isinstance(record, codec.Err) and record.name == "not_found":
+                return PositionCleared("gone")
+            if isinstance(record, codec.Err):
+                raise CommandFailedError(name, record.name)
+            if not isinstance(record, codec.ContactRecord) or record.public_key != public_key:
+                error = RadioError(f"{name}: unexpected answer {type(record).__name__}")
+                self._end(error)
+                raise error
+            if record.position is None or record.last_advert != last_advert:
+                return PositionCleared("changed")
+            if self._pushed_after(key, s0):
+                return PositionCleared("withdrawn")
+            try:
+                write = codec.contact_without_position(record)
+                async with self._command(write, _SIMPLE, held=True) as pending:
+                    answer = self._decode(await self._next(pending), name)
+                    s1 = pending.seq
+            finally:
+                self._contacts_changed()
+            if isinstance(answer, codec.Err):
+                raise CommandFailedError(name, answer.name)
+            if isinstance(answer, codec.Disabled):
+                raise CommandFailedError(name, "disabled")
+            pushed = self._pushed_between(key, s0, s1)
+            if "deleted" in pushed:  # the write added it again
+                await self._expect_ok("remove contact", codec.remove_contact(public_key), held=True)
+            elif "path" in pushed:  # the write put the older path back
+                await self._reset_path(public_key, held=True)
+            return PositionCleared("cleared", pushed)
 
     async def reread_settings(self) -> None:
         """Read the settings again after the profile wrote some (SELF_INFO comes with APP_START)."""
@@ -388,7 +444,10 @@ class CompanionSession:
         """RESET_PATH. The radio changes only the path length (MyMesh.cpp:1317-1327) and pushes
         nothing: the cached record is patched the same way, so nothing plans on the path it
         forgot, and a `PathReset` goes to the event queue."""
-        await self._expect_ok("reset path", codec.reset_path(public_key))
+        await self._reset_path(public_key)
+
+    async def _reset_path(self, public_key: bytes, *, held: bool = False) -> None:
+        await self._expect_ok("reset path", codec.reset_path(public_key), held=held)
         key = public_key.hex()
         record = self.contact_records.get(key)
         if record is not None and record.path_known:
@@ -792,6 +851,8 @@ class CompanionSession:
             await self._events.put(PacketLogged(decoded, self._wall(), seq, self.serial))
         elif isinstance(decoded, codec.Advert):
             self._report_key(decoded.public_key, held=not decoded.new)  # before later frames
+            if not decoded.new:
+                self._key_pushed(decoded.public_key, "advert", seq)
             if not decoded.new or self.autoadd is None:
                 # a node the radio did not add changes nothing in the table, except on firmware
                 # 1.11 and older (no auto-add settings), which also announce a contact they have
@@ -800,6 +861,8 @@ class CompanionSession:
             await self._events.put(AdvertHeard(decoded, self._wall(), seq, self.serial))
         elif isinstance(decoded, codec.PathUpdated | codec.ContactDeleted):
             self._report_key(decoded.public_key)
+            kind = "path" if isinstance(decoded, codec.PathUpdated) else "deleted"
+            self._key_pushed(decoded.public_key, kind, seq)
             self._contacts_changed()
             if isinstance(decoded, codec.PathUpdated):
                 await self._events.put(PathChanged(decoded.public_key))
@@ -815,6 +878,20 @@ class CompanionSession:
     def _contacts_changed(self) -> None:
         self._contacts_changed_at = self._commands_sent
         self._contacts_dirty.set()
+
+    def _key_pushed(self, public_key: bytes, kind: str, seq: int) -> None:
+        now = asyncio.get_running_loop().time()
+        self._key_pushes.setdefault(public_key.hex(), {})[kind] = (seq, now)
+
+    def _pushed_after(self, key: str, seq: int) -> bool:
+        """Whether the radio pushed for the contact after frame `seq`, or within PUSH_QUIET_S."""
+        now = asyncio.get_running_loop().time()
+        pushes = self._key_pushes.get(key, {}).values()
+        return any(s > seq or now - at < PUSH_QUIET_S for s, at in pushes)
+
+    def _pushed_between(self, key: str, first: int, last: int) -> frozenset[str]:
+        pushes = self._key_pushes.get(key, {}).items()
+        return frozenset(kind for kind, (s, _) in pushes if first < s < last)
 
     def _malformed(self, exc: codec.ProtocolError) -> None:
         """A push that does not decode is dropped. A radio out of step, or a client posing as
@@ -846,14 +923,20 @@ class CompanionSession:
 
     @contextlib.asynccontextmanager
     async def _command(
-        self, request: bytes, expected: Iterable[int], *, unless: Callable[[], bool] | None = None
+        self,
+        request: bytes,
+        expected: Iterable[int],
+        *,
+        unless: Callable[[], bool] | None = None,
+        held: bool = False,
     ) -> AsyncIterator[_Pending]:
         """Send one command; the yielded queue receives the frames with the expected codes.
         `unless`: checked once the command has the lock; if true, nothing is written and
-        `_WithdrawnError` is raised."""
+        `_WithdrawnError` is raised. `held`: the caller holds the lock already, for commands
+        that no other may come between."""
         if self.closed:
             raise self._not_sent()
-        async with self._lock:
+        async with contextlib.nullcontext() if held else self._lock:
             if self.closed:  # it ended while this command waited for the lock: send nothing
                 raise self._not_sent()
             if unless is not None and unless():
@@ -923,8 +1006,8 @@ class CompanionSession:
             raise error
         return decoded
 
-    async def _expect_ok(self, name: str, request: bytes) -> None:
-        async with self._command(request, _SIMPLE) as pending:
+    async def _expect_ok(self, name: str, request: bytes, *, held: bool = False) -> None:
+        async with self._command(request, _SIMPLE, held=held) as pending:
             decoded = self._decode(await self._next(pending), name)
         if isinstance(decoded, codec.Err):
             raise CommandFailedError(name, decoded.name)

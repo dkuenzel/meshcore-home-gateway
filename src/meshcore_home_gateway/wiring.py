@@ -6,6 +6,8 @@ are connected here (`gateway`). Who tells, when, and the listeners in the order 
 
 * `observer.on_contacts`, the radio's contact table was read: `devices.update`;
   `homie.contacts_read`, with `[homie] enabled`;
+* `observer.on_old_positions`, after each table read, the companions whose record keeps a
+  position their newest checked advert lacks: `contacts.old_positions`, which clears them;
 * `observer.on_nodes`, the nodes heard changed: `manage.nodes_changed`;
 * `observer.on_telemetry_exclusion`, a contact was excluded from telemetry or included again:
   `poller.exclusion_changed`; with telemetry off, the saved schedule forgets the contact;
@@ -234,6 +236,24 @@ def _call_later(delay_s: float, callback: Callable[[], None]) -> asyncio.TimerHa
     return asyncio.get_running_loop().call_later(delay_s, callback)
 
 
+def _contacts(
+    config: Config,
+    observer: Observer,
+    events: asyncio.Queue[RadioEvent],
+    live: Callable[[], RadioPort | None],
+    *,
+    protected: frozenset[str],
+    monotonic: Callable[[], float],
+) -> ContactManager:
+    """The contact manager, which hears of the records that keep an old advert position (the
+    table above)."""
+    contacts = ContactManager(
+        config, observer, events, live, protected=protected, monotonic=monotonic
+    )
+    observer.on_old_positions.append(contacts.old_positions)
+    return contacts
+
+
 def transport_for(config: Config) -> Transport:
     radio = config.radio
     if radio.transport == "serial":
@@ -338,7 +358,7 @@ def gateway(
             wall_clock=wall_clock,
             connected=lambda: bus.connected,
         )
-    contacts = ContactManager(
+    contacts = _contacts(
         config, observer, events, radio.live, protected=protected, monotonic=monotonic
     )
     advertiser = Advertiser(

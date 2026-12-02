@@ -26,6 +26,7 @@ from meshcore_home_gateway.core.adverts import MAX_LOGGED
 from meshcore_home_gateway.core.contacts import Contact
 from meshcore_home_gateway.core.mesh import AdvertCheck, Fix, Heard, Signal
 from meshcore_home_gateway.core.model import InboundMessage, MessageKind, Position
+from meshcore_home_gateway.core.profile import ProfileReport
 from meshcore_home_gateway.core.telemetry import Answer, TelemetryState
 from meshcore_home_gateway.history import History
 from meshcore_home_gateway.mqtt.topics import Topics
@@ -3555,3 +3556,61 @@ def test_the_horizon_is_never_longer_than_the_history_keeps_positions(
     elif history is None:
         extra += "[history]\npositions_days = 2.5\n"
     assert wiring._last_known_s(make_config(extra, telemetry=None)) == expected * 86400
+
+
+def test_records_that_keep_an_old_advert_position_are_marked_after_each_read(
+    tmp_path: Path,
+) -> None:
+    """ADR 0035: a companion whose record holds a position its newest advert, checked, does not
+    carry goes to the listeners with its record's advert time after each table read; `settings`
+    lists it, with the time of its own check, until a read shows the record without it. An
+    unchecked newer advert, a check that carries, and a repeater are none of these."""
+    bus = FakeBus()
+    checks = AdvertChecks(JsonStateFile(tmp_path / "state.json"))
+    old = replace(ALICE, latitude_e6=1, longitude_e6=2, last_advert=int(NOW) - 60)
+    newer = replace(BOB, latitude_e6=1, longitude_e6=2, last_advert=int(NOW) - 30)
+    hill = EmulatedContact(b"\xe5" * 32, "Hill", 2, latitude_e6=1, longitude_e6=2)
+    shared = EmulatedContact(b"\xc3" * 32, "Carol", latitude_e6=1, longitude_e6=2)
+    checks.replace(
+        {
+            old.public_key.hex(): AdvertCheck(old.last_advert, False),
+            newer.public_key.hex(): AdvertCheck(newer.last_advert - 60, False),
+            shared.public_key.hex(): AdvertCheck(shared.last_advert, True),
+        }
+    )
+    observer = Observer(bus, TOPICS, advert_checks=checks, wall_clock=lambda: NOW)
+    marked: list[dict[str, int]] = []
+    observer.on_old_positions.append(lambda marks: marked.append(dict(marks)))
+    observer.profile_applied(ProfileReport("auto", 14, True, False, {}, {}))
+    table = {c.public_key.hex(): contact_record(c) for c in (old, newer, hill, shared)}
+    observer.radio_event(ContactsRead(table, NOW))
+    key = old.public_key.hex()
+    assert marked == [{key: old.last_advert}]
+    settings = last(bus, f"{ROOT}/settings")
+    assert settings["contacts_old_advert_position"] == [key]
+    assert settings["contacts_old_advert_position_total"] == 1
+    assert settings["checked_at"] == iso(NOW)
+    cleared = {**table, key: contact_record(replace(old, latitude_e6=0, longitude_e6=0))}
+    observer.radio_event(ContactsRead(cleared, NOW + 5))
+    assert marked[-1] == {}
+    assert last(bus, f"{ROOT}/settings")["contacts_old_advert_position"] == []
+    observer.position_cleared(key)
+    (event,) = [e for e in bus.payloads(f"{ROOT}/contact") if e["event_type"] == "position_cleared"]
+    assert (event["key"], event["name"], event["type"]) == (key, "Alice", "chat")
+
+
+def test_an_advert_during_the_clear_counts_as_carrying_until_the_next_is_checked() -> None:
+    """ADR 0035: the radio took an advert of the contact between the gateway's read and its
+    write, which put the older advert back: the gateway errs to warn until it checks the next
+    one (ADR 0025), without a `position_in_advert` event."""
+    bus = FakeBus()
+    observer = Observer(bus, TOPICS, wall_clock=lambda: NOW)
+    alice = replace(ALICE, last_advert=int(NOW) - 60)
+    key = alice.public_key.hex()
+    observer.radio_event(ContactsRead({key: contact_record(alice)}, NOW))
+    observer.mesh.advert_checked(key, AdvertCheck(alice.last_advert, False), NOW)
+    observer.advert_unchecked(key)
+    observer.radio_event(ContactsRead({key: contact_record(alice)}, NOW + 5))
+    document = last(bus, f"{ROOT}/contacts/{key}")
+    assert (document["advert_carries_position"], document["advert_position"]) == (True, False)
+    assert not [e for e in bus.payloads(f"{ROOT}/contact") if e["event_type"] != "added"]

@@ -137,6 +137,19 @@ class ContactsRead:
 
 
 @dataclass(frozen=True, slots=True)
+class PositionCleared:
+    """What became of a clear of a contact's old advert position (ADR 0035). `outcome`:
+    `cleared` (written), `gone` (no such contact), `changed` (the record no longer holds a
+    position, or holds a newer advert), `withdrawn` (a push for the contact came too close:
+    nothing written). `pushed`: what the radio pushed for the contact between the read and the
+    write's answer (`advert`, `path`, `deleted`), whose effect the session undid as far as it
+    could."""
+
+    outcome: str
+    pushed: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True, slots=True)
 class StatsRead:
     """The heartbeat's readings; a part is None if the firmware does not have it."""
 
@@ -230,6 +243,7 @@ class RadioPort(Protocol):
     async def reread_settings(self) -> None: ...
     async def write_contact(self, request: bytes) -> None: ...
     async def remove_contact(self, public_key: bytes) -> None: ...
+    async def clear_position(self, public_key: bytes, last_advert: int) -> PositionCleared: ...
     async def send_text(
         self, prefix: bytes, text: str, timestamp: int, attempt: int
     ) -> codec.Sent: ...
