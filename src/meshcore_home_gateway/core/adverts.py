@@ -11,10 +11,12 @@ pass (src/Dispatcher.cpp:191-256); with a delay above 0 a delayed advert is hand
 of a later pass (:138-145), so the caller passes no adjacent log then. Without it, every log of
 the key with the record's timestamp must agree. A flagged log must hold the position the record
 took (BaseChatMesh.cpp:193-196). A new position in the record since the read before is evidence
-on its own: only an accepted advert with the flag changes it (or a client's write). A node the
-radio did not add comes with its record in the push (NEW_ADVERT, BaseChatMesh.cpp:108-120,
-156-179): the same rules apply at once. The caller drops a log after LOGGED_S and a pending
-advert after LOGGED_S + WAIT_S (`fresh`); a logged position is compared, never stored.
+on its own: only an accepted advert with the flag changes it (or a client's write). A record that
+turned to none is not, beside the adjacent log: firmware that clears a withdrawn position turns
+it so with an advert without the flag (ADR 0035). A node the radio did not add comes with its
+record in the push (NEW_ADVERT, BaseChatMesh.cpp:108-120, 156-179): the same rules apply at once.
+The caller drops a log after LOGGED_S and a pending advert after LOGGED_S + WAIT_S (`fresh`); a
+logged position is compared, never stored.
 """
 
 from __future__ import annotations
@@ -115,8 +117,9 @@ def outcome(  # noqa: PLR0911 - one return per case of the check (ADR 0025)
         return Outcome(record, wait=True)
     same = [entry for entry in pushed.logged if entry.timestamp == t]
     problem = None
-    if pushed.adjacent is not None and pushed.adjacent.timestamp == t:
-        chosen = pushed.adjacent  # receive delay 0: a forged copy is never adjacent (ADR 0025)
+    near = pushed.adjacent if pushed.adjacent and pushed.adjacent.timestamp == t else None
+    if near is not None:
+        chosen = near  # receive delay 0: a forged copy is never adjacent (ADR 0025)
         if any(_content(entry) != _content(chosen) for entry in same):
             problem = "copies_differ"  # a warning; the adjacent log decides
     elif not same:
@@ -130,7 +133,9 @@ def outcome(  # noqa: PLR0911 - one return per case of the check (ADR 0025)
         chosen = same[0]
     if chosen.carries and chosen.position != node.position:  # the radio copies its values
         return Outcome(record, problem="record_differs")
-    if record is not None and not chosen.carries:  # a new position in the record wins (ADR 0025)
+    # a new position in the record wins (ADR 0025); one that turned to none loses to the adjacent
+    # log: firmware that clears a withdrawn position turns it so without the flag (ADR 0035)
+    if record is not None and not chosen.carries and (near is None or node.position is not None):
         return Outcome(record, problem=problem)
     return Outcome(AdvertCheck(t, chosen.carries), problem=problem)
 
