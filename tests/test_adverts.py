@@ -255,6 +255,31 @@ def test_a_new_record_position_wins_over_a_log_without_the_flag() -> None:
     )
 
 
+def test_a_record_that_turned_to_none_is_no_evidence_beside_the_adjacent_log() -> None:
+    """Firmware that clears a withdrawn position (proposed for MeshCore, ADR 0035) turns the
+    record to 0, 0 with an advert without the flag. The adjacent log then decides; without it, a
+    change to none errs to warn, and a change to another position stays evidence."""
+    cleared, before = record(position=None), record(TA - 60)
+    unflagged = push([log(10, carries=False)], 11)
+    assert outcome(unflagged, cleared, before, T + 2) == Outcome(AdvertCheck(TA, False))
+    forged = push([log(9), log(10, carries=False)], 11)  # a flagged copy is never adjacent
+    assert outcome(forged, cleared, before, T + 2) == Outcome(
+        AdvertCheck(TA, False), problem="copies_differ"
+    )
+    window = push([log(10, carries=False)], 11, no_delay=False)
+    assert outcome(window, cleared, before, T + 2) == Outcome(AdvertCheck(TA, True))
+    assert outcome(push([], 11), cleared, before, T + 2) == Outcome(
+        AdvertCheck(TA, True), problem="not_logged"
+    )
+    assert outcome(None, cleared, before, T + 2) == Outcome(AdvertCheck(TA, True))
+    moved = push([log(10, carries=False)], 11)
+    assert outcome(moved, record(), record(TA - 60, FIELD), T + 2) == Outcome(AdvertCheck(TA, True))
+    # the gateway's own clear writes 0, 0 without a newer advert: no evidence at all
+    own = record(TA - 60, None)
+    assert outcome(None, own, before, T + 2) == Outcome()
+    assert outcome(unflagged, own, before, T + WAIT_S + 1) == Outcome(problem="not_logged")
+
+
 def test_candidates_are_the_keys_logs_within_the_window() -> None:
     """A flood is handled at most 32 s after its log (Dispatcher.cpp:11): LOGGED_S covers it."""
     logs = [

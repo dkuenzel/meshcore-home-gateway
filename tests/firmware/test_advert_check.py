@@ -140,13 +140,16 @@ async def share(bob: App, on: bool) -> None:
 
 
 @pytest.mark.broker
-def test_b_beside_a_shares_its_position_in_an_advert_and_stops(scene: Scene) -> None:
+@pytest.mark.parametrize("variant", ["stock", "clears"])
+def test_b_beside_a_shares_its_position_in_an_advert_and_stops(scene: Scene, variant: str) -> None:
     """Step 41, beside A. With sharing on and a GPS fix, B's Advert button gives, within about
     2 s, `advert_carries_position` true with `advert_checked_at` the advert's time, B in the
     index's `advert_carries_position` (the gateway's sensor), the advert's position on B's
     document, one `position_in_advert` without a coordinate, and the info line. With sharing off
     the next Advert gives `false`, B out of the index, the advert position gone while the radio's
-    record keeps one (`advert_position` true), the info line that says so, and no event."""
+    record keeps one (`advert_position` true), the info line that says so, and no event. A radio
+    whose firmware clears a withdrawn position (`clears`, ADR 0035) holds none then, and the
+    check is the same: its adjacent log decides."""
     household = start(scene.nodes, scene.air)
     alice = household.alice.node_id
     watcher = scene.watcher
@@ -191,14 +194,19 @@ def test_b_beside_a_shares_its_position_in_an_advert_and_stops(scene: Scene) -> 
     # name and type as the radio's table has them
     assert (event["name"], event["type"], event["request"]) == (shared["name"], "chat", None)
     assert off.advert.latitude_e6 is None
+    kept = variant == "stock"  # the radio's record keeps the older position
     assert stopped["advert_carries_position"] is False
     assert stopped["advert_checked_at"] == stopped["last_advert_at"] == off.at
-    assert stopped["advert_position"] is True  # the radio's record keeps the older one
+    assert stopped["advert_position"] is kept
     assert (stopped["latitude"], stopped["position_source"]) == (None, None)
-    assert (index_off["advert_carries_position"], index_off["advert_position"]) == ([], [key])
+    assert (index_off["advert_carries_position"], index_off["advert_position"]) == (
+        [],
+        [key] if kept else [],
+    )
     assert len(log_lines(scene.caplog, f"contact {key[:12]}: its advert carries its position")) == 1
-    kept = f"contact {key[:12]}: its advert carries no position (the radio's record keeps an older"
-    assert len(log_lines(scene.caplog, kept)) == 1
+    assert len(log_lines(scene.caplog, f"contact {key[:12]}: its advert carries no position")) == 1
+    older = f"contact {key[:12]}: its advert carries no position (the radio's record keeps an older"
+    assert len(log_lines(scene.caplog, older)) == int(kept)
 
 
 @pytest.mark.broker
@@ -310,13 +318,15 @@ def advert_checks(state_dir: Path) -> Any:
 
 
 @pytest.mark.broker
+@pytest.mark.parametrize("variant", ["stock", "clears"])
 def test_a_restart_keeps_the_check_and_an_advert_while_stopped_stays_unchecked(
     scene: Scene,
 ) -> None:
     """Step 43. B shares and is checked `true`; a restart between that advert and the next keeps
     the check (`state.json` holds B's advert time and flag, no position) and raises nothing.
-    Sharing off, checked `false`; the service stops, B shares again and advertises beside A, the
-    service starts: the radio's record took the position, but the advert is unchecked, so
+    Sharing off, checked `false`, also by a radio that then clears B's position (`clears`, ADR
+    0035); the service stops, B shares again and advertises beside A, the service starts: the
+    radio's record took the position, but the advert is unchecked, so
     `advert_checked_at` is older than `last_advert_at`, `advert_carries_position` errs to
     `true`, no position comes back to the document, no event, one debug line "not checked". The
     next Advert checks it: `advert_checked_at` moves, one `position_in_advert`."""

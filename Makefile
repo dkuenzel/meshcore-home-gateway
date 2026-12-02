@@ -153,7 +153,7 @@ ha-markdown: ## The cards of `make ha-test` in the frontend's Markdown pipeline 
 firmware-fetch: ## Fetch the pinned MeshCore firmware and CayenneLPP (MESHCORE_SOURCE: a local clone)
 	$(PYTHON) -I tools/fetch_firmware.py tests/firmware/sources.toml $(FIRMWARE_BUILD)/src
 
-firmware: firmware-fetch ## Build MeshCore's companion and repeater natively (needs g++, libssl-dev)
+firmware: firmware-fetch ## Build MeshCore's companion and repeater natively (needs g++, libssl-dev, patch)
 	$(MAKE) --no-print-directory -C tests/firmware SOURCES=$(abspath $(FIRMWARE_BUILD))/src \
 	  OUT=$(abspath $(FIRMWARE_BUILD))
 

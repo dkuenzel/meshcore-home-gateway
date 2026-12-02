@@ -773,6 +773,16 @@ the last run. Built as decided, with these readings of the text:
 * **Later steps**: the automatic clear and G0, the tracker of every companion from the start
   (#169), the rows of the dashboard and its map, and motion (#177).
 
+**The advert check on radios that clear (G0, #184).** `core/adverts.py` lets the adjacent log
+decide when the record turned to none, as decided. The patched companion is
+`companion-clears`: the pinned sources with `tests/firmware/patches/clears.patch`, three lines in
+`BaseChatMesh.cpp`, built beside the stock one by `tests/firmware/Makefile`; `sources.toml` names
+it, and gets no table of its own, since the fetch reads each of its tables as a repository. The
+tests whose outcome depends on the variant run on both companions, not the whole suite twice, as
+#180 plans for its builds: the firmware's facts of adverts (the variant clears, the release
+keeps), and the advert check's stop and restart, where the variant shows no older position in
+the record and the check is the same.
+
 ### Open decisions
 
 Two decisions of the release plan for 2.3 are still open

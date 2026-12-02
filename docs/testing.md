@@ -108,7 +108,7 @@ device's discovery topic once for each entity it removes (`CLEARS_PER_ENTITY` in
 | System | `tests/test_system.py` (the service as a process with an emulated radio and a broker; a broker restart, without its retained messages), `test_emulated_radio.py` (the browser check's gateway on the emulated radio, [above](#the-dashboard-in-a-browser): the household it fills, a draft sent once, the stuck messages, and the round trip against a stand-in for Home Assistant's REST API) | `mosquitto` |
 | Documentation, tooling | `tests/test_docs.py` (relative links and headings in every Markdown file), `test_tooling.py`, `test_public_interface.py` (the snapshot of the public interfaces, [development.md](development.md#compatibility)), `test_release_plan.py`, `test_fetch_firmware.py` (the pinned fetch of the firmware, from a local repository) | git |
 | Home Assistant contract | `home-assistant/tests/test_contract.py`, `test_contact_devices.py`, `test_manage_contacts.py`, `test_telemetry.py`, `test_adverts.py`, `test_traces.py`, `test_drafts.py`, `test_languages.py`, `test_dashboard.py`, `test_overview.py`, `test_chats.py`, `test_contacts.py`, `test_gateway.py` (the dashboard's pages, above), `test_advert_nearby.py` (*Send advert nearby* and *Advert nearby* with each setting, any user can press it), `test_numbers.py` (above), `test_helpers.py` (above) | `make ha-test`: Python 3.14.2 or newer |
-| Firmware | `tests/firmware/test_smoke.py` (the companion and the repeater start on the simulated air, all on EU/UK Narrow with CR 4/8; a channel message crosses the air; the gateway's probe reads the companion through its serial transport, twice; the port is exclusive and opens again right after a close), `test_air.py` (the air with stand-in nodes: time on air, collisions, half duplex, one-way links, loss, delay, radio settings), the scenarios of checklist steps 3–6 and 10 (`test_messages.py`: to a channel and to B, a text cut to 160 bytes, B out of reach, what B sends), 11–13, 55 and 56 (`test_commands.py`: commands of a sender and of another contact, one that waited in the radio, codes and replies) and 14 (`test_radio_profile.py`: the profile set back and kept), of steps 29, 30, 33, 34, 35 and 39 (`test_first_start.py`, `test_permissions.py`, `test_paths.py`, `test_answer_sizes.py`, `test_message_order.py`), the parts of steps 41 and 43 on the check for positions in adverts (`test_advert_check.py`), and `test_adverts_and_positions.py`, the firmware's part of step 31 ([below](#scenarios-of-the-hardware-checklist)), `test_clock.py`, a radio clock ahead set back by a restart (the firmware starts at its newest contact time plus a second, the next connect sets it forward), also one a jump of MeshCore's nRF52 clock ahead whose contact time an advert stamped ahead, `test_advert_nearby.py`, the gateway's advert on request: zero hop, no position, no repeater passes it on, none while the radio would share its position, and `test_acknowledgements.py`, forged acknowledgements (SEC-001): a stand-in beside A who knows the text confirms a message B never received, not with `confirm_nonce`, and one that answers sooner than a repeater allows is `suspect` while B's genuine one is not | `make firmware-test`: git, `g++`, `libssl-dev`, `mosquitto` |
+| Firmware | `tests/firmware/test_smoke.py` (the companion and the repeater start on the simulated air, all on EU/UK Narrow with CR 4/8; a channel message crosses the air; the gateway's probe reads the companion through its serial transport, twice; the port is exclusive and opens again right after a close), `test_air.py` (the air with stand-in nodes: time on air, collisions, half duplex, one-way links, loss, delay, radio settings), the scenarios of checklist steps 3–6 and 10 (`test_messages.py`: to a channel and to B, a text cut to 160 bytes, B out of reach, what B sends), 11–13, 55 and 56 (`test_commands.py`: commands of a sender and of another contact, one that waited in the radio, codes and replies) and 14 (`test_radio_profile.py`: the profile set back and kept), of steps 29, 30, 33, 34, 35 and 39 (`test_first_start.py`, `test_permissions.py`, `test_paths.py`, `test_answer_sizes.py`, `test_message_order.py`), the parts of steps 41 and 43 on the check for positions in adverts (`test_advert_check.py`), and `test_adverts_and_positions.py`, the firmware's part of step 31 ([below](#scenarios-of-the-hardware-checklist)), `test_clock.py`, a radio clock ahead set back by a restart (the firmware starts at its newest contact time plus a second, the next connect sets it forward), also one a jump of MeshCore's nRF52 clock ahead whose contact time an advert stamped ahead, `test_advert_nearby.py`, the gateway's advert on request: zero hop, no position, no repeater passes it on, none while the radio would share its position, and `test_acknowledgements.py`, forged acknowledgements (SEC-001): a stand-in beside A who knows the text confirms a message B never received, not with `confirm_nonce`, and one that answers sooner than a repeater allows is `suspect` while B's genuine one is not | `make firmware-test`: git, `g++`, `libssl-dev`, `patch`, `mosquitto` |
 | Installer | `tests/test_installer.py` (stub `pct`, `pveam`, `pvesm`, `pvesh`, `pveversion`, `dpkg-query`, `whiptail`; a copy of the script that offers English only), `test_installer_language.py` (the messages block cut out and run alone, packs and their pins, the language menu with a pseudo-language, where a pack comes from, the program's messages in the dialogs' language, the size of the published script) | bash |
 
 ### The dashboard in the frontend's Markdown pipeline
@@ -265,8 +265,9 @@ tests run the firmware itself: MeshCore's companion and repeater firmware of the
 `tests/firmware/sources.toml` pins, compiled for Linux, each node a process. A simulated LoRa air
 connects them, and the gateway talks to a companion through its own serial transport on a pseudo
 terminal ([ADR 0026](decisions/0026-gateway-tested-against-the-real-firmware-built-natively.md)).
-They need git, `g++` and OpenSSL's headers, and `mosquitto` for the scenarios with the gateway's
-service (`apt install g++ libssl-dev mosquitto`). `make test` and `make check` leave them out, so
+They need git, `g++`, OpenSSL's headers and `patch`, and `mosquitto` for the scenarios with the
+gateway's service (`apt install g++ libssl-dev patch mosquitto`). `make test` and `make check`
+leave them out, so
 those need neither a compiler nor network; CI runs them in a job of their own, on every push to
 `main` and on a pull request that changes what they reach: not one that changes only the docs,
 the dashboard's template and generator, the translations, Home Assistant's tests, `deploy/` or
@@ -277,10 +278,11 @@ the unit tests in `tests/` (the job passes without running them, and says so).
   `platformio.ini` names. `tools/fetch_firmware.py` refuses a tag that points to another commit
   than the pinned one. A second run needs no network. `MESHCORE_SOURCE` and `CAYENNELPP_SOURCE`
   name local git repositories to fetch from instead of GitHub, for example a clone of MeshCore.
-- `make firmware` builds `build/firmware/bin/companion` and `build/firmware/bin/repeater`. The
-  firmware is compiled unchanged: `tests/firmware/shim` stands in for the Arduino core and the
-  libraries, `tests/firmware/board` for the board (the radio on the simulated air, the USB serial
-  on a pseudo terminal, the flash in a directory). `make firmware V=1` shows the compiler's
+- `make firmware` builds `build/firmware/bin/companion`, `build/firmware/bin/repeater` and
+  `build/firmware/bin/companion-clears` ([below](#builds-of-the-firmware)). The firmware is
+  compiled unchanged, that variant aside: `tests/firmware/shim` stands in for the Arduino core and
+  the libraries, `tests/firmware/board` for the board (the radio on the simulated air, the USB
+  serial on a pseudo terminal, the flash in a directory). `make firmware V=1` shows the compiler's
   command lines.
 - `make firmware-test` runs `tests/firmware` with pytest; `FIRMWARE_TESTS` narrows it, for
   example `make firmware-test FIRMWARE_TESTS=tests/firmware/test_paths.py`. Once the firmware is
@@ -327,6 +329,16 @@ Planned, without a release of its own: two more builds, `amplifier` (power 10 of
 `limits` (100 contacts, 8 channels, a queue of 256), and a marker that runs only the tests whose
 outcome depends on these flags on them, so the suite does not run twice (#180).
 
+`companion-clears` is the companion with `tests/firmware/patches/clears.patch`, a change proposed
+for MeshCore that no release has (U1 of
+[ADR 0035](decisions/0035-the-companion-state-model.md#the-advert-check-survives-radios-that-clear-withdrawn-positions-g0)):
+an advert without a position clears the position its contact's record holds, where the release
+keeps the older one. Only `BaseChatMesh.cpp` is built again. The tests whose outcome depends on
+it run on both companions, with the parameter `variant` (`stock` or `clears`) of the fixture
+`nodes`: the firmware's facts of adverts, and the advert check when a companion stops sharing
+its position and across a restart. So the gateway's check is shown to work on a radio with that
+change before one runs it (G0).
+
 ### Scenarios of the hardware checklist
 
 The scenarios play steps of the [hardware checklist](#hardware-checklist) with the gateway's
@@ -359,7 +371,8 @@ does with adverts and positions, which the gateway's check for positions in adve
 ([ADR 0025](decisions/0025-positions-in-adverts-checked-from-the-packet-log.md)) relies on: at
 receive delay 0 an accepted advert's packet log (0x88) is the frame right before the
 radio's push (0x80); a node the radio does not add arrives as 0x8A right after its log; an advert
-flagged with a position (0x10) sets the contact's position, one without the flag leaves it, and
+flagged with a position (0x10) sets the contact's position, one without the flag leaves it (and
+clears it on `companion-clears`), and
 one flagged with 0, 0 zeroes it; the device's Advert button sends zero hop, which a repeater does
 not forward, while the app's flood advert is forwarded; with the GPS on and no fix, telemetry
 carries the last fix, and after a reboot the position saved with the settings, at altitude 0.
