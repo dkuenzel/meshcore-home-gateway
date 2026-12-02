@@ -397,6 +397,7 @@
                   "failed",
                   "hidden",
                   "included",
+                  "position_cleared",
                   "position_in_advert",
                   "refused",
                   "removed",
@@ -2418,6 +2419,8 @@
             "type": "object",
             "properties": {
               "checked_at": {},
+              "contacts_old_advert_position": {},
+              "contacts_old_advert_position_total": {},
               "firmware_code": {},
               "firmware_tested": {},
               "mode": {

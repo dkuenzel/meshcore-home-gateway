@@ -1248,6 +1248,7 @@ views:
               {%- elif v == 'excluded' -%}_("no longer asked for position and battery")
               {%- elif v == 'included' -%}_("asked for position and battery")
               {%- elif v == 'position_in_advert' -%}_("broadcasts its position to everyone in range")
+              {%- elif v == 'position_cleared' -%}_("old position cleared from the radio")
               {%- else -%}{{ m(v) }}
               {%- endif -%}
               {%- endmacro -%}
@@ -2029,6 +2030,7 @@ views:
               {%- elif v == 'excluded' -%}_("no longer asked for position and battery")
               {%- elif v == 'included' -%}_("asked for position and battery")
               {%- elif v == 'position_in_advert' -%}_("broadcasts its position to everyone in range")
+              {%- elif v == 'position_cleared' -%}_("old position cleared from the radio")
               {%- else -%}{{ m(v) }}
               {%- endif -%}
               {%- endmacro -%}
@@ -2331,7 +2333,7 @@ views:
           - type: markdown
             text_only: true
             content: |-
-              <details><summary>_("What happened to a contact")</summary><ul><li><b>_("added to the radio")</b>, <b>_("removed from the radio")</b>: _("The radio's contact list changed: by a request here, in the MeshCore app, or by the radio itself.")</li><li><b>_("hidden: its device was deleted in Home Assistant")</b>, <b>_("shown again")</b>: _("Someone deleted the contact's device in Home Assistant, or tapped Show again.")</li><li><b>_("request refused")</b>, <b>_("request failed")</b>: _("Adding or removing did not work; the reason in brackets says why.")</li><li><b>_("no longer asked for position and battery")</b>, <b>_("asked for position and battery")</b>: _("Someone turned Ask for position and battery off or on for this person.")</li><li><b>_("broadcasts its position to everyone in range")</b>: _("That person's device tells everyone nearby where it is; Overview says what to do.")</li></ul></details>
+              <details><summary>_("What happened to a contact")</summary><ul><li><b>_("added to the radio")</b>, <b>_("removed from the radio")</b>: _("The radio's contact list changed: by a request here, in the MeshCore app, or by the radio itself.")</li><li><b>_("hidden: its device was deleted in Home Assistant")</b>, <b>_("shown again")</b>: _("Someone deleted the contact's device in Home Assistant, or tapped Show again.")</li><li><b>_("request refused")</b>, <b>_("request failed")</b>: _("Adding or removing did not work; the reason in brackets says why.")</li><li><b>_("no longer asked for position and battery")</b>, <b>_("asked for position and battery")</b>: _("Someone turned Ask for position and battery off or on for this person.")</li><li><b>_("broadcasts its position to everyone in range")</b>: _("That person's device tells everyone nearby where it is; Overview says what to do.")</li><li><b>_("old position cleared from the radio")</b>: _("That person's device no longer tells everyone where it is, and the gateway deleted the position this home's radio still remembered for it.")</li></ul></details>
           - type: markdown
             text_only: true
             content: |-

@@ -666,6 +666,7 @@ async def _published(tmp: Path) -> tuple[_Paho, _Paho]:
         )
         await asyncio.sleep(0)  # the request reaches the event loop
     observer.radio_event(ContactsRead({KEY: alice}, T))  # removed: its document, device and draft
+    observer.position_cleared(KEY)  # the gateway cleared an old advert position (ADR 0035)
     observer.telemetry(KEY, Answer(lpp.decode(LPP_ALL), T, False, 1, False))  # every reading key
     observer.telemetry_event("answered", KEY, "answering")
     observer.telemetry_event("unanswered", KEY, "away")
@@ -1264,7 +1265,7 @@ def _command_line(tmp: Path, commands: dict[str, Any]) -> dict[str, Any]:
             for listing in commands["probe"]["options"]["--list"]["choices"]
         }
     paths = {"config": str(cli_common.DEFAULT_CONFIG), **_state_directory(tmp, report)}
-    keyed_by_data = ("profile.changes", "profile.contacts")
+    keyed_by_data = ("profile.changes", "profile.contacts", "profile.old_advert_positions")
     exit_codes = {
         "ok": cli.EX_OK,
         "failure": cli.EX_FAILURE,
@@ -1403,10 +1404,14 @@ def _bounds(function: Callable[[str], Any], kind: _Type) -> dict[str, float]:
 
 def _probe_report(tmp: Path) -> dict[str, Any]:
     """What `probe` reports: from a WiFi companion (no flush, no wait), with settings the profile
-    changes and a protected contact it adds."""
+    changes, a protected contact it adds, and a companion whose record keeps an old advert
+    position, which the service clears (ADR 0035)."""
+    alice = EmulatedContact(
+        bytes.fromhex(KEY), "Alice", flags=0x01, latitude_e6=1, longitude_e6=2, last_advert=1_000
+    )
     radio = EmulatedRadio(
         name="Old",
-        contacts=[EmulatedContact(bytes.fromhex(KEY), "Alice", flags=0x01)],
+        contacts=[alice],
         manual_add=False,
         latitude_e6=1_000_000,
         longitude_e6=2_000_000,
@@ -1415,9 +1420,10 @@ def _probe_report(tmp: Path) -> dict[str, Any]:
     )
     records = ProfileRecords(JsonStateFile(tmp / "probe.json", read_only=True))
     protected = {KEY_B: "Bob"}
+    checks = {KEY: AdvertCheck(1_000, False)}
     return asyncio.run(
         cli_probe._probe_radio(
-            radio, ProfileConfig(name="New"), records, protected, configured=True
+            radio, ProfileConfig(name="New"), records, protected, configured=True, checks=checks
         )
     )
 

@@ -25,9 +25,10 @@ from meshcore_home_gateway.cli.common import (
 )
 from meshcore_home_gateway.config import AirtimeConfig, ProfileConfig, load_config
 from meshcore_home_gateway.i18n import N_
-from meshcore_home_gateway.protocol.codes import ContactFlag, TelemetryMode
+from meshcore_home_gateway.protocol.codes import ContactFlag, NodeType, TelemetryMode
 
 if TYPE_CHECKING:
+    from meshcore_home_gateway.core.mesh import AdvertCheck
     from meshcore_home_gateway.core.profile import Plan
     from meshcore_home_gateway.state import ProfileRecords
 
@@ -35,7 +36,11 @@ if TYPE_CHECKING:
 def _probe(args: argparse.Namespace) -> int:
     from meshcore_home_gateway.config_checks import protected_names  # noqa: PLC0415
     from meshcore_home_gateway.radio.transport import SerialTransport, TcpTransport  # noqa: PLC0415
-    from meshcore_home_gateway.state import JsonStateFile, ProfileRecords  # noqa: PLC0415
+    from meshcore_home_gateway.state import (  # noqa: PLC0415
+        AdvertChecks,
+        JsonStateFile,
+        ProfileRecords,
+    )
 
     if args.serial:
         transport: Any = SerialTransport(args.serial)
@@ -47,9 +52,12 @@ def _probe(args: argparse.Namespace) -> int:
     protected = protected_names(config) if config and profile.protect_contacts else {}
     state_dir = args.state_dir or Path(os.environ.get("STATE_DIRECTORY", DEFAULT_STATE_DIR))
     records = ProfileRecords(JsonStateFile(state_dir / "state.json", read_only=True))
+    checks = AdvertChecks(JsonStateFile(state_dir / "state.json", read_only=True)).checks
     try:
         report = asyncio.run(
-            _probe_radio(transport, profile, records, protected, configured=config is not None)
+            _probe_radio(
+                transport, profile, records, protected, configured=config is not None, checks=checks
+            )
         )
     except Exception as exc:  # noqa: BLE001 - report any failure to the operator
         print(PREFIX + tr("probe failed: {detail}", detail=exc), file=sys.stderr)
@@ -61,16 +69,7 @@ def _probe(args: argparse.Namespace) -> int:
         for contact in report["contacts"]:
             print(f"{contact['public_key']}\t{_safe_text(contact['name'])}\t{contact['type']}")
     elif args.list == "profile":  # for the installer: the name, and what the service changes
-        profile = report["profile"]
-        print(f"name\t{_safe_text(report['name'])}")
-        print(f"tested\t{'yes' if profile['firmware_tested'] else 'no'}")
-        print(f"writes\t{'yes' if profile['writes'] else 'no'}")
-        for name, change in profile["changes"].items():
-            live, wanted = _json_text(change["live"]), _json_text(change["profile"])
-            print(f"change\t{name}\t{live}\t{wanted}\t{change['action']}")
-        for key, contact in profile["contacts"].items():
-            # the name last: it may be empty, and a shell's read joins tabs in a row
-            print(f"contact\t{key}\t{contact['action']}\t{_safe_text(contact['name'])}")
+        _print_profile_lines(report)
     elif args.json:
         print(_json_text(report, indent=2))
     else:
@@ -79,6 +78,21 @@ def _probe(args: argparse.Namespace) -> int:
 
 
 NODE_TYPES = {1: "chat", 2: "repeater", 3: "room", 4: "sensor"}
+
+
+def _print_profile_lines(report: dict[str, Any]) -> None:
+    """`--list profile`: one line per fact, its kind first; a name last, as it may be empty and
+    a shell's read joins tabs in a row."""
+    profile = report["profile"]
+    print(f"name\t{_safe_text(report['name'])}")
+    print(f"tested\t{'yes' if profile['firmware_tested'] else 'no'}")
+    print(f"writes\t{'yes' if profile['writes'] else 'no'}")
+    for name, change in profile["changes"].items():
+        live, wanted = _json_text(change["live"]), _json_text(change["profile"])
+        print(f"change\t{name}\t{live}\t{wanted}\t{change['action']}")
+    for kind, listed in (("contact", "contacts"), ("old_advert_position", "old_advert_positions")):
+        for key, contact in profile[listed].items():
+            print(f"{kind}\t{key}\t{contact['action']}\t{_safe_text(contact['name'])}")
 
 
 ADVERT_LOCATION = {0: "none", 1: "share"}  # adverts without or with the radio's position
@@ -111,6 +125,7 @@ async def _probe_radio(
     protected: Mapping[str, str],
     *,
     configured: bool,
+    checks: Mapping[str, AdvertCheck] | None = None,
 ) -> dict[str, Any]:
     from meshcore_home_gateway.core import profile as policy  # noqa: PLC0415
     from meshcore_home_gateway.ports import RadioEvent  # noqa: PLC0415
@@ -156,6 +171,16 @@ async def _probe_radio(
         else:
             action = "add" if record is None else "favourite"
         contacts[key] = {"name": name if record is None else record.name, "action": action}
+    # companions whose record keeps a position their newest advert, as the service checked it,
+    # lacks: the service clears it unless the profile only observes (ADR 0035)
+    old_positions = {
+        key: {"name": rec.name, "action": "kept" if plan.observing else "clear"}
+        for key, rec in sorted(session.contact_records.items())
+        if rec.node_type == NodeType.CHAT
+        and rec.position is not None
+        and (check := (checks or {}).get(key)) is not None
+        and (check.at, check.carries) == (rec.last_advert, False)
+    }
     return {
         "name": me.name,
         "public_key": info.public_key,
@@ -205,6 +230,7 @@ async def _probe_radio(
             "writes": not plan.observing,
             "changes": changes,
             "contacts": contacts,
+            "old_advert_positions": old_positions,
         },
     }
 
