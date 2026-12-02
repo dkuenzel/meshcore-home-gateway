@@ -43,6 +43,7 @@ from typing import TYPE_CHECKING, Any
 from meshcore_home_gateway import i18n
 from meshcore_home_gateway.config import Config
 from meshcore_home_gateway.core import lpp
+from meshcore_home_gateway.core.companion import PRESENCES
 from meshcore_home_gateway.core.contacts import name_key, shows_a_name
 from meshcore_home_gateway.core.mesh import Mesh, Tracked, type_name
 from meshcore_home_gateway.core.telemetry import STATES
@@ -132,6 +133,13 @@ TELEMETRY_SWITCH = (  # on unless excluded: a document of 1.1.0a1 excluded nobod
 ADVERT_POSITION = (  # unknown for a document of 1.1.0a2 and for `null` (no companion any more)
     "{{ ('ON' if value_json.advert_carries_position else 'OFF') if value_json is defined "
     "and value_json.advert_carries_position is boolean else None }}"
+)
+PRESENCE = (  # unknown for a document before 2.3
+    "{{ value_json.presence if value_json is defined and value_json.presence is string else None }}"
+)
+PRESENCE_ATTRIBUTES = (
+    "{{ {'recent': value_json.recent if value_json is defined "
+    "and value_json.recent is boolean else None} | tojson }}"
 )
 MAX_READING_COMPONENTS = 16  # besides battery and MCU temperature: channels shift at a boot
 EXCLUDE_HINT = "unless excluded (meshcore-home-gateway contacts telemetry KEY off)"
@@ -397,6 +405,21 @@ def contact_payload(
             device_class="enum",
             options=list(STATES),
             value_template=TELEMETRY_STATE,
+            **state,
+        )
+    if companion or asked or "presence" in kept:  # ADR 0035: enabled, no category
+        components["presence"] = component(
+            "presence",
+            "sensor",
+            "_heard",
+            # Translators: sensor (enum) of a companion: whether the gateway's radio heard from
+            # it lately: heard, quiet, long quiet or never
+            name=ha_name("Heard"),
+            device_class="enum",
+            options=list(PRESENCES),
+            value_template=PRESENCE,
+            json_attributes_topic=document,
+            json_attributes_template=PRESENCE_ATTRIBUTES,
             **state,
         )
     if companion or "advert_position" in kept:  # the household acts on it: no category

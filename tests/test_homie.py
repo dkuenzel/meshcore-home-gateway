@@ -48,6 +48,7 @@ def document(key: str, name: str, **fields: Any) -> dict[str, Any]:
         "protected": False,
         "favourite": False,
         "heard_at": "2026-11-04T10:00:00+00:00",
+        "presence": "heard",
         "battery_v": 3.91,
         "latitude": 47.5,
         "longitude": 8.25,
@@ -209,7 +210,7 @@ def test_a_companion_is_a_node_with_its_values_and_a_settable_send() -> None:
         f"{BASE}/$nodes": nodes(ALICE),
         f"{node}/$name": b"Alice",
         f"{node}/$type": b"chat",
-        f"{node}/$properties": b"battery,position,last-heard,telemetry-state,send",
+        f"{node}/$properties": b"battery,position,last-heard,presence,telemetry-state,send",
         f"{node}/battery/$name": b"Battery",
         f"{node}/battery/$datatype": b"float",
         f"{node}/battery/$unit": b"V",
@@ -220,6 +221,10 @@ def test_a_companion_is_a_node_with_its_values_and_a_settable_send() -> None:
         f"{node}/last-heard/$name": b"Last heard",
         f"{node}/last-heard/$datatype": b"string",
         f"{node}/last-heard": b"2026-11-04T10:00:00+00:00",
+        f"{node}/presence/$name": b"Heard",
+        f"{node}/presence/$datatype": b"enum",
+        f"{node}/presence/$format": b"heard,quiet,long_quiet,never",
+        f"{node}/presence": b"heard",
         f"{node}/telemetry-state/$name": b"Telemetry",
         f"{node}/telemetry-state/$datatype": b"enum",
         f"{node}/telemetry-state/$format": ",".join(STATES).encode(),
@@ -255,7 +260,7 @@ def test_a_sensor_has_no_send_and_an_unknown_value_is_cleared() -> None:
     recorder.timers.fire()
     node = f"{BASE}/{BOB}"
     held = recorder.latest()
-    assert held[f"{node}/$properties"] == b"battery,position,last-heard,telemetry-state"
+    assert held[f"{node}/$properties"] == b"battery,position,last-heard,presence,telemetry-state"
     assert not any(t.startswith(f"{node}/send") for t in held)
     assert (f"{node}/battery", b"", True) in recorder.published  # no value on the broker
     assert f"{node}/position" not in held
@@ -289,7 +294,7 @@ def test_a_change_of_the_nodes_goes_out_between_init_and_ready() -> None:
     assert published[1] == (f"{BASE}/$nodes", nodes(BOB), True)
     assert published[-1] == (f"{BASE}/$state", b"ready", True)
     cleared = {t for t, p, _ in published if t.startswith(f"{BASE}/{ALICE}/")}
-    assert len(cleared) == 21  # $name, $type, $properties, 14 attributes, 4 values
+    assert len(cleared) == 25  # $name, $type, $properties, 17 attributes, 5 values
     assert all(p == b"" for t, p, _ in published if t in cleared)
     assert not any(t.startswith(f"{BASE}/{ALICE}") for t in recorder.latest())
 
@@ -314,7 +319,7 @@ def test_a_start_announces_the_device_once_with_its_nodes() -> None:
     announced = [p for t, p, _ in recorder.published if t == f"{BASE}/$nodes"]
     assert announced == [nodes(*FIVE)]
     topics = [t for t, _, _ in recorder.published if t != f"{BASE}/$state"]
-    assert len(topics) == len(set(topics)) == 5 + 7 + 5 * 21  # attributes, gateway, contacts
+    assert len(topics) == len(set(topics)) == 5 + 7 + 5 * 25  # attributes, gateway, contacts
 
 
 def test_changes_of_the_nodes_go_out_together_after_a_while() -> None:

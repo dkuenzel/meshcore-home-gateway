@@ -150,6 +150,7 @@ ALICE_IDS = {
     "button.mesh_alice_remove",
     "switch.mesh_alice_telemetry",
     "sensor.mesh_alice_telemetry_state",
+    "sensor.mesh_alice_heard",
     "binary_sensor.mesh_alice_advert_position",
 }
 ALICE_ANSWER_IDS = {  # with her answers (tests/test_telemetry.py): GPS and a BME280 on channel 2
@@ -277,6 +278,36 @@ async def test_the_contact_document_fills_its_entities(
         if "latitude" in s.attributes and "longitude" in s.attributes
     }
     assert on_map == {"device_tracker.mesh_hilltop", "zone.home"}  # nothing else on the map
+    assert problems(caplog) == []
+
+
+async def test_heard_shows_the_presence_and_whether_it_is_recent(
+    hass: HomeAssistant,
+    mqtt: Any,
+    broker: Broker,
+    store: JsonStateFile,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """ADR 0035: an enum of the four values with the attribute `recent`; unknown, without a
+    warning, for a document of an earlier version. Its attribute carries no position: it stays
+    off the map."""
+    await with_gateway(hass)
+    mesh = mesh_of(ALICE_NODE)
+    gateway_devices(broker, store).update(mesh)
+    await broker.deliver(hass)
+    await online(hass)
+    tracked = mesh.contacts[ALICE]
+    older = {k: v for k, v in contact_document(tracked).items() if k not in ("presence", "recent")}
+    await fire(hass, TOPICS.contact(ALICE), older, retain=True)
+    heard = hass.states.get("sensor.mesh_alice_heard")
+    assert (heard.state, heard.attributes.get("recent")) == ("unknown", None)
+    assert heard.attributes["options"] == ["heard", "quiet", "long_quiet", "never"]
+    assert friendly(hass, "sensor.mesh_alice_heard") == "Alice Heard"
+    quiet = contact_document(tracked, presence="quiet", recent=True)
+    await fire(hass, TOPICS.contact(ALICE), quiet)
+    heard = hass.states.get("sensor.mesh_alice_heard")
+    assert (heard.state, heard.attributes["recent"]) == ("quiet", True)
+    assert "latitude" not in heard.attributes
     assert problems(caplog) == []
 
 
@@ -741,14 +772,18 @@ async def test_the_recorder_exclusions_keep_every_text_out_and_nothing_else(
 
 
 def test_the_telemetry_exclusions_keep_the_telemetry_out() -> None:
-    """The trackers, Alice's telemetry entities and the gateway's telemetry event, also numbered
-    `_2`. A contact whose name gives such a part of an entity ID (`_ch` and a digit, `_battery`)
-    loses the history of its other sensors too, which the guide says."""
+    """The trackers, Alice's telemetry entities, *Heard* and the gateway's telemetry event, also
+    numbered `_2`; the pattern of *Heard* takes *Last heard* too, which the guide says. A contact
+    whose name gives such a part of an entity ID (`_ch` and a digit, `_battery`) loses the history
+    of its other sensors too, which the guide says."""
     globs = guide_recorder("device_tracker.mesh_*")
     telemetry = {
         "device_tracker.mesh_hilltop",
         "switch.mesh_alice_telemetry",
         "sensor.mesh_alice_telemetry_state",
+        "sensor.mesh_alice_heard",
+        "sensor.mesh_alice_last_heard",
+        "sensor.mesh_hilltop_last_heard",
         *ALICE_ANSWER_IDS,
     }
     assert excluded_by(globs, contact_entity_ids()) == telemetry | {f"{e}_2" for e in telemetry}

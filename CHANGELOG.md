@@ -8,6 +8,27 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Added
+
+- Presence: whether the gateway heard from each contact lately, `heard`, `quiet`, `long_quiet`
+  or `never`, from the time since its last report (advert, message, telemetry answer, or a path it
+  sent) while the radio was connected; time with the gateway stopped or the radio away is no
+  silence. A companion the gateway asks is `heard` within the bound of its answers and while
+  fewer than two requests in a row went unanswered, any other contact within a day. The contact
+  document has `presence` and `recent` (heard within the last day), the index
+  `advert_carries_position_recent` and `…_recent_total`, each companion the sensor *Heard*
+  (`sensor.mesh_<name>_heard`, attribute `recent`), the gateway's *Companion position in adverts*
+  the attributes `recent` and `recent_total`, and each Homie node the property `presence`. The
+  state file keeps each contact's silence, no time and no position, so a restart changes
+  nothing; the first start after an update takes the last reports from the history and the saved
+  schedule (#168, [ADR 0035](docs/decisions/0035-the-companion-state-model.md)).
+
+### Changed
+
+- `heard_at` follows a path the contact sent at once, with `heard_via` `path`, and catches up to
+  the last report once the contact is no longer `heard`: its telemetry answers alone still move it
+  at most once an hour while it is (#168).
+
 ## [2.3.0a1] - 2026-12-01
 
 The first pre-release of 2.3: updates that ask. The settings registry with its recommendations,

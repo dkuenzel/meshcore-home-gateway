@@ -60,7 +60,7 @@ class Signal:
 @dataclass(frozen=True, slots=True)
 class Heard:
     at: float  # the gateway's clock
-    how: str  # "advert", "message", "telemetry"
+    how: str  # "advert", "message", "telemetry", "path" (a path it sent, ADR 0035)
     signal: Signal = field(default_factory=Signal)
 
 

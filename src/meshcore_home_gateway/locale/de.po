@@ -7300,6 +7300,13 @@ msgctxt "home assistant"
 msgid "Generic"
 msgstr "Allgemeiner Wert"
 
+#. sensor (enum) of a companion: whether the gateway's radio heard from
+#. it lately: heard, quiet, long quiet or never
+#: src/meshcore_home_gateway/mqtt/contact_devices.py
+msgctxt "home assistant"
+msgid "Heard"
+msgstr "Gehört"
+
 #. sensor of a contact: how many repeaters its last packet passed
 #: src/meshcore_home_gateway/mqtt/contact_devices.py
 msgctxt "home assistant"

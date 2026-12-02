@@ -94,7 +94,7 @@ firmware and public key (as serial number). Its entities, with their IDs for nod
 | `sensor.meshcore_home_gateway_radio1_noise_floor` | signal strength (dBm), diagnostic | the radio's noise floor |
 | `sensor.meshcore_home_gateway_radio1_radio_airtime` | duration (s), diagnostic | what the radio itself counted as sent in the last hour, adverts and acknowledgements included; attributes `window_s`, `airtime_factor`, `duty_cycle_percent` |
 | `binary_sensor.meshcore_home_gateway_radio1_remote_cli` | problem, diagnostic | a contact may use the radio's command line over the air; attribute `contacts` ([ADR 0017](decisions/0017-contacts-on-the-radio-each-with-its-own-device.md)) |
-| `binary_sensor.meshcore_home_gateway_radio1_advert_position` | problem, diagnostic | *Companion position in adverts*: a companion not excluded from telemetry sends its position in its newest advert, which everyone in range can read (until the gateway has checked that advert: on while its last check carried one or the radio's record holds one); attributes `contacts` (at most 16 keys) and `total` |
+| `binary_sensor.meshcore_home_gateway_radio1_advert_position` | problem, diagnostic | *Companion position in adverts*: a companion not excluded from telemetry sends its position in its newest advert, which everyone in range can read (until the gateway has checked that advert: on while its last check carried one or the radio's record holds one); attributes `contacts` (at most 16 keys) and `total`, and `recent` (at most 16 keys) and `recent_total`: those of them heard within the last day, whose position matters now ([mqtt-api.md](mqtt-api.md#presence)) |
 | `button.meshcore_home_gateway_radio1_show_hidden` | configuration | shows the contacts deleted in Home Assistant again (next section) |
 | `select.meshcore_home_gateway_radio1_add_node` | select, configuration | *Add heard node*: adds the heard node picked to the radio ([below](#adding-and-removing-contacts)) |
 | `text.meshcore_home_gateway_radio1_add_contact` | text, configuration | *Add contact (key or link)*: adds the contact of a public key or contact link |
@@ -160,7 +160,8 @@ by another client of the radio, such as a phone app) gets it at once. The entiti
 | `text.mesh_alice_write` | text | *Write*: the draft of a direct message to the companion ([below](#writing-and-sending)); not for a contact target's key, whose chat is the target's |
 | `button.mesh_alice_write_send` | button | *Send what is written*: sends that draft |
 | `event.mesh_alice_message` | event: `contact` | each message from the contact, with the attributes of `received` |
-| `sensor.mesh_alice_last_heard` | timestamp | when the gateway last heard the contact (advert, message; its telemetry answers at most once an hour) |
+| `sensor.mesh_alice_last_heard` | timestamp | when the gateway last heard the contact (advert, message, a path it sent; its telemetry answers at most once an hour, and its last report once it is no longer *heard*) |
+| `sensor.mesh_alice_heard` | enum, attribute `recent` | *Heard*: whether the gateway heard from it lately: `heard`, `quiet`, `long_quiet` or `never`, counted only while the radio is connected ([mqtt-api.md](mqtt-api.md#presence)); `recent`: heard within the last day; companions, and sensors with `[telemetry] ask_types` |
 | `sensor.mesh_alice_hops` | diagnostic | repeaters the last advert or message passed (*unknown*: direct, or not known) |
 | `sensor.mesh_alice_snr` | signal strength (dB), diagnostic | its signal-to-noise ratio, of its last advert or message |
 | `device_tracker.mesh_alice` | GPS, attributes `latitude`, `longitude`, `altitude_m`, `position_at` (when it last changed), `position_source` (`advert`, `telemetry`); `gps_accuracy` 15 for a position from telemetry | the contact's position; only once one is known; `unavailable` while no position is known: a position from telemetry that is not current, or one from adverts that a checked advert no longer carries |
@@ -178,9 +179,9 @@ first position, from the contact's telemetry ([companions.md](companions.md), `[
 its adverts.
 *Battery*, *MCU temperature* and the reading sensors appear with the first telemetry answer that
 carries them, at most 16 readings per contact. Every companion has the switch *Telemetry*,
-*Telemetry state* and *Position in adverts* at once, also while telemetry is off, so it can be
-included or excluded before it is asked; with `[telemetry] ask_types` a sensor has the first
-two.
+*Telemetry state*, *Heard* and *Position in adverts* at once, also while telemetry is off, so it
+can be included or excluded before it is asked; with `[telemetry] ask_types` a sensor has the
+first three.
 Every contact has the remove button. A component, once there, stays as long as the
 contact does (Home Assistant would clear the whole device when the gateway removed a disabled
 one). The tracker is the only entity with coordinates,
@@ -1649,10 +1650,10 @@ The contacts' trackers store their positions in the history too, which a map car
 `hours_to_show` draws as their traces ([Traces on the map](#traces-on-the-map)): a companion that
 moves writes one state per 20 m telemetry reports it moved, at most about one per telemetry answer
 (every 90 s or more), one per advert with a changed position, and one when the position switches
-between adverts and telemetry. Readings, *Telemetry state*, the switch *Telemetry* and the
-gateway's event *Telemetry* (a dated log of who left range and came back, with `prefix`, `name` and
-`state`) are recorded as well, a noisy reading with most answers. To keep them out, exclude them
-too:
+between adverts and telemetry. Readings, *Telemetry state*, *Heard* (one state per change: when a
+companion went quiet and was heard again), the switch *Telemetry* and the gateway's event
+*Telemetry* (a dated log of who left range and came back, with `prefix`, `name` and `state`) are
+recorded as well, a noisy reading with most answers. To keep them out, exclude them too:
 
 ```yaml
 recorder:
@@ -1663,12 +1664,14 @@ recorder:
       - sensor.mesh_*_mcu_temperature*
       - sensor.mesh_*_ch[1-9]*
       - sensor.mesh_*_telemetry_state*
+      - sensor.mesh_*_heard*
       - switch.mesh_*_telemetry*
       - event.meshcore_home_gateway_*_telemetry
 ```
 
 The `*` at the end also takes the IDs Home Assistant numbers with `_2`; with a
-`contact_entity_prefix` of your own, change `mesh` as above. Excluding `device_tracker.mesh_*`
+`contact_entity_prefix` of your own, change `mesh` as above. The pattern for *Heard* takes *Last
+heard* too, which records when each contact was heard. Excluding `device_tracker.mesh_*`
 keeps the positions out of the database, while a map card open at that moment still draws the
 points that come while it stays open. *Position in adverts* and the
 *Contact* event record when a companion's adverts started or stopped carrying its position, never

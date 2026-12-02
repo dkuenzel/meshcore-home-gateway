@@ -12,6 +12,9 @@ It checks whether a companion's newest advert carries its position (ADR 0018, `c
 from the advert in the radio's packet log, once the radio's push and the next table read show
 that the radio took it. A logged position is held only to compare it, for at most about three
 minutes; the last check of each companion is kept in the state file.
+
+It feeds each contact's presence (ADR 0035, `core.companion`) with every report of it and the
+time the radio was live, and keeps the ages in the state file.
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ from typing import Any, Protocol
 from meshcore_home_gateway.core import adverts, lpp
 from meshcore_home_gateway.core.budget import RateLimit
 from meshcore_home_gateway.core.commands import Refusal
+from meshcore_home_gateway.core.companion import Companions, Presence, Source
 from meshcore_home_gateway.core.contacts import Contact, HeardNodes
 from meshcore_home_gateway.core.mesh import (
     COMPANION,
@@ -67,6 +71,7 @@ from meshcore_home_gateway.protocol.codes import NodeType
 from meshcore_home_gateway.protocol.packet import parse_advert, parse_packet
 from meshcore_home_gateway.state import (
     AdvertChecks,
+    CompanionAges,
     CurrentDocuments,
     RetainedKeys,
     TelemetryExclusions,
@@ -107,6 +112,7 @@ NODE_EVENTS_PER_S, NODE_EVENTS_BURST = 0.2, 10.0  # spoofed keys must not flood 
 # while only heard nodes change, the `nodes` document goes out at most this often: an advert
 # flood would otherwise republish it (up to 15 KiB) for every advert (SEC-011)
 NODES_DOCUMENT_INTERVAL_S = 30.0
+AGES_SAVE_S = 300.0  # the companions' ages go to the state file this often, and at the stop
 _KEPT = frozenset({DeliveryState.CONFIRMED, DeliveryState.FAILED, DeliveryState.EXPIRED})
 
 
@@ -138,18 +144,23 @@ class Observer:
         current: CurrentDocuments | None = None,
         advert_checks: AdvertChecks | None = None,
         names: frozenset[str] = frozenset(),
+        companions: CompanionAges | None = None,
+        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         """`manage`: contact add and remove requests are taken (ADR 0017). `names`: those the
         gateway goes by, which a heard node's name is compared with (SEC-007). `exclusions`: the
         contacts excluded from telemetry; the contact manager and the poller read these.
         `current`: the documents of the companions whose answers are current, kept across a
         restart. `advert_checks`: the last checked advert of each companion, kept across a
-        restart (ADR 0018)."""
+        restart (ADR 0018). `companions`: each contact's presence record, kept across a restart
+        (ADR 0035)."""
         self.mesh = Mesh()
         # the one holder: an empty set is falsy, so `or` would replace one that was given
         self.exclusions = exclusions if exclusions is not None else TelemetryExclusions(None)
         # the telemetry state of a companion as the poller sees it; None: telemetry is off
         self.telemetry_state: Callable[[str], TelemetryState | None] | None = None
+        # the interval at which the poller asks a contact now; None: it does not (ADR 0035)
+        self.telemetry_interval: Callable[[str], float | None] = lambda _key: None
         # called after an exclusion (True) or an inclusion (False) of a key: the poller
         self.on_telemetry_exclusion: list[Callable[[str, bool], None]] = []
         # called with each key a table read added (at the first, only one the last run did not
@@ -208,6 +219,16 @@ class Observer:
         # table read shows it: their positions are held only to compare them (ADR 0025)
         self._logged_adverts: deque[adverts.Logged] = deque(maxlen=adverts.MAX_LOGGED)
         self._pending: dict[str, adverts.Pushed] = {}  # companion key -> its accepted advert
+        # each contact's presence (ADR 0035): fed with its reports and the time listened
+        self._mono, self._ages, self.companions = (
+            monotonic,
+            companions,
+            Companions(companions.records if companions is not None else None),
+        )
+        self._listening_since: float | None = None  # monotonic, while the radio is live
+        self._listened_s, self._ages_saved = 0.0, monotonic()  # listened in this run
+        self._answered: dict[str, float] = {}  # key -> its last answer in the saved schedule
+        self._shown: dict[str, tuple[Presence | None, bool | None]] = {}  # as last published
         self._restore()
 
     def _restore(self) -> None:
@@ -275,11 +296,18 @@ class Observer:
 
     def radio_connected(self, max_contacts: int, tuning: codec.TuningParams | None) -> None:
         """The radio's table size and tuning, known once the session has started (its first
-        table read may already have been reported)."""
+        table read may already have been reported). The gateway listens from now on."""
         self.mesh.max_contacts = max_contacts
         self._tuning = tuning
+        if self._listening_since is None:
+            self._listening_since = self._mono()
         self._publish_index()
         self._publish(self._topics.stats, stats_document(self._readings, self._meter, tuning))
+
+    def radio_lost(self) -> None:
+        """The session ended: the time until the radio is back is no silence (ADR 0035)."""
+        self._listen()
+        self._listening_since = None
 
     def set_manage(self, manage: bool, reason: str | None = None) -> None:
         """Whether add and remove requests are taken now (`[contacts] manage`, and the radio's
@@ -359,6 +387,7 @@ class Observer:
         had_fix, had = tracked.fix is not None, _values(tracked.readings)
         position, altitude = (found.position, found.altitude_m) if found else (None, None)
         moved = self.mesh.contact_answered(key, at, position, altitude, Readings(at, named))
+        self._report(key, at, "telemetry")
         values = _values(tracked.readings)
         if values and self._history is not None:
             self._history.add_readings(key, at, values)
@@ -433,8 +462,34 @@ class Observer:
     def restore_answered(self, key: str, at: float) -> None:
         """When the contact's newest answer came, from the saved schedule (before the first table
         read): readings the history kept of an older answer are not restored. It missed the later
-        ones (off or broken for a while, or an older version ran)."""
+        ones (off or broken for a while, or an older version ran). A contact without a presence
+        record takes its last report from it, too (ADR 0035)."""
         self.mesh.restore_answered(key, at)
+        self._answered[key] = at
+
+    def companion_unanswered(self, key: str) -> None:
+        """The poller counted a request to the contact as unanswered (ADR 0035)."""
+        self.companions.unanswered(key)
+        self._publish_contact(key)
+
+    def path_heard(self, key: str) -> None:
+        """The contact sent the radio a path (PATH_UPDATED), not the path of the gateway's own
+        flood: heard from it, at once also in `heard_at` (ADR 0035). The signal stays the last
+        advert's or message's: a path reports none."""
+        tracked = self.mesh.contacts.get(key)
+        if tracked is None:
+            return
+        before = tracked.heard
+        heard = Heard(self._wall(), "path", before.signal if before is not None else Signal())
+        self._report(key, heard.at, "path")
+        self.mesh.contact_heard(key, heard)
+        if tracked.heard is heard:
+            self._store_heard(key, tracked.node, heard)
+        self._publish_contact(key)
+
+    def _report(self, key: str, at: float, via: Source) -> None:
+        """A report of the contact at `at` (the gateway's clock), for its presence."""
+        self.companions.reported(key, at, self._wall(), via)
 
     def radio_tx_1h_s(self) -> int | None:
         """The radio's own time on air in the last hour, as it counts it; None before two
@@ -452,6 +507,7 @@ class Observer:
             name, text = split_sender_name(text)
         elif sender is not None:
             heard = Heard(message.received_at, "message", signal)
+            self._report(sender.public_key, heard.at, "message")
             if self.mesh.contact_heard(sender.public_key, heard):
                 self._store_heard(
                     sender.public_key, self.mesh.contacts[sender.public_key].node, heard
@@ -535,7 +591,9 @@ class Observer:
 
     def tick(self) -> None:
         """Called about once a minute: forget stale heard nodes and logged adverts, purge the
-        history hourly, expire the documents of the last run and store the current ones."""
+        history hourly, expire the documents of the last run and store the current ones; the
+        time listened since the last tick goes to each contact's silence, and the documents of
+        those whose presence changed go out (ADR 0035)."""
         now = self._wall()
         self._prune_adverts(now)  # also on a quiet mesh
         if self.mesh.forget_nodes(now):
@@ -550,7 +608,22 @@ class Observer:
             kept = None if self._first_read else [*self.mesh.contacts, *strangers]
             self._history.purge_in_thread(now, nodes=kept)  # the loop goes on (CODE-002)
             self._next_purge = now + PURGE_INTERVAL_S
+        self._listen()
+        changed = [k for k in self.mesh.contacts if self._presence(k) != self._shown.get(k)]
+        for key in changed:
+            self._publish_contact(key)
+        if changed:  # the count of those heard within the day may change with them
+            self._publish_index()
+        if self._mono() - self._ages_saved >= AGES_SAVE_S:
+            self._save_ages()
         self._restate_all()
+        self.flush()
+
+    def stopped(self) -> None:
+        """The gateway stops: the companions' ages as they are now, and the current documents,
+        go to the state file with its last flush."""
+        self._listen()
+        self._save_ages()
         self.flush()
 
     @property
@@ -577,6 +650,7 @@ class Observer:
             del self._current[key]
         if left:
             self.flush()
+        first = self._first_read
         if self._first_read:
             # compared with the contacts published in the last run, not with nothing: a start
             # announces only what changed while the gateway was stopped
@@ -585,6 +659,7 @@ class Observer:
             known = self._retained.keys if self._retained else frozenset(records)
             gone = tuple(sorted(known - set(records)))
             change = TableChange(tuple(k for k in change.added if k not in known), gone)
+        self._keep_companions(first)
         # before the listeners, the devices and the documents of this read, which show the check
         started = self._check_adverts(before, heard, at)
         # added with a check that carries: heard before the add (ADR 0025)
@@ -616,6 +691,85 @@ class Observer:
                 listener(self.mesh)
             except Exception:  # a front end's bug must not stop the documents
                 log.exception("contact listener failed")
+
+    # --- presence (ADR 0035) --------------------------------------------------------------------
+
+    def _keep_companions(self, first: bool) -> None:
+        """The presence records follow the table: a contact without one takes its last report
+        from what the gateway kept (`_seed`). At the first read of a run, the advert of a contact
+        with one that came while the gateway was stopped is a report, at the advert's own time;
+        the stop is no silence."""
+        now = self._wall()
+        added = set(self.companions.keep(self.mesh.contacts))
+        self._shown = {k: v for k, v in self._shown.items() if k in self.mesh.contacts}
+        stop = self._ages.stopped_at if self._ages is not None else None
+        for key, tracked in self.mesh.contacts.items():
+            advert = tracked.node.last_advert
+            if key in added:
+                self._seed(key, tracked, now, stop)
+            elif (
+                first
+                and stop is not None
+                and stop <= advert <= now
+                and self.companions.records[key].reported_at is None  # none in this run yet
+            ):
+                self.companions.reported(key, advert, advert, "advert")
+
+    def _seed(self, key: str, tracked: Tracked, now: float, stop: float | None) -> None:
+        """A contact without a presence record (the first start after 2.2, a state file lost, a
+        contact added): its last report is the newest the gateway kept of when it was last heard
+        (also as a node, or from the history), its last answer in the saved schedule, and its
+        record's advert time unless that lies in the future. Its silence counts to the last run's
+        `stop` (without one, to this start), and on from there while the radio was live; a
+        report in this run counts from itself. Without a report it stays `never`."""
+        heard, advert = tracked.heard, tracked.node.last_advert
+        answered = self._answered.pop(key, None)
+        times = [
+            *((heard.at,) if heard is not None else ()),
+            *((answered,) if answered is not None else ()),
+            *((float(advert),) if 0 < advert <= now else ()),
+        ]
+        if not times:
+            return
+        report = max(times)
+        end = stop if stop is not None else self._started_at
+        self.companions.seed(
+            key, end - report + self._listened_s if report <= end else now - report
+        )
+
+    def _presence(self, key: str) -> tuple[Presence | None, bool | None]:
+        """The contact's presence and `recent` now."""
+        interval = self.telemetry_interval(key)
+        return self.companions.presence(key, interval), self.companions.recent(key)
+
+    def _catch_up(self, key: str, tracked: Tracked) -> None:
+        """A contact that is quiet: `heard_at` catches up to its last report, which its answers
+        alone move at most hourly, so the time shown beside a silence is exact."""
+        record = self.companions.records.get(key)
+        if record is None or record.reported_at is None or record.via is None:
+            return
+        before = tracked.heard
+        if before is not None and before.at >= record.reported_at:
+            return
+        heard = Heard(record.reported_at, record.via, before.signal if before else Signal())
+        self.mesh.contact_heard(key, heard)
+        self._store_heard(key, tracked.node, heard)
+
+    def _listen(self) -> None:
+        """The time the radio was live since the last call: silence for each contact."""
+        if self._listening_since is None:
+            return
+        now = self._mono()
+        elapsed = max(0.0, now - self._listening_since)
+        self._listening_since = now
+        self._listened_s += elapsed
+        self.companions.listened(elapsed)
+
+    def _save_ages(self) -> None:
+        """Hand the ages to the state file, which writes them with its next flush."""
+        self._ages_saved = self._mono()
+        if self._ages is not None:
+            self._ages.save(self.companions.records, self._wall())
 
     def _take_heard_nodes(self) -> None:
         """Nodes from the history that are not contacts become heard nodes again. One already
@@ -801,6 +955,7 @@ class Observer:
         heard = Heard(at, "advert", signal)
         if advert.record is None:  # a contact: its record follows with the next table read
             self._pending[key] = pushed
+            self._report(key, at, "advert")
             if self.mesh.contact_heard(key, heard):
                 tracked = self.mesh.contacts[key]
                 self._store_heard(key, tracked.node, heard)
@@ -810,6 +965,7 @@ class Observer:
         new = self.mesh.node_heard(node, heard)
         if key in self.mesh.contacts:  # firmware 1.11: a contact it has just added
             self._pending[key] = pushed
+            self._report(key, at, "advert")
             self._store_heard(key, node, heard)
             self._publish_contact(key)
             return
@@ -914,12 +1070,17 @@ class Observer:
         """Its document; before the first table read, the one of the last run, if it is kept."""
         tracked = self.mesh.contacts.get(key)
         if tracked is not None:
+            presence, recent = self._shown[key] = self._presence(key)
+            if presence in ("quiet", "long_quiet"):
+                self._catch_up(key, tracked)
             document = contact_document(
                 tracked,
                 protected=key in self._protected,
                 manage=self.manage,
                 telemetry_state=self._state_of(tracked),
                 excluded=key in self.exclusions,
+                presence=presence,
+                recent=recent,
             )
             self._publish(self._topics.contact(key), document)
             self._keep(key, document)
@@ -989,6 +1150,7 @@ class Observer:
             manage=self.manage,
             excluded=excluded,
             manage_reason=self.manage_reason,
+            recent={k for k in self.mesh.contacts if self.companions.recent(k)},
         )
         self._publish(self._topics.contacts, index)
 

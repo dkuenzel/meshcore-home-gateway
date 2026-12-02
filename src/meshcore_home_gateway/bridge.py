@@ -167,7 +167,7 @@ class Bridge:
             if (session := self.radio.session) is not None:
                 await session.close()
             self.radio.ready.clear()
-            observe(self.observer.flush)  # what changed since its last tick
+            observe(self.observer.stopped)  # what changed since its last tick
             self.outbox.save_level()
             self._ledger.store.flush()
             self.status.publish()
@@ -241,6 +241,7 @@ class Bridge:
             radio.ready.clear()
             radio.session = None
             radio.watch.ended(*_uptime(session), by_radio=session.closed_by_radio)
+            observe(self.observer.radio_lost)  # no silence until it is back (ADR 0035)
             # requests are refused until the radio is back: the index says why
             observe(self.observer.set_manage, self.observer.manage, self._contacts.refusal(None))
             self.status.publish()
@@ -322,9 +323,11 @@ class Bridge:
             elif isinstance(event, TelemetryReceived):  # only the poller knows whom it asked
                 if telemetry is not None:
                     observe(telemetry.answer, event)
-            elif isinstance(event, PathChanged):
+            elif isinstance(event, PathChanged):  # the poller knows the paths of its floods
                 if telemetry is not None:
                     observe(telemetry.path_changed, event.public_key)
+                else:
+                    observe(self.observer.path_heard, event.public_key.hex())
             else:
                 if isinstance(event, PacketLogged) and self.config.diagnostics.publish_rx_log:
                     rx = event.rx

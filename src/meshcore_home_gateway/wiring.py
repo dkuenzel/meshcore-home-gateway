@@ -87,6 +87,7 @@ from meshcore_home_gateway.state import (
     AdvertChecks,
     AnnouncedComponents,
     CommandLedger,
+    CompanionAges,
     ContactDeviceRecords,
     CurrentDocuments,
     JsonStateFile,
@@ -147,6 +148,7 @@ async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> None:
         current=CurrentDocuments(store),
         advert_checks=AdvertChecks(store),
         names=gateway_names(config),
+        companions=CompanionAges(store),
     )
     profile = RadioProfile(
         config.radio.profile, ProfileRecords(store), protected=protected_names(config)
@@ -284,7 +286,9 @@ def gateway(
     topics = Topics(config.mqtt.base_topic, config.mqtt.node_id)
     protected = protected_keys(config)
     observer = _observer(
-        config, observer or Observer(bus, topics, protected=protected, wall_clock=wall_clock)
+        config,
+        observer
+        or Observer(bus, topics, protected=protected, wall_clock=wall_clock, monotonic=monotonic),
     )
     radio = RadioLink(monotonic)
     events: asyncio.Queue[RadioEvent] = asyncio.Queue()
@@ -381,6 +385,7 @@ def gateway(
         observer.on_nodes.append(manage.nodes_changed)
     if poller is not None:
         observer.telemetry_state = poller.state_of
+        observer.telemetry_interval = poller.interval_of
         observer.on_telemetry_exclusion.append(poller.exclusion_changed)
         observer.on_contact_added.append(poller.contact_added)
         poller.on_status = status.publish

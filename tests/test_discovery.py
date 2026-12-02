@@ -602,10 +602,17 @@ def test_the_companion_position_sensor_follows_the_households_companions() -> No
     )
     assert sensor["json_attributes_template"] == (
         "{{ {'contacts': value_json.get('advert_carries_position', []), "
-        "'total': value_json.get('advert_carries_position_total', 0)} | tojson }}"
+        "'total': value_json.get('advert_carries_position_total', 0), "
+        "'recent': value_json.get('advert_carries_position_recent', []), "
+        "'recent_total': value_json.get('advert_carries_position_recent_total', 0)} | tojson }}"
     )
     read = template_keys(sensor["value_template"] + sensor["json_attributes_template"])
-    assert read == {"advert_carries_position", "advert_carries_position_total"}
+    assert read == {
+        "advert_carries_position",
+        "advert_carries_position_total",
+        "advert_carries_position_recent",  # heard within the day (ADR 0035)
+        "advert_carries_position_recent_total",
+    }
 
 
 def test_the_telemetry_entities_are_always_there() -> None:
