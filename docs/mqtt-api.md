@@ -673,7 +673,8 @@ GPS is the position, never a reading; other types are not published.
 Nodes the radio heard advertising but did not add (it adds contacts only on request), most
 recently heard first: the last 50 of the last 7 days, at most 15 KiB. A contact that leaves the
 table is listed again while it counts as heard (among the last 50, within 7 days), so it can be
-added back. **No positions**: the gateway does not keep where strangers are. When 50 are listed,
+added back. **No positions**: the gateway does not keep where strangers are, only whether a
+node's newest advert carries one (`shares_position`). When 50 are listed,
 a node heard once makes room before one heard again (a newer advert, or a former contact), so a
 flood of adverts with invented keys does not push out the nodes the household knows. The
 document goes out at once when a contact joins or leaves the table; while only heard nodes
@@ -685,7 +686,8 @@ change, at most every 30 seconds (up to a minute later than the advert).
  "nodes": [{"key": "c3d4…", "prefix": "c3d4e5f6a7b8", "name": "Hilltop", "type": "repeater",
             "first_heard_at": "2026-10-17T20:00:00+00:00", "look_alike": false,
             "name_taken": false, "heard_at": "2026-10-18T09:00:00+00:00", "heard_via": "advert",
-            "hops": 3, "snr_db": 5.5, "rssi_dbm": -95}]}
+            "hops": 3, "snr_db": 5.5, "rssi_dbm": -95, "adverts_7d": 4,
+            "shares_position": false}]}
 ```
 
 `look_alike` marks a node whose 6-byte prefix another node has: a contact, a protected key or
@@ -714,11 +716,21 @@ delay is 0, only from the advert's own log, `null` without it; with a delay abov
 radio does not report, from a log of its key within 10 s. That log is not authenticated, so treat
 them as a hint.
 
+`adverts_7d` counts the node's adverts the gateway heard on the last 7 days, today's included
+(days in UTC): each advert once, by the time it carries, so a copy or a replayed older one is not
+counted again. The history keeps the counts per day, and the oldest day leaves at the turn of a
+day, also without an advert. `shares_position` says whether the node's newest advert carries a
+position, which every radio in range can read: `true` or `false`, never where; an advert with
+0, 0 carries none. Both are `null` until the gateway counts an advert of the node: one kept by a
+version before 2.3, and a former contact (#173,
+[ADR 0032](decisions/0032-heard-nodes-kept-with-name-signal-and-time-by-default.md)).
+
 The nodes are other people's radios ([What the gateway keeps](privacy.md)). By default
 (`[contacts] heard_nodes = "full"`, since 2.2) each entry is filled, as in the example; a node
 kept while `"keys"` was set has an empty `name` and no signal until its next advert. With
 `"keys"` each entry has its key, prefix, type, `look_alike` and `name_taken` only: `name`,
-`first_heard_at`, `heard_at`, `heard_via`, `hops`, `snr_db` and `rssi_dbm` are `null`. With
+`first_heard_at`, `heard_at`, `heard_via`, `hops`, `snr_db`, `rssi_dbm`, `adverts_7d` and
+`shares_position` are `null`. With
 `"off"`, `total` is 0 and `nodes` empty; `look_alike` and `look_alike_total` still name the
 look-alikes, and `name_taken` and `name_taken_total` the heard nodes whose name is taken
 ([configuration](configuration.md#contacts)).

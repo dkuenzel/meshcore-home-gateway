@@ -33,6 +33,14 @@ format, the command line and Home Assistant discovery are public interfaces
   as eight diagnostic sensors with the state class `total_increasing`, whose long-term statistics
   give the counts per day; they hold no keys, names or texts
   ([activity counters](docs/mqtt-api.md#activity-counters-counts), #170).
+- Heard nodes in detail: each entry of `nodes` has `adverts_7d`, the node's adverts heard on the
+  last 7 days (each advert once), and `shares_position`, whether its newest advert carries a
+  position, never where; the history keeps both, and with `heard_nodes = "keys"` they are `null`.
+  *Nodes heard* in Home Assistant has the `nodes` document as its attributes: its recorder stores
+  strangers' names, keys and signal with every change, and [privacy.md](docs/privacy.md#other-people)
+  gives the pattern that keeps them out (#173,
+  [ADR 0032](docs/decisions/0032-heard-nodes-kept-with-name-signal-and-time-by-default.md),
+  amended).
 
 ## [2.3.0a2] - 2026-12-03
 

@@ -9,7 +9,8 @@ Each companion keeps the last check of its adverts (ADR 0018, `core.adverts`): w
 advert the gateway checked carried its position. A position from adverts is shown only while the
 radio's record holds one and that check, if any, carried one: the record keeps a position after
 the companion stops sharing it (ADR 0025). A heard node keeps the time and flag of its
-checked advert, never a position.
+checked advert, never a position; and how many of its adverts were heard on each of the last 7
+days, and whether its newest carries a position (#173, ADR 0032).
 """
 
 from __future__ import annotations
@@ -25,12 +26,18 @@ NODE_TYPES = {1: "chat", 2: "repeater", 3: "room", 4: "sensor"}  # advert types
 COMPANION = 1  # the advert type of a chat contact (NODE_TYPES): the only one checked
 MAX_NODES = 50  # heard nodes kept; when full, the least recently heard of those heard once goes
 NODE_TTL_S = 7 * 86_400.0  # a heard node is forgotten this long after it was last heard
+ADVERT_DAYS = 7  # a heard node's adverts are counted on this many days, today's included (UTC)
 HEARD_REFRESH_S = 3600.0  # telemetry answers alone move "last heard" at most this often
 ANSWERED_SLACK_S = 60.0  # a saved answer's time, after the round trip between the clocks
 
 
 def type_name(node_type: int) -> str:
     return NODE_TYPES.get(node_type, f"type_{node_type}")
+
+
+def advert_day(at: float) -> int:
+    """The day of a time on the gateway's wall clock, counted in UTC from 1970."""
+    return int(at // 86_400)
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,6 +119,10 @@ class Tracked:
     heard_again: bool = False
     # the gateway's clock at the newest advert it heard in this run (ADR 0035, #184)
     advert_heard_at: float | None = None
+    # a heard node: its adverts heard per day (`advert_day`) on the last ADVERT_DAYS, each once;
+    # None while none was counted (one kept by a version before 2.3, or restored with `keys`)
+    adverts: dict[int, int] | None = None
+    shares_position: bool | None = None  # whether its newest advert carries one, never where
 
 
 @dataclass(frozen=True, slots=True)
@@ -382,9 +393,11 @@ class Mesh:
 
     # --- heard nodes ---------------------------------------------------------------------------
 
-    def node_heard(self, node: Node, heard: Heard) -> bool:
+    def node_heard(self, node: Node, heard: Heard, *, advert: bool = False) -> bool:
         """An advert from a node the radio did not add; True the first time it is heard (within
-        the memory of the heard nodes). Its position is dropped."""
+        the memory of the heard nodes). Its position is dropped. `advert`: heard now, not taken
+        from the history: a newer advert is counted on its day, and whether it carries a
+        position is kept (#173); a copy or a replayed older one is not counted."""
         key = node.public_key
         if key in self.contacts:  # firmware 1.11 also reports a contact it has just added this way
             self.contact_heard(key, heard)
@@ -395,6 +408,10 @@ class Mesh:
             tracked = Tracked(replace(node, position=None), first_heard=heard.at)
         elif node.last_advert > tracked.node.last_advert:  # a newer advert, not a replay
             tracked.heard_again = True
+        if advert and (new or node.last_advert > tracked.node.last_advert):
+            day, counts = advert_day(heard.at), tracked.adverts or {}
+            tracked.adverts = {**counts, day: counts.get(day, 0) + 1}
+            tracked.shares_position = node.position is not None  # only with the flag, not 0, 0
         if new or node.last_advert >= tracked.node.last_advert:  # a replayed older advert: kept
             tracked.node = replace(node, position=None)
         tracked.heard = heard
@@ -424,6 +441,17 @@ class Mesh:
             del self.nodes[key]
             dropped.append(key)
         return dropped
+
+    def age_adverts(self, now: float) -> bool:
+        """Drop the heard nodes' advert counts of the days before the last ADVERT_DAYS; True
+        if one went."""
+        first = advert_day(now) - ADVERT_DAYS + 1
+        aged = False
+        for tracked in self.nodes.values():
+            if tracked.adverts and min(tracked.adverts) < first:
+                tracked.adverts = {d: n for d, n in tracked.adverts.items() if d >= first}
+                aged = True
+        return aged
 
 
 def _heard_at(tracked: Tracked) -> float:

@@ -91,6 +91,8 @@ _ADDED = (
 # columns added the same way, after a look at the table: older versions name their columns in
 # every statement, so they leave these empty. `delivery_id`: the message table has an `id`.
 # Since 2.1 the first five; since 2.2 `nonce` (#142), empty in the rows of 2.1 (no backfill).
+# Since 2.3 a heard node's `adverts` (JSON {day: count}) and `shares_position` (#173), empty in
+# the rows of a contact, of `heard_nodes = "keys"` and of earlier versions.
 _ADDED_COLUMNS = (
     ("message", "target", "TEXT"),
     ("message", "delivery_id", "TEXT"),
@@ -98,6 +100,8 @@ _ADDED_COLUMNS = (
     ("message", "suspect", "INTEGER"),
     ("message", "reason", "TEXT"),
     ("message", "nonce", "INTEGER"),
+    ("node", "adverts", "TEXT"),
+    ("node", "shares_position", "INTEGER"),
 )
 
 
@@ -151,6 +155,20 @@ class NodeRow:
     first_heard: float
     heard: Heard
     last_advert: int = 0  # the node's clock at the advert behind name and type
+    adverts: dict[int, int] | None = None  # a heard node's adverts per day (#173)
+    shares_position: bool | None = None  # whether its newest advert carries one
+
+
+def _advert_counts(raw: object) -> dict[int, int] | None:
+    """The `adverts` column: JSON {day: count}; None if empty or not counts."""
+    try:
+        counts = json.loads(raw) if isinstance(raw, str) else None
+        parsed = {int(day): n for day, n in counts.items()} if isinstance(counts, dict) else None
+    except ValueError:
+        return None
+    if parsed is None or any(type(n) is not int or n < 0 for n in parsed.values()):
+        return None
+    return parsed
 
 
 class NewerSchemaError(Exception):
@@ -281,17 +299,29 @@ class History:
         return self._write_all([(_CHANNELS_FORGOTTEN, [(json.dumps(sorted(set(kept))),)])])
 
     def node_heard(
-        self, key: str, name: str, node_type: int, heard: Heard, last_advert: int = 0
+        self,
+        key: str,
+        name: str,
+        node_type: int,
+        heard: Heard,
+        last_advert: int = 0,
+        *,
+        adverts: Mapping[int, int] | None = None,
+        shares_position: bool | None = None,
     ) -> None:
-        """`last_advert`: the node's clock at the advert that gave name and type."""
+        """`last_advert`: the node's clock at the advert that gave name and type; `adverts` and
+        `shares_position`: of a heard node (#173), None for a contact and with `keys`."""
         signal = heard.signal
+        counts = None if adverts is None else json.dumps({str(d): n for d, n in adverts.items()})
         self._write(
             "INSERT INTO node (key, name, type, first_heard, heard_at, how, hops, snr_db, "
-            "rssi_dbm, last_advert) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (key) DO "
+            "rssi_dbm, last_advert, adverts, shares_position) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (key) DO "
             "UPDATE SET name = excluded.name, type = excluded.type, "
             "heard_at = excluded.heard_at, how = excluded.how, hops = excluded.hops, "
             "snr_db = excluded.snr_db, rssi_dbm = excluded.rssi_dbm, "
-            "last_advert = excluded.last_advert WHERE excluded.heard_at >= node.heard_at",
+            "last_advert = excluded.last_advert, adverts = excluded.adverts, "
+            "shares_position = excluded.shares_position WHERE excluded.heard_at >= node.heard_at",
             (
                 key,
                 name,
@@ -303,6 +333,8 @@ class History:
                 signal.snr_db,
                 signal.rssi_dbm,
                 last_advert,
+                counts,
+                shares_position,
             ),
         )
 
@@ -457,12 +489,21 @@ class History:
     def nodes(self) -> list[NodeRow]:
         rows = self._read(
             "SELECT key, name, type, first_heard, heard_at, how, hops, snr_db, rssi_dbm, "
-            "last_advert FROM node ORDER BY heard_at",
+            "last_advert, adverts, shares_position FROM node ORDER BY heard_at",
             (),
         )
         return [
-            NodeRow(key, name, kind, first, Heard(at, how, Signal(hops, snr, rssi)), advert)
-            for key, name, kind, first, at, how, hops, snr, rssi, advert in rows
+            NodeRow(
+                key,
+                name,
+                kind,
+                first,
+                Heard(at, how, Signal(hops, snr, rssi)),
+                advert,
+                _advert_counts(counts),
+                None if shares is None else bool(shares),
+            )
+            for key, name, kind, first, at, how, hops, snr, rssi, advert, counts, shares in rows
         ]
 
     def trace(self, key: str, since: float) -> list[Fix]:

@@ -29,7 +29,7 @@ and example automations are in [`home-assistant.md`](home-assistant.md).
 | Send to *alias* | `notify`, one per target | `send/<alias>` |
 | Write to *alias*, Send what is written to *alias* | `text`, `button`, one pair per target not in `hidden_targets`, QoS 0 | `homeassistant/draft/target/<alias>` → `text`; → `…/request` |
 | Write, Send what is written | `text`, `button` on each companion's device that is no contact target, QoS 0 | `homeassistant/draft/contact/<key>` → `text`; → `…/request` |
-| Contacts, Nodes heard | `sensor` | `contacts` → `total`, `nodes` → `total` |
+| Contacts, Nodes heard | `sensor` | `contacts` → `total`, `nodes` → `total`; since 2.3 *Nodes heard* takes the `nodes` document as its attributes (#173) |
 | Contact, New node | `event` | `contact`, `node` |
 | Noise floor, Radio transmit time last hour, uptime and packet counters | `sensor`, diagnostic; the counters disabled by default | `stats` |
 | The activity counters (*Direct messages received* … *Telemetry answers*) | `sensor`, diagnostic, `total_increasing`, enabled: their long-term statistics are the counts per day | `counts` |

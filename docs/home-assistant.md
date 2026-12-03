@@ -89,7 +89,7 @@ firmware and public key (as serial number). Its entities, with their IDs for nod
 | `button.meshcore_home_gateway_radio1_write_<alias>_send` | button, one per target not in `hidden_targets` | *Send what is written to …*: sends that draft |
 | `sensor.meshcore_home_gateway_radio1_rx_rssi`, `..._rx_snr` | signal strength, diagnostic | last received packet (only with `diagnostics.publish_rx_log`; disabled until enabled in Home Assistant) |
 | `sensor.meshcore_home_gateway_radio1_contacts` | count | contacts in the radio's table; attribute `max`, and `manage_reason`: why requests to add or remove contacts are refused now (`management_off`, `no_radio`, `untested_firmware`), `null` while they are taken |
-| `sensor.meshcore_home_gateway_radio1_nodes` | count | nodes heard in the last 7 days that are not contacts |
+| `sensor.meshcore_home_gateway_radio1_nodes` | count | nodes heard in the last 7 days that are not contacts; since 2.3 the `nodes` document as attributes: `nodes` (each with its key, name, type, times, signal, `adverts_7d` and `shares_position`), `total`, `truncated` and the look-alike and taken-name lists ([mqtt-api.md](mqtt-api.md#nodes-heard-nodes), [privacy](#privacy)) |
 | `event.meshcore_home_gateway_radio1_contact` | event: `added`, `removed`, `forgotten`, `hidden`, `shown`, `refused`, `failed`, `excluded`, `included`, `position_in_advert`, `position_cleared` | a contact added to or removed from the radio, a former contact forgotten, the result of a contact request (`refused`, `failed`, with `request`, `id` and `reason`), a contact excluded from telemetry or included again, a device hidden in Home Assistant and shown again, a household companion whose adverts carry its position ([example](#examples)), or the old advert position of a companion the gateway cleared from its radio's record |
 | `event.meshcore_home_gateway_radio1_node` | event: `new` | a node heard for the first time |
 | `sensor.meshcore_home_gateway_radio1_noise_floor` | signal strength (dBm), diagnostic | the radio's noise floor |
@@ -733,7 +733,7 @@ and shows a person instead of a tracker that is the person's current source.
 | `stats`: `noise_floor_dbm`, `tx_airtime_1h_s`, `uptime_s`, `packets_received`, `packets_sent`, `receive_errors` | the radio's sensors; `tx_airtime_window_s`, `airtime_factor`, `duty_cycle_percent` as attributes of *Radio transmit time last hour* |
 | `counts` | the activity counters; `since` stays on MQTT |
 | `contacts`: `total`, `max`, `remote_cli…`, `advert_carries_position…` | *Contacts* and the two problem sensors; `advert_position…` stays on MQTT |
-| `nodes`: `total` | *Nodes heard* |
+| `nodes`: `total` | *Nodes heard*, with the whole document as its attributes |
 | `nodes`: `look_alike`, `look_alike_total` | *Look-alike node heard* |
 | `contact`, `node` | the events *Contact* and *New node* |
 | `contacts/<key>` | a contact's sensors and tracker |
@@ -1624,12 +1624,14 @@ like the household's own. `ignore_channels` leaves out single channels
 The nodes heard are other people's radios: *Nodes heard*, the *New node* event, *Look-alike node
 heard* and the select *Add heard node*. By default (`[contacts] heard_nodes = "full"`, since 2.2)
 the *New node* event carries the name its owner chose, when it was heard and its signal, which
-the recorder keeps, and *Add heard node* offers the nodes by name; `"keys"` shows their keys and
-types only, `"off"` keeps nothing but the look-alikes' keys
+the recorder keeps, and *Add heard node* offers the nodes by name; *Nodes heard* holds them all
+as attributes since 2.3, which the recorder stores again with every change; `"keys"` shows their
+keys and types only, `"off"` keeps nothing but the look-alikes' keys
 ([configuration.md](configuration.md#contacts)). The recorder leaves the options of *Add heard
 node* out, but `.storage/core.restore_state` keeps the last of them with the names, as it keeps
-the last *New node* event, and no recorder exclusion reaches it. What the gateway keeps, of whom
-and for how long, and the pattern that keeps the *New node* events out of the recorder, are in
+the last *New node* event and the last attributes of *Nodes heard*, and no recorder exclusion
+reaches it. What the gateway keeps, of whom and for how long, and the pattern that keeps the
+*New node* events and *Nodes heard* out of the recorder, are in
 [privacy.md](privacy.md#other-people).
 
 Message texts, sender keys and sender names are attributes of the event entities, so Home

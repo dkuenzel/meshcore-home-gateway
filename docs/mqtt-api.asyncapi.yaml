@@ -2114,6 +2114,7 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "adverts_7d": {},
                     "first_heard_at": {},
                     "heard_at": {},
                     "heard_via": {},
@@ -2124,6 +2125,7 @@
                     "name_taken": {},
                     "prefix": {},
                     "rssi_dbm": {},
+                    "shares_position": {},
                     "snr_db": {},
                     "type": {}
                   }

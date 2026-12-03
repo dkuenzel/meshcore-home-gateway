@@ -42,7 +42,8 @@ from test_contract import (
     state_document,
 )
 
-from meshcore_home_gateway.core.mesh import Heard, Mesh, Node
+from meshcore_home_gateway.core.mesh import Heard, Mesh, Node, Signal
+from meshcore_home_gateway.core.model import Position
 from meshcore_home_gateway.mqtt.discovery import discovery_payload, discovery_topic
 from meshcore_home_gateway.mqtt.manage_entities import manage_payload, manage_topic, node_options
 from meshcore_home_gateway.protocol.links import contact_link
@@ -408,6 +409,27 @@ async def test_a_look_alike_node_is_a_problem(
     await fire(hass, TOPICS.nodes, old)  # retained by an earlier version
     sensor = hass.states.get(LOOK_ALIKE)
     assert (sensor.state, sensor.attributes["nodes"], sensor.attributes["total"]) == ("off", [], 0)
+    assert problems(caplog) == []
+
+
+async def test_nodes_heard_has_every_heard_node_as_attributes(
+    hass: HomeAssistant, mqtt: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """#173: the `nodes` document as the attributes of *Nodes heard*, for a details view: each
+    node with its adverts on the last 7 days and whether its newest carries a position, never
+    where."""
+    await with_controls(hass, [])
+    mesh = Mesh()
+    hilltop = Node(DAVE, "Hilltop", 2, last_advert=int(NOW), position=Position(53.55, 9.99))
+    mesh.node_heard(hilltop, Heard(NOW, "advert", Signal(2, 5.5, -95)), advert=True)
+    document = nodes_document(mesh)
+    await fire(hass, TOPICS.nodes, document, retain=True)
+    sensor = hass.states.get(f"sensor.{PREFIX}_nodes")
+    assert (sensor.state, sensor.attributes["total"]) == ("1", 1)
+    assert sensor.attributes["nodes"] == document["nodes"]
+    (entry,) = sensor.attributes["nodes"]
+    assert (entry["name"], entry["adverts_7d"], entry["shares_position"]) == ("Hilltop", 1, True)
+    assert "53.55" not in repr(dict(sensor.attributes))
     assert problems(caplog) == []
 
 

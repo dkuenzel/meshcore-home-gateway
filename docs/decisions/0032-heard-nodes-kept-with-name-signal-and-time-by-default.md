@@ -130,3 +130,19 @@ This record supersedes the `heard_nodes` part of the amendment of 2026-11-05 to
 documents: [mqtt-api.md](../mqtt-api.md#nodes-heard-nodes). Revisit if the heard nodes come to
 carry more than a name, a type and a signal (a position, a path), or if what the gateway keeps
 of strangers leaves the household by another way than the broker, Home Assistant and backups.
+
+### Amendments
+
+* Amended on 2026-12-03 (#173): the maintainer's decision of 2026-11-15 is recorded here. Of a
+  heard node the gateway also publishes and keeps how many of its adverts it heard on each of
+  the last 7 days (`adverts_7d`; each advert once, by the time it carries) and whether its newest
+  advert carries a position (`shares_position`: yes or no, never where). The record the radio
+  makes of a node it did not add holds a position only when the advert carries one
+  (`src/helpers/BaseChatMesh.cpp:114-117` at companion-v1.18.0, as `core/adverts.py` cites).
+  Both only with `full`; `keys` and `off` neither publish nor keep them. The `nodes` document
+  becomes the attributes of *Nodes heard* in Home Assistant, whose recorder then keeps
+  strangers' names, keys, times and signal with every change, and `.storage/core.restore_state`
+  the last of them; [privacy.md](../privacy.md#other-people) gives the recorder pattern that
+  keeps them out of the history. Confirmed by `tests/test_node_details.py` and
+  `home-assistant/tests/test_manage_contacts.py`. No position and no path: the revisit above
+  still holds.
