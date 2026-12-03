@@ -617,6 +617,35 @@ def test_forgetting_a_contact_deletes_its_readings_and_telemetry_positions(tmp_p
     assert history.forget_telemetry(KEY) == 0
 
 
+def test_forgetting_a_whole_contact_deletes_every_row_of_its_key(tmp_path: Path) -> None:
+    """ADR 0037: its messages both ways, all its positions, its readings and its node row, in
+    one transaction; another contact's rows and the channels' messages stay."""
+    history = opened(tmp_path / "h.sqlite3")
+    for key, name in ((KEY, "Alice"), (BOB, "Bob")):
+        history.add_message(HistoryEntry(T, "in", "contact", "hi", contact_key=key, name=name))
+        history.add_message(
+            HistoryEntry(T + 1, "out", "contact", "hello", contact_key=key, state="sent")
+        )
+        history.add_readings(key, T, {"battery_v": 4.1})
+        history.add_position(key, Fix(Position(1, 1), T, "advert"))
+        history.add_position(key, Fix(Position(2, 2), T + 60, "telemetry"))
+        history.node_heard(key, name, 1, Heard(T, "advert"))
+    history.add_message(HistoryEntry(T + 2, "in", "channel", "Alice: news", channel_index=0))
+    assert history.forget_contact(KEY) == 6  # two messages, a reading, two positions, the node
+    assert [(m.contact_key, m.text) for m in history.recent_messages(10)] == [
+        (None, "Alice: news"),
+        (BOB, "hello"),
+        (BOB, "hi"),
+    ]
+    assert (history.trace(KEY, 0), len(history.trace(BOB, 0))) == ([], 2)
+    assert set(history.last_readings()) == {BOB}
+    assert [row.key for row in history.nodes()] == [BOB]
+    assert history.forget_contact(KEY) == 0
+    history._db.execute("DROP TABLE node")
+    assert history.forget_contact(BOB) is None  # all or none, as the telemetry's forget
+    assert history._db.execute("SELECT COUNT(*) FROM position").fetchone()[0] == 2
+
+
 def test_forgetting_is_one_transaction_and_none_without_a_working_history(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:

@@ -177,3 +177,39 @@ After the radio confirmed the removal (or at once for a former contact), in this
   writes nothing; never stored.
 * **Unattributed direct messages stay**: the analysis counted messages by key; one without a key
   cannot be attributed by its claimed name without deleting someone else's.
+
+### As built
+
+The record is built in steps for 2.3.0a3. Each step adds here what it built and where it differs
+from the text above.
+
+**The request, the fan-out and the events (#166).** `Observer.forget` runs the steps; the
+contact manager takes `forget`, and the outbox, the poller (with telemetry off, the saved
+schedule), the contact manager, the devices and the inbox each forget their part as listeners of
+`observer.on_forget`. Built as decided, with these readings of the text:
+
+* **The order.** The journal entry, written at once; the listeners (the outbox first); the
+  history's rows; the recent messages, refilled from the history, and `history`; the heard node;
+  the presence, kept document, advert check and the observer's memories of the key;
+  `included`; the retained topic, unless this run cleared it already; the journal entry goes.
+  The steps of a removal run after the whole table read, so that the state of that read
+  (`retained_contacts`) is in the state file the journal's last write writes.
+* **The key in memory** stays only until the contact is added again: from then on its messages
+  are recorded as any contact's. The outbox marks the message on the air, by its id: it ends
+  `failed` with `contact_forgotten` where it would be put back (an alert, the stop), and the
+  stop's save of the queue, written at once, leaves it out.
+* **A start** finishes the journal's entries at its first table read, once the listeners are
+  wired and the heard nodes are back from the history. An entry whose contact is on the radio
+  again (added while the gateway was stopped) is dropped with a warning: forgetting a contact the
+  radio holds would delete what this run records of it.
+* **What stays besides the list above**: the newest accepted command time of a former command
+  sender (`command_timestamps`; a sender in the configuration is protected and cannot be
+  forgotten), which guards against a replay as the look-alike memory guards against a
+  look-alike; and a removal of its device that waits for Home Assistant's next start, which is
+  what takes the device away. A forgotten contact that advertises again is a heard node as any
+  other, under `heard_nodes`.
+* **`forgotten` in every `contact` event**: `null` where it does not apply, as `request`, `id`
+  and `reason` are.
+* **The command line** (`contacts remove --forget`, `history export --contact`), Home
+  Assistant's button and the dashboard's question are the next steps. `contacts forget KEY` is
+  left out: `contacts remove --forget` forgets a former contact as the request does.

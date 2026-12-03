@@ -33,7 +33,7 @@ import math
 import secrets
 import time
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from meshcore_home_gateway.config import Config
@@ -97,6 +97,7 @@ class _Seen:
     request_id: str
     key: str | None = None
     claim: LinkContact | None = None
+    forget: bool = False  # a remove that forgets the contact (ADR 0037)
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +109,7 @@ class Job:
     name: str | None = None  # add: claimed (link, card)
     node_type: int | None = 1  # add: claimed; remove: None until the table names it
     heard: Node | None = None  # add: the record of the node's signed advert, if it was heard
+    forget: bool = False  # remove: forget the contact too (ADR 0037)
 
 
 class ContactManager:
@@ -213,7 +215,7 @@ class ContactManager:
             raise RefusedError("retained")
         if target is not None or seen.key is None:
             raise RefusedError(target or "unknown_contact")
-        return self._job(request.kind, seen.key, seen.request_id, seen.claim)
+        return self._job(request.kind, seen.key, seen.request_id, seen.claim, forget=seen.forget)
 
     def _envelope(self, request: ContactRequest, seen: _Seen) -> str:
         """The request's text (add); its id goes to `seen` as soon as it is valid."""
@@ -232,6 +234,11 @@ class ContactManager:
         contact = envelope.get("contact")
         if kind == "add" and not isinstance(contact, str):
             raise RefusedError("invalid_request")  # an empty text is judged as a text
+        if kind == "remove":
+            forget = envelope.get("forget", False)
+            if not isinstance(forget, bool):
+                raise RefusedError("invalid_request")
+            seen.forget = forget
         return contact if isinstance(contact, str) else ""
 
     def _labelled(self, label: str) -> LinkContact | None:
@@ -243,7 +250,15 @@ class ContactManager:
             return None
         return LinkContact(key, tracked.node.name, tracked.node.node_type, "heard")
 
-    def _job(self, kind: str, key: str, request_id: str, claim: LinkContact | None) -> Job:
+    def _job(
+        self,
+        kind: str,
+        key: str,
+        request_id: str,
+        claim: LinkContact | None,
+        *,
+        forget: bool = False,
+    ) -> Job:
         if not self.manage:
             raise RefusedError("management_off")
         session = self._session()
@@ -253,7 +268,7 @@ class ContactManager:
         if kind == "remove":
             if key in self._protected:
                 raise RefusedError("protected")
-            return Job("remove", key, request_id, "topic", node_type=None)
+            return Job("remove", key, request_id, "topic", node_type=None, forget=forget)
         assert claim is not None  # noqa: S101 - parsed above
         heard = self._observer.mesh.nodes.get(key)
         return Job(
@@ -400,6 +415,14 @@ class ContactManager:
         if marks:
             self._wake.set()
 
+    def forgotten(self, key: str) -> None:
+        """Observer listener: the contact is forgotten (ADR 0037); so is the clear of its old
+        advert position."""
+        self._marks.pop(key, None)
+        self._tried.pop(key, None)
+        self._retry_at.pop(key, None)
+        self._cleared_at.pop(key, None)
+
     async def _next_job(self) -> Job | None:
         """The next request; None once none waits and a clear is due. Requests come first, and a
         clear never takes a place in their queue."""
@@ -537,19 +560,25 @@ class ContactManager:
         await self._write(session, claimed, session.write_contact(request))
 
     async def _remove(self, session: RadioPort, job: Job) -> None:
+        """A key the table lacks is refused; with `forget` it is a former contact, which is
+        only forgotten (ADR 0037)."""
         record = session.contact_records.get(job.key)
+        if record is None and job.forget:
+            log.info("contact request %s remove %s: a former contact", job.request_id, job.key[:12])
+            self._observer.forget_former(job.key, job.request_id)
+            return
         reason = remove_refusal(job.key, table=session.contact_records)
         if reason is not None or record is None:
             raise RefusedError(reason or "unknown_contact")
         name = canonical_name(record.name) if self._config.messages.clean_received else record.name
-        named = Job(job.kind, job.key, job.request_id, job.source, name, record.node_type)
+        named = replace(job, name=name, node_type=record.node_type)
         await self._write(session, named, session.remove_contact(record.public_key))
 
     async def _write(self, session: RadioPort, job: Job, write: Awaitable[None]) -> None:
         """Write once, read the table back; the result after the events before it."""
         expected = _RESULT[job.kind]
         self._writing = True  # from here on, the result follows the events before it
-        self._observer.expect(expected, job.key, job.kind, job.request_id)
+        self._observer.expect(expected, job.key, job.kind, job.request_id, forget=job.forget)
         try:
             await write
         except NotSentError:

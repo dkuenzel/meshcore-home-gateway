@@ -429,9 +429,11 @@ def contact_event(
     request: str | None = None,
     request_id: str | None = None,
     reason: str | None = None,
+    forgotten: bool | None = None,
 ) -> dict[str, Any]:
     """A `contact` event: what changed in the table, or a request's result. Name and type from
-    the node, else as given (a request's claim)."""
+    the node, else as given (a request's claim). `forgotten` (ADR 0037): in `removed`, whether
+    the gateway forgot the contact; True in `forgotten`; None in the others."""
     kind_of = node.node_type if node else node_type
     return {
         "event_type": kind,
@@ -442,6 +444,7 @@ def contact_event(
         "request": request,
         "id": request_id,
         "reason": reason,
+        "forgotten": forgotten,
     }
 
 

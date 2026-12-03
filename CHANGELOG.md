@@ -8,6 +8,21 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Added
+
+- Forgetting a contact: `contacts/<key>/remove` with `{"forget": true}` removes the contact from
+  the radio and then deletes what the gateway keeps of it: its messages both ways, positions,
+  readings and node row in the history, its entries in `history`, its heard node, its state in
+  `state.json`, the slug of its device, its `included` mark, and its key and name in the refused
+  commands, which keep the prefix. Messages still queued to it end `failed` with the new reason
+  `contact_forgotten`. A key no longer on the radio, a former contact, is only forgotten, with
+  the new `contact` event `forgotten`. `removed` carries the new key `forgotten` (every
+  `contact` event has it, `null` where it does not apply), and the reason `not_forgotten` says
+  that the history could not be written; a journal in `state.json` (`forget`) finishes a forget
+  at the next start. The `excluded` mark, the look-alike memory, channel messages and the copies
+  outside the gateway stay ([privacy](docs/privacy.md), #166,
+  [ADR 0037](docs/decisions/0037-forgetting-a-contact.md)).
+
 ## [2.3.0a2] - 2026-12-03
 
 The second pre-release of 2.3: the companion state, in one module (#168, #177, #184,

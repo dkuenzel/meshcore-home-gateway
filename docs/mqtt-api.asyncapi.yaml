@@ -396,6 +396,7 @@
                   "added",
                   "excluded",
                   "failed",
+                  "forgotten",
                   "hidden",
                   "included",
                   "position_cleared",
@@ -405,6 +406,7 @@
                   "shown"
                 ]
               },
+              "forgotten": {},
               "id": {},
               "key": {},
               "name": {},

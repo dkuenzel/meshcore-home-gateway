@@ -577,6 +577,15 @@ class Scheduler:
             return
         self.version += 1
 
+    def drop(self, key: str) -> None:
+        """The contact is forgotten (ADR 0037): its schedule goes, wherever it is. An outcome of a
+        request in flight still clears `in_flight`."""
+        found = self._contacts.pop(key, None) is not None
+        found |= self._restored.pop(key, None) is not None
+        found |= self._parked.pop(key, None) is not None
+        if found:
+            self.version += 1
+
     def retry(self, key: str, now: float, after_s: float | None = None) -> None:
         """Nothing was learned (refused, withdrawn, cut by a disconnect): no failure. After a
         request the radio sent, the gap holds as after any outcome."""

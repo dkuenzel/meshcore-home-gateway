@@ -749,6 +749,12 @@ class ContactDevices:
         removals from now on wait for its next start."""
         self._ha_running = False
 
+    def forgotten(self, key: str) -> None:
+        """Observer listener: the contact is forgotten (ADR 0037): the slug of its device goes. A
+        removal still pending stays until Home Assistant took it."""
+        self._records.forget(key)
+        self._records.save()
+
     def discovery_message(self, topic: str, payload: bytes, retained: bool) -> None:
         """A message on one of the contact discovery topics (the gateway's own come back too)."""
         key = key_from_discovery_topic(self._config, topic)

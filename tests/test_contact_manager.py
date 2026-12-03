@@ -139,6 +139,7 @@ def test_a_heard_node_is_added_with_its_own_advert(tmp_path: Path) -> None:
                 "request": "add",
                 "id": "t1",
                 "reason": None,
+                "forgotten": None,
             }
             (frame,) = contact_writes(radio)
             assert len(frame) == 144
@@ -979,6 +980,7 @@ def test_off_excludes_at_once_and_the_documents_come_before_the_event(tmp_path: 
                 "request": "telemetry",
                 "id": "x1",
                 "reason": None,
+                "forgotten": None,
             }
             assert TelemetryExclusions(path).keys == {ALICE_KEY}
             shown = index_of(
@@ -1339,7 +1341,7 @@ def test_a_bug_behind_the_exclusion_still_ends_the_request(
 # --- the clear of old advert positions (ADR 0035) ------------------------------------------------
 
 HOME_E6 = (50_123_456, 8_654_321)
-EVENT_KEYS = {"event_type", "key", "prefix", "name", "type", "request", "id", "reason"}
+EVENT_KEYS = {"event_type", "key", "prefix", "name", "type", "request", "id", "reason", "forgotten"}
 
 
 @pytest.fixture
