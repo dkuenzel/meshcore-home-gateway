@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-03
 decision-makers: maintainers
 ---
@@ -135,11 +135,10 @@ sensor; the Home Assistant contract test of the sensor.
 [#185](https://github.com/dkuenzel/meshcore-home-gateway/issues/185) has the analysis;
 [design §13.1](../design.md#131-release-23-the-foundations-and-updates-that-ask) the plan of 2.3.
 
-**For the maintainer** (review of this record):
+**Decision of the review:** the maintainer accepted this record on 2026-12-03 with its three
+points as recommended:
 
-1. Publishing the host's security findings (`updates_off`, `mqtt_without_tls`) to the broker's
-   readers. Recommended: yes, as `disk_free_mb` is today; the ACL limits the readers.
-2. The places a finding names: `gateway`, `installer`, `host`, `radio`, `meshcore_app`.
-   Recommended: these five.
-3. The reason of the last failed start and the recent warnings stay out (above). Recommended:
-   confirm.
+1. The host's security findings (`updates_off`, `mqtt_without_tls`) go to the broker's readers,
+   as `disk_free_mb` does; the ACL limits the readers.
+2. A finding names one of five places: `gateway`, `installer`, `host`, `radio`, `meshcore_app`.
+3. The reason of the last failed start and the recent warnings of the log stay out.
