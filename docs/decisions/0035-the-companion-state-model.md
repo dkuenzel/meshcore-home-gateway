@@ -811,6 +811,30 @@ contact of a type the gateway asks, announces its tracker with the device; it is
 until the document has a position the tracker may show. A repeater's and a room server's comes
 with its first position, as before.
 
+**The positions on the dashboard (#184).** *Where everyone is*, on *Overview* and *Map*, and the
+map's help read the positions, as decided, with these readings of the text:
+
+* **The state comes from the entities**: the tracker and the contact's *Last known position* on
+  the same device. The tracker available and the sensor without a time is `current` or `fixed`,
+  with a time `ageing`; the tracker unavailable and the sensor with coordinates is `last_known`,
+  without them `null`. A contact without the sensor (a repeater, a gateway before 2.3) keeps the
+  words of 2.2.
+* **Grey is small print**: the markdown card has no colour of its own; the times of `ageing` and
+  `last_known` stand in `<small>`, as the other muted facts of the dashboard.
+* **The rows carry words, not the clock icon**: the clock is the map's marker; a row says "last
+  known 3 h ago" in the words of *Contacts* ("not heard for 3 h"), minutes, hours or days.
+* **The zone of a last known position** is the smallest zone, not passive, whose radius holds it,
+  measured with 111195 m to a degree, near enough over a zone; *Home* reads "at home".
+* **N days** in the map's help is the horizon from the configuration sensor: `last_known_days`,
+  while the history is on at most `positions_days`; "a day" for 1; the sentence of 2.2 at 0 and
+  for a gateway before 2.3.
+* **The advert card** never said "remove its contact and add it again" (no version of the
+  template has it); that way out stands in
+  [companions.md](../companions.md#positions-in-adverts), which now keeps it for a gateway that
+  only observes and for a companion that cannot advert near the radio.
+* **Not yet**: the precedence table on the other cards (the battery, a position state beside
+  the presence) and the browser check at 360 px, which comes with the release.
+
 ### Open decisions
 
 Two decisions of the release plan for 2.3 are still open

@@ -112,6 +112,10 @@ QUOTES: dict[str, tuple[str, ...]] = {
         "Contacts",
     ),
     (
+        "GPS off, location not allowed in the app, sharing switched off, asking off (Contacts), "
+        "or the last position is older than this home keeps one."
+    ): ("Contacts",),
+    (
         "Positions come from the person's device when the gateway asks it (Ask for position and "
         "battery), or from its adverts."
     ): ("Ask for position and battery",),

@@ -179,7 +179,9 @@ lines of its own, which `dashboard.py` reads:
 * `@gw@`, `@node@`, `@version@`, `@major@`, `@minor@`, `@guide@` (the guide of this
   version, for a link to one of its sections) and `@decimal@` (the decimal mark of the
   dashboard's language, `i18n.DECIMAL_MARKS`, which `num()` writes, rule 22) are filled in;
-  `["@trackers@"]` and `["@chats@"]` become JSON lists, `["@models@"]` the pairs of each model of
+  `["@trackers@"]` and `["@chats@"]` become JSON lists, `["@map@"]` the map card's entities (the
+  trackers, then each companion's *Last known position* as an object with its colour and label),
+  `["@models@"]` the pairs of each model of
   a contact's device, as the gateway names it in the dashboard's language, and its node type. A chat page in `["@chats@"]` says with
   `write` only whether it has a field: the entity IDs of its field and its *Send* button stand
   only in the guard of its footer (rule 3 below).

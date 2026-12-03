@@ -9,7 +9,8 @@ The template is YAML as it stands, every branch of its conditionals included:
   (its first two numbers), `@guide@` (the address of the guide, docs/home-assistant.md, of this
   version), `@decimal@` (the decimal mark of the dashboard's language, i18n.DECIMAL_MARKS, which
   each card's num() writes in place of the point), `["@trackers@"]` (the map's trackers, a JSON
-  list), `["@chats@"]` (the chat pages,
+  list), `["@map@"]` (the map card's entities: the trackers, then each companion's *Last known
+  position* in blue-grey with its icon, ADR 0035), `["@chats@"]` (the chat pages,
   a list of JSON objects, which Jinja reads) and `["@models@"]` (each model of a contact's
   device as the gateway names it in this language, with its node type: pairs for Jinja's
   dict()) are filled in. No placeholder gives the contacts' entity IDs: the cards find the
@@ -43,6 +44,7 @@ import unicodedata
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from importlib import resources
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 
 from meshcore_home_gateway import __version__, i18n
@@ -112,6 +114,9 @@ _ITEM: Final = re.compile(r"@(\w+)\.(\w+)@")
 _SLUG: Final = re.compile(r"[a-z0-9_]+")  # as the gateway gives them: a part of an entity ID
 _NAME: Final = re.compile(r"[A-Za-z_]\w*")  # a field's name: a Jinja variable
 _SETTING: Final = re.compile(r"[a-z_]+(?:\.[a-z_]+)+")  # a setting, as configuration.md writes it
+# a last known position on the map (ADR 0035): blue-grey (#607d8b), 3:1 or more against white,
+# near-black and the map's land tones, and its icon, mdi:map-clock-outline, as its label
+_LAST_KNOWN: Final = MappingProxyType({"color": "blue-grey", "label_mode": "icon"})
 # stands for a Jinja variable while a text is checked: private use characters, in no text
 _STAND_IN: Final = chr(0xE000) + "{}" + chr(0xE001)
 # a full stop and a letter, digit or '-' right after a field, as written or standing in: with a
@@ -367,6 +372,16 @@ def trackers(records: ContactDeviceRecords, prefix: str = "mesh") -> list[str]:
     )
 
 
+def last_positions(records: ContactDeviceRecords, prefix: str = "mesh") -> list[str]:
+    """The *Last known position* sensors announced, sorted: one beside each companion's tracker
+    (ADR 0035), as trackers() finds those."""
+    return sorted(
+        f"sensor.{prefix}_{record.slug}_last_position"
+        for record in records.announced.values()
+        if record.components.get("last_position") == "sensor" and _SLUG.fullmatch(record.slug)
+    )
+
+
 def switches(records: ContactDeviceRecords, prefix: str = "mesh") -> list[dict[str, str]]:
     """The items of `switches`: each contact's switch *Telemetry*, by slug."""
     return _controls("switches", records, prefix)[0]
@@ -422,6 +437,7 @@ def render(
     version: str,
     trackers: Sequence[str],
     text: Callable[[str, Mapping[str, str]], str],
+    positions: Sequence[str] = (),
     chats: Sequence[Item] = (),
     switches: Sequence[Item] = (),
     removes: Sequence[Item] = (),
@@ -430,7 +446,8 @@ def render(
     decimal: str = ".",
 ) -> str:
     """The template filled in; `text(msgid, values)` gives a text in the dashboard's language,
-    filled with the values; `chats`, `switches`, `removes`: the items of the lists, each checked
+    filled with the values; `positions`: the *Last known position* sensors (last_positions());
+    `chats`, `switches`, `removes`: the items of the lists, each checked
     against its pattern; `models`: the models of the contacts' devices with their types
     (models()); `decimal`: the language's decimal mark (decimal_mark())."""
     decimal_mark(decimal)
@@ -448,11 +465,13 @@ def render(
     tree = _parsed(template.split("\n"), flags)
     gw = "meshcore_home_gateway_" + _part(node_id)
     pages = json.dumps([_document(item) for item in lists["chats"]])
+    shown = [*sorted(trackers), *({"entity": each, **_LAST_KNOWN} for each in sorted(positions))]
     filled = []
     for kept, name, item in _expanded(tree, flags, lists):
         line = kept if item is None else _with_item(kept, name, item)
         line = (
             line.replace('["@trackers@"]', json.dumps(sorted(trackers)))
+            .replace('["@map@"]', json.dumps(shown))
             .replace('["@chats@"]', pages)
             .replace('["@models@"]', named)
             .replace('["@reasons@"]', why)
@@ -576,6 +595,7 @@ def build(config: Config, state_dir: Path) -> Built:
     records = ContactDeviceRecords(JsonStateFile(path, read_only=True))
     prefix = config.homeassistant.contact_entity_prefix
     listed = trackers(records, prefix)
+    positions = last_positions(records, prefix)
     pages = chats(config, records)
     translator = i18n.translator(config.homeassistant.language)
 
@@ -589,6 +609,7 @@ def build(config: Config, state_dir: Path) -> Built:
         version=__version__,
         trackers=listed,
         text=text,
+        positions=positions,
         chats=[chat.item() for chat in pages.pages],
         switches=switches(records, prefix),
         removes=removes(records, prefix),

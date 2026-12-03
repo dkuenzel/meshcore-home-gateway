@@ -2284,6 +2284,19 @@ msgctxt "dashboard"
 msgid "A device not heard for over a day, no advert, no message, no answer, is listed as not heard: most likely it broadcasts nothing now, and it is no problem. The line under it says that its adverts carried its position until it was last heard; the time beside it says when that was. It may be switched off, out of range, or flashed again with a new key; once it is heard again, the gateway reads its next advert."
 msgstr ""
 
+#. days is the number of days, 2 or more, that a device not heard from stays on the map at its last position
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "A device not heard from shows where it was last, in blue-grey with a clock, for a day."
+msgstr ""
+
+#. days is the number of days, 2 or more, that a device not heard from stays on the map at its last position
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "A device not heard from shows where it was last, in blue-grey with a clock, for {days} days."
+msgstr ""
+
 #. a device per item: its name, then its state and a time. heard and since are times, such as 10:31 or yesterday 10:31: when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -2306,6 +2319,7 @@ msgctxt "dashboard"
 msgid "A device the gateway has not heard since it became a contact is listed as not heard yet."
 msgstr ""
 
+#. days is the number of days, 2 or more, that a device not heard from stays on the map at its last position
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "A device whose position is not current has no marker, only its line, whose last dot is where it was last, until that is more than 24 hours ago."
@@ -2995,6 +3009,7 @@ msgctxt "dashboard"
 msgid "Each has its own entities in Home Assistant."
 msgstr ""
 
+#. days is the number of days, 2 or more, that a device not heard from stays on the map at its last position
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Each marker with the first letters of a name is where a device is now; the line behind it, with a dot for each position, shows where it went in the last 24 hours."
@@ -3223,6 +3238,11 @@ msgctxt "dashboard"
 msgid "GPS off, location not allowed in the app, out of range, or asking is off (Contacts)."
 msgstr ""
 
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "GPS off, location not allowed in the app, sharing switched off, asking off (Contacts), or the last position is older than this home keeps one."
+msgstr ""
+
 #. the versions of this dashboard, of the gateway and of the radio
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3366,6 +3386,7 @@ msgctxt "dashboard"
 msgid "How the letters of a message are sent."
 msgstr ""
 
+#. days is the number of days, 2 or more, that a device not heard from stays on the map at its last position
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "How to read the map"
@@ -3787,12 +3808,22 @@ msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "No new position for two rounds of asking: the time is that of the last one."
+msgstr ""
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "No node heard in the last 7 days that is not a contact."
 msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "No one to write to yet. The administrator sets up channels, and makes a chat page for each contact you add under Contacts."
+msgstr ""
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "No report from the device for a while: where it was at its last report, and how long ago. The map shows it there, in blue-grey with a clock."
 msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -4511,6 +4542,7 @@ msgctxt "dashboard"
 msgid "Taking it publishes or keeps more of other people's data."
 msgstr ""
 
+#. days is the number of days, 2 or more, that a device not heard from stays on the map at its last position
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Tap a marker or a dot for its name. Where everyone is, below, says it in words."
@@ -5985,7 +6017,14 @@ msgctxt "dashboard"
 msgid "at home"
 msgstr ""
 
-#. since is a time, such as 10:31 or yesterday 10:31
+#. since and reported are times, such as 10:31 or yesterday 10:31; zone and area are names of zones of Home Assistant
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "at {area}"
+msgstr ""
+
+#. since and reported are times, such as 10:31 or yesterday 10:31; zone and area are names of zones of Home Assistant
 #. volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
@@ -6238,6 +6277,38 @@ msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "last known"
+msgstr ""
+
+#. how long ago a device last reported the position the map shows in blue-grey with a clock (its last known position): minutes, hours or days, a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "last known a day ago"
+msgstr ""
+
+#. how long ago a device last reported the position the map shows in blue-grey with a clock (its last known position): minutes, hours or days, a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "last known {days} days ago"
+msgstr ""
+
+#. how long ago a device last reported the position the map shows in blue-grey with a clock (its last known position): minutes, hours or days, a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "last known {hours} h ago"
+msgstr ""
+
+#. how long ago a device last reported the position the map shows in blue-grey with a clock (its last known position): minutes, hours or days, a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "last known {minutes} min ago"
+msgstr ""
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "left as found"
 msgstr ""
 
@@ -6355,6 +6426,12 @@ msgstr ""
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "no longer asked for position and battery"
+msgstr ""
+
+#. since and reported are times, such as 10:31 or yesterday 10:31; zone and area are names of zones of Home Assistant
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "no position"
 msgstr ""
 
 #. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
@@ -6634,6 +6711,18 @@ msgctxt "dashboard"
 msgid "persons and sensors"
 msgstr ""
 
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "position from"
+msgstr ""
+
+#. since and reported are times, such as 10:31 or yesterday 10:31; zone and area are names of zones of Home Assistant
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "position from {reported}"
+msgstr ""
+
 #. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6761,7 +6850,7 @@ msgid "shown again"
 msgstr ""
 
 #. a device per item: its name, then its state and a time. heard and since are times, such as 10:31 or yesterday 10:31: when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
-#. since is a time, such as 10:31 or yesterday 10:31
+#. since and reported are times, such as 10:31 or yesterday 10:31; zone and area are names of zones of Home Assistant
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"

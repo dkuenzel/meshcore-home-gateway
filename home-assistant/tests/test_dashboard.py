@@ -1246,8 +1246,18 @@ async def test_the_map_lists_the_trackers_of_the_state_file_and_names_the_others
 
     trackers = set(hass.states.async_entity_ids("device_tracker"))
     (shown_map,) = [c for c in walk(loaded[URL]) if c["type"] == "map"]
-    assert shown_map["entities"] == sorted(shown_map["entities"])
-    assert set(shown_map["entities"]) == trackers - {"device_tracker.mesh_alice_2"}
+    listed = [e for e in shown_map["entities"] if isinstance(e, str)]
+    last = [e for e in shown_map["entities"] if not isinstance(e, str)]
+    assert shown_map["entities"] == [*listed, *last]  # the trackers first
+    assert listed == sorted(listed)
+    assert set(listed) == trackers - {"device_tracker.mesh_alice_2"}
+    # each companion's Last known position, in blue-grey with its icon (ADR 0035)
+    assert last == [
+        {"entity": e, "color": "blue-grey", "label_mode": "icon"}
+        for e in sorted(hass.states.async_entity_ids("sensor"))
+        if e.endswith("_last_position")
+    ]
+    assert len(last) == 1 + len(NAMES)  # Alice and the hostile names, not the repeater
     assert (shown_map["hours_to_show"], shown_map["theme_mode"]) == (24, "auto")
     shows_nothing(hass, card(loaded[URL], HINT))
     assert not [c for c in walk(loaded["mesh-none"]) if c["type"] == "map"]
@@ -1264,7 +1274,10 @@ async def test_the_map_lists_the_trackers_of_the_state_file_and_names_the_others
     assert "Alice" not in hint
 
     (second_map,) = [c for c in walk(loaded["mesh-radio-2"]) if c["type"] == "map"]
-    assert second_map["entities"] == ["device_tracker.mesh_alice"]  # radio1's tracker of her
+    assert second_map["entities"] == [  # radio1's tracker of her
+        "device_tracker.mesh_alice",
+        {"entity": "sensor.mesh_alice_last_position", "color": "blue-grey", "label_mode": "icon"},
+    ]
     assert "device_tracker.mesh_alice_2" in trackers  # radio-2's own
     shows_nothing(hass, card(loaded["mesh-radio-2"], HINT))
     assert hass.states.get("sensor.mesh_alice_telemetry_state_2").state == "answering"
