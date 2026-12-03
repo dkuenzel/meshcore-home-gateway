@@ -814,7 +814,8 @@ to the administrator for now.
   acknowledged, and flooded after `flood_after` unacknowledged attempts
   ([`[messages]`](configuration.md#messages)). The radio and the broker are reconnected without a
   restart, systemd restarts a crashed or hung service, and a stop keeps the queue for the next
-  start ([Operations](#4-operations)).
+  start ([Operations](#4-operations)). After an update replaced Python, paho-mqtt or a library
+  the service loaded, it restarts itself once no message is on its way (above).
 * **Warnings** go to the log, to `state` and to Home Assistant (*Gateway degraded*, and the
   problems on the dashboard's *Overview*); `doctor` checks what is easily missed. At every connect
   the log says when the burst cannot hold an alert and an advert at the radio's preset: a
@@ -877,8 +878,8 @@ to the administrator for now.
   steps in the changelog. After an update whose changelog says so (each minor and major version,
   and each patch that changes the dashboard), after a new target and after contacts got a
   device, make the dashboard again and paste it into Home Assistant
-  ([Dashboard](home-assistant.md#dashboard)). After Debian updated Python or paho-mqtt, restart
-  the service (above). Making the dashboard again and updating recur with releases; #169 (the
+  ([Dashboard](home-assistant.md#dashboard)). Making the dashboard again and updating recur with
+  releases; #169 (the
   dashboard) and #185 (fewer manual steps) track taking them off the administrator.
 
 ### Changing the radio's settings
