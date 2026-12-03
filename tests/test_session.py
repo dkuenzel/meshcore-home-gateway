@@ -53,6 +53,7 @@ from tests.radio_emulator import (
     frame,
     telemetry_push,
 )
+from tests.test_framing import ESP32_BOOT, ESP32_DOWNLOAD
 
 ALICE = EmulatedContact(bytes.fromhex("a1" * 32), "Alice")
 BOB = EmulatedContact(bytes.fromhex("b2" * 32), "Bob", out_path_len=0x02)
@@ -742,6 +743,34 @@ def test_noise_and_unexpected_frames_do_not_confuse_commands() -> None:
         assert not session.closed
 
     run(radio, scenario)
+
+
+def test_the_boot_line_of_an_esp32_radio_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    """#180: a radio behind a USB-UART bridge passes its ROM's boot line to the port after a
+    reset; a radio in its download mode runs no firmware until it is restarted."""
+    caplog.set_level(logging.WARNING, logger=session_module.log.name)
+    radio = EmulatedRadio()
+
+    async def scenario(session: CompanionSession, _: asyncio.Queue[RadioEvent]) -> None:
+        await session.start()
+        radio.emit_raw(ESP32_BOOT)
+        await session.get_battery()  # the bytes before its answer are read
+        radio.emit_raw(ESP32_DOWNLOAD)
+        await session.get_battery()
+
+    run(radio, scenario)
+    logged = [
+        (r.levelno, r.getMessage()) for r in caplog.records if r.name == session_module.log.name
+    ]
+    download = (
+        "radio: it restarted into its download mode (DOWNLOAD_BOOT, reset reason POWERON_RESET) "
+        "and waits for a firmware upload: press its reset button, or switch it off and on, "
+        "without holding its BOOT button"
+    )
+    assert logged == [
+        (logging.WARNING, "radio: it restarted (reset reason POWERON_RESET)"),
+        (logging.ERROR, download),
+    ]
 
 
 def test_silence_times_out_and_closes_the_session() -> None:

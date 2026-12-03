@@ -2,7 +2,29 @@
 
 import pytest
 
-from meshcore_home_gateway.protocol.framing import MAX_FRAME_SIZE, FrameDecoder, encode_frame
+from meshcore_home_gateway.protocol.framing import (
+    MAX_FRAME_SIZE,
+    NOISE_KEPT,
+    Boot,
+    FrameDecoder,
+    boot_line,
+    encode_frame,
+)
+
+# the ROM's lines after a reset (esptool docs, Boot Mode Selection, Boot Log)
+ESP32_BOOT = (
+    b"ets Jun  8 2016 00:22:57\r\n\r\n"
+    b"rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)\r\n"
+    b"configsip: 0, SPIWP:0xee\r\n"
+)
+ESP32_DOWNLOAD = (
+    b"ets Jun  8 2016 00:22:57\r\n\r\n"
+    b"rst:0x1 (POWERON_RESET),boot:0x3 (DOWNLOAD_BOOT(UART0/UART1/SDIO_REI_REO_V2))\r\n"
+    b"waiting for download\r\n"
+)
+ESP32_S3_DOWNLOAD = (
+    b"ESP-ROM:esp32s3-20210327\r\nrst:0x15 (USB_UART_CHIP_RESET),boot:0x0 (DOWNLOAD(USB/UART0))\r\n"
+)
 
 
 def test_frames_to_the_radio_start_with_less_than_and_little_endian_length() -> None:
@@ -58,3 +80,40 @@ def test_reset_drops_a_stale_partial_frame() -> None:
     decoder.reset()
     assert decoder.pending == 0
     assert decoder.feed(b">\x01\x00\x02") == [b"\x02"]
+
+
+@pytest.mark.parametrize(
+    ("noise", "boot"),
+    [
+        (ESP32_BOOT, Boot("POWERON_RESET", "SPI_FAST_FLASH_BOOT")),
+        (ESP32_DOWNLOAD, Boot("POWERON_RESET", "DOWNLOAD_BOOT")),
+        (ESP32_S3_DOWNLOAD, Boot("USB_UART_CHIP_RESET", "DOWNLOAD")),
+        (b"debug text\r\nrst:0x1 (POWERON_RESET)\r\n", None),  # no boot mode: not the ROM's
+        (b"rst:0x1 (poweron),boot:0x13 (SPI_FAST_FLASH_BOOT)", None),
+    ],
+)
+def test_the_boot_line_of_an_esp32_is_found_in_the_noise(noise: bytes, boot: Boot | None) -> None:
+    """#180: after a reset the ROM prints why and how it booted; a download mode waits for a
+    firmware upload instead of starting the radio's firmware."""
+    decoder = FrameDecoder()
+    assert decoder.feed(noise + b">\x01\x00\x05") == [b"\x05"]
+    assert decoder.boot() == boot
+    assert decoder.boot() is None  # each line once
+    assert boot_line(noise) == boot
+    assert (boot is not None and boot.download) == (b"DOWNLOAD" in noise)
+
+
+def test_a_boot_line_split_across_reads_is_found_once_complete() -> None:
+    decoder = FrameDecoder()
+    decoder.feed(ESP32_BOOT[:40])
+    assert decoder.boot() is None
+    decoder.feed(ESP32_BOOT[40:])
+    assert decoder.boot() == Boot("POWERON_RESET", "SPI_FAST_FLASH_BOOT")
+
+
+def test_the_noise_kept_is_bounded() -> None:
+    decoder = FrameDecoder()
+    decoder.feed(b"x" * (NOISE_KEPT * 3) + ESP32_BOOT[:-30])
+    decoder.feed(ESP32_BOOT[-30:])
+    assert decoder.boot() == Boot("POWERON_RESET", "SPI_FAST_FLASH_BOOT")
+    assert decoder.discarded == NOISE_KEPT * 3 + len(ESP32_BOOT)

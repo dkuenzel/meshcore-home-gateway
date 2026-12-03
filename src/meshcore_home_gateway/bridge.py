@@ -11,7 +11,8 @@ loop until the stop; wiring.py builds it with its parts and connects them.
   look-alikes);
 * status (here, the document in status.py): retained state document, systemd watchdog and status;
   an exclusion from telemetry that could not be stored is written again; the `config` document
-  at the start and at each radio connect (config_view.py);
+  at the start and at each radio connect (config_view.py); a restart once quiet after an update
+  replaced what the service loaded (replaced.py, #185);
 * announcements to Home Assistant (announcer.py), contact requests (contact_manager.py);
 * advert requests (advertiser.py, ADR 0033): one zero-hop advert of the radio at a time;
 * telemetry, if enabled: asks the radio's companions one at a time, after the messages
@@ -62,6 +63,7 @@ from meshcore_home_gateway.ports import (
 from meshcore_home_gateway.protocol import codec
 from meshcore_home_gateway.protocol.codes import NodeType
 from meshcore_home_gateway.radio_link import RadioLink
+from meshcore_home_gateway.replaced import Replaced
 from meshcore_home_gateway.state import CommandLedger
 from meshcore_home_gateway.status import Status
 from meshcore_home_gateway.systemd import watchdog_interval_s
@@ -75,6 +77,7 @@ CLOCK_RESTART_INTERVAL_S = 86_400.0  # the radio is restarted for its clock at m
 RESTART_WAIT_S = 5.0  # a restarted radio is back after a few seconds
 STATUS_INTERVAL_S = 60.0
 STOP_DRAIN_S = 2.0  # on stop, received messages already out of the radio are handled this long
+EX_TEMPFAIL = 75  # exit status of a restart after an update: systemd's Restart=on-failure starts it
 
 
 class Bridge:
@@ -100,8 +103,10 @@ class Bridge:
         profile: RadioProfileHook | None,
         notifier: Callable[[str], bool],
         monotonic: Callable[[], float],
+        replaced: Replaced | None = None,
     ) -> None:
-        """The parts, as wiring.gateway builds and connects them."""
+        """The parts, as wiring.gateway builds and connects them; `replaced`: under systemd,
+        what an update may replace (#185)."""
         self.config = config
         self._bus, self.topics, self._ledger = bus, topics, ledger
         self._transport_factory, self._session_factory = transport_factory, session_factory
@@ -111,10 +116,15 @@ class Bridge:
         self.advertiser = advertiser
         self._notify, self._mono = notifier, monotonic
         self._clock_restarted_at: float | None = None  # the monotonic clock's
+        self._replaced = replaced
+        self._updated: list[str] = []  # what an update replaced, once found
+        self._stop: asyncio.Event | None = None
+        self.exit_status = 0
 
     # --- life cycle -----------------------------------------------------------------------------
 
     async def run(self, stop: asyncio.Event) -> None:
+        self._stop = stop
         if self._telemetry is not None:  # the states of the first documents come from it
             self._telemetry.restore()
         for warning in start_warnings(self.config):
@@ -360,10 +370,34 @@ class Bridge:
             observe(self.observer.exclusions.flush)  # an exclusion not stored yet
             observe(self.observer.tick)
             self._ledger.store.flush()  # what the sections changed since the last tick (ARC-004)
+            observe(self._restart_after_update)
             if self._mono() >= next_state:
                 self.status.publish()
                 next_state = self._mono() + STATUS_INTERVAL_S
             await asyncio.sleep(tick)
+
+    def _restart_after_update(self) -> None:
+        """An update replaced what the service loaded (replaced.py): once no message is queued
+        or being delivered, as for the radio's clock, the service stops as at any stop and exits
+        with EX_TEMPFAIL, which systemd answers with a start (#185)."""
+        if self._replaced is None or self._stop is None or self._stop.is_set():
+            return
+        if not self._updated:
+            self._updated = self._replaced.check()
+            if not self._updated:
+                return
+            log.info(
+                "an update replaced %s: the gateway restarts once no message is queued or being "
+                "delivered",
+                ", ".join(self._updated),
+            )
+        if self.outbox.activity.busy:
+            return
+        log.warning(
+            "an update replaced %s: the gateway restarts now to use it", ", ".join(self._updated)
+        )
+        self.exit_status = EX_TEMPFAIL
+        self._stop.set()
 
 
 def _uptime(session: RadioPort) -> tuple[int | None, float | None]:

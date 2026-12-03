@@ -41,6 +41,14 @@ format, the command line and Home Assistant discovery are public interfaces
   gives the pattern that keeps them out (#173,
   [ADR 0032](docs/decisions/0032-heard-nodes-kept-with-name-signal-and-time-by-default.md),
   amended).
+- The gateway finds an ESP32 radio's boot line between the frames and logs that the radio
+  restarted, and as an error that it restarted into its download mode, where it waits for a
+  firmware upload and answers nothing, with what to do (#180,
+  [troubleshooting](docs/deployment.md#5-troubleshooting)).
+- After an update replaced Python, paho-mqtt or a library the service loaded, such as OpenSSL,
+  the service restarts itself once no message is queued or being delivered, and says what was
+  replaced: under systemd it exits with status 75 for a start (#185,
+  [operations](docs/deployment.md#4-operations)).
 
 ## [2.3.0a2] - 2026-12-03
 

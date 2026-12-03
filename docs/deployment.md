@@ -661,9 +661,14 @@ updates wait for.
   `--update` updates only the gateway. The installer installs `unattended-upgrades`, which
   installs the updates of Debian's security archive and point releases every day, as its
   default configuration in `/etc/apt/apt.conf.d/50unattended-upgrades` says, and never reboots
-  (the kernel is the host's). A running service keeps the Python and paho-mqtt it started with:
-  restart it after an update of them (`grep -E 'python3|paho'
-  /var/log/unattended-upgrades/unattended-upgrades.log`). `systemctl list-timers
+  (the kernel is the host's). A running service keeps the Python, paho-mqtt and libraries it
+  started with, and so notices when an update replaced them, as `needrestart` does: a file it
+  started with (the interpreter, the standard library, paho-mqtt) that has another inode or is
+  gone, and a library it loaded, such as OpenSSL, that `/proc/self/maps` marks as deleted. Once
+  no message is queued or being delivered it stops as at any stop, keeping what a stop keeps, and
+  exits with status 75, which systemd answers with a start (`Restart=on-failure`); the journal
+  says what was replaced (`an update replaced …`). Started by hand, without systemd, it goes on
+  with the old ones. `systemctl list-timers
   apt-daily-upgrade.timer` shows the next run, and `apt-config dump APT::Periodic` must show
   `APT::Periodic::Update-Package-Lists` and `APT::Periodic::Unattended-Upgrade` with `"1"` (the
   package switches itself on when it is installed without dialogs); `doctor` warns when either
@@ -809,7 +814,8 @@ to the administrator for now.
   acknowledged, and flooded after `flood_after` unacknowledged attempts
   ([`[messages]`](configuration.md#messages)). The radio and the broker are reconnected without a
   restart, systemd restarts a crashed or hung service, and a stop keeps the queue for the next
-  start ([Operations](#4-operations)).
+  start ([Operations](#4-operations)). After an update replaced Python, paho-mqtt or a library
+  the service loaded, it restarts itself once no message is on its way (above).
 * **Warnings** go to the log, to `state` and to Home Assistant (*Gateway degraded*, and the
   problems on the dashboard's *Overview*); `doctor` checks what is easily missed. At every connect
   the log says when the burst cannot hold an alert and an advert at the radio's preset: a
@@ -872,8 +878,8 @@ to the administrator for now.
   steps in the changelog. After an update whose changelog says so (each minor and major version,
   and each patch that changes the dashboard), after a new target and after contacts got a
   device, make the dashboard again and paste it into Home Assistant
-  ([Dashboard](home-assistant.md#dashboard)). After Debian updated Python or paho-mqtt, restart
-  the service (above). Making the dashboard again and updating recur with releases; #169 (the
+  ([Dashboard](home-assistant.md#dashboard)). Making the dashboard again and updating recur with
+  releases; #169 (the
   dashboard) and #185 (fewer manual steps) track taking them off the administrator.
 
 ### Changing the radio's settings
@@ -954,6 +960,8 @@ was written against meshcore-cli 1.6.10 from its source; the project does not te
 | `pct start` fails: `Device /dev/serial/by-id/... does not exist` | The radio is unplugged or has a different name (another radio, other firmware): plug it in, or pass the new path with `pct set <id> --dev0 path=<path>,gid=20,mode=0660` and set the same path as `device` in `[radio]` of `/etc/meshcore-home-gateway/config.toml` |
 | Installer: `… is already passed through to another container (ID …)` | That container can open the radio: often one made by a setup script that gets every `/dev/ttyACM*` and `/dev/ttyUSB*` by name. If it needs none, take those lines out of its configuration ([Install](#install)) |
 | `radio: cannot connect (... No such file or directory)` | Device not passed through: check `pct config <id>` for `dev0` |
+| `radio: it restarted into its download mode (...)` | An ESP32 radio was reset while its BOOT button was held, or something on the board held that pin low: it waits for a firmware upload and answers nothing. Press its reset button, or switch it off and on, without holding BOOT; the gateway connects again by itself once it answers |
+| `radio: it restarted (reset reason ...)` | An ESP32 radio restarted while the gateway held its port, after a firmware crash or a brown-out, for example at high transmit power. The gateway goes on with it, or connects again when it does not answer; if it repeats, check the power supply and the cable |
 | `radio: cannot connect (no answer from the radio)` | Another program or the phone app holds the radio, or wrong firmware: a BLE-only build, or a USB build made without its USB interface (four of the release builds, among them the T-Echo Lite's with display: [platform-notes.md](platform-notes.md#meshcore-companion-firmware)); close the app, check the firmware type |
 | State `disconnected` after re-plugging the radio | The device number changed: `pct reboot <id>` |
 | State `disconnected`, log shows `connection lost` every few minutes | USB power or cable; check `dmesg` on the host |

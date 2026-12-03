@@ -189,7 +189,8 @@ flowchart TB
 | `mqtt.client` | paho-mqtt adapter: connection, last will, subscriptions, hand-over to the event loop. |
 | `config` | TOML loading with strict validation; rendering from installer answers. |
 | `state` | The state file, read once and held in memory, its sections written together and atomically (§5.2); ledger of accepted command timestamps. |
-| `systemd` | Readiness, watchdog and status notifications. |
+| `systemd` | Readiness, watchdog and status notifications; whether systemd started the service. |
+| `replaced` | What an update replaced under the running service: a file it started with (the interpreter, the standard library, paho-mqtt) with another inode or gone, a mapped library marked deleted; the bridge restarts the service once quiet (#185). |
 | `cli` | Command line: the parser and `main` (`cli/__init__.py`), a module per group of commands (`run`, `config_cmd`, `probe`, `messages`, `contacts`, `codes`, `dashboard`, `status`, `doctor`, `backup`, `retire`, `history`) and what they share (`common`: exit codes, language; `broker`: the commands' MQTT client). |
 
 ### 5.2 Concurrency
@@ -1494,7 +1495,7 @@ hand edits. It ships as four pre-releases, then a release candidate:
 
 | Slice | Content | Records |
 | --- | --- | --- |
-| 2.3.0a1: updates that ask | the installer stops pinning preference defaults; the settings registry with its recommendations and guard tests; the module for untrusted text and `clean_received = true`; `burst_s` derived from the radio's preset; the update review (`config review`, `broker acl`, the installer's dialogs, `--review`); release information checked daily by a unit of its own and shown as an update entity | [0034](decisions/0034-untrusted-text-from-the-mesh.md), [0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md), 0039 (to be written) |
+| 2.3.0a1: updates that ask | the installer stops pinning preference defaults; the settings registry with its recommendations and guard tests; the module for untrusted text and `clean_received = true`; `burst_s` derived from the radio's preset; the update review (`config review`, `broker acl`, the installer's dialogs, `--review`); release information checked daily by a unit of its own and shown as an update entity | [0034](decisions/0034-untrusted-text-from-the-mesh.md), [0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md), [0039](decisions/0039-the-daily-update-check-and-the-update-entity.md) |
 | 2.3.0a2: the companion state | presence, positions that age, confirmed movement and the automatic clear of old advert positions, in one module; the advert check that survives firmware which clears withdrawn positions; every companion's tracker announced from the start; why a contact is protected (`protected_as`) | [0035](decisions/0035-the-companion-state-model.md) |
 | 2.3.0a3: new data and privacy | forgetting a contact; the `counts` document and node details for the redesign; findings as codes; a restart at a quiet moment after Debian replaced Python or paho-mqtt, and the detection of a replugged radio; the boot messages of ESP32 radios | [0037](decisions/0037-forgetting-a-contact.md) (forgetting a contact); an amendment of 0015 |
 | 2.3.0a4: *Enrolling* | a household mode that ends by itself: a zero-hop advert every 10 minutes, never with a position, for 30 minutes (up to 2 hours, at most 12 a day), new devices first in *Add heard node*, devices added meanwhile asked at once, with the device's own permission as the consent | 0038 (to be written) |

@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 from meshcore_home_gateway import __version__
-from meshcore_home_gateway.cli.common import DEFAULT_STATE_DIR, EX_OK
+from meshcore_home_gateway.cli.common import DEFAULT_STATE_DIR
 from meshcore_home_gateway.config import Config, load_config
 
 log = logging.getLogger("meshcore_home_gateway")
@@ -32,9 +32,9 @@ async def _serve(config: Config, state_dir: Path) -> int:
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stop.set)
-    await serve(config, state_dir, stop)
+    status = await serve(config, state_dir, stop)
     log.info("meshcore-home-gateway stopped")
-    return EX_OK
+    return status
 
 
 def setup_logging(level: str) -> None:
