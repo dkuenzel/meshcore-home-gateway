@@ -852,7 +852,12 @@ is R. Built as decided, with these readings of the text:
   again at rest after a restart.
 * **Due from the answer**: from when it came, as its age counts. A sign of life still brings the
   next request to an interval after the last request.
-* **`motion` and `motion_since`** follow in the next step.
+* **`motion` and `motion_since`** come from the scheduler, which keeps the value published and
+  when it last changed (the time of the answer that changed it), and saves both in the state
+  file. A probe counts as resting; the settling counts as moving while its interval is below the
+  resting one. The document shows them while its position is from telemetry; a restated
+  document of an earlier version, and an exclusion, give `null`. The tracker carries them as
+  attributes, `null` for a document of an earlier version.
 
 ### Open decisions
 

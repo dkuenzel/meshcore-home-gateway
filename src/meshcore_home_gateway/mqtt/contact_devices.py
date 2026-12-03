@@ -197,7 +197,13 @@ def number_at(*path: str) -> str:
 
 
 def _position_attributes(extra: str = "") -> str:
-    return "{" + ", ".join(f"'{k}': value_json.{k}" for k in _POSITION_KEYS) + extra + "}"
+    # `motion` and `motion_since` (2.3, ADR 0035): null for a document of an older version
+    motion = "".join(
+        f", '{k}': (value_json.{k} if value_json.{k} is string else None)"
+        for k in ("motion", "motion_since")
+    )
+    keys = ", ".join(f"'{k}': value_json.{k}" for k in _POSITION_KEYS)
+    return "{" + keys + motion + extra + "}"
 
 
 # the tracker's attributes; gps_accuracy only from telemetry (a number: null would count as 0

@@ -417,7 +417,10 @@ def gateway(
         observer.on_nodes.append(manage.nodes_changed)
     if poller is not None:
         observer.telemetry_state = poller.state_of
-        observer.telemetry_interval = poller.interval_of
+        observer.telemetry_interval, observer.telemetry_motion = (
+            poller.interval_of,
+            poller.motion_of,
+        )
         observer.on_telemetry_exclusion.append(poller.exclusion_changed)
         observer.on_contact_added.append(poller.contact_added)
         poller.on_status = status.publish

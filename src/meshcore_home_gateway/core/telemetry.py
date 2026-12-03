@@ -44,8 +44,10 @@ from meshcore_home_gateway.core.budget import AirtimeBudget
 from meshcore_home_gateway.core.companion import (
     REST_RADIUS_M,
     STILL_ANSWERS,
+    Motion,
     Move,
     Movement,
+    motion,
     moved,
     pace_s,
 )
@@ -166,6 +168,8 @@ class SavedContact:
     parked_age_s: float | None = None  # how long it has not been a candidate; None: it was one
     current_s: float = CURRENT_MIN_S  # how long its last answer counts as current
     located_age_s: float | None = None  # since its newest answer that carried a position
+    motion: Motion | None = None  # the movement published, and since when (ADR 0035)
+    motion_age_s: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,6 +207,8 @@ class _Contact:
     floods: int = 0
     located: bool = False
     movement: Movement = field(default_factory=Movement)  # its rest fix in memory only
+    motion: Motion | None = None  # as published: None before its first fix
+    motion_since: float | None = None  # when the published motion last changed
     lpp_bytes: int = DEFAULT_LPP_BYTES
     uncertain: bool = False  # the last outcome was an uncertain timeout (TCP)
     last_flood: bool = False  # the last request went by flood
@@ -403,8 +409,13 @@ class Scheduler:
         cost = airtime.direct_poll_costs(hops, path_bytes, s.lpp_bytes, self._params).mesh_s
         if not s.located:
             return max(UNLOCATED_S, cost / RESTING_SHARE)
-        moving = max(MOVING_MIN_S, cost / MOVING_SHARE)
-        return pace_s(s.movement, moving, max(RESTING_MIN_S, cost / RESTING_SHARE))
+        return pace_s(s.movement, *self._paces(s))
+
+    def _paces(self, s: _Contact) -> tuple[float, float]:
+        """The moving and the resting interval of a located contact on its route."""
+        hops, path_bytes = s.hops or 0, s.path_bytes or 0
+        cost = airtime.direct_poll_costs(hops, path_bytes, s.lpp_bytes, self._params).mesh_s
+        return max(MOVING_MIN_S, cost / MOVING_SHARE), max(RESTING_MIN_S, cost / RESTING_SHARE)
 
     def _backoff(self, s: _Contact, base: float, now: float) -> float:
         """Doubling from the contact's own interval: up to 6 h for one that has not answered
@@ -516,6 +527,9 @@ class Scheduler:
             s.movement = Movement(rest, s.movement.still)
         fix = centre(*cells) if cells is not None else None
         s.movement, move = moved(s.movement, fix, self.rest_radius_m)
+        published = motion(s.movement, *self._paces(s)) if s.movement.rest is not None else None
+        if published is not None and published != s.motion:
+            s.motion, s.motion_since = published, came
         interval = self._interval(s, now)
         s.due_at = came + interval
         s.current_s = max(CURRENT_MIN_S, CURRENT_INTERVALS * interval)
@@ -596,6 +610,14 @@ class Scheduler:
         if self._own is None or self._mesh is None:
             return 0.0, 0.0
         return self._own.used_s(now), self._mesh.used_s(now)
+
+    def motion(self, key: str) -> tuple[Motion, float] | None:
+        """The contact's movement as published, and since when (this clock); None before its
+        first fix, or for a contact the schedule does not know (ADR 0035)."""
+        s = self._schedule(key)
+        if s is None or s.motion is None or s.motion_since is None:
+            return None
+        return s.motion, s.motion_since
 
     def view(self, key: str, now: float) -> str | None:
         """The contact's state: new, moving, resting, without_location, retrying, away (it
@@ -698,6 +720,8 @@ class Scheduler:
                 parked_age_s=age(since),
                 current_s=s.current_s,
                 located_age_s=age(s.located_at),
+                motion=s.motion,
+                motion_age_s=age(s.motion_since) if s.motion is not None else None,
             )
             for key, (since, s) in everyone.items()
         }
@@ -735,6 +759,8 @@ class Scheduler:
                 lpp_bytes=c.lpp_bytes,
                 current_s=c.current_s,
                 located_at=located(c.located_age_s),
+                motion=c.motion,
+                motion_since=at(c.motion_age_s) if c.motion is not None else None,
             )
             since = at(c.parked_age_s)
             if since is None:  # a candidate when saved: until compared with the next table

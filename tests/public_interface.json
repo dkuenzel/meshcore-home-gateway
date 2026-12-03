@@ -1806,6 +1806,8 @@
       "gps_accuracy",
       "latitude",
       "longitude",
+      "motion",
+      "motion_since",
       "position_at",
       "position_source"
      ],
@@ -2436,6 +2438,8 @@
     "latitude",
     "longitude",
     "mcu_temperature_c",
+    "motion",
+    "motion_since",
     "name",
     "path_hops",
     "path_known",

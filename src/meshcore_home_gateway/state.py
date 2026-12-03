@@ -908,6 +908,8 @@ class TelemetryRecords:
                     "parked_age_s": c.parked_age_s,
                     "current_s": c.current_s,
                     "located_age_s": c.located_age_s,
+                    "motion": c.motion,
+                    "motion_age_s": c.motion_age_s,
                 }
                 for key, c in saved.contacts.items()
             },
@@ -946,6 +948,8 @@ class TelemetryRecords:
                 "still": telemetry.STILL_POLLS,
                 "current_s": telemetry.CURRENT_MIN_S,
                 "located_age_s": None,
+                "motion": None,
+                "motion_age_s": None,
             }
             self._store.put(self._KEY, {**raw, "contacts": {**entries, key: forgotten}})
 
@@ -1160,6 +1164,7 @@ def _saved_contact(entry: object) -> SavedContact | None:
     lpp_bytes = entry.get("lpp_bytes", telemetry.DEFAULT_LPP_BYTES)
     current = entry.get("current_s", telemetry.CURRENT_MIN_S)
     located_age = entry.get("located_age_s")
+    motion, motion_age = entry.get("motion"), entry.get("motion_age_s")
     if (
         _age(due)
         and _small(failures, telemetry.MAX_FAILURES)
@@ -1174,6 +1179,8 @@ def _saved_contact(entry: object) -> SavedContact | None:
         and lpp_bytes >= 1
         and _age(current)
         and _age_or_none(located_age)
+        and _motion(motion)
+        and _age_or_none(motion_age)
     ):
         return SavedContact(
             min(due, telemetry.MAX_DUE_S),
@@ -1188,8 +1195,14 @@ def _saved_contact(entry: object) -> SavedContact | None:
             parked,
             min(current, telemetry.MAX_DUE_S),
             located_age,
+            motion if motion_age is not None else None,
+            motion_age if motion is not None else None,
         )
     return None
+
+
+def _motion(value: object) -> TypeGuard[companion.Motion | None]:
+    return value is None or value in companion.MOTIONS
 
 
 def _finite(value: object) -> TypeGuard[float]:

@@ -340,6 +340,43 @@ def test_the_rest_radius_is_the_schedulers_and_a_restart_seeds_the_rest_fix() ->
     assert r.answered(A, 1.0, HOME, 19).move == "publish"  # nothing published from telemetry
 
 
+def test_the_motion_and_since_when_follow_what_is_published_and_survive_a_restart() -> None:
+    """ADR 0035: `resting` from the first fix, `moving` from the probe that confirmed a move, and
+    through the settling, `resting` once the interval is the resting one; a restart keeps both."""
+    s = Scheduler(0.0, lanes=wide)
+    assert s.motion(A) is None
+    lat, lon = HOME
+    now = 0.0
+    said = []
+    for cells in [HOME, (lat + 5, lon), (lat + 10, lon), (lat + 10, lon), (lat + 10, lon)]:
+        decision = poll(s, [direct(A)], now)
+        s.sent(decision, flood=False, now=now)
+        s.answered(A, now + 1, cells, 19)
+        said.append(s.motion(A))
+        now = s_next(s, A, now + 1)
+    assert said == [
+        ("resting", 1.0),
+        ("resting", 1.0),  # a probe counts as resting
+        ("moving", 993.0),  # the probe that confirmed the move
+        ("moving", 993.0),
+        ("moving", 993.0),  # two answers within R: settling still counts as moving
+    ]
+    for cells in [(lat + 10, lon)] * 3:
+        decision = poll(s, [direct(A)], now)
+        s.sent(decision, flood=False, now=now)
+        s.answered(A, now + 1, cells, 19)
+        now = s_next(s, A, now + 1)
+    found = s.motion(A)
+    assert found is not None
+    assert found[0] == "resting"  # the interval is the resting one again
+    saved = s.export(found[1] + 100.0)
+    assert (saved.contacts[A].motion, saved.contacts[A].motion_age_s) == ("resting", 100.0)
+    r = Scheduler(0.0, saved=saved, elapsed_s=50.0, lanes=wide)
+    assert r.motion(A) == ("resting", -150.0)
+    r.forget(A, 1.0)
+    assert r.motion(A) is None
+
+
 def s_next(s: Scheduler, key: str, answered: float) -> float:
     """When the next request is due after an answer at `answered`."""
     interval = s.interval_s(key, answered)
@@ -491,6 +528,8 @@ def test_the_schedule_survives_a_restart_without_a_burst() -> None:
         located=True,
         lpp_bytes=19,
         located_age_s=98.0,
+        motion="resting",
+        motion_age_s=98.0,
     )
     assert saved.contacts[B].failures == 1
     assert saved.contacts[B].flood_age_s == 80.0
