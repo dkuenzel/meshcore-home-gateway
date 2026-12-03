@@ -168,6 +168,7 @@ by another client of the radio, such as a phone app) gets it at once. The entiti
 | `device_tracker.mesh_alice` | GPS, attributes `latitude`, `longitude`, `altitude_m`, `position_at` (when it last changed), `position_source` (`advert`, `telemetry`); `gps_accuracy` 15 for a position from telemetry; `motion` (`resting`, `moving`) and `motion_since` for a position from telemetry, else empty | the contact's position; from the start for every companion (and a sensor with `[telemetry] ask_types`), for another contact once a position is known; available while the position is `current`, `ageing` or `fixed` ([mqtt-api.md](mqtt-api.md#positions)), `unavailable` otherwise: a position from telemetry that is not current, a companion's position from adverts over an hour after its advert, or one a checked advert no longer carries |
 | `sensor.mesh_alice_last_position` | timestamp, icon `mdi:map-clock-outline`; attributes `latitude`, `longitude`, `position_source`, and `gps_accuracy` for telemetry, only while the position is last known | *Last known position*: when the companion last reported its position, while it is `ageing` or `last_known`, else *unknown*; while it is last known, where it was, so the map shows it beside the unavailable tracker, for `[telemetry] last_known_days` ([configuration.md](configuration.md#telemetry)); a `person` never follows it; companions, and sensors with `[telemetry] ask_types` |
 | `button.mesh_alice_remove` | configuration | *Remove from radio* ([below](#adding-and-removing-contacts)); `unavailable` for a contact target or command sender |
+| `button.mesh_alice_forget` | configuration | *Remove and delete*: removes the contact and deletes what the gateway keeps of it ([below](#adding-and-removing-contacts)); `unavailable` as *Remove from radio* |
 | `switch.mesh_alice_telemetry` | switch, configuration | *Telemetry*: on while the gateway may ask the companion for telemetry, off excludes it ([below](#telemetry-of-the-households-companions)); companions, and sensors with `[telemetry] ask_types` |
 | `sensor.mesh_alice_telemetry_state` | enum | *Telemetry state*: whether its answers are current, and why not; companions, and sensors with `[telemetry] ask_types` |
 | `binary_sensor.mesh_alice_advert_position` | problem | *Position in adverts*: on while the companion's newest advert carries its position, which everyone in range can read, as the gateway checked it; while that advert is not checked (before the first check, or one the gateway missed), on while the last check carried one or the radio's record holds a position from an earlier advert; attribute `advert_heard_at`, when the gateway heard the advert; companions only |
@@ -395,7 +396,9 @@ taken: the field ends at 255 characters, and a card cut there would still be rea
 name. Add them with `meshcore-home-gateway contacts add`. The field can keep the text after
 sending; clear it before the next one.
 
-**Remove.** *Remove from radio* on the contact's device page (*Configuration*). It is
+**Remove.** *Remove and delete* or *Remove from radio* on the contact's device page
+(*Configuration*); the dashboard's *Remove* presses *Remove and delete*, after a question. Both
+are
 `unavailable` for a contact target or command sender (protected), with management off or on
 untested firmware, and while the radio or the gateway is away. When none can be removed, the
 dashboard's *Remove a contact* says so instead of a row. A protected contact is replaced in the
@@ -406,8 +409,18 @@ in *Add heard node*, and adding it back restores the device with its name, area 
 *Delete* on the device page is something else: it hides the contact in Home Assistant only
 ([Contacts](#contacts)), and the contact stays on the radio.
 
-**What a removal keeps.** Removing takes the contact off the radio and out of Home Assistant; it
-deletes nothing the gateway recorded. The chat stays in *Message history*, so in *Chats* and
+**Remove and delete.** It takes the contact off the radio and out of Home Assistant, and the
+gateway then deletes what it keeps of the contact: the chat in *Message history*, so in *Chats*
+and *Latest chats*, its messages, positions and readings in the history, the name its entity IDs
+came from, and whether it was included in telemetry; queued messages to it end `failed`
+(`contact_forgotten`). An exclusion from telemetry stays, so adding it again does not ask it.
+Home Assistant keeps what its recorder stored ([Privacy](#privacy)). It cannot be undone:
+`meshcore-home-gateway history export --contact KEY` writes a copy first, and
+`meshcore-home-gateway contacts remove --forget KEY` forgets a contact removed before
+([privacy.md](privacy.md), [ADR 0037](decisions/0037-forgetting-a-contact.md)).
+
+**What *Remove from radio* keeps.** It takes the contact off the radio and out of Home Assistant;
+it deletes nothing the gateway recorded. The chat stays in *Message history*, so in *Chats* and
 *Latest chats* of the dashboard, and the gateway's history keeps the contact's messages,
 positions and readings until they are older than `[history]` allows, 30 days by default
 ([configuration.md](configuration.md#history)). Whether the contact was included in telemetry
@@ -415,7 +428,7 @@ stays too: added again, it is asked as before. To delete its readings and its po
 telemetry at once, exclude it with `meshcore-home-gateway contacts telemetry --forget KEY off`,
 which also works for a key no longer on the radio (added again, it then stays excluded until
 its *Telemetry* is switched on); its messages and the positions its adverts carried stay until
-they age out, and no command deletes them alone. Home Assistant's recorder keeps the history of
+they age out, or until it is forgotten (*Remove and delete*, `contacts remove --forget KEY`). Home Assistant's recorder keeps the history of
 the contact's entities on its own terms ([Privacy](#privacy)).
 
 **The gateway in the MeshCore app.** The radio drops direct messages from nodes it has not
@@ -732,7 +745,7 @@ and shows a person instead of a tracker that is the person's current source.
 | `contacts/<key>/received`, `contacts/<key>/send` | a contact's message event and notify entity |
 | `homeassistant/show_hidden` | the button *Show hidden contacts* |
 | `homeassistant/draft/<kind>/<chat>`, its `…/request` | *Write to …* and *Send what is written to …*, a companion's *Write* and *Send what is written* ([writing and sending](#writing-and-sending)) |
-| `homeassistant/add_node`, `add_contact`, `contacts/<key>/remove` | *Add heard node*, *Add contact (key or link)*, *Remove from radio* |
+| `homeassistant/add_node`, `add_contact`, `contacts/<key>/remove` | *Add heard node*, *Add contact (key or link)*, *Remove from radio*, *Remove and delete* |
 | `settings`, `setting` | *Radio profile* (every key as an attribute) and the event *Radio setting* |
 
 An entities card shows an attribute, such as the text of the last message, without YAML.
@@ -1176,7 +1189,7 @@ so in yellow and keep naming the contact: put the tracker's ID ending in `_2` (a
 Entities* shows it) into the map card, which the next paste undoes.
 
 *Ask for position and battery* and *Remove* give every user of the dashboard what Home Assistant
-already gives every user: a contact's *Telemetry* switch and *Remove from radio* button, which
+already gives every user: a contact's *Telemetry* switch and *Remove and delete* button, which
 the device page shows to administrators only, are open to any user through the entity search
 (press `e`) and the actions. *Remove* on the dashboard asks first, naming the contact; the button
 of the device page and the entity search do not.
@@ -1553,7 +1566,8 @@ switch telemetry for a companion, and can make the radio send its advert nearby.
 user hide cards, not the entities behind them.
 
 * `[homeassistant] controls = false` keeps *Add heard node*, *Add contact (key or link)*, *Show
-  hidden contacts*, *Send advert nearby* and each contact's *Remove from radio* and *Telemetry*
+  hidden contacts*, *Send advert nearby* and each contact's *Remove from radio*, *Remove and
+  delete* and *Telemetry*
   unavailable: nobody operates them in Home Assistant, which leaves unavailable entities out of
   its actions too. An administrator uses `meshcore-home-gateway contacts` and
   `meshcore-home-gateway advert` in the container, or MQTT
@@ -1655,6 +1669,25 @@ recorder stores it at each start and radio connect: add
 text and no command word, but who sent each of the latest refused commands and why, which the
 recorder stores again with every refusal: add `sensor.meshcore_home_gateway_*_refused_commands*`
 to keep it out too.
+
+After *Remove and delete* the gateway keeps nothing of the contact, but Home Assistant's recorder
+keeps what it stored until it is older than `purge_keep_days`: the states of the contact's
+entities, its tracker's positions among them, and its messages in the attributes of *Message
+history* and in the gateway's *Message* and *Delivery* events. An administrator deletes the
+history of the contact's own entities at once with the action `recorder.purge_entities`
+(*Developer tools › Actions*), here for Bob, whose entity IDs begin with `mesh_bob`:
+
+```yaml
+action: recorder.purge_entities
+data:
+  entity_globs:
+    - "*.mesh_bob"
+    - "*.mesh_bob_*"
+  keep_days: 0
+```
+
+The gateway's own entities hold the messages of many contacts at once: they go only with their
+age, or for everyone with `recorder.purge`.
 
 The contacts' trackers store their positions in the history too, which a map card with
 `hours_to_show` draws as their traces ([Traces on the map](#traces-on-the-map)): a companion that

@@ -149,6 +149,7 @@ ALICE_IDS = {
     "sensor.mesh_alice_hops",
     "sensor.mesh_alice_snr",
     "button.mesh_alice_remove",
+    "button.mesh_alice_forget",
     "switch.mesh_alice_telemetry",
     "sensor.mesh_alice_telemetry_state",
     "sensor.mesh_alice_heard",
@@ -173,6 +174,7 @@ HILL_IDS = {
     "sensor.mesh_hilltop_hops",
     "sensor.mesh_hilltop_snr",
     "button.mesh_hilltop_remove",
+    "button.mesh_hilltop_forget",
 }
 
 

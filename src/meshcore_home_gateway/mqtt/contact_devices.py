@@ -412,6 +412,25 @@ def contact_payload(
         ],
         availability_mode="all",
     )
+    components["forget"] = component(  # beside it; the dashboard's Remove presses this one
+        "forget",
+        "button",
+        "_forget",
+        # Translators: button of a contact: removes it from the radio, and the gateway deletes
+        # what it keeps of it (its chat, history, positions and readings)
+        name=ha_name("Remove and delete"),
+        command_topic=topics.contact_remove(key),
+        payload_press='{"forget": true}',  # ADR 0037
+        entity_category="config",
+        icon="mdi:account-remove-outline",
+        availability=[
+            {"topic": topics.availability},
+            {"topic": topics.state, "value_template": RADIO_CONNECTED},
+            {"topic": document, "value_template": REMOVABLE},
+            *off,
+        ],
+        availability_mode="all",
+    )
     companion = node.node_type == NodeType.CHAT
     asked = node.node_type in config.telemetry.node_types  # companions, also sensors (EXT-005)
     if asked or "telemetry" in kept:  # also with telemetry off: exclude before it asks

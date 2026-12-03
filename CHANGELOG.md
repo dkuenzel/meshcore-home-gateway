@@ -24,6 +24,9 @@ format, the command line and Home Assistant discovery are public interfaces
   [ADR 0037](docs/decisions/0037-forgetting-a-contact.md)).
 - `contacts remove --forget KEY` forgets a contact, also one removed before (by its full key), and
   `history export --contact KEY` writes a copy of its rows first (#166).
+- Every contact's device in Home Assistant has *Remove and delete* beside *Remove from radio*,
+  and the dashboard's *Remove* uses it, after a question that says what goes, what stays and
+  that it cannot be undone. Make the dashboard again after the update (#166).
 
 ## [2.3.0a2] - 2026-12-03
 

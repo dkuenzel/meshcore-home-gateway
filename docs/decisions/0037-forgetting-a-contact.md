@@ -210,7 +210,6 @@ schedule), the contact manager, the devices and the inbox each forget their part
   other, under `heard_nodes`.
 * **`forgotten` in every `contact` event**: `null` where it does not apply, as `request`, `id`
   and `reason` are.
-* **Home Assistant's button and the dashboard's question** are the next step.
 
 **The command line (#166).** `contacts remove --forget KEY` sends `{"forget": true}`, says on
 standard error what goes and what stays, and succeeds on `removed` or `forgotten` without a
@@ -218,3 +217,12 @@ reason (`not_forgotten` fails: the history stayed). `history export --contact KE
 the contact's rows of the table it exports. `contacts forget KEY` is left out: `contacts remove
 --forget` forgets a former contact as the request does, by its full key (the contacts' index no
 longer lists it, so a label cannot name it).
+
+**Home Assistant and the dashboard (#166).** Every contact's device has *Remove and delete*
+(`button.<prefix>_<slug>_forget`, payload `{"forget": true}`) beside *Remove from radio*, with
+the same availability. The dashboard's *Remove* presses it, after a question that names what goes
+(the chat, positions and readings), what stays (whether the contact may be asked) and Home
+Assistant's own history, and that it cannot be undone; *What removing does* says the same. The
+words for the event `forgotten` and the delivery reason `contact_forgotten` come with the first
+step. The guide's *Privacy* names the action `recorder.purge_entities` for the contact's own
+entities; the gateway's entities hold the messages of many contacts and go only with their age.

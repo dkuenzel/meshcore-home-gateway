@@ -173,7 +173,7 @@ def test_standard_error_tells_the_floor_the_pages_and_the_state_it_read(
     announced = {
         f"{i:02x}" * 32: {"slug": f"p{i:02d}", "cmps": {"send": "notify"}} for i in range(31)
     }
-    announced["ff" * 32] = {"slug": "x\x1b[2J", "cmps": {"send": "notify", "remove": "button"}}
+    announced["ff" * 32] = {"slug": "x\x1b[2J", "cmps": {"send": "notify", "forget": "button"}}
     (state / "state.json").write_text(
         json.dumps({"ha_contact_devices": {"announced": announced}}), encoding="utf-8"
     )
@@ -185,7 +185,7 @@ def test_standard_error_tells_the_floor_the_pages_and_the_state_it_read(
         "Chat pages: 3 for channels, 30 for people.\n"
         "1 contact has no chat page; it shows in Chats without one.\n"
         "Skipped a chat page: its path 'contact-x\\x1b[2J' is not allowed.\n"
-        "Skipped a contact's switch or button: its entity 'button.mesh_x\\x1b[2J_remove' is "
+        "Skipped a contact's switch or button: its entity 'button.mesh_x\\x1b[2J_forget' is "
         "not allowed.\n"
         "The targets a-b and a_b get the same entity IDs in Home Assistant; their chat pages "
         "have no message field. Rename one of them.\n" + read_at(state) + FLOOR

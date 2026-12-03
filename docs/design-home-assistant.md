@@ -40,6 +40,7 @@ and example automations are in [`home-assistant.md`](home-assistant.md).
 | Add heard node | `select`, its own document | the heard nodes' labels → `homeassistant/add_node` |
 | Add contact (key or link) | `text`, its own document | → `add_contact` |
 | Remove from radio | `button` on each contact's device | → `contacts/<key>/remove` |
+| Remove and delete | `button` on each contact's device | → `contacts/<key>/remove`, `{"forget": true}` (ADR 0037) |
 | Telemetry status | `sensor` (enum), diagnostic, attribute `reason` | `state` → `telemetry`, `telemetry_reason` |
 | Telemetry airtime last hour, Telemetry mesh airtime last hour | `sensor` (duration), diagnostic, disabled by default | `state` → `telemetry_airtime_1h_s`, `telemetry_mesh_airtime_1h_s` |
 | Telemetry | `event` (`answered`, `unanswered`) | `telemetry` |
@@ -244,7 +245,7 @@ their way, a draft and its *Send* for each chat and the configuration
   2.0 also filled in how the contacts' entity IDs begin; the cards of 2.1 find the contacts by
   their devices, and the lists' items carry the IDs. Since 2.1, comment lines repeat lines for each item
   of a list, `# @each <list>` … `# @end`, for `chats`, `switches` (the contacts' switches
-  *Telemetry*) and `removes` (their buttons *Remove from radio*), with the item's fields as
+  *Telemetry*) and `removes` (their buttons *Remove and delete*), with the item's fields as
   `@<list>.<field>@`, each value checked against its pattern first; and keep lines,
   `# @if <flag>` … `# @end` with an optional `# @else`: `# @if trackers` while the map lists a
   tracker, a list while it is not empty, a field inside its list's `# @each` while it is not
