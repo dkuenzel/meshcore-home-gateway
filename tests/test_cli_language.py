@@ -27,11 +27,11 @@ import pytest
 
 from meshcore_home_gateway import cli, i18n
 from meshcore_home_gateway import config as configuration
+from meshcore_home_gateway import findings as findings_module
 from meshcore_home_gateway.catalog import read_po
 from meshcore_home_gateway.cli import EX_CONFIG, EX_OK, EX_USAGE, main
 from meshcore_home_gateway.cli import broker as cli_broker
 from meshcore_home_gateway.cli import common as cli_common
-from meshcore_home_gateway.cli import doctor as cli_doctor
 from meshcore_home_gateway.cli import probe as cli_probe
 from meshcore_home_gateway.config import (
     ConfigError,
@@ -1117,9 +1117,9 @@ def _operations(tmp: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
         ran = _main([command[0], "--config", config, *command[1:]])
         printed += [ran.out, ran.err]
     # unattended-upgrades installed: apt-config fails, has neither setting, one off, both on
-    monkeypatch.setattr(cli_doctor, "UPGRADER", tmp)
+    monkeypatch.setattr(findings_module, "UPGRADER", tmp)
     for settings in (None, {}, {LISTS: "1", UPGRADE: "0"}, {LISTS: "1", UPGRADE: "1"}):
-        monkeypatch.setattr(cli_doctor, "APT_CONFIG", apt_config(tmp, settings))
+        monkeypatch.setattr(findings_module, "APT_CONFIG", apt_config(tmp, settings))
         _broker(monkeypatch, unreachable=True)
         printed.append(_main(["doctor", "--config", config, "--state-dir", state_dir]).out)
     archive = str(tmp / "backup.tgz")

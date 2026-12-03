@@ -26,6 +26,7 @@ import paho.mqtt.client as paho
 import pytest
 from paho.mqtt.enums import CallbackAPIVersion
 
+from meshcore_home_gateway import findings as findings_module
 from meshcore_home_gateway.cli import EX_FAILURE, EX_OK, EX_USAGE, main
 from meshcore_home_gateway.cli import backup as cli_backup
 from meshcore_home_gateway.cli import broker as cli_broker
@@ -279,8 +280,8 @@ def test_doctor_reports_each_check_and_fails_on_a_problem(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(cli_doctor, "UPGRADER", tmp_path / "unattended-upgrade")  # absent
-    monkeypatch.setattr(cli_doctor, "REBOOT_REQUIRED", tmp_path / "reboot-required")
+    monkeypatch.setattr(findings_module, "UPGRADER", tmp_path / "unattended-upgrade")  # absent
+    monkeypatch.setattr(findings_module, "REBOOT_REQUIRED", tmp_path / "reboot-required")
     (tmp_path / "reboot-required").touch()
     fake.anonymous = True
     contacts = {"manage_reason": "untested_firmware"}
@@ -340,7 +341,11 @@ def test_the_tests_see_a_host_without_what_doctor_reads_of_it() -> None:
     not depend on the machine that runs it: with unattended-upgrades installed there and apt's
     settings off, it would print other texts. conftest gives every test a host without them; a
     test of those checks sets its own."""
-    for path in (cli_doctor.UPGRADER, cli_doctor.APT_CONFIG, cli_doctor.REBOOT_REQUIRED):
+    for path in (
+        findings_module.UPGRADER,
+        findings_module.APT_CONFIG,
+        findings_module.REBOOT_REQUIRED,
+    ):
         assert not path.exists()
 
 
@@ -402,9 +407,9 @@ def test_doctor_reads_whether_apt_installs_the_updates(
     """#107: unattended-upgrades installed is not enough; apt's daily job runs it only while
     APT::Periodic::Unattended-Upgrade, and updates the lists only while
     APT::Periodic::Update-Package-Lists, is set and not "0"."""
-    monkeypatch.setattr(cli_doctor, "UPGRADER", tmp_path)  # present
-    monkeypatch.setattr(cli_doctor, "REBOOT_REQUIRED", tmp_path / "reboot-required")
-    monkeypatch.setattr(cli_doctor, "APT_CONFIG", apt_config(tmp_path, settings))
+    monkeypatch.setattr(findings_module, "UPGRADER", tmp_path)  # present
+    monkeypatch.setattr(findings_module, "REBOOT_REQUIRED", tmp_path / "reboot-required")
+    monkeypatch.setattr(findings_module, "APT_CONFIG", apt_config(tmp_path, settings))
     findings = cli_doctor.host_findings(tmp_path)
     updates = [f for f in findings if "updates" in f.text]
     assert len(updates) == 1

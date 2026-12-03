@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from meshcore_home_gateway.ports import RadioReplugged
 from meshcore_home_gateway.radio import transport as transport_module
 from meshcore_home_gateway.radio.transport import SerialTransport, TcpTransport
 
@@ -331,6 +332,7 @@ def test_an_open_that_fails_on_such_a_node_names_the_cause(
     with pytest.raises(OSError, match=r"plugged in again as ttyACM1 \(166:1\)") as raised:
         asyncio.run(SerialTransport("/dev/null").open())
     assert raised.value.errno == errno.ENODEV
+    assert isinstance(raised.value, RadioReplugged)  # the bridge's finding (ADR 0040)
 
     def busy(*_: object) -> int:  # another program has it: a pty has no number in sysfs either
         raise OSError(errno.EBUSY, "Device or resource busy", "/dev/null")

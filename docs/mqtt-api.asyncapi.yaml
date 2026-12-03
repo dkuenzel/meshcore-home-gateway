@@ -877,6 +877,95 @@
         }
       }
     },
+    "findings": {
+      "address": "{base_topic}/{node_id}/findings",
+      "messages": {
+        "findings": {
+          "name": "findings",
+          "contentType": "application/json",
+          "summary": "a document",
+          "payload": {
+            "type": "object",
+            "properties": {
+              "checked_at": {},
+              "findings": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "x-values": [
+                        "alias_pair",
+                        "codes_ignored",
+                        "disk_low",
+                        "homie_device_name",
+                        "log_level_debug",
+                        "mqtt_without_tls",
+                        "mqtt_without_user",
+                        "protected_look_alike",
+                        "radio_clock_ahead",
+                        "radio_clock_behind",
+                        "radio_download_mode",
+                        "radio_link_contested",
+                        "radio_over_tcp",
+                        "radio_replugged",
+                        "radio_untested_firmware",
+                        "reboot_required",
+                        "sender_without_code",
+                        "update_waits_for_restart",
+                        "updates_not_installed",
+                        "updates_off",
+                        "updates_unknown"
+                      ]
+                    },
+                    "level": {
+                      "x-values": [
+                        "problem",
+                        "warning"
+                      ]
+                    },
+                    "since": {},
+                    "values": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "node_id": {}
+                      }
+                    },
+                    "where": {
+                      "x-values": [
+                        "gateway",
+                        "host",
+                        "installer",
+                        "meshcore_app",
+                        "radio"
+                      ]
+                    }
+                  }
+                }
+              },
+              "total": {},
+              "truncated": {}
+            }
+          }
+        }
+      },
+      "parameters": {
+        "base_topic": {
+          "description": "`[mqtt] base_topic`",
+          "default": "meshcore"
+        },
+        "node_id": {
+          "description": "`[mqtt] node_id`",
+          "default": "radio1"
+        }
+      }
+    },
     "history": {
       "address": "{base_topic}/{node_id}/history",
       "messages": {
@@ -3542,6 +3631,24 @@
       "messages": [
         {
           "$ref": "#/channels/discovery_component/messages/discovery_component"
+        }
+      ]
+    },
+    "send_findings": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/findings"
+      },
+      "bindings": {
+        "mqtt": {
+          "qos": 1,
+          "retain": true,
+          "bindingVersion": "0.2.0"
+        }
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/findings/messages/findings"
         }
       ]
     },

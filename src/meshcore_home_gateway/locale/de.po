@@ -876,49 +876,9 @@ msgid "TLS: {detail}"
 msgstr "TLS: {detail}"
 
 #: src/meshcore_home_gateway/cli/doctor.py
-msgid "an update waits for a restart of the container"
-msgstr "ein Update wartet auf einen Neustart des Containers"
-
-#. security text (docs/translations.md): another client took the radio's
-#. TCP link (SEC-003)
-#: src/meshcore_home_gateway/cli/doctor.py
-msgid "another client took the radio's TCP link in the last hour"
-msgstr "ein anderer Client hat in der letzten Stunde die TCP-Verbindung des Funkgeräts übernommen"
-
-#. {setting} is the name of an apt setting, such as
-#. APT::Periodic::Unattended-Upgrade
-#: src/meshcore_home_gateway/cli/doctor.py
-#, python-brace-format
-msgid "automatic updates are off: apt has no {setting}, which counts as 0: security updates wait for someone to install them (docs/deployment.md)"
-msgstr "automatische Updates sind aus: apt hat kein {setting}, was als 0 zählt: Sicherheitsupdates warten darauf, dass jemand sie installiert (docs/deployment.md)"
-
-#. {setting} is the name of an apt setting, {value} its value
-#: src/meshcore_home_gateway/cli/doctor.py
-#, python-brace-format
-msgid "automatic updates are off: apt has {setting} \"{value}\": security updates wait for someone to install them (docs/deployment.md)"
-msgstr "automatische Updates sind aus: apt hat {setting} \"{value}\": Sicherheitsupdates warten darauf, dass jemand sie installiert (docs/deployment.md)"
-
-#: src/meshcore_home_gateway/cli/doctor.py
 #, python-brace-format
 msgid "broker {host}:{port}: logged in"
 msgstr "Broker {host}:{port}: angemeldet"
-
-#: src/meshcore_home_gateway/cli/doctor.py
-#, python-brace-format
-msgid "cannot read apt's settings for automatic updates ({error}): apt-config dump APT::Periodic shows them"
-msgstr "kann die Einstellungen von apt für automatische Updates nicht lesen ({error}): apt-config dump APT::Periodic zeigt sie"
-
-#. why apt-config gave no answer, shown in brackets in a line of doctor;
-#. {status} is the number it exited with
-#: src/meshcore_home_gateway/cli/doctor.py
-#, python-brace-format
-msgid "exit status {status}"
-msgstr "Exit-Status {status}"
-
-#: src/meshcore_home_gateway/cli/doctor.py
-#, python-brace-format
-msgid "firmware {firmware} is not one the gateway is tested with: it takes no contact requests (docs/companions.md)"
-msgstr "Firmware {firmware} ist keine, mit der das Gateway getestet ist: es nimmt keine Kontaktanfragen an (docs/companions.md)"
 
 #: src/meshcore_home_gateway/cli/doctor.py
 #, python-brace-format
@@ -958,31 +918,11 @@ msgstr "das Gateway ist online"
 msgid "the radio is not connected"
 msgstr "das Funkgerät ist nicht verbunden"
 
-#. security text (docs/translations.md): the radio's TCP interface has no
-#. authentication (SEC-003)
-#: src/meshcore_home_gateway/cli/doctor.py
-msgid "the radio over TCP: anyone who reaches its port controls the radio and can read its private key; prefer USB (docs/deployment.md)"
-msgstr "das Funkgerät über TCP: wer seinen Port erreicht, steuert das Funkgerät und kann seinen privaten Schlüssel lesen; verwende lieber USB (docs/deployment.md)"
-
-#: src/meshcore_home_gateway/cli/doctor.py
-#, python-brace-format
-msgid "the radio's clock is {seconds} s ahead of the host's: up to an hour ahead, or by whole jumps of MeshCore's nRF52 clock, the gateway restarts the radio to set it back once no message is being delivered (docs/deployment.md, Troubleshooting)"
-msgstr "die Uhr des Funkgeräts geht gegenüber der des Hosts {seconds} s vor: geht sie bis zu einer Stunde oder um ganze Sprünge der nRF52-Uhr von MeshCore vor, startet das Gateway das Funkgerät neu, um sie zurückzustellen, sobald gerade keine Nachricht zugestellt wird (docs/deployment.md, Troubleshooting)"
-
-#: src/meshcore_home_gateway/cli/doctor.py
-#, python-brace-format
-msgid "the radio's clock is {seconds} s behind the host's: with [radio] set_clock the gateway moves it forward when the host's clock is plausible (docs/configuration.md)"
-msgstr "die Uhr des Funkgeräts geht gegenüber der des Hosts {seconds} s nach: mit [radio] set_clock stellt das Gateway sie vor, wenn die Uhr des Hosts plausibel ist (docs/configuration.md)"
-
-#: src/meshcore_home_gateway/cli/doctor.py
-msgid "unattended-upgrades is not installed: security updates wait for someone to install them (docs/deployment.md)"
-msgstr "unattended-upgrades ist nicht installiert: Sicherheitsupdates warten darauf, dass jemand sie installiert (docs/deployment.md)"
-
 #: src/meshcore_home_gateway/cli/doctor.py
 msgid "warning"
 msgstr "Warnung"
 
-#: src/meshcore_home_gateway/cli/doctor.py
+#: src/meshcore_home_gateway/cli/doctor.py src/meshcore_home_gateway/findings.py
 #, python-brace-format
 msgid "{free} MB free for {path}"
 msgstr "{free} MB frei für {path}"
@@ -2285,6 +2225,13 @@ msgctxt "dashboard"
 msgid "A chat's page"
 msgstr "Chatseite"
 
+#. a finding of the gateway (ADR 0040); prefix is the first 12 digits of a contact's key
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "A code secret is ignored: {prefix}… is no command sender."
+msgstr "Ein Code-Geheimnis wird ignoriert: {prefix}… ist kein Befehlsabsender."
+
 #. security text (docs/translations.md): a command needs the sender's current code; a sender without a code secret is refused while the gateway ignores a secret of a key that is no sender; wrong codes may be someone guessing them, and after 5 within an hour the sender is refused
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -2375,6 +2322,11 @@ msgstr "Ein Gerät, dessen Position nicht aktuell ist, hat keine Markierung, nur
 msgctxt "dashboard"
 msgid "A direct message may end in a short code such as #1a2b3c4d; it is hidden here and makes a faked confirmation harder."
 msgstr "Eine Direktnachricht kann mit einem kurzen Code wie #1a2b3c4d enden; er ist hier ausgeblendet und erschwert eine gefälschte Bestätigung."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "A finding goes by itself once it is fixed: the host is checked every hour."
+msgstr "Ein Befund verschwindet von selbst, sobald er behoben ist: der Host wird stündlich geprüft."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -2648,8 +2600,23 @@ msgstr "Eine Automatisierung hat die Anfrage in falscher Form gesendet; die Admi
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "An update waits for a restart of the container."
+msgstr "Ein Update wartet auf einen Neustart des Containers."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "An update waits: the gateway restarts once no message is on its way."
+msgstr "Ein Update wartet: das Gateway startet neu, sobald keine Nachricht mehr unterwegs ist."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "Another contact's key starts the same, so the radio could not tell them apart. Compare the whole key with the node's own screen."
 msgstr "Der Schlüssel eines anderen Kontakts beginnt genauso, daher konnte das Funkgerät die beiden nicht unterscheiden. Vergleiche den ganzen Schlüssel mit der Anzeige auf dem Knoten selbst."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Another device took the radio's network link."
+msgstr "Ein anderes Gerät hat die Netzwerkverbindung zum Funkgerät übernommen."
 
 #. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -2787,6 +2754,18 @@ msgstr "Am Rand: empfangen. Eingerückt: aus diesem Zuhause gesendet, von irgend
 msgctxt "dashboard"
 msgid "Aug"
 msgstr "Aug"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Automatic security updates are not installed."
+msgstr "Automatische Sicherheitsupdates sind nicht installiert."
+
+#. a finding of the gateway (ADR 0040); setting is the name of an apt setting, such as APT::Periodic::Unattended-Upgrade
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Automatic security updates are off ({setting})."
+msgstr "Automatische Sicherheitsupdates sind aus ({setting})."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3163,11 +3142,38 @@ msgctxt "dashboard"
 msgid "Feb"
 msgstr "Feb"
 
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Findings"
+msgstr "Befunde"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Findings: none reported yet."
+msgstr "Befunde: noch keine gemeldet."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Findings: nothing found."
+msgstr "Befunde: nichts gefunden."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Findings: this gateway does not report them (before 2.3)."
+msgstr "Befunde: dieses Gateway meldet sie nicht (vor 2.3)."
+
 #. the facts of the gateway's radio: mhz and khz are numbers such as 869.618 and 62.5, written with this language's decimal mark, cr the coding rate's second number, such as 8 in 4/8, dbm the transmit power, such as 22
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Firmware"
 msgstr "Firmware"
+
+#. where is where a finding is fixed, such as the container's system
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Fixed in: {where}"
+msgstr "Behoben in: {where}"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4171,6 +4177,13 @@ msgctxt "dashboard"
 msgid "Only turn it on for people who agreed."
 msgstr "Schalte die Abfrage nur für Personen ein, die zugestimmt haben."
 
+#. a finding of the gateway (ADR 0040); mb is a whole number of megabytes
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Only {mb} MB of disk left."
+msgstr "Nur noch {mb} MB Speicherplatz frei."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Open the map"
@@ -4736,6 +4749,18 @@ msgctxt "dashboard"
 msgid "The answers are current, without a position: GPS off, no fix, or location not allowed in the app."
 msgstr "Die Antworten sind aktuell, aber ohne Position: GPS aus, keine Ortung oder Standort in der App nicht erlaubt."
 
+#. security text (docs/translations.md): a finding of the gateway (ADR 0040); translate all of it, add nothing
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "The broker connection has no user name."
+msgstr "Die Verbindung zum Broker hat keinen Benutzernamen."
+
+#. security text (docs/translations.md): a finding of the gateway (ADR 0040); translate all of it, add nothing
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "The broker connection is not encrypted."
+msgstr "Die Verbindung zum Broker ist nicht verschlüsselt."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The card goes once the gateway has read an advert without a position."
@@ -4761,6 +4786,13 @@ msgstr "Die Chats dieses Zuhauses. Die Admins legen sie an."
 msgctxt "dashboard"
 msgid "The chats show no new messages until the gateway is restarted. Your administrator checks the disk."
 msgstr "Die Chats zeigen keine neuen Nachrichten, bis das Gateway neu gestartet wurde. Die Admins prüfen den Datenträger."
+
+#. a finding of the gateway (ADR 0040); prefix is the first 12 digits of a command sender's key
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "The command sender {prefix}… has no code secret."
+msgstr "Der Befehlsabsender {prefix}… hat kein Code-Geheimnis."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -5055,6 +5087,11 @@ msgstr "Die Liste oben verwendet die Entitäts-IDs, mit denen dieses Dashboard e
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "The log keeps everything (debug): set it back to info."
+msgstr "Das Protokoll hält alles fest (debug): stelle es wieder auf info."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "The map lists the devices that had a position when the dashboard was made; your administrator makes it again for the others."
 msgstr "Die Karte führt die Geräte auf, die eine Position hatten, als das Dashboard erstellt wurde; für die anderen erstellen die Admins es neu."
 
@@ -5097,6 +5134,13 @@ msgstr "Das neueste Ereignis jeder Art, vollständig. Home Assistant behält hie
 msgctxt "dashboard"
 msgid "The next one is possible from {next}."
 msgstr "Das nächste ist ab {next} möglich."
+
+#. a finding of the gateway (ADR 0040); node_id is the gateway's node ID, such as radio_1
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "The node ID {node_id} with Homie: its device may clash with another gateway's."
+msgstr "Die Knoten-ID {node_id} mit Homie: ihr Gerät kann mit dem eines anderen Gateways zusammenfallen."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -5153,6 +5197,12 @@ msgctxt "dashboard"
 msgid "The radio is not known yet. Its code shows once the gateway has reached it."
 msgstr "Das Funkgerät ist noch nicht bekannt. Sein QR-Code erscheint, sobald das Gateway es erreicht hat."
 
+#. security text (docs/translations.md): a finding of the gateway (ADR 0040); translate all of it, add nothing
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "The radio is reached over the network without a password."
+msgstr "Das Funkgerät ist über das Netzwerk ohne Passwort erreichbar."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The radio may send only so much per hour, and many messages were waiting. Send it again later, or shorter."
@@ -5178,6 +5228,16 @@ msgstr "Das Funkgerät teilt den Funkgeräten in direkter Reichweite einmal sein
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "The radio waits for a firmware upload: press its reset button."
+msgstr "Das Funkgerät wartet auf einen Firmware-Upload: drücke seine Reset-Taste."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "The radio was plugged in again: the container gets it when it starts again."
+msgstr "Das Funkgerät wurde neu eingesteckt: der Container bekommt es, wenn er neu startet."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "The radio's clock is far off."
 msgstr "Die Uhr des Funkgeräts weicht stark ab."
 
@@ -5194,6 +5254,20 @@ msgstr "Die Uhr des Funkgeräts geht {d} vor."
 msgctxt "dashboard"
 msgid "The radio's clock is {d} behind."
 msgstr "Die Uhr des Funkgeräts geht {d} nach."
+
+#. a finding of the gateway (ADR 0040); seconds is a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "The radio's clock is {seconds} s ahead."
+msgstr "Die Uhr des Funkgeräts geht {seconds} s vor."
+
+#. a finding of the gateway (ADR 0040); seconds is a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "The radio's clock is {seconds} s behind."
+msgstr "Die Uhr des Funkgeräts geht {seconds} s nach."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -5215,6 +5289,13 @@ msgctxt "dashboard"
 msgid "The radio's firmware is not tested with this gateway, so it adds and removes no contacts. Ask your administrator to update the gateway or the radio."
 msgstr "Die Firmware des Funkgeräts ist mit diesem Gateway nicht getestet, daher fügt das Gateway keine Kontakte hinzu und entfernt keine. Bitte die Admins, das Gateway oder das Funkgerät zu aktualisieren."
 
+#. a finding of the gateway (ADR 0040); firmware is a version, such as v1.13.0
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "The radio's firmware {firmware} is not tested with the gateway."
+msgstr "Die Firmware {firmware} des Funkgeräts ist mit dem Gateway nicht getestet."
+
 #. security text (docs/translations.md): the radio's network link has no password, so whoever reaches its port controls the radio and can read its key
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -5235,6 +5316,11 @@ msgstr "Die Einstellungen des Funkgeräts ließen sich nicht setzen."
 msgctxt "dashboard"
 msgid "The radio's settings: the words"
 msgstr "Einstellungen des Funkgeräts: die Begriffe"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "The same list shows in a shell of the container: meshcore-home-gateway doctor."
+msgstr "Dieselbe Liste zeigt eine Shell im Container: meshcore-home-gateway doctor."
 
 #. the help on writing. Return (↵) is the keyboard's key: the word the phone keyboards of your language show, with the sign ↵, and the same word as in the name beside the Send button (Return, then Send); Send and Write to {name} as their labels are translated. name is the chat's title; minutes, room, window and seconds are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -5280,6 +5366,13 @@ msgctxt "dashboard"
 msgid "The switches and buttons on Contacts."
 msgstr "Die Schalter und Schaltflächen unter Kontakte."
 
+#. a finding of the gateway (ADR 0040); aliases are target names, such as a-b, a_b
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "The targets {aliases} differ only in - and _."
+msgstr "Die Ziele {aliases} unterscheiden sich nur in - und _."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The views"
@@ -5316,6 +5409,11 @@ msgstr "Diese Werte liest das Gateway beim Start aus seiner Konfigurationsdatei.
 msgctxt "dashboard"
 msgid "They go out one at a time, as soon as the radio and the airtime allow."
 msgstr "Sie werden einzeln gesendet, sobald Funkgerät und Sendezeit es erlauben."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Things easily missed that the gateway found: each says what it is and where it is fixed."
+msgstr "Leicht Übersehenes, das das Gateway gefunden hat: jeder Befund sagt, was er ist und wo er behoben wird."
 
 #. the versions of this dashboard, of the gateway and of the radio
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -5428,6 +5526,13 @@ msgstr "Sendeleistung"
 msgctxt "dashboard"
 msgid "Two contacts start alike, so the radio cannot tell them apart; your administrator removes one."
 msgstr "Die Schlüssel zweier Kontakte beginnen gleich, daher kann das Funkgerät sie nicht unterscheiden; die Admins entfernen einen davon."
+
+#. a finding of the gateway (ADR 0040); prefix is the first 12 digits of the contacts' keys
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Two protected contacts begin alike, {prefix}…: the radio can keep only one."
+msgstr "Zwei geschützte Kontakte beginnen gleich, {prefix}…: das Funkgerät kann nur einen behalten."
 
 #. the help on writing. Return (↵) is the keyboard's key: the word the phone keyboards of your language show, with the sign ↵, and the same word as in the name beside the Send button (Return, then Send); Send and Write to {name} as their labels are translated. name is the chat's title; minutes, room, window and seconds are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -5542,6 +5647,11 @@ msgstr "Was die Farben bedeuten"
 msgctxt "dashboard"
 msgid "What the contact is: a person's radio, a radio that passes messages on, a room that keeps messages for a group, or a sensor that reports readings."
 msgstr "Was der Kontakt ist: das Funkgerät einer Person, ein Funkgerät, das Nachrichten weiterleitet, ein Raum, der Nachrichten für eine Gruppe aufbewahrt, oder ein Sensor, der Messwerte liefert."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "What the findings are"
+msgstr "Was die Befunde sind"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -5690,6 +5800,11 @@ msgstr "Standort, Batterie und Abfrage von {name} erscheinen hier, solange {name
 msgctxt "dashboard"
 msgid "Whether everything is fine, what needs a look, the latest chats and where everyone is."
 msgstr "Ob alles in Ordnung ist, was zu prüfen ist, die neuesten Chats und wo alle sind."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Whether security updates install themselves cannot be read."
+msgstr "Ob sich Sicherheitsupdates selbst installieren, lässt sich nicht lesen."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6956,6 +7071,11 @@ msgstr "Text zu lang"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "the MeshCore app"
+msgstr "der MeshCore-App"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "the contact table is full"
 msgstr "die Kontakttabelle ist voll"
 
@@ -6963,6 +7083,11 @@ msgstr "die Kontakttabelle ist voll"
 msgctxt "dashboard"
 msgid "the contact was removed and its data deleted"
 msgstr "der Kontakt wurde entfernt und seine Daten gelöscht"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "the container's system"
+msgstr "dem System des Containers"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6979,10 +7104,26 @@ msgctxt "dashboard"
 msgid "the gateway's own key"
 msgstr "der eigene Schlüssel des Gateways"
 
+#. where a finding is fixed, after "Fixed in:"
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "the gateway's settings"
+msgstr "den Einstellungen des Gateways"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "the installer on the Proxmox host"
+msgstr "dem Installer auf dem Proxmox-Host"
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "the list of people not to ask cannot be read"
 msgstr "Liste „Nicht abfragen“ nicht lesbar"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "the radio"
+msgstr "dem Funkgerät"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -7444,6 +7585,79 @@ msgctxt "dashboard"
 msgid "✗ not sent: waited too long"
 msgstr "✗ nicht gesendet: zu lange gewartet"
 
+#: src/meshcore_home_gateway/findings.py
+msgid "an update waits for a restart of the container"
+msgstr "ein Update wartet auf einen Neustart des Containers"
+
+#. security text (docs/translations.md): another client took the radio's
+#. TCP link (SEC-003)
+#: src/meshcore_home_gateway/findings.py
+msgid "another client took the radio's TCP link in the last hour"
+msgstr "ein anderer Client hat in der letzten Stunde die TCP-Verbindung des Funkgeräts übernommen"
+
+#. {setting} is the name of an apt setting, such as
+#. APT::Periodic::Unattended-Upgrade
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "automatic updates are off: apt has no {setting}, which counts as 0: security updates wait for someone to install them (docs/deployment.md)"
+msgstr "automatische Updates sind aus: apt hat kein {setting}, was als 0 zählt: Sicherheitsupdates warten darauf, dass jemand sie installiert (docs/deployment.md)"
+
+#. {setting} is the name of an apt setting, {value} its value
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "automatic updates are off: apt has {setting} \"{value}\": security updates wait for someone to install them (docs/deployment.md)"
+msgstr "automatische Updates sind aus: apt hat {setting} \"{value}\": Sicherheitsupdates warten darauf, dass jemand sie installiert (docs/deployment.md)"
+
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "cannot read apt's settings for automatic updates ({error}): apt-config dump APT::Periodic shows them"
+msgstr "kann die Einstellungen von apt für automatische Updates nicht lesen ({error}): apt-config dump APT::Periodic zeigt sie"
+
+#. why apt-config gave no answer, shown in brackets in a line of doctor;
+#. {status} is the number it exited with
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "exit status {status}"
+msgstr "Exit-Status {status}"
+
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "firmware {firmware} is not one the gateway is tested with: it takes no contact requests (docs/companions.md)"
+msgstr "Firmware {firmware} ist keine, mit der das Gateway getestet ist: es nimmt keine Kontaktanfragen an (docs/companions.md)"
+
+#. security text (docs/translations.md): the radio's TCP interface has no
+#. authentication (SEC-003)
+#: src/meshcore_home_gateway/findings.py
+msgid "the radio over TCP: anyone who reaches its port controls the radio and can read its private key; prefer USB (docs/deployment.md)"
+msgstr "das Funkgerät über TCP: wer seinen Port erreicht, steuert das Funkgerät und kann seinen privaten Schlüssel lesen; verwende lieber USB (docs/deployment.md)"
+
+#: src/meshcore_home_gateway/findings.py
+msgid "the radio restarted into its download mode and waits for a firmware upload: press its reset button, or switch it off and on, without holding its BOOT button"
+msgstr "das Funkgerät ist in seinen Download-Modus neu gestartet und wartet auf einen Firmware-Upload: drücke seine Reset-Taste oder schalte es aus und ein, ohne seine BOOT-Taste zu halten"
+
+#: src/meshcore_home_gateway/findings.py
+msgid "the radio was plugged in again and got another device number: the container gets it when it starts again (pct reboot on the Proxmox host)"
+msgstr "das Funkgerät wurde neu eingesteckt und hat eine andere Gerätenummer bekommen: der Container bekommt sie, wenn er neu startet (pct reboot auf dem Proxmox-Host)"
+
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "the radio's clock is {seconds} s ahead of the host's: up to an hour ahead, or by whole jumps of MeshCore's nRF52 clock, the gateway restarts the radio to set it back once no message is being delivered (docs/deployment.md, Troubleshooting)"
+msgstr "die Uhr des Funkgeräts geht gegenüber der des Hosts {seconds} s vor: geht sie bis zu einer Stunde oder um ganze Sprünge der nRF52-Uhr von MeshCore vor, startet das Gateway das Funkgerät neu, um sie zurückzustellen, sobald gerade keine Nachricht zugestellt wird (docs/deployment.md, Troubleshooting)"
+
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "the radio's clock is {seconds} s behind the host's: with [radio] set_clock the gateway moves it forward when the host's clock is plausible (docs/configuration.md)"
+msgstr "die Uhr des Funkgeräts geht gegenüber der des Hosts {seconds} s nach: mit [radio] set_clock stellt das Gateway sie vor, wenn die Uhr des Hosts plausibel ist (docs/configuration.md)"
+
+#: src/meshcore_home_gateway/findings.py
+msgid "unattended-upgrades is not installed: security updates wait for someone to install them (docs/deployment.md)"
+msgstr "unattended-upgrades ist nicht installiert: Sicherheitsupdates warten darauf, dass jemand sie installiert (docs/deployment.md)"
+
+#: src/meshcore_home_gateway/findings_board.py
+#, python-brace-format
+msgid "an update replaced {replaced}: the gateway restarts once no message is queued or being delivered"
+msgstr "ein Update hat {replaced} ersetzt: das Gateway startet neu, sobald keine Nachricht mehr wartet oder zugestellt wird"
+
 #. key is the setting mqtt.cert_file; path and key_file are files.
 #: src/meshcore_home_gateway/mqtt/client.py
 #, python-brace-format
@@ -7802,6 +8016,13 @@ msgstr "Empfangene Direktnachrichten"
 msgctxt "home assistant"
 msgid "Direct messages sent"
 msgstr "Gesendete Direktnachrichten"
+
+#. sensor of the gateway: how many findings it has, things easily missed
+#. such as automatic updates that are off, each saying where it is fixed (ADR 0040)
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Findings"
+msgstr "Befunde"
 
 #. binary sensor (problem) of the gateway: on while a part of it is in
 #. trouble (its history, its state file, a bug it caught, a host that holds it up);

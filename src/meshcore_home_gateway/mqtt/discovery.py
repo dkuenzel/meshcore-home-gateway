@@ -308,6 +308,18 @@ def discovery_payload(
             json_attributes_topic=topics.update,
             json_attributes_template="{{ {'checked_at': value_json.checked_at} | tojson }}",
         ),
+        "findings": component(
+            "findings",
+            "sensor",
+            # Translators: sensor of the gateway: how many findings it has, things easily missed
+            # such as automatic updates that are off, each saying where it is fixed (ADR 0040)
+            ha_name("Findings"),
+            entity_category="diagnostic",
+            icon="mdi:clipboard-alert-outline",
+            state_topic=topics.findings,
+            value_template="{{ value_json.total }}",
+            json_attributes_topic=topics.findings,
+        ),
         "message": component(
             "message",
             "event",

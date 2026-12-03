@@ -55,6 +55,7 @@ from meshcore_home_gateway.ports import (
     RadioInfo,
     RadioPort,
     RadioProfileHook,
+    RadioReplugged,
     RadioRestartedError,
     SessionFactory,
     TelemetryReceived,
@@ -159,6 +160,7 @@ class Bridge:
                     ("messages", self.inbox.run()),
                     ("status", self._status_loop()),
                     ("lag", self.status.measure_lag()),
+                    ("findings", self.status.findings.run()),
                 ):
                     tasks[name] = group.create_task(coroutine, name=name)
                 if self._telemetry is not None:
@@ -210,11 +212,15 @@ class Bridge:
                 delay = self._restarted(exc)
             except (RadioError, OSError) as exc:
                 log.warning("radio: cannot connect (%s); retry in %.0f s", exc, delay)
+                self.status.findings.radio_failed(replugged=isinstance(exc, RadioReplugged))
             except Exception:  # a bug while connecting: keep the service up, retry later
                 log.exception("radio: cannot connect; retry in %.0f s", delay)
             else:
+                self.status.findings.radio_connected()
                 delay = await self._serve(session, info)
             finally:
+                if getattr(session, "download_mode", False):  # an ESP32's boot line said so
+                    self.status.findings.radio_in_download_mode()
                 await session.close()
             await asyncio.sleep(delay * random.uniform(1.0, 1.2))  # noqa: S311 - jitter only
             delay = min(delay * 2, RECONNECT_MAX_S)
@@ -391,6 +397,7 @@ class Bridge:
                 "delivered",
                 ", ".join(self._updated),
             )
+            self.status.findings.restart_waiting(self._updated)
         if self.outbox.activity.busy:
             return
         log.warning(

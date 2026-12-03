@@ -30,6 +30,8 @@ from meshcore_home_gateway.core.commands import REFUSALS_KEPT, Refusal
 from meshcore_home_gateway.core.contacts import Contact
 from meshcore_home_gateway.core.mesh import Node
 from meshcore_home_gateway.core.model import InboundMessage, MessageKind, Position
+from meshcore_home_gateway.findings import CODES
+from meshcore_home_gateway.findings_board import FindingsBoard
 from meshcore_home_gateway.mqtt.payloads import received_payload
 from meshcore_home_gateway.views import config_document, contact_event, iso, refused_document
 from test_contact_devices import ALICE, ALICE_NODE, COMPANION, Broker
@@ -58,6 +60,7 @@ from test_dashboard import (
 from test_dashboard import said as text_in
 
 HEALTH = "set ns = namespace(waiting=0, look=[])"
+FINDINGS = "macro finding(x)"
 FACTS = "set transport = cfg.get('transport')"
 PROFILE = "set rank = {'deny': 0, 'contacts': 1, 'all': 2}"
 LATEST = "macro setting(v)"
@@ -143,6 +146,39 @@ async def test_health_names_the_parts_that_need_a_look_and_counts_as_the_status_
     said = render(hass, health_card)
     assert said.startswith("<div>The gateway is offline: its parts report again when it is back.")
     assert row(said, "Radio link") == "gateway offline"
+    assert problems(caplog) == []
+
+
+async def test_the_findings_say_what_was_found_and_where_it_is_fixed(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """ADR 0040: each finding in words with where it is fixed, a problem in bold; nothing
+    found, a gateway before 2.3 and an offline one each say so; every code has its words."""
+    config = make_config()
+    loaded = await made(hass, hass_ws_client, config, tmp_path)
+    topics = await gateway(hass, config)
+    findings_card = card(cards(loaded, "gateway"), FINDINGS)
+    assert render(hass, findings_card).startswith("<div>Findings: none reported yet.</div>")
+    board = FindingsBoard(config, lambda _: None, state_dir=None)
+    board.radio({"radio_clock_offset_s": 90.0}, None)
+    await fire(hass, topics.findings, board.document(), retain=True)
+    said = render(hass, findings_card)
+    assert "<li>The radio's clock is 90 s ahead.<br><small>Fixed in: the radio</small></li>" in said
+    entry = {"level": "problem", "where": "host", "since": iso(time.time()), "values": {}}
+    every = [entry | {"code": code, "values": {"free_mb": 42}} for code in CODES]
+    await fire(hass, topics.findings, {"total": len(every), "findings": every})
+    said = render(hass, findings_card)
+    assert "<code>" not in said  # every code has its words
+    assert "<li><b>Only 42 MB of disk left.</b><br><small>Fixed in: the container's system" in said
+    await fire(hass, topics.findings, {"total": 0, "findings": []})
+    assert render(hass, findings_card).startswith("<div>Findings: nothing found.</div>")
+    await fire(hass, topics.availability, "offline")
+    assert render(hass, findings_card).startswith(f"{GONE}\n<details>")
     assert problems(caplog) == []
 
 

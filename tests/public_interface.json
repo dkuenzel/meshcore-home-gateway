@@ -2126,6 +2126,11 @@
      ],
      "platform": "event"
     },
+    "findings": {
+     "attributes": "<document findings>",
+     "entity_id": "sensor.<device>_findings",
+     "platform": "sensor"
+    },
     "look_alike": {
      "attributes": [
       "nodes",
@@ -2629,6 +2634,18 @@
     "target",
     "text"
    ],
+   "findings": [
+    "checked_at",
+    "findings",
+    "findings[].code",
+    "findings[].level",
+    "findings[].since",
+    "findings[].values",
+    "findings[].values.node_id",
+    "findings[].where",
+    "total",
+    "truncated"
+   ],
    "history": [
     "messages",
     "messages[].at",
@@ -2943,6 +2960,11 @@
     "payload": "json",
     "qos": 1,
     "retained": false
+   },
+   "<base_topic>/<node_id>/findings": {
+    "payload": "json",
+    "qos": 1,
+    "retained": true
    },
    "<base_topic>/<node_id>/history": {
     "payload": "json",
@@ -3439,6 +3461,40 @@
     "queued",
     "rejected",
     "sent"
+   ],
+   "findings:findings.code": [
+    "alias_pair",
+    "codes_ignored",
+    "disk_low",
+    "homie_device_name",
+    "log_level_debug",
+    "mqtt_without_tls",
+    "mqtt_without_user",
+    "protected_look_alike",
+    "radio_clock_ahead",
+    "radio_clock_behind",
+    "radio_download_mode",
+    "radio_link_contested",
+    "radio_over_tcp",
+    "radio_replugged",
+    "radio_untested_firmware",
+    "reboot_required",
+    "sender_without_code",
+    "update_waits_for_restart",
+    "updates_not_installed",
+    "updates_off",
+    "updates_unknown"
+   ],
+   "findings:findings.level": [
+    "problem",
+    "warning"
+   ],
+   "findings:findings.where": [
+    "gateway",
+    "host",
+    "installer",
+    "meshcore_app",
+    "radio"
    ],
    "node:event_type": [
     "new"

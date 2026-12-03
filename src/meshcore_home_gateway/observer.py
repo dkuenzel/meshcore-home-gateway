@@ -661,6 +661,11 @@ class Observer:
         self._on_their_way = entries
         self._publish(self._topics.pending, pending_document(entries))
 
+    def findings(self, document: dict[str, Any]) -> None:
+        """The `findings` document (ADR 0040), when it changed; the broker's connects publish
+        it with every document."""
+        self._publish(self._topics.findings, document)
+
     def refused(self, refusals: Sequence[Refusal]) -> None:
         """The `refused_commands` document, the latest refused commands, the newest first
         (#141): at the start and after each refusal; the broker's connects publish it with every

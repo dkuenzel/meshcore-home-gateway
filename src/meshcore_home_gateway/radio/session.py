@@ -151,6 +151,8 @@ class CompanionSession:
         self._sync_wanted = asyncio.Event()
         self._contacts_dirty = asyncio.Event()
         self.info: RadioInfo | None = None
+        # an ESP32 radio said that it restarted into its download mode (_boot_line)
+        self.download_mode = False
         self.autoadd: codec.AutoAddConfig | None = None
         self.on_contact_key: Callable[[str, bool], None] | None = None  # key, held as contact
         self.profile: RadioProfileHook | None = None  # the managed radio profile (ADR 0020)
@@ -832,6 +834,7 @@ class CompanionSession:
         if boot is None:
             return
         if boot.download:
+            self.download_mode = True  # the bridge's findings (ADR 0040)
             log.error(
                 "radio: it restarted into its download mode (%s, reset reason %s) and waits for "
                 "a firmware upload: press its reset button, or switch it off and on, without "

@@ -2,32 +2,23 @@
 configuration and its warnings, the broker (login, TLS, anonymous clients), the running gateway
 (its radio, clock, link, firmware and health), and the host (free space, automatic updates, a
 restart that updates wait for). Each line says ok, warning or problem; the exit status is 1 when
-any says problem."""
+any says problem. The findings are those the service publishes (findings.py, ADR 0040); the
+broker's anonymous clients and its TLS need a login of their own, which only doctor makes."""
 
 from __future__ import annotations
 
 import argparse
 import dataclasses
 import os
-import shlex
 import shutil
-import subprocess
 from pathlib import Path
 from typing import Any
 
+from meshcore_home_gateway import findings as checks
 from meshcore_home_gateway.cli import broker
 from meshcore_home_gateway.cli.common import DEFAULT_STATE_DIR, EX_FAILURE, EX_OK, tr, tr_text
 from meshcore_home_gateway.cli.status import health_line
 from meshcore_home_gateway.config import Config, load_config
-from meshcore_home_gateway.health import DISK_LOW_MB
-
-CLOCK_OFF_S = 60.0  # a radio clock this far off the host's is worth a word (SEC-002)
-UPGRADER = Path("/usr/bin/unattended-upgrade")  # installed by the installer (OPS-001)
-APT_CONFIG = Path("/usr/bin/apt-config")
-# what apt's daily job reads (apt.systemd.daily): it updates the package lists, then runs
-# unattended-upgrade, each only while its setting is not "0", which is also its default (#107)
-PERIODIC = ("APT::Periodic::Update-Package-Lists", "APT::Periodic::Unattended-Upgrade")
-REBOOT_REQUIRED = Path("/run/reboot-required")  # Debian: an update waits for a restart
 
 OK, WARNING, PROBLEM = "ok", "warning", "problem"
 
@@ -54,19 +45,12 @@ def _doctor(args: argparse.Namespace) -> int:
 
 
 def configuration_findings(config: Config, path: Path) -> list[Finding]:
-    from meshcore_home_gateway.config_checks import start_warnings  # noqa: PLC0415
-
     findings = [Finding(OK, tr("configuration {path}: valid", path=path))]
-    findings += [Finding(WARNING, tr_text(warning)) for warning in start_warnings(config)]
-    if config.radio.transport == "tcp":
-        # Translators: security text (docs/translations.md): the radio's TCP interface has no
-        # authentication (SEC-003)
-        tcp = tr(
-            "the radio over TCP: anyone who reaches its port controls the radio and can read its "
-            "private key; prefer USB (docs/deployment.md)"
-        )
-        findings.append(Finding(WARNING, tcp))
-    return findings
+    return findings + _lines(checks.configuration(config))
+
+
+def _lines(found: list[checks.Finding]) -> list[Finding]:
+    return [Finding(f.level, tr_text(f.text)) for f in found]
 
 
 def broker_findings(config: Config) -> list[Finding]:
@@ -136,35 +120,7 @@ def gateway_findings(availability: Any, state: Any, contacts: Any) -> list[Findi
     findings = [Finding(OK, tr("the gateway is online"))]
     if state.get("radio") != "connected":
         findings.append(Finding(PROBLEM, tr("the radio is not connected")))
-    offset = state.get("radio_clock_offset_s")
-    if isinstance(offset, int | float) and offset > CLOCK_OFF_S:
-        clock = tr(
-            "the radio's clock is {seconds} s ahead of the host's: up to an hour ahead, or by "
-            "whole jumps of MeshCore's nRF52 clock, the gateway restarts the radio to set it back "
-            "once no message is being delivered (docs/deployment.md, Troubleshooting)",
-            seconds=offset,
-        )
-        findings.append(Finding(WARNING, clock))
-    elif isinstance(offset, int | float) and -offset > CLOCK_OFF_S:
-        clock = tr(
-            "the radio's clock is {seconds} s behind the host's: with [radio] set_clock the "
-            "gateway moves it forward when the host's clock is plausible (docs/configuration.md)",
-            seconds=-offset,
-        )
-        findings.append(Finding(WARNING, clock))
-    if state.get("radio_link_contested"):
-        # Translators: security text (docs/translations.md): another client took the radio's
-        # TCP link (SEC-003)
-        findings.append(
-            Finding(WARNING, tr("another client took the radio's TCP link in the last hour"))
-        )
-    if isinstance(contacts, dict) and contacts.get("manage_reason") == "untested_firmware":
-        untested = tr(
-            "firmware {firmware} is not one the gateway is tested with: it takes no contact "
-            "requests (docs/companions.md)",
-            firmware=state.get("firmware"),
-        )
-        findings.append(Finding(WARNING, untested))
+    findings += _lines(checks.radio(state, contacts))
     health = state.get("health")
     if isinstance(health, dict) and health.get("degraded"):
         findings.append(Finding(PROBLEM, health_line(health).strip()))
@@ -173,89 +129,17 @@ def gateway_findings(availability: Any, state: Any, contacts: Any) -> list[Findi
 
 def host_findings(state_dir: Path) -> list[Finding]:
     """The host the command runs on, which is the gateway's container when run there."""
+    found = checks.host(state_dir)
+    codes = {f.code for f in found}
     findings: list[Finding] = []
     try:
         free = shutil.disk_usage(state_dir).free // 1_000_000
     except OSError:
         findings.append(Finding(WARNING, tr("no state directory at {path}", path=state_dir)))
     else:
-        level = PROBLEM if free < DISK_LOW_MB else OK
-        findings.append(Finding(level, tr("{free} MB free for {path}", free=free, path=state_dir)))
-    findings.append(_updates())
-    if REBOOT_REQUIRED.exists():
-        findings.append(Finding(WARNING, tr("an update waits for a restart of the container")))
+        if "disk_low" not in codes:
+            findings.append(Finding(OK, tr("{free} MB free for {path}", free=free, path=state_dir)))
+    findings += _lines(found)
+    if not codes & {"updates_not_installed", "updates_off", "updates_unknown"}:
+        findings.append(Finding(OK, tr("security updates are installed automatically")))
     return findings
-
-
-def _updates() -> Finding:
-    """Whether apt's daily job installs the security updates: unattended-upgrades installed, and
-    both of its settings on, as the job reads them (#107)."""
-    if not UPGRADER.exists():
-        updates = tr(
-            "unattended-upgrades is not installed: security updates wait for someone to install "
-            "them (docs/deployment.md)"
-        )
-        return Finding(WARNING, updates)
-    names = [f"SETTING{n}" for n in range(len(PERIODIC))]
-    pairs = [part for pair in zip(names, PERIODIC, strict=True) for part in pair]
-    try:
-        answer = subprocess.run(  # noqa: S603 - a fixed program with fixed arguments
-            [str(APT_CONFIG), "shell", *pairs],
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=True,
-        )
-        values = _shell_values(answer.stdout)
-    except (OSError, subprocess.SubprocessError, ValueError) as exc:
-        return Finding(
-            WARNING,
-            tr(
-                "cannot read apt's settings for automatic updates ({error}): apt-config dump "
-                "APT::Periodic shows them",
-                error=_failure(exc),
-            ),
-        )
-    for name, setting in zip(names, PERIODIC, strict=True):
-        value = values.get(name)
-        if value is None:
-            # Translators: {setting} is the name of an apt setting, such as
-            # APT::Periodic::Unattended-Upgrade
-            off = tr(
-                "automatic updates are off: apt has no {setting}, which counts as 0: security "
-                "updates wait for someone to install them (docs/deployment.md)",
-                setting=setting,
-            )
-            return Finding(WARNING, off)
-        if value.strip() in ("", "0"):
-            # Translators: {setting} is the name of an apt setting, {value} its value
-            off = tr(
-                'automatic updates are off: apt has {setting} "{value}": security updates wait '
-                "for someone to install them (docs/deployment.md)",
-                setting=setting,
-                value=value,
-            )
-            return Finding(WARNING, off)
-    return Finding(OK, tr("security updates are installed automatically"))
-
-
-def _shell_values(output: str) -> dict[str, str]:
-    """The `NAME='value'` lines of `apt-config shell`; a ValueError for one it cannot read."""
-    values: dict[str, str] = {}
-    for line in output.splitlines():
-        name, sep, quoted = line.partition("=")
-        if not sep:
-            raise ValueError(line)
-        values[name] = "".join(shlex.split(quoted))
-    return values
-
-
-def _failure(exc: Exception) -> str:
-    """Why apt-config gave no answer, in a few words."""
-    if isinstance(exc, subprocess.CalledProcessError):
-        # Translators: why apt-config gave no answer, shown in brackets in a line of doctor;
-        # {status} is the number it exited with
-        return tr("exit status {status}", status=exc.returncode)
-    if isinstance(exc, OSError):
-        return str(exc.strerror or exc)
-    return str(exc) or type(exc).__name__

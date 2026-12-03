@@ -49,6 +49,7 @@ from meshcore_home_gateway.core.model import (
 )
 from meshcore_home_gateway.core.profile import ProfileReport
 from meshcore_home_gateway.core.release import Release
+from meshcore_home_gateway.findings_board import FindingsBoard
 from meshcore_home_gateway.mqtt.discovery import discovery_payload, discovery_topic
 from meshcore_home_gateway.mqtt.manage_entities import manage_payload, manage_topic
 from meshcore_home_gateway.mqtt.payloads import (
@@ -539,6 +540,25 @@ async def test_the_update_document_shows_a_new_version_without_an_install_button
     none = update_document("2.3.0", (None, None), None, i18n.ENGLISH)
     await fire(hass, TOPICS.update, none)  # live: the next message after the retained one
     assert hass.states.get(entity).state == "off"
+    assert problems(caplog) == []
+
+
+async def test_the_findings_count_with_the_document_as_attributes(
+    hass: HomeAssistant, mqtt: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """ADR 0040: *Findings* counts them, and carries each with its code, level and place."""
+    await announce(hass, discovery_payload(CONFIG, TOPICS))
+    await fire(hass, TOPICS.availability, "online", retain=True)
+    board = FindingsBoard(CONFIG, lambda _: None, state_dir=None)
+    board.radio({"radio_clock_offset_s": 90.0}, "untested_firmware")
+    document = board.document()
+    await fire(hass, TOPICS.findings, document, retain=True)
+    entity = f"sensor.{PREFIX}_findings"
+    state = hass.states.get(entity)
+    assert state.state == str(document["total"])
+    assert state.attributes["findings"] == document["findings"]
+    assert {f["where"] for f in state.attributes["findings"]} >= {"radio"}
+    assert er.async_get(hass).async_get(entity).entity_category is const.EntityCategory.DIAGNOSTIC
     assert problems(caplog) == []
 
 

@@ -78,6 +78,7 @@ firmware and public key (as serial number). Its entities, with their IDs for nod
 | `sensor.meshcore_home_gateway_radio1_queue` | diagnostic | messages waiting behind the one being sent: 0 while a single message waits for the radio, for airtime or for its acknowledgement; *Messages on their way* counts that one too (#112) |
 | `binary_sensor.meshcore_home_gateway_radio1_degraded` | problem, diagnostic | *Gateway degraded*: on while a part of the gateway is not as it should be (the history broken, the state file unwritable, an exclusion unsaved, a bug caught in the last hour, the host holding it up, the disk nearly full); the `health` section as attributes ([mqtt-api.md](mqtt-api.md#state-state), [what to do](deployment.md#5-troubleshooting)); unknown with a gateway of an earlier version |
 | `update.meshcore_home_gateway_radio1_update` | update, configuration | *Gateway update*: on while the daily check found a newer version ([configuration](configuration.md#updates)), with the release's page and a summary in the gateway's language: how many settings the update may ask about, the broker's new lines, the radio's firmware when the release is not tested with it, and the dashboard; attribute `checked_at`. It offers no *Install*: the update runs as before ([deployment.md](deployment.md#update-reconfigure-remove)). Off while `[updates] check` is `false` |
+| `sensor.meshcore_home_gateway_radio1_findings` | diagnostic | *Findings*: how many things easily missed the gateway found, such as security updates that are off or a radio whose clock is off; the `findings` document as attributes, each finding with its code, level and where it is fixed (`gateway`, `installer`, `host`, `radio`, `meshcore_app`) ([mqtt-api.md](mqtt-api.md#findings-findings)); `meshcore-home-gateway doctor` shows the same in words |
 | `event.meshcore_home_gateway_radio1_message` | event: `contact`, `channel` | every received message |
 | `event.meshcore_home_gateway_radio1_delivery` | event: `queued` … `rejected` | delivery steps of outgoing messages |
 | `sensor.meshcore_home_gateway_radio1_message_history` | timestamp | *Message history*: the time of the newest message in or out, `unknown` while there is none; the `history` document as attributes `messages` (the latest 50 at most, newest first, with their keys as in [mqtt-api.md](mqtt-api.md#history-history)), `total` and `truncated`. It stays available while the gateway is offline, so the messages stay readable |
@@ -734,6 +735,7 @@ and shows a person instead of a tracker that is the person's current source.
 | `stats`: `noise_floor_dbm`, `tx_airtime_1h_s`, `uptime_s`, `packets_received`, `packets_sent`, `receive_errors` | the radio's sensors; `tx_airtime_window_s`, `airtime_factor`, `duty_cycle_percent` as attributes of *Radio transmit time last hour* |
 | `counts` | the activity counters; `since` stays on MQTT |
 | `update` | *Gateway update*; `checked_at` as its attribute |
+| `findings` | *Findings*, with the document as its attributes |
 | `contacts`: `total`, `max`, `remote_cli…`, `advert_carries_position…` | *Contacts* and the two problem sensors; `advert_position…` stays on MQTT |
 | `nodes`: `total` | *Nodes heard*, with the whole document as its attributes |
 | `nodes`: `look_alike`, `look_alike_total` | *Look-alike node heard* |
@@ -1029,7 +1031,9 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   zone it lies in, for a last known position; and "no position", with the reasons in its fold.
 * *Gateway*: *Health*, each part of the gateway with its state, those that need a look named
   first, the messages on their way and those waiting over a minute, counted as the first line of
-  *Overview* counts them, and the airtime left of the hour's budget; *Radio*, its name, model,
+  *Overview* counts them, and the airtime left of the hour's budget; *Findings*, what the
+  gateway found easily missed, each in words with where it is fixed, as `doctor` lists it
+  ([mqtt-api.md](mqtt-api.md#findings-findings)); *Radio*, its name, model,
   firmware and radio settings, how the gateway reaches it, its background noise and battery and
   a day of airtime; *Radio settings*, what the managed profile wants and what the radio has,
   with who may ask the radio for its battery, position and readings as the radio acts on it;
