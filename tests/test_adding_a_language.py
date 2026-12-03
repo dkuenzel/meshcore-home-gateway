@@ -45,6 +45,7 @@ SUITES = [
     "tests/test_review.py",
     "tests/test_settings.py",
     "tests/test_translations.py",
+    "tests/test_update_notice.py",
 ]
 READS_THE_LANGUAGES = re.compile(r"\bLANGUAGES\b|\bL10N_|public_interface|speaking\(")
 LOCALES = ["src/meshcore_home_gateway/locale", "deploy/proxmox/locale"]  # each with one template
