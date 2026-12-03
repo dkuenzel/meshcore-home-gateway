@@ -59,6 +59,7 @@ from meshcore_home_gateway.core.model import (
     DeliveryState,
     InboundMessage,
     MessageKind,
+    Position,
     Target,
     split_sender_name,
 )
@@ -153,6 +154,8 @@ class Observer:
     _old_positions: tuple[str, ...] = ()
     on_old_positions: list[Callable[[Mapping[str, int]], None]]
     _profiles: dict[str, ProfileReport]  # radio key -> the profile's last report
+    # an excursion's fix until its probe drops or confirms it (ADR 0035); memory only
+    _held_fixes: dict[str, Fix]
 
     def __init__(
         self,
@@ -234,7 +237,7 @@ class Observer:
         # called with each document published as it changed, and None for one cleared: the
         # adapters of other front ends, fed by the same documents (the Homie adapter)
         self.on_document: list[Callable[[str, dict[str, Any] | None], None]] = []
-        self._profiles, self.on_old_positions = {}, []
+        self._profiles, self.on_old_positions, self._held_fixes = {}, [], {}
         # contact requests whose write went out: (event type, key) -> (request, id); the table
         # read that shows the change reports it as the request's result
         self._expected: dict[tuple[str, str], tuple[str, str]] = {}
@@ -402,8 +405,10 @@ class Observer:
 
     def telemetry(self, key: str, answer: Answer) -> None:
         """An answer the poller matched to the contact it asked (ADR 0018): its position, its
-        readings and that the contact was heard. The answer of a contact excluded meanwhile is
-        dropped."""
+        readings and that the contact was heard. Its fix does what the movement rule says
+        (`answer.move`, ADR 0035): an excursion is held, neither published nor stored, until
+        its probe drops it or confirms it, and then it is published and stored before the
+        probe's own. The answer of a contact excluded meanwhile is dropped."""
         if key in self.exclusions:
             log.debug("telemetry %s: excluded, its answer dropped", key[:12])
             return
@@ -415,7 +420,22 @@ class Observer:
         named = lpp.named(payload)
         had_fix, had = tracked.fix is not None, _values(tracked.readings)
         position, altitude = (found.position, found.altitude_m) if found else (None, None)
-        moved = self.mesh.contact_answered(key, at, position, altitude, Readings(at, named))
+        move = answer.move if position is not None else "keep"
+        if move == "hold" and position is not None:
+            self._held_fixes[key] = Fix(position, at, "telemetry", altitude)
+        held = self._held_fixes.pop(key, None) if move in ("drop", "confirm") else None
+        if held is not None and move == "confirm":  # where the move was seen, first
+            self.mesh.telemetry_fix(key, held)
+            self._store_fix(key, held)
+            self._publish_contact(key)
+        moved = self.mesh.contact_answered(
+            key,
+            at,
+            position,
+            altitude,
+            Readings(at, named),
+            moved=move in ("confirm", "publish"),
+        )
         self._report(key, at, "telemetry")
         values = _values(tracked.readings)
         if values and self._history is not None:
@@ -451,6 +471,7 @@ class Observer:
         history rows deleted: True; False without a working history; None when not asked."""
         forgotten = None
         if excluded:
+            self._held_fixes.pop(key, None)
             self.mesh.forget_telemetry(key, self._wall())
             if forget:
                 forgotten = self._forget_history(key)
@@ -478,6 +499,13 @@ class Observer:
             return False
         log.info("telemetry %s: %d rows deleted from the history", key[:12], rows)
         return True
+
+    def telemetry_fix(self, key: str) -> Position | None:
+        """The position the contact's document carries when it is from telemetry: the reference
+        of the movement rule after a restart (ADR 0035), restored from the history."""
+        tracked = self.mesh.contacts.get(key)
+        fix = tracked.fix if tracked is not None else None
+        return fix.position if fix is not None and fix.source == "telemetry" else None
 
     def restore_position_received(self, key: str, at: float) -> None:
         """When the contact's newest answer with a position came, from the saved schedule (for

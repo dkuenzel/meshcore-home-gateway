@@ -23,6 +23,7 @@ from meshcore_home_gateway.config import ContactsConfig
 from meshcore_home_gateway.config_checks import protected_keys
 from meshcore_home_gateway.core import lpp
 from meshcore_home_gateway.core.adverts import MAX_LOGGED
+from meshcore_home_gateway.core.companion import Move
 from meshcore_home_gateway.core.contacts import Contact
 from meshcore_home_gateway.core.mesh import AdvertCheck, Fix, Heard, Signal
 from meshcore_home_gateway.core.model import InboundMessage, MessageKind, Position
@@ -1156,8 +1157,56 @@ def test_a_replay_heard_before_the_first_table_read_does_not_win(tmp_path: Path)
     history.close()
 
 
-def answer(at: float, data: bytes = LPP_FULL) -> Answer:
-    return Answer(lpp.decode(data), at, False, 0, False)
+def answer(at: float, data: bytes = LPP_FULL, move: Move = "keep") -> Answer:
+    """An answer as the poller passes it on: by default one the movement rule keeps, as from a
+    companion at rest (the first fix is taken at any rate)."""
+    return Answer(lpp.decode(data), at, False, 0, False, move)
+
+
+def gps(lat_cells: int) -> bytes:
+    """A position north of LPP_FULL's (501 234 cells), 11.1 m to a cell."""
+    return bytes([1, 136]) + lat_cells.to_bytes(3, "big") + bytes.fromhex("014ead002f12")
+
+
+def test_an_excursion_is_held_until_its_probe_drops_or_confirms_it(tmp_path: Path) -> None:
+    """ADR 0035, *Movement*: a held fix is neither published nor stored; a probe within R drops
+    it; one beyond R publishes and stores it first, with its own time, then its own fix. An
+    exclusion drops a held fix."""
+    history = History.open(tmp_path / "history.sqlite3")
+    assert history is not None
+    bus = FakeBus()
+    observer = Observer(bus, TOPICS, history=history, wall_clock=lambda: NOW)
+    key = ALICE.public_key.hex()
+    observer.radio_event(ContactsRead({key: contact_record(ALICE)}, NOW))
+    observer.telemetry(key, answer(NOW + 10, move="publish"))
+
+    def where() -> tuple[float, str, str]:
+        document = last(bus, f"{ROOT}/contacts/{key}")
+        return document["latitude"], document["position_at"], document["position_received_at"]
+
+    observer.telemetry(key, answer(NOW + 100, gps(501_244), "hold"))  # 111 m north
+    assert where() == (50.12345, iso(NOW + 10), iso(NOW + 100))
+    observer.telemetry(key, answer(NOW + 190, gps(501_236), "drop"))
+    assert where() == (50.12345, iso(NOW + 10), iso(NOW + 190))
+    assert len(history.trace(key, 0)) == 1
+    sent = len(bus.published)
+    observer.telemetry(key, answer(NOW + 300, gps(501_244), "hold"))
+    observer.telemetry(key, answer(NOW + 390, gps(501_254), "confirm"))
+    published = [
+        (doc["latitude"], doc["position_at"])
+        for topic, payload, _ in bus.published[sent:]
+        if topic == f"{ROOT}/contacts/{key}"
+        for doc in [json.loads(payload)]
+    ]
+    assert published[-2:] == [(50.12445, iso(NOW + 300)), (50.12545, iso(NOW + 390))]
+    assert [row.at for row in history.trace(key, 0)] == [NOW + 10, NOW + 300, NOW + 390]
+    observer.telemetry(key, answer(NOW + 500, gps(501_270), "hold"))
+    observer.telemetry_excluded(key, True)
+    observer.telemetry_excluded(key, False)
+    observer.telemetry(key, answer(NOW + 600, gps(501_290), "confirm"))  # nothing held
+    assert [row.at for row in history.trace(key, 0)][-1] == NOW + 600
+    assert NOW + 500 not in [row.at for row in history.trace(key, 0)]
+    history.close()
 
 
 def test_telemetry_answers_publish_the_position_and_store_only_changes(tmp_path: Path) -> None:

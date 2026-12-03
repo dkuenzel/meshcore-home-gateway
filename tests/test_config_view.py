@@ -100,6 +100,7 @@ SHOWN = {
     "telemetry.ask",
     "telemetry.ask_types",
     "telemetry.last_known_days",
+    "telemetry.rest_radius_m",
     "homeassistant",
     *(
         f"homeassistant.{key}"
@@ -353,6 +354,7 @@ contact = "{KEY}"
         "ask": "all",
         "ask_types": ["chat", "sensor"],
         "last_known_days": 7,
+        "rest_radius_m": 50,
     }
     assert shown["homeassistant"] == {
         "controls": False,

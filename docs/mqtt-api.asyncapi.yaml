@@ -362,7 +362,8 @@
                   "ask": {},
                   "ask_types": {},
                   "enabled": {},
-                  "last_known_days": {}
+                  "last_known_days": {},
+                  "rest_radius_m": {}
                 }
               }
             }

@@ -28,7 +28,7 @@ from meshcore_home_gateway.core import lpp, telemetry
 from meshcore_home_gateway.core.airtime import Costs, meshcore_lora
 from meshcore_home_gateway.core.budget import AirtimeBudget
 from meshcore_home_gateway.core.mesh import ANSWERED_SLACK_S, Heard, Signal
-from meshcore_home_gateway.core.telemetry import Candidate, Poll
+from meshcore_home_gateway.core.telemetry import Candidate, Poll, Scheduler
 from meshcore_home_gateway.history import History
 from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.observer import Observer
@@ -1457,18 +1457,49 @@ def test_late_answers_are_ordered_by_frame_within_a_session_only() -> None:
         poller._scheduler.decide(EU, [Candidate(KEY, 0, 0, None)], now)
         prefix = DANA.public_key[:6]
 
-        async def take(cells: int, seq: int, serial: int, at: float, late: bool) -> float:
+        async def take(cells: int, seq: int, serial: int, at: float, late: bool) -> float | None:
+            """When the answer taken last came (its position's report time)."""
             event = TelemetryReceived(prefix, gps(cells), at, seq, serial)
             await poller._accept(KEY, event, late=late)
+            return observer.mesh.contacts[KEY].position_received_at
+
+        assert await take(501234, 50, 1, NOW + 10, False) == NOW + 10
+        assert await take(509999, 40, 1, NOW + 20, True) == NOW + 10  # older frame: dropped
+        assert await take(509999, 60, 1, NOW - 99, True) == NOW - 99  # newer, clock set back
+        assert await take(502000, 5, 2, NOW + 30, True) == NOW + 30  # the next session
+        assert poller._newest[KEY] == (2, 5)
+        fix = observer.mesh.contacts[KEY].fix  # an excursion, and the probe that confirmed it
+        assert fix is not None
+        assert fix.position.latitude == 50.20005
+
+    asyncio.run(main())
+
+
+def test_after_a_restart_the_published_fix_is_the_reference_of_the_movement_rule() -> None:
+    """ADR 0035: the scheduler of a new run has no rest fix; the poller gives it the telemetry
+    fix the gateway publishes, so an answer within R moves nothing and one beyond R is held."""
+
+    async def main() -> None:
+        session = StandInSession()
+        record = codec.decode(DANA.record())
+        assert isinstance(record, codec.ContactRecord)
+        session.contact_records = {KEY: record}
+        poller, observer = stand_in_poller(session)
+        observer.radio_event(ContactsRead({KEY: record}, NOW))
+        prefix = DANA.public_key[:6]
+
+        async def take(cells: int, seq: int, at: float) -> float:
+            poller._scheduler = Scheduler(time.monotonic())  # a new run
+            poller._scheduler.decide(EU, [Candidate(KEY, 0, 0, None)], time.monotonic())
+            await poller._accept(KEY, TelemetryReceived(prefix, gps(cells), at, seq, 1), late=True)
             fix = observer.mesh.contacts[KEY].fix
             assert fix is not None
-            return fix.position.latitude
+            return fix.at
 
-        assert await take(501234, 50, 1, NOW + 10, False) == 50.12345
-        assert await take(509999, 40, 1, NOW + 20, True) == 50.12345  # older frame: dropped
-        assert await take(509999, 60, 1, NOW - 99, True) == 50.99995  # newer, clock set back
-        assert await take(502000, 5, 2, NOW + 30, True) == 50.20005  # the next session
-        assert poller._newest[KEY] == (2, 5)
+        assert await take(501234, 1, NOW + 10) == NOW + 10  # nothing published: taken
+        assert await take(501238, 2, NOW + 20) == NOW + 10  # 44 m: kept
+        assert await take(501250, 3, NOW + 30) == NOW + 10  # 178 m: held for its probe
+        assert observer.telemetry_fix("ff" * 32) is None
 
     asyncio.run(main())
 

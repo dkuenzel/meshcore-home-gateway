@@ -100,12 +100,14 @@ def home(hass: HomeAssistant, north_m: float = 0.0) -> Position:
     return Position(hass.config.latitude + north_m / 111_195, hass.config.longitude)
 
 
-def answer(mesh: Mesh, at: float, *entries: str) -> None:
-    """Alice's handheld answers with these entries, taken as Observer.telemetry takes them."""
+def answer(mesh: Mesh, at: float, *entries: str, moved: bool = True) -> None:
+    """Alice's handheld answers with these entries, taken as Observer.telemetry takes them;
+    `moved`: the movement rule publishes its fix (ADR 0035), else only its time changes."""
     payload = lpp.decode(bytes.fromhex("".join(entries)))
     found = lpp.position(payload)
     position, altitude = (found.position, found.altitude_m) if found else (None, None)
-    mesh.contact_answered(ALICE, at, position, altitude, Readings(at, lpp.named(payload)))
+    readings = Readings(at, lpp.named(payload))
+    mesh.contact_answered(ALICE, at, position, altitude, readings, moved=moved)
 
 
 def document(
@@ -182,7 +184,7 @@ async def test_an_answer_adds_its_entities_to_the_contact_device(
     await announce_alice(hass, mesh, devices, broker)
     tracker = hass.states.get(TRACKER)
     assert tracker.state == "home"
-    answer(mesh, NOW + 900, BATTERY_4_12, gps(home(hass)), BME280, MCU)  # sensors allowed now
+    answer(mesh, NOW + 900, BATTERY_4_12, gps(home(hass)), BME280, MCU, moved=False)  # sensors now
     await announce_alice(hass, mesh, devices, broker)
     assert hass.states.get(TRACKER).last_updated == tracker.last_updated  # at rest, kept
     assert set(contact_entities(hass, ALICE)) == ALICE_IDS | ALICE_ANSWER_IDS

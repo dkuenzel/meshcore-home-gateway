@@ -316,6 +316,7 @@ enabled = true
 ask = "household"
 ask_types = ["chat", "sensor"]
 last_known_days = 3
+rest_radius_m = 75
 [homie]
 enabled = true
 contacts = 10

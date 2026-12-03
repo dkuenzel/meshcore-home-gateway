@@ -19,13 +19,12 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 
 from meshcore_home_gateway.core.lpp import Named
-from meshcore_home_gateway.core.model import Position, distance_m
+from meshcore_home_gateway.core.model import Position
 
 NODE_TYPES = {1: "chat", 2: "repeater", 3: "room", 4: "sensor"}  # advert types
 COMPANION = 1  # the advert type of a chat contact (NODE_TYPES): the only one checked
 MAX_NODES = 50  # heard nodes kept; when full, the least recently heard of those heard once goes
 NODE_TTL_S = 7 * 86_400.0  # a heard node is forgotten this long after it was last heard
-FIX_MOVED_M = 20.0  # a telemetry position replaces the fix from this distance on
 HEARD_REFRESH_S = 3600.0  # telemetry answers alone move "last heard" at most this often
 ANSWERED_SLACK_S = 60.0  # a saved answer's time, after the round trip between the clocks
 
@@ -302,41 +301,47 @@ class Mesh:
         position: Position | None,
         altitude_m: float | None,
         readings: Readings | None = None,
+        *,
+        moved: bool = True,
     ) -> bool:
         """A telemetry answer of the contact (ADR 0018); True when `heard` moved. Its readings,
         when given, replace those of the answer before.
 
         While only its answers are heard, `heard` moves at most every HEARD_REFRESH_S and keeps
         the signal of the last advert or message (an answer reports none). The fix changes when
-        the position moved FIX_MOVED_M or came from an advert: its time is when it changed, not
-        when it was last confirmed. Answers come in the order the poller took them (by frame,
-        not by the wall clock, which may be set back)."""
+        the movement rule publishes the position (`moved`, ADR 0035: else only its report time
+        changes), or when the fix before is not from telemetry: its time is when it changed,
+        not when it was last confirmed. Answers come in the order the poller took them (by
+        frame, not by the wall clock, which may be set back)."""
         tracked = self.contacts.get(key)
         if tracked is None:
             return False
         if readings is not None:
             tracked.readings = readings
         heard = tracked.heard
-        moved = (
+        moved_heard = (
             heard is None or heard.how != "telemetry" or not 0 <= at - heard.at < HEARD_REFRESH_S
         )
-        if moved:
+        if moved_heard:
             answer = Heard(at, "telemetry", heard.signal if heard else Signal())
             if heard is not None and heard.how == "telemetry":  # also after the clock went back
                 tracked.heard = answer
             else:  # an advert or message newer than the answer stays
                 self.contact_heard(key, answer)
-                moved = tracked.heard is answer
+                moved_heard = tracked.heard is answer
         if position is not None:
             tracked.position_received_at = at
             fix = tracked.fix
-            if (
-                fix is None
-                or fix.source != "telemetry"
-                or distance_m(fix.position, position) >= FIX_MOVED_M
-            ):
+            if moved or fix is None or fix.source != "telemetry":
                 tracked.fix = Fix(position, at, "telemetry", altitude_m)
-        return moved
+        return moved_heard
+
+    def telemetry_fix(self, key: str, fix: Fix) -> None:
+        """An earlier telemetry fix of the contact published now: the excursion a probe
+        confirmed (ADR 0035). Its time stays its own; the answer was taken when it came."""
+        tracked = self.contacts.get(key)
+        if tracked is not None:
+            tracked.fix = fix
 
     def forget_telemetry(self, key: str, at: float) -> bool:
         """The contact was excluded from telemetry: its readings, `position_received_at` and a

@@ -126,7 +126,7 @@ def test_a_telemetry_position_has_its_accuracy_and_when_it_was_received() -> Non
     mesh = Mesh()
     mesh.contacts_read([Node(KEY, "Alice", 1)], T)
     mesh.contact_answered(KEY, T + 10, Position(50.12345, 8.56775), 120.5)
-    mesh.contact_answered(KEY, T + 100, Position(50.12345, 8.56775), 120.5)
+    mesh.contact_answered(KEY, T + 100, Position(50.12345, 8.56775), 120.5, moved=False)
     document = contact_document(mesh.contacts[KEY])
     assert {
         k: document[k]

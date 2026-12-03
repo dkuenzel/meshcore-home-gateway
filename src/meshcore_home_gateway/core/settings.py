@@ -301,6 +301,8 @@ REGISTRY: Final[tuple[Key, ...]] = (
             _shows_longer,
         ),
     ),
+    # ADR 0035: one movement rule; 50 m was the class's threshold up to 2.2
+    Key("telemetry.rest_radius_m", int, (Default("2.3.0", 50),)),
     _key(
         "diagnostics.publish_rx_log",
         bool,

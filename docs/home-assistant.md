@@ -188,7 +188,8 @@ Every contact has the remove button. A component, once there, stays as long as t
 contact does (Home Assistant would clear the whole device when the gateway removed a disabled
 one). The tracker is the only entity with coordinates,
 so Home Assistant's map shows each contact once; it turns `unavailable` while no position is known.
-Its attributes change when telemetry reports a move of 20 m or more, when an advert carries a
+Its attributes change when telemetry reports a confirmed move (a fix beyond `[telemetry]
+rest_radius_m` that the next answer confirms, then each fix of the trip), when an advert carries a
 changed position, and when the position switches between adverts and telemetry, so a companion at
 rest adds no state per answer. With `gps_accuracy` Home Assistant counts a companion up to 15 m
 outside a zone's radius as inside it. A position from telemetry expires when the companion stops
@@ -678,8 +679,8 @@ is paused or the gateway is stopped, and reads `on` again before the companions 
 
 ### Traces on the map
 
-A companion's trace is its tracker's history in Home Assistant: one point for each move of
-20 m or more reported by telemetry, one for each advert that carried a changed position, and
+A companion's trace is its tracker's history in Home Assistant: one point for each fix of a
+move telemetry reported and the next answer confirmed (`[telemetry] rest_radius_m`), one for each advert that carried a changed position, and
 one when the position switches between adverts and telemetry; none per answer at rest. A map
 card draws it when `hours_to_show` is set; the Map panel and a card without it show only where
 the trackers are now.
@@ -1656,7 +1657,7 @@ to keep it out too.
 
 The contacts' trackers store their positions in the history too, which a map card with
 `hours_to_show` draws as their traces ([Traces on the map](#traces-on-the-map)): a companion that
-moves writes one state per 20 m telemetry reports it moved, at most about one per telemetry answer
+moves writes one state per fix of its trip, from the fix where the move was seen, at most about one per telemetry answer
 (every 90 s or more), one per advert with a changed position, and one when the position switches
 between adverts and telemetry. Readings, *Telemetry state*, *Heard* (one state per change: when a
 companion went quiet and was heard again), the switch *Telemetry* and the gateway's event

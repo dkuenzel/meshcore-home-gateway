@@ -46,6 +46,8 @@ LOG_LEVELS = ("debug", "info", "warning", "error")
 CHANNEL_INDEX_MAX = 255  # one byte in the protocol; the radio's own limit is checked at runtime
 MAX_CONTACT_DEVICES = 1000  # above the largest contact table of current firmware
 MAX_LAST_KNOWN_DAYS = 30  # a last known position is a retention (ADR 0035)
+# the rest radius R of the movement rule (ADR 0035): above a fix's noise, below a short walk
+MIN_REST_RADIUS_M, MAX_REST_RADIUS_M = 25, 500
 MAX_RADIO_NAME_BYTES = 31  # the radio keeps 32 bytes with the terminating NUL
 MIN_BURST_S = (
     5.0  # must hold the longest single packet (about 2 s at SF 8 / 62.5 kHz, configuration.md)
@@ -195,6 +197,8 @@ class TelemetryConfig:
     ask_types: frozenset[str] = frozenset({"chat"})
     # how long a position nobody confirms stays last known (ADR 0035); 0: never
     last_known_days: int = 7
+    # a fix farther than this from the rest fix is an excursion, probed before it is published
+    rest_radius_m: int = 50
 
     @property
     def node_types(self) -> frozenset[int]:
@@ -937,6 +941,7 @@ def _telemetry(s: _Section) -> TelemetryConfig:
         ask=ask,
         ask_types=frozenset(types),
         last_known_days=s.integer("last_known_days", 7, 0, MAX_LAST_KNOWN_DAYS),
+        rest_radius_m=s.integer("rest_radius_m", 50, MIN_REST_RADIUS_M, MAX_REST_RADIUS_M),
     )
 
 

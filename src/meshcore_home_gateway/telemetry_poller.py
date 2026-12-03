@@ -34,6 +34,7 @@ from dataclasses import replace
 
 from meshcore_home_gateway.core import lpp
 from meshcore_home_gateway.core import telemetry as core
+from meshcore_home_gateway.core.companion import REST_RADIUS_M
 from meshcore_home_gateway.core.contacts import PREFIX_HEX_DIGITS
 from meshcore_home_gateway.core.telemetry import (
     Candidate,
@@ -240,10 +241,11 @@ class TelemetryPoller:
         monotonic: Callable[[], float] = time.monotonic,
         wall_clock: Callable[[], float] = time.time,
         lanes: LaneFactory | None = None,
+        rest_radius_m: float = REST_RADIUS_M,
     ) -> None:
         """`session`: the session while the radio is connected. `tcp`: answers can be lost
-        while the radio's push queue is full (a table read). No I/O here: the saved schedule is
-        read by restore()."""
+        while the radio's push queue is full (a table read). `rest_radius_m`: `[telemetry]
+        rest_radius_m`. No I/O here: the saved schedule is read by restore()."""
         self._observer = observer
         self._exclusions = observer.exclusions  # the one holder: the observer's
         self._session = session
@@ -253,7 +255,8 @@ class TelemetryPoller:
         self._mono = monotonic
         self._wall = wall_clock
         self._lanes = lanes
-        self._scheduler = core.Scheduler(monotonic(), lanes=lanes)
+        self._rest_radius_m = rest_radius_m
+        self._scheduler = core.Scheduler(monotonic(), lanes=lanes, rest_radius_m=rest_radius_m)
         self._waiter = AnswerWaiter(monotonic, self._late)
         self._held: deque[tuple[str, TelemetryReceived]] = deque(maxlen=HELD_ANSWERS)
         self._wake = asyncio.Event()
@@ -315,7 +318,11 @@ class TelemetryPoller:
         try:
             saved, elapsed = self._records.load(self._wall()) if self._records else (None, 0.0)
             self._scheduler = core.Scheduler(
-                self._mono(), saved=saved, elapsed_s=elapsed, lanes=self._lanes
+                self._mono(),
+                saved=saved,
+                elapsed_s=elapsed,
+                lanes=self._lanes,
+                rest_radius_m=self._rest_radius_m,
             )
         except Exception:
             log.exception("telemetry: saved schedule unusable; starting empty")
@@ -651,7 +658,7 @@ class TelemetryPoller:
         payload = lpp.decode(event.data)
         found = lpp.position(payload)
         now = self._mono()
-        back = self._scheduler.answered(
+        taken = self._scheduler.answered(
             key,
             now,
             found.cells if found else None,
@@ -659,6 +666,7 @@ class TelemetryPoller:
             route=(record.path_hops, record.path_bytes),
             late=late,
             at=now - min(self._wall() - event.received_at, TAKEN_MAX_S),  # when it came
+            rest=self._observer.telemetry_fix(key),  # the reference after a restart
         )
         self._newest[key] = (event.session_serial, event.seq)
         if self._own_flood is not None and self._own_flood[0] == key:
@@ -674,14 +682,19 @@ class TelemetryPoller:
             log.debug("telemetry %s: %d bytes not decoded", key[:12], len(payload.undecoded))
         self._state_changed(key)
         answer = core.Answer(
-            payload, event.received_at, self._routes.get(key, False), record.path_hops, late
+            payload,
+            event.received_at,
+            self._routes.get(key, False),
+            record.path_hops,
+            late,
+            taken.move,
         )
         try:
             self._observer.telemetry(key, answer)
         except Exception:
             log.exception("observer failed")
         self._report_states([key])
-        if back:  # its first answer, or the first after two unanswered requests in a row
+        if taken.back:  # its first answer, or the first after two unanswered requests in a row
             self._event("answered", key)
 
     async def _fresh_table(self) -> RadioPort | None:
