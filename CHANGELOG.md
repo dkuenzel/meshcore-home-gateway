@@ -8,6 +8,25 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+## [2.3.0a3] - 2026-12-03
+
+The third pre-release of 2.3: the daily update check and findings as codes (#185,
+[ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md),
+[ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md)), and forgetting a
+contact (#166, [ADR 0037](docs/decisions/0037-forgetting-a-contact.md)). A check in units of its
+own looks for a new version once a day, and Home Assistant shows it as *Gateway update*, with
+how many settings the update may ask about; the gateway publishes what `doctor` checks as
+findings, which the sensor *Findings* and the dashboard's *Gateway* page show; *Remove and
+delete* forgets what the gateway kept of a contact. Also the activity counters (#170), the
+nodes heard in detail (#173), the restart after an update replaced what the service loaded, and
+a radio plugged in again or waiting in its download mode, named in the log and as a finding. It
+had no release check: CI, with the Home Assistant contract tests on 2026.10.2 and 2026.11.0, and
+the tests against the real firmware, checked it.
+
+For the administrator: update with the installer's `--update`. Its review asks about
+`[updates] check`, which lets GitHub see the container's public address once a day; an update
+without a person keeps it off. Make the dashboard again after the update.
+
 ### Added
 
 - Forgetting a contact: `contacts/<key>/remove` with `{"forget": true}` removes the contact from
