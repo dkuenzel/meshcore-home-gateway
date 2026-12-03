@@ -106,8 +106,8 @@ async def test_a_trace_has_a_point_per_move_and_none_per_resting_answer(
     caplog: pytest.LogCaptureFixture,
     tmp_path: Path,
 ) -> None:
-    """Telemetry: the first fix and each move of 20 m or more, nothing for an answer at rest or
-    a move of 10 m. Then an advert that carries a position 5 m on, and an answer at that place
+    """Telemetry: the first fix and each fix the movement rule publishes (ADR 0035), nothing for
+    an answer it keeps. Then an advert that carries a position 5 m on, and an answer at that place
     (to the 11 m of a GPS entry): a point each, the second for the switch of the source."""
     assert await async_setup_component(hass, "history", {})
     mesh, _devices, _broker = await with_alice(
@@ -120,7 +120,7 @@ async def test_a_trace_has_a_point_per_move_and_none_per_resting_answer(
         (2700, 340, False),
         (3600, 400, True),
     ):
-        answer(mesh, NOW + at, BATTERY_4_12, gps(home(hass, north_m)), MCU)
+        answer(mesh, NOW + at, BATTERY_4_12, gps(home(hass, north_m)), MCU, moved=moved)
         await fire(hass, TOPICS.contact(ALICE), document(mesh))
         if moved:
             expected.append(point(mesh))

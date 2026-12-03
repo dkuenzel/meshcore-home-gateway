@@ -396,12 +396,12 @@ async def test_a_position_from_telemetry_carries_its_accuracy(
     )
     hill = hass.states.get("device_tracker.mesh_hilltop")
     assert hill.attributes["gps_accuracy"] == 0
-    mesh.contact_answered(ALICE, NOW + 900, near_home, 12.0)  # the next answer, at rest
+    mesh.contact_answered(ALICE, NOW + 900, near_home, 12.0, moved=False)  # at rest: kept
     document = published(mesh.contacts[ALICE], telemetry_state="answering")
     assert document != first  # its time received moved
     await fire(hass, TOPICS.contact(ALICE), document)
     assert hass.states.get("device_tracker.mesh_alice").last_updated == alice.last_updated
-    moved = Position(near_home.latitude + 30 / 111_195, near_home.longitude)  # 30 m on
+    moved = Position(near_home.latitude + 30 / 111_195, near_home.longitude)  # published
     mesh.contact_answered(ALICE, NOW + 1800, moved, 12.0)
     moved_document = published(mesh.contacts[ALICE], telemetry_state="answering")
     await fire(hass, TOPICS.contact(ALICE), moved_document)

@@ -19,14 +19,23 @@ The position state (#184) says whether the gateway still stands behind a contact
 `current` and `ageing` while it is confirmed, `last_known` once reports stopped and until the
 horizon (`[telemetry] last_known_days`), `fixed` for the site of a repeater, room server or
 sensor, `None` for none, one withdrawn or one past the horizon.
+
+The movement (#177) is one rule for the telemetry fixes, for how often the poller asks and for
+which fix the gateway publishes: at rest the published fix stays, and an answer within the rest
+radius R (`[telemetry] rest_radius_m`) refreshes only its time; a fix beyond R is an excursion,
+held until a probe after the moving interval, which drops it (within R) or confirms the move
+(beyond R, both fixes published); every fix of a trip is published, and two answers within R of
+the fix before end it; the interval then doubles from the moving one up to the resting one.
 """
 
 from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final, Literal, get_args
+
+from meshcore_home_gateway.core.model import Position, distance_m
 
 HOUR_S: Final = 3600.0
 DAY_S: Final = 86_400.0
@@ -47,6 +56,14 @@ AGEING_INTERVALS: Final = 2  # a telemetry position not reported for 2 intervals
 # the telemetry states that end a position from telemetry at once, without a last known one:
 # answers without a fix for over an hour, an exclusion, telemetry off; None: not asked at all
 WITHDRAWN: Final = frozenset({"no_position", "excluded", "off"})
+REST_RADIUS_M: Final = 50.0  # `[telemetry] rest_radius_m` by default (ADR 0035)
+STILL_ANSWERS: Final = 2  # answers in a row within R of the fix before that end a trip
+MAX_SETTLE: Final = 16  # the settling step stops counting here: its interval is the resting one
+# what an answer's fix does to the published one: `keep` its coordinates (the time refreshes),
+# `hold` an excursion until its probe, `drop` it (the probe came back within R), `confirm` it
+# (the held fix, then this one), `publish` this one (a trip's, or the first without a reference)
+Move = Literal["keep", "hold", "drop", "confirm", "publish"]
+MOVES: Final[tuple[Move, ...]] = get_args(Move)
 
 
 @dataclass(slots=True)
@@ -174,3 +191,57 @@ class Companions:
         if record is None:
             return None
         return record.silence_s is not None and record.silence_s < RECENT_S
+
+
+@dataclass(frozen=True, slots=True)
+class Movement:
+    """A contact's movement from its telemetry fixes: `rest`, the fix where it came to rest or the
+    last fix of its trip (memory only; None: none in this run); `still`, answers in a row within R
+    of the fix before (below STILL_ANSWERS: on a trip; a new contact counts as resting);
+    `settle`, the settling step after a trip; `held`, an excursion waits for its probe."""
+
+    rest: Position | None = None
+    still: int = STILL_ANSWERS
+    settle: int = 0
+    held: bool = False
+
+    @property
+    def moving(self) -> bool:
+        return self.still < STILL_ANSWERS
+
+
+def moved(movement: Movement, fix: Position | None, radius_m: float) -> tuple[Movement, Move]:
+    """The movement after an answer with `fix` (None: without one, which changes nothing), and
+    what the fix does to the published one. R is `radius_m`; a fix counts as beyond it when it
+    is farther than R."""
+    if fix is None:
+        return movement, "keep"
+    if movement.rest is None:
+        return replace(movement, rest=fix, held=False), "publish"
+    beyond = distance_m(movement.rest, fix) > radius_m
+    if movement.held:  # this answer is the probe
+        return _probed(movement, fix, beyond)
+    if movement.moving:
+        still = 0 if beyond else movement.still + 1
+        return Movement(fix, still, settle=1 if still >= STILL_ANSWERS else 0), "publish"
+    if beyond:
+        return replace(movement, held=True), "hold"
+    settle = min(MAX_SETTLE, movement.settle + 1) if movement.settle else 0
+    return replace(movement, settle=settle), "keep"
+
+
+def _probed(movement: Movement, fix: Position, beyond: bool) -> tuple[Movement, Move]:
+    """The probe's answer: beyond R it confirms the move, within R it drops the excursion."""
+    if beyond:
+        return Movement(fix, still=0), "confirm"
+    return replace(movement, held=False), "drop"
+
+
+def pace_s(movement: Movement, moving_s: float, resting_s: float) -> float:
+    """The interval the movement asks for: the moving one on a trip and for a probe; after a
+    trip doubling from it, one step per answer, up to the resting one."""
+    if movement.held or movement.moving:
+        return moving_s
+    if movement.settle:
+        return min(resting_s, moving_s * 2.0**movement.settle)
+    return resting_s

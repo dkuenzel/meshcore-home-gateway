@@ -4,6 +4,7 @@ the observer."""
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
 import pytest
 from hypothesis import HealthCheck, given, settings
@@ -12,13 +13,20 @@ from hypothesis import strategies as st
 from meshcore_home_gateway.core.companion import (
     DAY_S,
     HOUR_S,
+    MOVES,
     POSITION_STATES,
     PRESENCES,
+    REST_RADIUS_M,
     Companions,
+    Move,
+    Movement,
     Presence,
     heard_window_s,
+    moved,
+    pace_s,
     position_state,
 )
+from meshcore_home_gateway.core.model import Position
 
 KEY = "a1" * 32
 NOW = 1_800_000_000.0
@@ -244,3 +252,117 @@ def test_without_a_report_a_position_never_moves_back_towards_current(
     before = where(source, age_s, state="answering")
     after = where(source, age_s + later_s, state=state)
     assert rank[after] >= rank[before]
+
+
+# --- movement (#177) -----------------------------------------------------------------------------
+
+REST = Position(52.0, 10.0)
+R = REST_RADIUS_M
+
+
+def north(m: float) -> Position:
+    """A fix `m` metres north of REST (111 195 m to a degree of latitude)."""
+    return Position(REST.latitude + m / 111_195.0, REST.longitude)
+
+
+def walk(fixes: Sequence[Position | None], start: Movement | None = None) -> list[Move]:
+    movement, said = start or Movement(), []
+    for fix in fixes:
+        movement, move = moved(movement, fix, R)
+        said.append(move)
+    return said
+
+
+def test_the_first_fix_is_published_then_noise_at_rest_keeps_it() -> None:
+    """ADR 0035, *Movement*: at rest the published position stays; each answer within R only
+    refreshes its time, and slow drift is measured from the rest fix."""
+    assert walk([REST, north(30), north(45), north(-40), None, north(50)]) == [
+        "publish",
+        "keep",
+        "keep",
+        "keep",
+        "keep",
+        "keep",  # exactly R is within it
+    ]
+
+
+def test_an_excursion_waits_for_its_probe_which_drops_or_confirms_it() -> None:
+    assert walk([REST, north(80), north(10)]) == ["publish", "hold", "drop"]
+    assert walk([REST, north(80), north(90)]) == ["publish", "hold", "confirm"]
+    assert walk([REST, north(80), None, north(90)]) == ["publish", "hold", "keep", "confirm"]
+    movement, _ = moved(Movement(REST), north(80), R)
+    after, move = moved(movement, north(20), R)
+    assert (move, after) == ("drop", Movement(REST))  # the rest fix stays the reference
+
+
+def test_a_trip_publishes_every_fix_and_two_answers_within_r_end_it() -> None:
+    """Two answers in a row within R of the fix before end a trip (today's two polls); the last
+    fix of the trip is the rest fix."""
+    fixes = [REST, north(80), north(200), north(300), north(400), north(430), north(450)]
+    assert walk(fixes) == ["publish", "hold", "confirm", "publish", "publish", "publish", "publish"]
+    movement = Movement()
+    for fix in fixes:
+        movement, _ = moved(movement, fix, R)
+    assert movement == Movement(north(450), still=2, settle=1)
+    assert not movement.moving
+    assert walk([north(480), north(520)], movement) == ["keep", "hold"]  # from the rest fix
+
+
+def test_after_a_trip_the_interval_doubles_up_to_the_resting_one() -> None:
+    """90 s, 3, 6, 12, 15 min next to the gateway (ADR 0035)."""
+    movement = Movement(REST, still=0)
+    paces = []
+    for fix in [REST, REST, REST, REST, REST, REST, REST]:
+        movement, _ = moved(movement, fix, R)
+        paces.append(pace_s(movement, 90.0, 900.0))
+    assert paces == [90.0, 180.0, 360.0, 720.0, 900.0, 900.0, 900.0]
+    held, _ = moved(Movement(REST, settle=2), north(80), R)
+    assert pace_s(held, 90.0, 900.0) == 90.0  # a probe after the moving interval
+    assert pace_s(Movement(), 90.0, 900.0) == 900.0  # a new contact counts as resting
+
+
+def test_the_radius_is_the_setting() -> None:
+    assert moved(Movement(REST), north(30), 25.0)[1] == "hold"
+    assert moved(Movement(REST), north(400), 500.0)[1] == "keep"
+    assert MOVES == ("keep", "hold", "drop", "confirm", "publish")
+
+
+FIXES = st.lists(
+    st.one_of(st.none(), st.floats(-2000.0, 2000.0, allow_nan=False).map(north)), max_size=30
+)
+
+
+@PROPERTY
+@given(st.lists(st.floats(-R, R, allow_nan=False).map(north), max_size=30))
+def test_noise_within_r_never_changes_the_published_fix(noise: list[Position]) -> None:
+    assert set(walk([REST, *noise])[1:]) <= {"keep"}
+
+
+@PROPERTY
+@given(FIXES)
+def test_an_excursion_is_published_only_when_its_probe_confirms_it(
+    fixes: list[Position | None],
+) -> None:
+    """Replaying the moves on a published fix and a held one: a held fix is published only by
+    `confirm`, right before the probe's own fix; a dropped one never."""
+    published: list[Position] = []
+    held: Position | None = None
+    movement = Movement()
+    for fix in fixes:
+        movement, move = moved(movement, fix, R)
+        assert (move == "keep") or fix is not None
+        if move == "hold":
+            assert held is None
+            held = fix
+        elif move in ("drop", "confirm"):
+            assert held is not None
+            if move == "confirm":
+                assert fix is not None
+                published += [held, fix]
+            held = None
+        elif move == "publish":
+            assert held is None
+            assert fix is not None
+            published.append(fix)
+        assert movement.held == (held is not None)
+        assert movement.rest == (published[-1] if published else None)  # the reference

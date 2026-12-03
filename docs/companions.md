@@ -71,9 +71,12 @@ Telemetry is on by default (`[telemetry] enabled`, [configuration.md](configurat
 
 * The first request about a minute and a quarter after the radio connects (the airtime lanes
   start empty; EU/UK Narrow), then about every 15 minutes while the companion rests next to the
-  gateway and every 90 seconds while it moves (50 m or more); over repeaters less often (one
+  gateway and every 90 seconds while it moves; over repeaters less often (one
   repeater: 31 and 3.1 minutes, two: 47 and 4.7 minutes). Without a position in its answers, once
-  an hour.
+  an hour. A fix more than `[telemetry] rest_radius_m` (50 m) from where it rests is asked
+  again after the moving interval, and counts as a move only when that answer is that far too;
+  after a trip the interval doubles back up (3, 6, 12, 15 minutes next to the gateway). Each
+  request is due an interval after the answer before it.
 * A companion that stops answering (out of range, switched off) is asked again after 30 seconds,
   then at least every 30 minutes for a day, or at its normal interval if that is longer (an hour
   without a position, 47 minutes over two repeaters), on the route it had: it is found again that
@@ -159,7 +162,9 @@ Telemetry is on by default (`[telemetry] enabled`, [configuration.md](configurat
   follows it. A withdrawn position (an advert without one, answers without one for an hour, an
   exclusion, telemetry off) shows none ([mqtt-api.md](mqtt-api.md#positions)).
 * A position from telemetry is stored in the history (and written by Home Assistant's recorder)
-  only when it moved 20 m or more: a companion at rest adds nothing per answer. Each advert with a
+  only when it moved (a fix beyond `[telemetry] rest_radius_m` that the next answer confirms,
+  then each fix of the trip): a companion at rest adds nothing per answer, and a single stray
+  fix adds nothing either. Each advert with a
   changed position is stored, and so is a switch between adverts and telemetry. Beyond 100 000
   positions the history drops the oldest first, never a companion's newest one, which goes only
   when it is older than `[history] positions_days`.

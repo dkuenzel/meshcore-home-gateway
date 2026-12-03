@@ -835,6 +835,25 @@ map's help read the positions, as decided, with these readings of the text:
 * **Not yet**: the precedence table on the other cards (the battery, a position state beside
   the presence) and the browser check at 360 px, which comes with the release.
 
+**One movement rule (#177).** `core/companion.py` holds the rule (`moved()`, `pace_s()`). The
+scheduler keeps each contact's `Movement` and says with each answer what its fix does: `keep`,
+`hold`, `drop`, `confirm` or `publish`. The observer holds an excursion's fix in memory and
+publishes and stores it only on `confirm`, right before the probe's. `[telemetry] rest_radius_m`
+is R. Built as decided, with these readings of the text:
+
+* **Beyond R** is farther than R; a fix exactly R away is within it.
+* **A trip ends** with two answers in a row within R of the fix before. While settling, a fix
+  beyond R of the rest fix is an excursion again, probed as at rest, so a stop at a crossing
+  costs at most one probe and loses no point.
+* **A probe without a fix** decides nothing: the excursion stays held until an answer with one.
+* **The seed after a restart** is the telemetry fix the gateway publishes, which the first table
+  read restores from the history; without one, the first fix is published.
+* **The class kept** in the state file is the trip's (`still`); a probe and the settling start
+  again at rest after a restart.
+* **Due from the answer**: from when it came, as its age counts. A sign of life still brings the
+  next request to an interval after the last request.
+* **`motion` and `motion_since`** follow in the next step.
+
 ### Open decisions
 
 Two decisions of the release plan for 2.3 are still open

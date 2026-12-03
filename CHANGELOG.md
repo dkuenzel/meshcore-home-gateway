@@ -48,9 +48,21 @@ format, the command line and Home Assistant discovery are public interfaces
   asking, "last known 3 h ago" with the zone it lies in for a last known one, and "no position",
   with the reasons in its fold. Make the dashboard again after the update (#184,
   [ADR 0035](docs/decisions/0035-the-companion-state-model.md)).
+- `[telemetry] rest_radius_m` (50 m, 25 to 500), the rest radius of the movement rule below,
+  and `telemetry.rest_radius_m` in the `config` document (#177).
 
 ### Changed
 
+- One movement rule for positions from telemetry (#177,
+  [ADR 0035](docs/decisions/0035-the-companion-state-model.md)). At rest the published position
+  stays where the companion came to rest, and an answer within `[telemetry] rest_radius_m` (50 m)
+  refreshes only its time, instead of a new position from 20 m on. A fix beyond it is asked again
+  after the moving interval and published, with that answer's, only when that answer is beyond it
+  too: a single stray fix is neither published nor stored, so a companion at rest draws no line.
+  Every fix of a trip is published; two answers within the radius of each other end it, and the
+  interval then doubles from the moving one back up to the resting one (3, 6, 12, 15 minutes next
+  to the gateway) instead of jumping. Each request is due an interval after the answer before it,
+  not after the request.
 - Every companion's device in Home Assistant has its tracker (`device_tracker.mesh_<name>`) from
   the start, also a sensor's with `[telemetry] ask_types`, `unavailable` until it has a
   position; a repeater's and a room server's still comes with its first position (#184, #169).

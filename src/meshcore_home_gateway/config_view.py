@@ -70,6 +70,7 @@ def shown_settings(config: Config, burst_s: float | None = None) -> dict[str, di
             "ask": config.telemetry.ask,
             "ask_types": sorted(config.telemetry.ask_types),
             "last_known_days": config.telemetry.last_known_days,
+            "rest_radius_m": config.telemetry.rest_radius_m,
         },
         "homeassistant": {
             "controls": ha.controls,

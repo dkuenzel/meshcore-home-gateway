@@ -74,7 +74,8 @@
     "telemetry.ask",
     "telemetry.ask_types",
     "telemetry.enabled",
-    "telemetry.last_known_days"
+    "telemetry.last_known_days",
+    "telemetry.rest_radius_m"
    ],
    "target.<alias>": [
     "channel:<index>",
@@ -1536,6 +1537,13 @@
    "max": 30,
    "min": 0,
    "type": "integer"
+  },
+  "telemetry.rest_radius_m": {
+   "answer": "int",
+   "default": 50,
+   "max": 500,
+   "min": 25,
+   "type": "integer"
   }
  },
  "format": 1,
@@ -2374,7 +2382,8 @@
     "telemetry.ask",
     "telemetry.ask_types",
     "telemetry.enabled",
-    "telemetry.last_known_days"
+    "telemetry.last_known_days",
+    "telemetry.rest_radius_m"
    ],
    "contact": [
     "event_type",

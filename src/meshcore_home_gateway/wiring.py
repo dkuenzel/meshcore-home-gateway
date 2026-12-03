@@ -344,6 +344,7 @@ def gateway(
             monotonic=monotonic,
             wall_clock=wall_clock,
             lanes=telemetry_lanes,
+            rest_radius_m=float(config.telemetry.rest_radius_m),
         )
     manage = None  # Home Assistant's controls to add contacts
     if config.homeassistant.discovery:

@@ -19,6 +19,9 @@ candidates, what the radio answered and what was heard, and does what it decides
 * Intervals from a share of channel time per contact: 1 % while it moves, 0.1 % at rest, once an
   hour without a position; a contact that stops answering is asked less often (back-off), on its
   stored path at least every max(30 minutes, its interval) while it answered within the day.
+  Whether it moves is ADR 0035's one movement rule (core/companion.py): a fix beyond the rest
+  radius is asked again after the moving interval (a probe), and after a trip the interval
+  doubles back up to the resting one. The next request is due an interval after the answer.
 * Each contact's state (ADR 0024): its answers are current while at most one request in a row
   went unanswered and the last answer is at most max(1 hour, 3 of its intervals) old; its
   position while the answers are current and the newest answer, or one within the hour, carried
@@ -38,8 +41,16 @@ from typing import Literal, get_args
 from meshcore_home_gateway.core import airtime
 from meshcore_home_gateway.core.airtime import Costs, LoRaParams
 from meshcore_home_gateway.core.budget import AirtimeBudget
+from meshcore_home_gateway.core.companion import (
+    REST_RADIUS_M,
+    STILL_ANSWERS,
+    Move,
+    Movement,
+    moved,
+    pace_s,
+)
 from meshcore_home_gateway.core.lpp import LppPayload, centre
-from meshcore_home_gateway.core.model import distance_m
+from meshcore_home_gateway.core.model import Position
 
 # ADR 0018
 OWN_S_PER_HOUR = 18.0  # the gateway's own transmit time (0.5 %)
@@ -47,7 +58,7 @@ MESH_S_PER_HOUR = 90.0  # estimated airtime in the mesh, every hop both ways (2.
 MOVING_SHARE, RESTING_SHARE = 0.01, 0.001  # of channel time per contact
 UNLOCATED_S = 3600.0  # answers without a position: once an hour
 MAX_DELAY_S = 6 * 3600.0  # back-off cap of a contact that has not answered within a day
-MOVED_M, STILL_POLLS = 50.0, 2  # moving from 50 m on; resting after two answers under 50 m
+STILL_POLLS = STILL_ANSWERS  # the class kept in the state file: below it, on a trip
 HEARD_RECENTLY_S = 1800.0  # a contact without a path is flooded only if heard this recently
 FLOODS_PER_HOUR, FLOOD_GAP_S = 4, 1800.0
 WAIT_MIN_S, WAIT_FACTOR = 5.0, 1.25  # answer wait: max(5 s, 1.25 x the radio's estimate)
@@ -128,6 +139,15 @@ class Answer:
     flood: bool  # the request went by flood
     hops: int | None  # the stored path in the table the answer was accepted on
     late: bool  # after its wait, before the next request
+    move: Move = "publish"  # what its fix does to the published one (the movement rule)
+
+
+@dataclass(frozen=True, slots=True)
+class Answered:
+    """What an answer did (Scheduler.answered())."""
+
+    back: bool  # its first answer, or the first after two or more unanswered requests in a row
+    move: Move  # what its fix does to the published one (core/companion.py)
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,7 +161,7 @@ class SavedContact:
     flood_age_s: float | None = None
     floods: int = 0  # floods since its last direct answer
     located: bool = False  # the last answer carried a position
-    still: int = STILL_POLLS  # answers in a row under 50 m: below STILL_POLLS it moves
+    still: int = STILL_POLLS  # answers in a row within R: below STILL_POLLS, on a trip
     lpp_bytes: int = DEFAULT_LPP_BYTES
     parked_age_s: float | None = None  # how long it has not been a candidate; None: it was one
     current_s: float = CURRENT_MIN_S  # how long its last answer counts as current
@@ -182,8 +202,7 @@ class _Contact:
     flood_at: float | None = None
     floods: int = 0
     located: bool = False
-    still: int = STILL_POLLS
-    anchor: tuple[int, int] | None = None  # movement reference in cells; memory only
+    movement: Movement = field(default_factory=Movement)  # its rest fix in memory only
     lpp_bytes: int = DEFAULT_LPP_BYTES
     uncertain: bool = False  # the last outcome was an uncertain timeout (TCP)
     last_flood: bool = False  # the last request went by flood
@@ -229,13 +248,16 @@ class Scheduler:
         saved: Saved | None = None,
         elapsed_s: float | None = 0.0,
         lanes: LaneFactory | None = None,
+        rest_radius_m: float = REST_RADIUS_M,
     ) -> None:
         """`saved` and `elapsed_s`: the schedule of the last run and the time since it was
         saved; None if unknown (the clock went back), counted as nothing except for the last
         answers, which then count as more than a day old (fewer requests, never more).
         `lanes`: builds the lanes (tests); they are built at the first decision, when the radio's
-        settings are known."""
+        settings are known. `rest_radius_m`: R of the movement rule (`[telemetry]
+        rest_radius_m`)."""
         self._lanes_factory = lanes or build_lanes
+        self.rest_radius_m = rest_radius_m
         self._lora: LoRaParams | None = None
         self._own: AirtimeBudget | None = None
         self._mesh: AirtimeBudget | None = None
@@ -381,9 +403,8 @@ class Scheduler:
         cost = airtime.direct_poll_costs(hops, path_bytes, s.lpp_bytes, self._params).mesh_s
         if not s.located:
             return max(UNLOCATED_S, cost / RESTING_SHARE)
-        if s.still < STILL_POLLS:
-            return max(MOVING_MIN_S, cost / MOVING_SHARE)
-        return max(RESTING_MIN_S, cost / RESTING_SHARE)
+        moving = max(MOVING_MIN_S, cost / MOVING_SHARE)
+        return pace_s(s.movement, moving, max(RESTING_MIN_S, cost / RESTING_SHARE))
 
     def _backoff(self, s: _Contact, base: float, now: float) -> float:
         """Doubling from the contact's own interval: up to 6 h for one that has not answered
@@ -467,17 +488,20 @@ class Scheduler:
         route: tuple[int | None, int | None] | None = None,
         late: bool = False,
         at: float | None = None,
-    ) -> bool:
+        rest: Position | None = None,
+    ) -> Answered:
         """An answer of the contact asked; `late`: after its wait, before the next request.
         `route`: hops and path bytes in the table the answer was accepted on. `at`: when it
-        came (None: now); its answer and position count from then. True when it is back: its
-        first answer (since it was added or included again), or one after two or more
-        unanswered requests in a row."""
+        came (None: now); its answer and position count from then, and the next request is due
+        an interval after it. `rest`: the telemetry fix the gateway publishes, the reference of
+        the movement rule for a contact without one in this run (after a restart). Returns
+        whether it is back (its first answer since it was added or included again, or one after
+        two or more unanswered requests in a row) and what its fix does to the published one."""
         if not late:
             self._in_flight, self._gap_until = None, now + POLL_GAP_S
         s = self._contacts.get(key)
         if s is None:
-            return False
+            return Answered(back=False, move="keep")
         back = s.answered_at is None or s.failures >= 2
         came = now if at is None else min(now, at)
         s.failures, s.uncertain, s.answered_at = 0, False, came
@@ -487,14 +511,18 @@ class Scheduler:
         s.lpp_bytes = min(MAX_LPP_BYTES, lpp_bytes) or DEFAULT_LPP_BYTES
         if route is not None:
             s.hops, s.path_bytes = route
-        _movement(s, cells)
+        s.located = cells is not None  # without a fix, the movement and its class stay
+        if s.movement.rest is None and rest is not None:
+            s.movement = Movement(rest, s.movement.still)
+        fix = centre(*cells) if cells is not None else None
+        s.movement, move = moved(s.movement, fix, self.rest_radius_m)
         interval = self._interval(s, now)
-        s.due_at = (s.polled_at if s.polled_at is not None else now) + interval
+        s.due_at = came + interval
         s.current_s = max(CURRENT_MIN_S, CURRENT_INTERVALS * interval)
         if cells is not None:
             s.located_at = came
         self.version += 1
-        return back
+        return Answered(back, move)
 
     def unanswered(self, key: str, now: float, *, uncertain: bool = False) -> int:
         """The wait ended without an answer; returns the failures in a row. `uncertain`: the
@@ -583,7 +611,7 @@ class Scheduler:
             return "away" if s.failures >= 2 else "retrying"
         if not s.located:
             return "without_location"
-        return "moving" if s.still < STILL_POLLS else "resting"
+        return "moving" if s.movement.moving else "resting"
 
     def interval_s(self, key: str, now: float) -> float | None:
         s = self._contacts.get(key)
@@ -665,7 +693,7 @@ class Scheduler:
                 flood_age_s=age(s.flood_at),
                 floods=s.floods,
                 located=s.located,
-                still=s.still,
+                still=s.movement.still,
                 lpp_bytes=s.lpp_bytes,
                 parked_age_s=age(since),
                 current_s=s.current_s,
@@ -703,7 +731,7 @@ class Scheduler:
                 flood_at=at(c.flood_age_s),
                 floods=c.floods,
                 located=c.located,
-                still=c.still,
+                movement=Movement(still=c.still),
                 lpp_bytes=c.lpp_bytes,
                 current_s=c.current_s,
                 located_at=located(c.located_age_s),
@@ -751,19 +779,3 @@ class Scheduler:
 
 def _debt(lane: AirtimeBudget, now: float) -> float:
     return max(0.0, -lane.available_s(now))
-
-
-def _movement(s: _Contact, cells: tuple[int, int] | None) -> None:
-    """Moving from a displacement of 50 m on; resting after two answers under 50 m. At rest the
-    reference stays, so slow drift adds up and jitter around it never counts as a move."""
-    if cells is None:
-        s.located = False  # reference and class kept
-        return
-    s.located = True
-    if s.anchor is None:  # the first position of this run: the class stays
-        s.anchor = cells
-        return
-    if distance_m(centre(*s.anchor), centre(*cells)) >= MOVED_M:
-        s.anchor, s.still = cells, 0
-    elif s.still < STILL_POLLS:  # while moving: measured from the last fix
-        s.anchor, s.still = cells, s.still + 1

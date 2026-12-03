@@ -84,26 +84,31 @@ def test_a_telemetry_fix_is_not_replaced_by_an_unchanged_advert_position() -> No
     assert not mesh.contact_answered(BOB.public_key, T + 30, FIELD, None)  # no contact
 
 
-def test_a_telemetry_answer_moves_its_fix_from_20_m_on() -> None:
-    """The fix's time is when the position changed: a resting companion's answers change
-    nothing, so Home Assistant writes no state per answer."""
+def test_a_telemetry_answer_moves_its_fix_when_the_movement_rule_publishes_it() -> None:
+    """The fix's time is when the position changed: an answer the movement rule keeps (ADR 0035)
+    changes only its report time, so Home Assistant writes no state per answer; the first
+    telemetry fix is taken at any rate, and an excursion a probe confirmed comes with its own
+    time."""
     mesh = Mesh()
     mesh.contacts_read([ALICE], T)
     key = ALICE.public_key
     near = Position(HOME.latitude + 0.0001, HOME.longitude)  # 11 m
     far = Position(HOME.latitude + 0.0002, HOME.longitude)  # 22 m
-    mesh.contact_answered(key, T + 1, HOME, 40.0)
-    mesh.contact_answered(key, T + 2, near, 41.0)
+    mesh.contact_answered(key, T + 1, HOME, 40.0, moved=False)  # the first: taken
+    mesh.contact_answered(key, T + 2, far, 41.0, moved=False)
     tracked = mesh.contacts[key]
     assert tracked.fix == Fix(HOME, T + 1, "telemetry", 40.0)
     assert tracked.position_received_at == T + 2
-    mesh.contact_answered(key, T + 3, far, 42.0)
-    assert tracked.fix == Fix(far, T + 3, "telemetry", 42.0)
+    mesh.contact_answered(key, T + 3, near, 42.0)
+    assert tracked.fix == Fix(near, T + 3, "telemetry", 42.0)
     mesh.contact_answered(key, T + 4, None, None)  # no position: the last one stays
-    assert tracked.fix == Fix(far, T + 3, "telemetry", 42.0)
+    assert tracked.fix == Fix(near, T + 3, "telemetry", 42.0)
     assert tracked.position_received_at == T + 3
     mesh.contact_answered(key, T - 50, HOME, 40.0)  # the wall clock was set back: still taken
     assert tracked.fix == Fix(HOME, T - 50, "telemetry", 40.0)
+    mesh.telemetry_fix(key, Fix(far, T + 5, "telemetry", 43.0))  # a confirmed excursion
+    assert tracked.fix == Fix(far, T + 5, "telemetry", 43.0)
+    mesh.telemetry_fix("ff" * 32, Fix(far, T + 5, "telemetry", 43.0))  # no such contact
 
 
 def test_a_telemetry_position_replaces_an_advert_fix_at_any_distance() -> None:
