@@ -354,6 +354,29 @@ def prerelease(text: str) -> bool:
     return match is not None and match.end() < len(text)
 
 
+_STAGES: Final = {"a": 0, "b": 1, "rc": 2}
+_PRE = re.compile(r"(a|b|rc)(\d+)")
+
+
+def newer(text: str, than: str) -> bool:
+    """Whether version `text` comes after `than`, pre-releases in their order: 2.3.0a1 before
+    2.3.0a2, before 2.3.0rc1, before 2.3.0. A suffix the project does not use counts as the
+    first pre-release."""
+
+    def order(value: str) -> tuple[tuple[int, int, int], int, int]:
+        release = version(value)
+        match = _VERSION.match(value)
+        suffix = value[match.end() :] if match else ""
+        if not suffix:
+            return release, len(_STAGES), 0
+        stage = _PRE.fullmatch(suffix)
+        if stage is None:
+            return release, 0, 0
+        return release, _STAGES[stage.group(1)], int(stage.group(2))
+
+    return order(text) > order(than)
+
+
 def answer_types() -> dict[str, type]:
     """The installer answers' types, for `config.render_config`."""
     return {k.key: k.answer for k in REGISTRY}

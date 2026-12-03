@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import dataclasses
 import importlib.util
+import itertools
 import re
 from pathlib import Path
 
@@ -166,3 +167,13 @@ def test_the_file_keeps_its_kept_marks() -> None:
     with pytest.raises(config_module.ConfigError, match="kept"):
         parse_config(MINIMAL + '[settings]\nkept = ["clean_received"]\n')
     assert dataclasses.replace(parsed.settings).kept == parsed.settings.kept
+
+
+def test_versions_are_ordered_with_their_pre_releases() -> None:
+    """For the notes after an update (ADR 0036): a pre-release comes before its release."""
+    order = ["2.2.1", "2.3.0a1", "2.3.0a2", "2.3.0b1", "2.3.0rc1", "2.3.0rc2", "2.3.0", "2.3.1"]
+    for earlier, later in itertools.pairwise(order):
+        assert settings.newer(later, earlier), (later, earlier)
+        assert not settings.newer(earlier, later), (earlier, later)
+    assert not settings.newer("2.3.0a1", "2.3.0a1")
+    assert settings.newer("2.3.0a1", "2.3.0.dev1")  # a suffix not used: the first pre-release

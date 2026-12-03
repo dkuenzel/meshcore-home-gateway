@@ -540,7 +540,7 @@ marks. Editing it by hand is safe.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `kept` | `[]` | the recommendations answered with *Keep mine*, each as `"KEY@X.Y.Z"`, such as `"messages.clean_received@2.3.0"`: the key's recommendations up to that version are not asked again, a newer one is. A key this version does not know is accepted, as a newer version may have written it |
+| `kept` | `[]` | the recommendations answered with *Keep mine*, each as `"KEY@X.Y.Z"`, such as `"messages.clean_received@2.3.0"`: the key's recommendations up to that version are not asked again, a newer one is. While a pre-release of that version is installed, a mark does not hide a recommendation that grants or widens: the review asks again at the next pre-release and at the release ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md#amendments)). A key this version does not know is accepted, as a newer version may have written it |
 
 ## Recommended values and changed defaults
 

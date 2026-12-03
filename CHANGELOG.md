@@ -90,6 +90,14 @@ format, the command line and Home Assistant discovery are public interfaces
   no position is no longer proof on its own of an advert with one while that advert's own log
   decides, so the warning ends when the companion stops sharing (#184).
 
+### Fixed
+
+- The update review after a pre-release (#186, ADR 0036): an update from 2.3.0a1 to a later
+  pre-release or to 2.3.0 gives its notes after the update (the dashboard made again, and the
+  broker lines of the release), which it left out as the same release; and *Keep* answered while
+  a pre-release was installed no longer ends a question that grants or widens at the release, as
+  the maintainer decided for a pre-release.
+
 ## [2.3.0a1] - 2026-12-01
 
 The first pre-release of 2.3: updates that ask. The settings registry with its recommendations,

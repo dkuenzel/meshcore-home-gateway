@@ -405,20 +405,25 @@ def plan(items: list[Item], decisions: dict[str, Answer], after: Sequence[str] =
 
 def acl_lines(config: Config, since: str | None = None) -> list[str]:
     """Home Assistant's broker user's topic ACL (`broker acl`); with `since`, only the lines that
-    a release after it needs."""
+    a release after it needs, and after a pre-release those of its release too: the table names
+    releases, not which pre-release brought a line."""
     topics = Topics(config.mqtt.base_topic, config.mqtt.node_id)
     after = None if since is None else settings.version(since)
+    early = since is not None and settings.prerelease(since)
     return [
         f"topic {access} {topic}"
         for access, topic, first in home_assistant_acl(topics, config.homeassistant.prefix)
-        if after is None or settings.version(first) > after
+        if after is None
+        or settings.version(first) > after
+        or (early and settings.version(first) == after)
     ]
 
 
 def after_update(config: Config, installed: str | None) -> list[str]:
     """The notes for after an update from `installed` (ADR 0036): the broker lines Home
-    Assistant's user needs since, and the dashboard made again (until #169)."""
-    if installed is None or settings.version(installed) >= settings.version(_version()):
+    Assistant's user needs since, and the dashboard made again (until #169). An update from a
+    pre-release of the same release has them too."""
+    if installed is None or not settings.newer(_version(), installed):
         return []
     notes: list[str] = []
     new = acl_lines(config, installed)
