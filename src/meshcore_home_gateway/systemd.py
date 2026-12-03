@@ -28,6 +28,13 @@ def notify(message: str, environ: Mapping[str, str] | None = None) -> bool:
     return True
 
 
+def under_systemd(environ: Mapping[str, str] | None = None) -> bool:
+    """Whether systemd started this process as a unit: it sets $INVOCATION_ID for each run
+    (systemd.exec(5), "Environment Variables in Spawned Processes")."""
+    env = os.environ if environ is None else environ
+    return bool(env.get("INVOCATION_ID"))
+
+
 def watchdog_interval_s(environ: Mapping[str, str] | None = None) -> float | None:
     """The watchdog timeout systemd expects pings within, or None if no watchdog applies."""
     env = os.environ if environ is None else environ

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from meshcore_home_gateway.systemd import notify, watchdog_interval_s
+from meshcore_home_gateway.systemd import notify, under_systemd, watchdog_interval_s
 
 
 @pytest.fixture
@@ -48,3 +48,10 @@ def test_watchdog_interval_for_this_process() -> None:
 def test_watchdog_meant_for_another_process_is_ignored() -> None:
     assert watchdog_interval_s({"WATCHDOG_USEC": "30000000", "WATCHDOG_PID": "1"}) is None
     assert watchdog_interval_s({}) is None
+
+
+def test_a_unit_of_systemd_has_an_invocation_id() -> None:
+    """Only systemd starts the service again after its restart for an update (#185)."""
+    assert under_systemd({"INVOCATION_ID": "8e4c4b5b0f0a4c1c9d2b6a7e3f1d0c2b"})
+    assert not under_systemd({})
+    assert not under_systemd({"INVOCATION_ID": ""})

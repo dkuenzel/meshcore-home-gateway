@@ -189,7 +189,8 @@ flowchart TB
 | `mqtt.client` | paho-mqtt adapter: connection, last will, subscriptions, hand-over to the event loop. |
 | `config` | TOML loading with strict validation; rendering from installer answers. |
 | `state` | The state file, read once and held in memory, its sections written together and atomically (§5.2); ledger of accepted command timestamps. |
-| `systemd` | Readiness, watchdog and status notifications. |
+| `systemd` | Readiness, watchdog and status notifications; whether systemd started the service. |
+| `replaced` | What an update replaced under the running service: a file it started with (the interpreter, the standard library, paho-mqtt) with another inode or gone, a mapped library marked deleted; the bridge restarts the service once quiet (#185). |
 | `cli` | Command line: the parser and `main` (`cli/__init__.py`), a module per group of commands (`run`, `config_cmd`, `probe`, `messages`, `contacts`, `codes`, `dashboard`, `status`, `doctor`, `backup`, `retire`, `history`) and what they share (`common`: exit codes, language; `broker`: the commands' MQTT client). |
 
 ### 5.2 Concurrency
