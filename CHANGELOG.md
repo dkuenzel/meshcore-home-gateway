@@ -50,6 +50,10 @@ format, the command line and Home Assistant discovery are public interfaces
   [ADR 0035](docs/decisions/0035-the-companion-state-model.md)).
 - `[telemetry] rest_radius_m` (50 m, 25 to 500), the rest radius of the movement rule below,
   and `telemetry.rest_radius_m` in the `config` document (#177).
+- `motion` (`resting` or `moving`) and `motion_since` in each contact's document while its
+  position is from telemetry, and as attributes of its tracker: whether the companion rests or
+  is on a trip, by the movement rule below (#177,
+  [ADR 0035](docs/decisions/0035-the-companion-state-model.md)). No entity of its own.
 
 ### Changed
 

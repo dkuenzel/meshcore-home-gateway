@@ -8,6 +8,7 @@ import pytest
 
 from meshcore_home_gateway.core import lpp
 from meshcore_home_gateway.core.commands import REFUSALS_KEPT, Refusal
+from meshcore_home_gateway.core.companion import Motion
 from meshcore_home_gateway.core.lpp import Named
 from meshcore_home_gateway.core.mesh import (
     AdvertCheck,
@@ -108,6 +109,8 @@ def test_a_contact_document_has_every_key_and_iso_times() -> None:
         "position_state": "current",
         "position_reported_at": "2027-01-15T07:59:00+00:00",  # no advert heard: the fix's time
         "advert_heard_at": None,
+        "motion": None,
+        "motion_since": None,
         "advert_position": True,
         "advert_carries_position": True,
         "advert_checked_at": None,
@@ -180,6 +183,8 @@ def test_a_contact_never_heard_has_nulls() -> None:
         "position_state",
         "position_reported_at",
         "advert_heard_at",
+        "motion",
+        "motion_since",
         "advert_carries_position",
         "advert_checked_at",
         "telemetry_state",
@@ -1133,3 +1138,22 @@ def test_a_document_of_2_2_is_restated_with_an_unknown_presence() -> None:
         "quiet",
         True,
     )
+
+
+def test_the_motion_shows_while_the_position_is_from_telemetry() -> None:
+    """`motion` and `motion_since` (ADR 0035): the scheduler's, while the document's position is
+    from telemetry; null for an advert position or none, and in a restated older document."""
+    mesh = Mesh()
+    mesh.contacts_read([Node(KEY, "Alice", 1)], T)
+    moving: tuple[Motion, float] = ("moving", T + 50)
+    assert contact_document(mesh.contacts[KEY], motion=moving)["motion"] is None  # no position
+    mesh.contact_answered(KEY, T + 10, Position(50.12345, 8.56775), 120.5)
+    document = contact_document(mesh.contacts[KEY], motion=moving)
+    assert (document["motion"], document["motion_since"]) == ("moving", iso(T + 50))
+    mesh.contacts_read([Node(KEY, "Alice", 1, position=Position(50.2, 8.6))], T + 20)
+    mesh.forget_telemetry(KEY, T + 30)  # the advert position takes the place
+    assert contact_document(mesh.contacts[KEY], motion=moving)["motion"] is None
+    older = {k: v for k, v in document.items() if not k.startswith("motion")}
+    again = restated(older, "answering")
+    assert (again["motion"], again["motion_since"]) == (None, None)
+    assert restated(document, "excluded", excluded=True)["motion"] is None

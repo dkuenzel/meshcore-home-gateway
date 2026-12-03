@@ -524,6 +524,8 @@
               "latitude": {},
               "longitude": {},
               "mcu_temperature_c": {},
+              "motion": {},
+              "motion_since": {},
               "name": {},
               "path_hops": {},
               "path_known": {},

@@ -753,6 +753,9 @@ def test_the_telemetry_schedule_round_trips_relative_to_its_save(tmp_path: Path)
     )
     records.save(with_6b, 1_800_000_000.0)
     assert records.load(1_800_000_000.0) == (with_6b, 0.0)
+    moving = SavedContact(812.5, 0, 95.0, 96.0, motion="moving", motion_age_s=600.0)
+    records.save(Saved({A: moving}), 1_800_000_000.0)  # the movement published (ADR 0035)
+    assert records.load(1_800_000_000.0) == (Saved({A: moving}), 0.0)
 
 
 def test_a_saved_schedule_forgets_the_answers_of_a_contact_excluded_meanwhile(
@@ -791,6 +794,8 @@ def test_a_saved_schedule_forgets_the_answers_of_a_contact_excluded_meanwhile(
         {"due_in_s": 1.0, "located_age_s": -1.0},
         {"due_in_s": 1.0, "located_age_s": float("nan")},
         {"due_in_s": 1.0, "located_age_s": False},
+        {"due_in_s": 1.0, "motion": "walking", "motion_age_s": 1.0},
+        {"due_in_s": 1.0, "motion": "moving", "motion_age_s": -1.0},
         [],
     ],
 )

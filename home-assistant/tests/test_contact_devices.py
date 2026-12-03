@@ -404,15 +404,21 @@ async def test_a_position_from_telemetry_carries_its_accuracy(
     moved = Position(near_home.latitude + 30 / 111_195, near_home.longitude)  # published
     mesh.contact_answered(ALICE, NOW + 1800, moved, 12.0)
     moved_document = published(mesh.contacts[ALICE], telemetry_state="answering")
-    await fire(hass, TOPICS.contact(ALICE), moved_document)
-    assert hass.states.get("device_tracker.mesh_alice").attributes["latitude"] == pytest.approx(
-        moved.latitude
+    moving = {"motion": "moving", "motion_since": "2027-01-15T08:30:00+00:00"}  # ADR 0035
+    await fire(hass, TOPICS.contact(ALICE), moved_document | moving)
+    alice = hass.states.get("device_tracker.mesh_alice")
+    assert alice.attributes["latitude"] == pytest.approx(moved.latitude)
+    assert (alice.attributes["motion"], alice.attributes["motion_since"]) == (
+        "moving",
+        "2027-01-15T08:30:00+00:00",
     )
     old = published(mesh.contacts[HILL])  # a document of an earlier version: no warning
     del old["position_accuracy_m"], old["position_received_at"], old["position_state"]
+    del old["motion"], old["motion_since"]
     await fire(hass, TOPICS.contact(HILL), {**old, "latitude": 52.2})
     hill = hass.states.get("device_tracker.mesh_hilltop")
     assert (hill.attributes["latitude"], hill.attributes["gps_accuracy"]) == (52.2, 0)
+    assert (hill.attributes["motion"], hill.attributes["motion_since"]) == (None, None)
     assert problems(caplog) == []
 
 

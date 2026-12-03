@@ -15,7 +15,7 @@ from typing import Any
 
 from meshcore_home_gateway.core import companion, profile
 from meshcore_home_gateway.core.commands import Refusal
-from meshcore_home_gateway.core.companion import PositionState, Presence
+from meshcore_home_gateway.core.companion import Motion, PositionState, Presence
 from meshcore_home_gateway.core.contacts import PREFIX_HEX_DIGITS, HeardNodes, name_key
 from meshcore_home_gateway.core.mesh import (
     AirtimeMeter,
@@ -151,16 +151,20 @@ def contact_document(
     presence: Presence | None = None,
     recent: bool | None = None,
     position_state: PositionState | None = None,
+    motion: tuple[Motion, float] | None = None,
 ) -> dict[str, Any]:
     """`contacts/<key>`: one contact of the radio and what the gateway learned about it.
     `telemetry_state`: None for a contact that is never asked (no companion). `presence`,
-    `recent` and `position_state`: the contact's in `core.companion` (ADR 0035)."""
+    `recent` and `position_state`: the contact's in `core.companion` (ADR 0035); `motion`: its
+    movement as published and since when (the scheduler), shown while its position is from
+    telemetry."""
     node, fix, readings = tracked.node, tracked.fix, tracked.readings
     check = tracked.advert if node.node_type == NodeType.CHAT else None  # companions only
     from_telemetry = fix is not None and fix.source == "telemetry"
     from_adverts = fix is not None and fix.source == "advert"
     telemetry_current, position_current = _current(telemetry_state, from_telemetry)
     named = readings.named if readings else None
+    moving = motion if from_telemetry else None
     return {
         "key": node.public_key,
         "prefix": node.public_key[:PREFIX_HEX_DIGITS],
@@ -192,6 +196,9 @@ def contact_document(
         "position_state": position_state,
         "position_reported_at": iso(reported_at(tracked)),
         "advert_heard_at": iso(tracked.advert_heard_at) if from_adverts else None,
+        # whether a companion rests or moves, by the movement rule's telemetry fixes (ADR 0035)
+        "motion": moving[0] if moving else None,
+        "motion_since": iso(moving[1]) if moving else None,
         # the radio's record holds a position from an advert, kept after sharing stops
         "advert_position": node.position is not None,
         "advert_carries_position": advert_carries_position(tracked),
@@ -223,6 +230,8 @@ _POSITION = (
     "position_source",
     "position_accuracy_m",
     "position_reported_at",
+    "motion",
+    "motion_since",
 )
 
 
@@ -252,6 +261,8 @@ def restated(
     received = document.get("position_received_at") if from_telemetry else None
     again.setdefault("position_reported_at", received or document.get("position_at"))
     again.setdefault("advert_heard_at", None)
+    again.setdefault("motion", None)
+    again.setdefault("motion_since", None)
     again.setdefault("position_state", None)
     if excluded:
         again |= {**dict.fromkeys(_FORGOTTEN), "readings": {}}

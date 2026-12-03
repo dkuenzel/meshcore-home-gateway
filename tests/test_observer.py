@@ -1168,6 +1168,18 @@ def gps(lat_cells: int) -> bytes:
     return bytes([1, 136]) + lat_cells.to_bytes(3, "big") + bytes.fromhex("014ead002f12")
 
 
+def test_a_document_carries_the_motion_the_poller_tells() -> None:
+    """`motion` and `motion_since` (ADR 0035), pulled from the poller with each document."""
+    bus = FakeBus()
+    observer = Observer(bus, TOPICS, wall_clock=lambda: NOW)
+    key = ALICE.public_key.hex()
+    observer.telemetry_motion = lambda asked: ("moving", NOW + 5) if asked == key else None
+    observer.radio_event(ContactsRead({key: contact_record(ALICE)}, NOW))
+    observer.telemetry(key, answer(NOW + 10, move="publish"))
+    document = last(bus, f"{ROOT}/contacts/{key}")
+    assert (document["motion"], document["motion_since"]) == ("moving", iso(NOW + 5))
+
+
 def test_an_excursion_is_held_until_its_probe_drops_or_confirms_it(tmp_path: Path) -> None:
     """ADR 0035, *Movement*: a held fix is neither published nor stored; a probe within R drops
     it; one beyond R publishes and stores it first, with its own time, then its own fix. An

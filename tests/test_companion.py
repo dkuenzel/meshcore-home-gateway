@@ -13,6 +13,7 @@ from hypothesis import strategies as st
 from meshcore_home_gateway.core.companion import (
     DAY_S,
     HOUR_S,
+    MOTIONS,
     MOVES,
     POSITION_STATES,
     PRESENCES,
@@ -22,6 +23,7 @@ from meshcore_home_gateway.core.companion import (
     Movement,
     Presence,
     heard_window_s,
+    motion,
     moved,
     pace_s,
     position_state,
@@ -366,3 +368,13 @@ def test_an_excursion_is_published_only_when_its_probe_confirms_it(
             published.append(fix)
         assert movement.held == (held is not None)
         assert movement.rest == (published[-1] if published else None)  # the reference
+
+
+def test_the_motion_published_keeps_the_inner_states_private() -> None:
+    """A probe counts as resting, the settling as moving (ADR 0035, *Movement*)."""
+    assert motion(Movement(), 90.0, 900.0) == "resting"
+    assert motion(Movement(REST, still=0), 90.0, 900.0) == "moving"
+    assert motion(Movement(REST, held=True), 90.0, 900.0) == "resting"  # a probe
+    assert motion(Movement(REST, settle=3), 90.0, 900.0) == "moving"  # 720 s
+    assert motion(Movement(REST, settle=4), 90.0, 900.0) == "resting"  # 1440 s: at rest
+    assert MOTIONS == ("resting", "moving")

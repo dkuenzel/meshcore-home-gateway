@@ -34,7 +34,7 @@ from dataclasses import replace
 
 from meshcore_home_gateway.core import lpp
 from meshcore_home_gateway.core import telemetry as core
-from meshcore_home_gateway.core.companion import REST_RADIUS_M
+from meshcore_home_gateway.core.companion import REST_RADIUS_M, Motion
 from meshcore_home_gateway.core.contacts import PREFIX_HEX_DIGITS
 from meshcore_home_gateway.core.telemetry import (
     Candidate,
@@ -936,6 +936,15 @@ class TelemetryPoller:
         if self.status != "on" or key in self._exclusions:
             return None
         return self._scheduler.interval_s(key, self._mono())
+
+    def motion_of(self, key: str) -> tuple[Motion, float] | None:
+        """The contact's movement as published and since when, on the wall clock (ADR 0035);
+        None before its first fix and for an excluded contact."""
+        found = self._scheduler.motion(key) if key not in self._exclusions else None
+        if found is None:
+            return None
+        motion, since = found
+        return motion, self._wall() - max(0.0, self._mono() - since)
 
     @property
     def status(self) -> TelemetryStatus:

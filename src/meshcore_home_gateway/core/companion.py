@@ -64,6 +64,10 @@ MAX_SETTLE: Final = 16  # the settling step stops counting here: its interval is
 # (the held fix, then this one), `publish` this one (a trip's, or the first without a reference)
 Move = Literal["keep", "hold", "drop", "confirm", "publish"]
 MOVES: Final[tuple[Move, ...]] = get_args(Move)
+# the movement published (`motion`): its inner states stay private, and a later value is a
+# compatible addition
+Motion = Literal["resting", "moving"]
+MOTIONS: Final[tuple[Motion, ...]] = get_args(Motion)
 
 
 @dataclass(slots=True)
@@ -245,3 +249,13 @@ def pace_s(movement: Movement, moving_s: float, resting_s: float) -> float:
     if movement.settle:
         return min(resting_s, moving_s * 2.0**movement.settle)
     return resting_s
+
+
+def motion(movement: Movement, moving_s: float, resting_s: float) -> Motion:
+    """The movement as published: `moving` on a trip and while settling (its interval below
+    the resting one), `resting` at rest and while a probe is out."""
+    if movement.held:
+        return "resting"
+    if movement.moving or pace_s(movement, moving_s, resting_s) < resting_s:
+        return "moving"
+    return "resting"

@@ -33,6 +33,7 @@ from meshcore_home_gateway.core.budget import RateLimit
 from meshcore_home_gateway.core.commands import Refusal
 from meshcore_home_gateway.core.companion import (
     Companions,
+    Motion,
     PositionState,
     Presence,
     Source,
@@ -143,6 +144,14 @@ class Publisher(Protocol):
     def publish(self, topic: str, payload: bytes, retain: bool = False, qos: int = 1) -> None: ...
 
 
+def _not_asked(_key: str) -> float | None:
+    return None
+
+
+def _not_moving(_key: str) -> tuple[Motion, float] | None:
+    return None
+
+
 class Observer:
     # how long a position nobody confirms stays last known (`[telemetry] last_known_days`, at most
     # the history's `positions_days`, ADR 0035); 0: never. The wiring sets it.
@@ -154,6 +163,8 @@ class Observer:
     _old_positions: tuple[str, ...] = ()
     on_old_positions: list[Callable[[Mapping[str, int]], None]]
     _profiles: dict[str, ProfileReport]  # radio key -> the profile's last report
+    telemetry_interval: Callable[[str], float | None]
+    telemetry_motion: Callable[[str], tuple[Motion, float] | None]
     # an excursion's fix until its probe drops or confirms it (ADR 0035); memory only
     _held_fixes: dict[str, Fix]
 
@@ -186,8 +197,9 @@ class Observer:
         self.exclusions = exclusions if exclusions is not None else TelemetryExclusions(None)
         # the telemetry state of a companion as the poller sees it; None: telemetry is off
         self.telemetry_state: Callable[[str], TelemetryState | None] | None = None
-        # the interval at which the poller asks a contact now; None: it does not (ADR 0035)
-        self.telemetry_interval: Callable[[str], float | None] = lambda _key: None
+        # the interval at which the poller asks a contact now; None: it does not (ADR 0035); and
+        # its movement as published, with since when (the wall clock)
+        self.telemetry_interval, self.telemetry_motion = _not_asked, _not_moving
         # called after an exclusion (True) or an inclusion (False) of a key: the poller
         self.on_telemetry_exclusion: list[Callable[[str, bool], None]] = []
         # called with each key a table read added (at the first, only one the last run did not
@@ -1189,6 +1201,7 @@ class Observer:
                 presence=presence,
                 recent=recent,
                 position_state=position,
+                motion=self.telemetry_motion(key),
             )
             self._publish(self._topics.contact(key), document)
             self._keep(key, document)
