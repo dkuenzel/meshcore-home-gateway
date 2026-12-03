@@ -1818,6 +1818,8 @@ def _tracked(node_type: int, key: str = KEY) -> Tracked:
         advert=AdvertCheck(int(T) - 60, True),
         heard_again=True,
         advert_heard_at=T - 30,
+        adverts={int(T // 86_400): 2},
+        shares_position=True,
     )
     _filled(tracked)
     return tracked

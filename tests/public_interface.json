@@ -2128,6 +2128,7 @@
      "platform": "event"
     },
     "nodes": {
+     "attributes": "<document nodes>",
      "entity_id": "sensor.<device>_nodes",
      "platform": "sensor",
      "state_class": "measurement"
@@ -2634,6 +2635,7 @@
     "name_taken",
     "name_taken_total",
     "nodes",
+    "nodes[].adverts_7d",
     "nodes[].first_heard_at",
     "nodes[].heard_at",
     "nodes[].heard_via",
@@ -2644,6 +2646,7 @@
     "nodes[].name_taken",
     "nodes[].prefix",
     "nodes[].rssi_dbm",
+    "nodes[].shares_position",
     "nodes[].snr_db",
     "nodes[].type",
     "total",

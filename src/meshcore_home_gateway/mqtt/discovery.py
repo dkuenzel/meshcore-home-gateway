@@ -777,6 +777,9 @@ def _mesh_components(
             state_class="measurement",
             state_topic=topics.nodes,
             value_template="{{ value_json.total }}",
+            # the document as attributes (#173): strangers' names, keys and signal, which the
+            # guide's recorder pattern keeps out (home-assistant.md#privacy)
+            json_attributes_topic=topics.nodes,
         ),
         "remote_cli": component(
             "remote_cli",

@@ -386,9 +386,10 @@ def nodes_document(
     heard: HeardNodes = "full",
     reserved: Iterable[str] = (),
 ) -> dict[str, Any]:
-    """`nodes`: nodes the radio heard but did not add, most recently heard first; no positions.
-    `heard` (`[contacts] heard_nodes`, SEC-015): with `keys` without their names, times and
-    signal; with `off` none of them, only the look-alikes' and the taken names' keys."""
+    """`nodes`: nodes the radio heard but did not add, most recently heard first; no positions,
+    only whether a node's newest advert carries one (#173). `heard` (`[contacts] heard_nodes`,
+    SEC-015): with `keys` without their names, times, signal, advert counts and that flag; with
+    `off` none of them, only the look-alikes' and the taken names' keys."""
     flagged = look_alike_nodes(mesh, protected)
     taken = name_taken_nodes(mesh, reserved)
     full = heard == "full"
@@ -403,6 +404,8 @@ def nodes_document(
             "look_alike": t.node.public_key in flagged,
             "name_taken": t.node.public_key in taken,
             **(_heard(t) if full else dict.fromkeys(_HEARD_FIELDS)),
+            "adverts_7d": sum(t.adverts.values()) if full and t.adverts is not None else None,
+            "shares_position": t.shares_position if full else None,
         }
         for t in listed
     )

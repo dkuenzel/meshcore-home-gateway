@@ -693,7 +693,8 @@ class Observer:
         (#170)."""
         now = self._wall()
         self._prune_adverts(now)  # also on a quiet mesh
-        if self.mesh.forget_nodes(now):
+        aged = self.mesh.age_adverts(now)  # a day left the heard nodes' advert counts (#173)
+        if self.mesh.forget_nodes(now) or aged:
             self._publish_nodes()
         elif self._nodes_waiting and self._nodes_due(now):
             self._send_nodes(now)
@@ -909,9 +910,10 @@ class Observer:
     def _take_heard_nodes(self) -> None:
         """Nodes from the history that are not contacts become heard nodes again. One already
         heard in this run (before the first table read) keeps when it was heard; of the two
-        records, the one of the newer advert stays, also in the history. With `heard_nodes = off`
-        the rows of an earlier run go with the next purge; with `keys` their names and signal go
-        at once."""
+        records, the one of the newer advert stays, also in the history, and its advert counts
+        add to the history's (#173). With `heard_nodes = off` the rows of an earlier run go with
+        the next purge; with `keys` their names, signal and advert counts go at once."""
+        full = self.heard_nodes == "full"
         for row in self._heard_rows:
             if row.key in self.mesh.contacts:
                 continue
@@ -921,18 +923,30 @@ class Observer:
             if tracked is None:
                 self.mesh.node_heard(node, row.heard)
                 tracked = self.mesh.nodes.get(row.key)
-                if self.heard_nodes == "keys" and (row.name or row.heard.signal != Signal()):
+                if tracked is not None and full:
+                    tracked.adverts, tracked.shares_position = row.adverts, row.shares_position
+                kept = row.name or row.heard.signal != Signal() or row.adverts is not None
+                if self.heard_nodes == "keys" and (kept or row.shares_position is not None):
                     self._store_heard(row.key, node, row.heard)
             elif row.last_advert > tracked.node.last_advert:  # this run heard a replay first
                 tracked.node = node
+                if full:
+                    tracked.adverts, tracked.shares_position = row.adverts, row.shares_position
                 if tracked.heard is not None:
                     self._store_heard(row.key, node, tracked.heard)
+            elif row.adverts and full and tracked.heard is not None:  # this run heard newer ones
+                counts = dict(tracked.adverts or {})
+                for day, n in row.adverts.items():
+                    counts[day] = counts.get(day, 0) + n
+                tracked.adverts = counts
+                self._store_heard(row.key, tracked.node, tracked.heard)
             if tracked is not None:
                 tracked.first_heard = row.first_heard
                 # heard at two times: more than once (not one of a flood of invented keys)
                 tracked.heard_again |= row.heard.at > row.first_heard
         self._heard_rows = []
         self.mesh.forget_nodes(self._wall())
+        self.mesh.age_adverts(self._wall())
         self._publish_nodes(read=True)
 
     def _contact_events(
@@ -1272,7 +1286,7 @@ class Observer:
                 self._publish_contact(key)
             return
         node = _node(advert.record, self.clean_names)
-        new = self.mesh.node_heard(node, heard)
+        new = self.mesh.node_heard(node, heard, advert=True)
         if key in self.mesh.contacts:  # firmware 1.11: a contact it has just added
             self._pending[key] = pushed
             self._report(key, at, "advert")
@@ -1357,14 +1371,26 @@ class Observer:
 
     def _store_heard(self, key: str, node: Node, heard: Heard) -> None:
         """Of a node not added, only what `heard_nodes` publishes, and when it was heard (for the
-        retention); with `off` nothing (SEC-015)."""
+        retention); with `off` nothing (SEC-015). A heard node's advert counts and position flag
+        only with `full` (#173)."""
         if self._history is None:
             return
+        tracked = self.mesh.nodes.get(key)
+        adverts, shares = (tracked.adverts, tracked.shares_position) if tracked else (None, None)
         if key not in self.mesh.contacts and self.heard_nodes != "full":
             if self.heard_nodes == "off":
                 return
             node, heard = replace(node, name=""), Heard(heard.at, heard.how)
-        self._history.node_heard(key, node.name, node.node_type, heard, node.last_advert)
+            adverts = shares = None
+        self._history.node_heard(
+            key,
+            node.name,
+            node.node_type,
+            heard,
+            node.last_advert,
+            adverts=adverts,
+            shares_position=shares,
+        )
 
     def _store_fix(self, key: str, fix: Fix | None) -> None:
         if fix is None or self._history is None or self._stored_fixes.get(key) == fix:

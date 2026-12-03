@@ -797,6 +797,8 @@ def test_heard_nodes_keys_or_off_publish_less_of_strangers() -> None:
         "hops",
         "snr_db",
         "rssi_dbm",
+        "adverts_7d",
+        "shares_position",
     ]
     assert "Dave" not in json.dumps(keys)
     off = nodes_document(mesh, heard="off")

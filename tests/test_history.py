@@ -180,12 +180,26 @@ SELECT_2_0 = (
     "SELECT at, direction, kind, text, contact_key, channel_index, name, state, hops, "
     "snr_db FROM message ORDER BY at DESC, id DESC LIMIT ?"
 )
+# the node table of 2.0 and 2.1 (schema version 2) and the statement that writes it
+NODE_2_0 = (
+    "CREATE TABLE node (key TEXT PRIMARY KEY, name TEXT NOT NULL, type INTEGER NOT NULL, "
+    "first_heard REAL NOT NULL, heard_at REAL NOT NULL, how TEXT NOT NULL, hops INTEGER, "
+    "snr_db REAL, rssi_dbm INTEGER, last_advert INTEGER NOT NULL DEFAULT 0)"
+)
+NODE_HEARD_2_0 = (
+    "INSERT INTO node (key, name, type, first_heard, heard_at, how, hops, snr_db, "
+    "rssi_dbm, last_advert) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (key) DO "
+    "UPDATE SET name = excluded.name, type = excluded.type, "
+    "heard_at = excluded.heard_at, how = excluded.how, hops = excluded.hops, "
+    "snr_db = excluded.snr_db, rssi_dbm = excluded.rssi_dbm, "
+    "last_advert = excluded.last_advert WHERE excluded.heard_at >= node.heard_at"
+)
 
 
-def columns(path: Path) -> list[str]:
+def columns(path: Path, table: str = "message") -> list[str]:
     db = sqlite3.connect(path)
     try:
-        return [row[1] for row in db.execute("PRAGMA table_info(message)")]
+        return [row[1] for row in db.execute(f"PRAGMA table_info({table})")]
     finally:
         db.close()
 
@@ -196,6 +210,7 @@ def test_a_2_0_history_gets_the_new_columns_and_2_0_still_reads_it(tmp_path: Pat
     path = tmp_path / "history.sqlite3"
     db = sqlite3.connect(path)
     db.execute(MESSAGE_2_0)
+    db.execute(NODE_2_0)
     db.execute(INSERT_2_0, (T, "out", "contact", KEY, None, "Alice", "Hi", "confirmed", None, None))
     db.execute("PRAGMA user_version = 2")
     db.commit()
@@ -219,6 +234,7 @@ def test_a_2_0_history_gets_the_new_columns_and_2_0_still_reads_it(tmp_path: Pat
     history.close()
     added = ["target", "delivery_id", "queued_at", "suspect", "reason", "nonce"]
     assert columns(path)[-6:] == added
+    assert columns(path, "node")[-2:] == ["adverts", "shares_position"]  # #173
     version, objects = schema(path)
     assert version == 2
     opened(path).close()  # a second start changes nothing
@@ -226,11 +242,14 @@ def test_a_2_0_history_gets_the_new_columns_and_2_0_still_reads_it(tmp_path: Pat
 
     db = sqlite3.connect(path)  # the downgrade: 2.0's statements on this file
     db.execute(INSERT_2_0, (T + 2, "in", "channel", None, 0, "Carol", "Back", None, 1, 6.25))
+    db.execute(NODE_HEARD_2_0, ("c3" * 32, "Hilltop", 2, T, T, "advert", 1, 5.5, -95, int(T)))
     db.commit()
     rows = list(db.execute(SELECT_2_0, (5,)))
     db.close()
     assert [(row[0], row[3]) for row in rows] == [(T + 2, "Back"), (T + 1, "Gate open"), (T, "Hi")]
     assert [m.target for m in opened(path).recent_messages(5)] == [None, "alerts", None]
+    (node,) = opened(path).nodes()
+    assert (node.name, node.adverts, node.shares_position) == ("Hilltop", None, None)
 
 
 # the statements of 2.1 (history.py at 2.1.0): its columns, without `nonce` (#142)
@@ -261,6 +280,7 @@ def test_a_2_1_history_gets_the_nonce_column_and_2_1_still_reads_it(tmp_path: Pa
     path = tmp_path / "history.sqlite3"
     db = sqlite3.connect(path)
     db.execute(MESSAGE_2_0)
+    db.execute(NODE_2_0)
     for statement in COLUMNS_2_1:
         db.execute(statement)
     row = (T, "out", "contact", KEY, None, "Alice", "Hi #1a2b3c4d", "confirmed", None, None)
