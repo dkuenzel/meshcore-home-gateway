@@ -1,0 +1,207 @@
+---
+status: accepted
+date: 2026-12-03
+decision-makers: maintainers
+---
+
+# The daily update check and the update entity
+
+## Context and Problem Statement
+
+A household learns about a new version only if its administrator reads the releases page. Home
+Assistant shows updates for its own apps and for devices that announce an update entity, under
+*Settings → Updates*; the gateway announces none. The analysis of #185 ranked an update entity
+first among the steps that remove manual work: Home Assistant shows the new version and what the
+update brings, from one `release.json` per release.
+
+The maintainer decided on 2026-11-15 (decision 6 of the 2.3 plan,
+[design §13.1](../design.md#131-release-23-the-foundations-and-updates-that-ask)): *a daily
+check in a sandboxed timer unit of its own, on for new installations with a privacy note, offered
+to existing ones by the review as a change that widens*
+([ADR 0036](0036-the-settings-registry-recommendations-and-the-update-review.md)). ADR 0036
+names three things that this record decides: the check's unit, `release.json` built from the
+settings registry, and the update entity whose summary says what the update will ask. This record
+decides how.
+
+## Decision Drivers
+
+* **The service that faces the mesh gets no new right** (#185). Today it reaches the radio and
+  the broker only. Fetching from the internet is a new reach, so it belongs to another unit.
+* **Nothing runs as root**, and nothing the check fetches is executed or installed. Installing
+  from Home Assistant comes with 2.5 (decision 8), with its own trust anchor.
+* **The check sees nothing of the household.** It does not read the configuration, which holds
+  the broker's password, and it sends nothing about the installation.
+* **Codes, not prose** ([design §6.12](../design.md#612-translations)): the entity's text is
+  made by the installed version from codes in `release.json`, in the household's language. A
+  release's own words never reach Home Assistant.
+* **It can be off**: one setting, which the review asks about (ADR 0036), and a timer that does
+  nothing while it is off.
+
+## Considered Options
+
+* A timer unit of its own that fetches `release.json`; the service publishes the entity.
+* The service fetches itself, on its own schedule.
+* Home Assistant's GitHub integration, or a REST sensor the administrator adds.
+* No check: the changelog and the releases page, as today.
+
+## Decision Outcome
+
+Chosen: **a timer unit of its own**, because it keeps the mesh-facing service at its rights,
+needs no root, and gives Home Assistant an entity without any setup by the household.
+
+### The setting
+
+`[updates] check` (`true` or `false`). The registry gets the key with the default `true` since
+2.3.0, `before` `false` (2.2 has no check), effect *widens*: the check shows the container's
+public address to GitHub (ADR 0036, *Widens*). So a new installation has it on and shows a
+privacy note in the installer's last screen; an interactive update asks with *Keep the old
+behaviour* preselected; an unattended update writes `check = false` (ADR 0036, rule 3). The
+`config` document carries `updates.check`.
+
+### The unit
+
+`meshcore-home-gateway-update-check.service` and its `.timer`, installed beside the service unit
+by the installer's own update ([ADR 0036](0036-the-settings-registry-recommendations-and-the-update-review.md),
+*The install steps move into the program*):
+
+* **When**: `OnCalendar=daily`, `RandomizedDelaySec=12h`, `Persistent=true`; a check after a
+  container that was off catches up once, and the spread keeps every installation off the same
+  minute.
+* **Whether**: `ConditionPathExists=/var/lib/meshcore-home-gateway/update/check`. The service
+  writes that file at its start while `[updates] check` is `true`, and removes it while it is
+  `false`. The unit takes no parameter from the service: the file's presence is all it reads.
+* **As whom**: the service's user, without the `dialout` group, with the service's sandbox and
+  more: `InaccessiblePaths=/etc/meshcore-home-gateway` (the configuration and its password),
+  `ReadWritePaths=` only `update/` of the state directory, `PrivateDevices=yes`,
+  `RestrictAddressFamilies=AF_INET AF_INET6`, `MemoryMax=64M`, `RuntimeMaxSec=120`.
+* **What**: `meshcore-home-gateway update check --state-dir DIR`, the installed zipapp.
+
+### What the check fetches
+
+1. The list of releases, from `https://api.github.com/repos/dkuenzel/meshcore-home-gateway/releases`
+   (unauthenticated, once a day: far below GitHub's 60 requests an hour for an address). It takes
+   the newest release that is not a draft. A pre-release counts only while a pre-release is
+   installed: those who test pre-releases are told about the next one, others never are.
+2. That release's `release.json` asset.
+
+Both over HTTPS with the system's certificates, a timeout of 30 s each, at most 256 KiB and
+64 KiB, and a `User-Agent` of the program and its version. Nothing else is sent. The result is
+written atomically to `update/release.json` and `update/checked.json` (`checked_at`, `error`: a
+code such as `network`, `http_404`, `too_large`, `invalid`). A failed check keeps the last good
+`release.json`.
+
+`release.json` is shown, never executed. The attestation and `SHA256SUMS` protect what gets
+installed, and the installer checks them at the update; the check cannot, without `gh`, and need
+not, since it installs nothing. A forged file could at worst show a wrong version and a wrong
+count of questions.
+
+### `release.json`
+
+Built by `make release` from the registry, the broker ACL table and the release plan, and listed
+in `SHA256SUMS` like every asset. Codes and numbers only:
+
+```json
+{"version": "2.3.0", "prerelease": false, "published": "2026-12-20",
+ "settings": [{"key": "telemetry.last_known_days", "since": "2.3.0", "kind": "default",
+               "effect": "widens"}],
+ "acl_since": ["2.2.0"], "dashboard": true,
+ "home_assistant": "2026.10", "firmware_tested": ["1.13.0"]}
+```
+
+The installed version validates it against its own schema: a version is `X.Y.Z` with an optional
+pre-release, a key is a dotted name, `kind` and `effect` are known codes, a list holds at most 64
+entries. Anything else is `invalid`, and the entity keeps the last good file.
+
+### The update entity
+
+The service reads `update/` at its start and each hour, and publishes on
+`<base_topic>/<node_id>/update` (retained):
+
+```json
+{"installed_version": "2.3.0a2", "latest_version": "2.3.0", "title": "meshcore-home-gateway",
+ "release_url": "https://github.com/dkuenzel/meshcore-home-gateway/releases/tag/v2.3.0",
+ "release_summary": "The update asks about 1 setting. Make the dashboard again after it.",
+ "checked_at": "2026-12-21T04:12:09+00:00"}
+```
+
+* Discovery announces an `update` component on the gateway's device, without `command_topic`:
+  Home Assistant shows the update and offers no *Install* until 2.5. The topic lies under the
+  gateway's root, which Home Assistant's broker user reads already: no new ACL line.
+* `release_summary` (at most 255 characters, as Home Assistant documents) is the installed
+  version's text, in `[homeassistant] language`: how many questions the update's review will
+  ask (the settings of `release.json` after the installed version whose effect or kind asks,
+  by ADR 0036's rules), and the notes after it (broker lines, the dashboard). When the radio's
+  firmware is not among the release's `firmware_tested`, the summary says so, as #185 proposed.
+  The `release_url` is
+  made from the validated version, not taken from the file.
+* While `[updates] check` is `false`, or before a first check, `latest_version` equals
+  `installed_version`: no update is shown.
+
+### Public interfaces
+
+| Interface | Change | Compatible |
+| --- | --- | --- |
+| Configuration | new optional `[updates] check` (`true`; *widens*, asked by the review) | yes |
+| MQTT | new retained topic `update`; new key `updates.check` of `config` | yes |
+| Home Assistant | a new update entity on the gateway's device | yes |
+| Command line | new `update check --state-dir DIR` | yes |
+| Release | a new asset, `release.json` | yes |
+| Host | two new unit files; a file `update/check` in the state directory | yes |
+
+### Consequences
+
+* Good, because the household sees a new version where Home Assistant shows updates, with how
+  many questions it will ask, without anybody reading the changelog.
+* Good, because the mesh-facing service keeps its rights, and the check reads no secret.
+* Good, because nothing fetched is executed, so a compromised release page cannot install
+  anything through this path.
+* Bad, because GitHub sees the container's public address once a day. The privacy note says so,
+  and the review asks before existing installations take it.
+* Bad, because two more units are installed and must be kept in step with the service's sandbox;
+  a test compares them.
+
+### Confirmation
+
+* `release.json`: built from the registry by `make release`; a golden file; the schema refuses
+  each kind of bad value.
+* `update check`: against a local HTTPS stub: the newest release, a pre-release only while one
+  is installed, the size and time limits, each error code, the last good file kept, atomic
+  writes; nothing read outside the state directory.
+* The service: the `check` file follows the setting; the entity's document, its summary in every
+  shipped language within 255 characters, `latest_version` equal to the installed one while off.
+* The units: `systemd-analyze verify`, and a test that the check's sandbox includes the
+  service's and adds what this record lists.
+* The review: `[updates] check` is a *widens* item from 2.2, asked from a pre-release again.
+
+## Pros and Cons of the Options
+
+### The service fetches itself
+
+* Good, because one unit fewer.
+* Bad, because the mesh-facing service gets internet reach, against #185's rule.
+
+### Home Assistant's GitHub integration or a REST sensor
+
+* Good, because nothing new in the gateway.
+* Bad, because each household sets it up, it cannot say what the update will ask, and it needs
+  a GitHub token or the address's rate limit in Home Assistant.
+
+### No check
+
+* Good, because no request leaves the container.
+* Bad, because updates go unnoticed, and their questions come as a surprise.
+
+## More Information
+
+* [ADR 0036](0036-the-settings-registry-recommendations-and-the-update-review.md): the registry,
+  the review and its consent rules, which this record's setting follows.
+* [Home Assistant, MQTT Update](https://www.home-assistant.io/integrations/update.mqtt/): the
+  state topic's JSON keys and `release_summary`'s 255 characters.
+* Decision 8 of the 2.3 plan: installing from Home Assistant in 2.5, which may reuse this unit's
+  result and adds `command_topic`.
+
+### Decision of the review
+
+The maintainer accepted this record on 2026-12-03, with its one open point as recommended: the
+entity's summary names it when the radio's firmware is not among the release's
+`firmware_tested`, as #185 proposed (*The update entity*, above).
