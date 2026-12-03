@@ -16,8 +16,8 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from meshcore_home_gateway import updates  # noqa: E402
 from meshcore_home_gateway.core import settings  # noqa: E402
+from meshcore_home_gateway.core.release import parse_release  # noqa: E402
 from meshcore_home_gateway.core.settings import FIRST, SAME, Effect  # noqa: E402
 from meshcore_home_gateway.dashboard import HOME_ASSISTANT  # noqa: E402
 from meshcore_home_gateway.mqtt.topics import Topics, home_assistant_acl  # noqa: E402
@@ -62,7 +62,7 @@ def release(version: str, published: float) -> dict[str, Any]:
         "home_assistant": HOME_ASSISTANT,
         "firmware_tested": _firmware(),
     }
-    if updates.parse_release(document) is None:
+    if parse_release(document) is None:
         raise SystemExit(f"release.json of {version} is not what its schema allows")
     return document
 

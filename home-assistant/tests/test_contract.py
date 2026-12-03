@@ -24,6 +24,7 @@ from freezegun.api import FrozenDateTimeFactory
 from ha_plugin import async_fire_mqtt_message
 from homeassistant import const
 from homeassistant.components import persistent_notification
+from homeassistant.components.update import UpdateEntityFeature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -32,7 +33,7 @@ from homeassistant.helpers.template import Template
 from homeassistant.setup import async_setup_component
 from homeassistant.util import slugify
 
-from meshcore_home_gateway import __version__
+from meshcore_home_gateway import __version__, i18n
 from meshcore_home_gateway.config import Config, parse_config
 from meshcore_home_gateway.config_view import shown_settings, target_settings
 from meshcore_home_gateway.core.commands import REFUSALS_KEPT, Command, Refusal
@@ -47,6 +48,7 @@ from meshcore_home_gateway.core.model import (
     MessageKind,
 )
 from meshcore_home_gateway.core.profile import ProfileReport
+from meshcore_home_gateway.core.release import Release
 from meshcore_home_gateway.mqtt.discovery import discovery_payload, discovery_topic
 from meshcore_home_gateway.mqtt.manage_entities import manage_payload, manage_topic
 from meshcore_home_gateway.mqtt.payloads import (
@@ -60,6 +62,7 @@ from meshcore_home_gateway.ports import RadioInfo
 from meshcore_home_gateway.protocol.codec import DeviceInfo, SelfInfo
 from meshcore_home_gateway.protocol.codes import NodeType
 from meshcore_home_gateway.protocol.links import contact_link
+from meshcore_home_gateway.update_notice import document as update_document
 from meshcore_home_gateway.views import (
     ATTRIBUTE_LIMIT_BYTES,
     HistoryEntry,
@@ -507,6 +510,35 @@ async def test_the_counts_document_fills_counters_for_the_long_term_statistics(
         assert state.attributes["state_class"] == "total_increasing"
         assert registry.async_get(entity).entity_category is const.EntityCategory.DIAGNOSTIC
     assert hass.states.get(f"sensor.{PREFIX}_count_received_direct").state == "3"
+    assert problems(caplog) == []
+
+
+async def test_the_update_document_shows_a_new_version_without_an_install_button(
+    hass: HomeAssistant, mqtt: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """ADR 0039: the update entity shows the newer version with its summary and page, and
+    offers no install (no `command_topic`); with the installed version as the latest it shows
+    none."""
+    await announce(hass, discovery_payload(CONFIG, TOPICS))
+    await fire(hass, TOPICS.availability, "online", retain=True)
+    found = Release("2.4.0", False, "2027-01-10", (), (), True, "2026.10", ())
+    shown = update_document("2.3.0", (found, "2027-01-11T04:12:09+00:00"), None, i18n.ENGLISH)
+    await fire(hass, TOPICS.update, shown, retain=True)
+    entity = f"update.{PREFIX}_update"
+    state = hass.states.get(entity)
+    assert state.state == "on"
+    assert state.attributes["installed_version"] == "2.3.0"
+    assert state.attributes["latest_version"] == "2.4.0"
+    assert state.attributes["release_summary"] == shown["release_summary"]
+    assert state.attributes["release_url"] == shown["release_url"]
+    assert state.attributes["checked_at"] == "2027-01-11T04:12:09+00:00"
+    features = UpdateEntityFeature(state.attributes["supported_features"])
+    assert UpdateEntityFeature.INSTALL not in features  # no install before 2.5
+    entry = er.async_get(hass).async_get(entity)
+    assert entry.entity_category is const.EntityCategory.CONFIG
+    none = update_document("2.3.0", (None, None), None, i18n.ENGLISH)
+    await fire(hass, TOPICS.update, none)  # live: the next message after the retained one
+    assert hass.states.get(entity).state == "off"
     assert problems(caplog) == []
 
 

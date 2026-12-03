@@ -7,7 +7,7 @@ import tomllib
 from pathlib import Path
 from types import ModuleType
 
-from meshcore_home_gateway import updates
+from meshcore_home_gateway.core.release import parse_release
 from meshcore_home_gateway.mqtt.topics import Topics, home_assistant_acl
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,7 +26,7 @@ def tool() -> ModuleType:
 
 def test_release_json_says_what_the_update_asks_in_codes_and_numbers() -> None:
     document = tool().release("2.3.0", 1_766_188_800.0)
-    release = updates.parse_release(document)
+    release = parse_release(document)
     assert release is not None
     assert (release.version, release.prerelease, release.published) == (
         "2.3.0",
@@ -43,7 +43,7 @@ def test_release_json_says_what_the_update_asks_in_codes_and_numbers() -> None:
     assert [f"companion-v{v}" for v in release.firmware_tested] == [
         t for t in tags if t.startswith("companion-v")
     ]
-    assert updates.parse_release(tool().release("2.4.0rc1", 0.0)).prerelease  # type: ignore[union-attr]
+    assert parse_release(tool().release("2.4.0rc1", 0.0)).prerelease  # type: ignore[union-attr]
 
 
 def test_the_release_writes_it_before_the_checksums() -> None:

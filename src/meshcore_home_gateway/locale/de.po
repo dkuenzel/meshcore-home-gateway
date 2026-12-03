@@ -7811,6 +7811,13 @@ msgctxt "home assistant"
 msgid "Gateway degraded"
 msgstr "Gateway beeinträchtigt"
 
+#. update entity of the gateway: a newer version of the gateway's own
+#. program, which the daily check found (ADR 0039); nothing is installed from it
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Gateway update"
+msgstr "Gateway-Update"
+
 #. sensor (signal strength) of the gateway: the received signal strength
 #. (RSSI) of the last packet its radio heard
 #: src/meshcore_home_gateway/mqtt/discovery.py
@@ -8083,6 +8090,35 @@ msgstr "der Kontaktlink wiederholt einen Parameter"
 #: src/meshcore_home_gateway/protocol/links.py
 msgid "the text is not valid Unicode"
 msgstr "der Text ist kein gültiges Unicode"
+
+#. the summary of the update entity; the command stays as it is
+#: src/meshcore_home_gateway/update_notice.py
+msgid "Give the broker its new lines first: meshcore-home-gateway broker acl."
+msgstr "Vorher dem Broker die neuen Zeilen geben: meshcore-home-gateway broker acl."
+
+#. the summary of the update entity; {firmware} is a version such as 1.13.0
+#: src/meshcore_home_gateway/update_notice.py
+#, python-brace-format
+msgid "It is not tested with the radio's firmware {firmware}."
+msgstr "Es ist nicht mit der Firmware {firmware} des Funkgeräts getestet."
+
+#. the summary of the update entity: the generated dashboard (ADR 0019)
+#: src/meshcore_home_gateway/update_notice.py
+msgid "Make the dashboard again after it."
+msgstr "Danach das Dashboard neu erstellen."
+
+#. the summary of the update entity in Home Assistant (ADR 0039)
+#: src/meshcore_home_gateway/update_notice.py
+msgid "The update asks about no setting."
+msgstr "Das Update fragt nach keiner Einstellung."
+
+#. the summary of the update entity in Home Assistant (ADR 0039)
+#: src/meshcore_home_gateway/update_notice.py
+#, python-brace-format
+msgid "The update may ask about {count} setting."
+msgid_plural "The update may ask about {count} settings."
+msgstr[0] "Das Update fragt vielleicht nach {count} Einstellung."
+msgstr[1] "Das Update fragt vielleicht nach {count} Einstellungen."
 
 #. Python's argparse: usage, help and errors
 #: tools/argparse_messages.json

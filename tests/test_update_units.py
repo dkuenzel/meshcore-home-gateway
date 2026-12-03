@@ -4,12 +4,14 @@ the service says whether the check runs."""
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
 from meshcore_home_gateway import units
 
 ROOT = Path(__file__).resolve().parent.parent
+PACKAGE = "meshcore_home_gateway"
 GATEWAY = (ROOT / "deploy" / "systemd" / "meshcore-home-gateway.service").read_text(
     encoding="utf-8"
 )
@@ -69,9 +71,30 @@ def test_the_service_marks_whether_the_check_runs(tmp_path: Path) -> None:
     assert not marker.exists()
 
 
+def _imports(path: Path) -> set[str]:
+    """The package's modules a module imports, at its top or inside a function."""
+    found = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            found |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            found.add(node.module)
+            found |= {f"{node.module}.{alias.name}" for alias in node.names}
+    return {name for name in found if name.startswith(PACKAGE + ".")}
+
+
+def _module_path(name: str) -> Path | None:
+    base = ROOT / "src" / Path(*name.split("."))
+    for path in (base.with_suffix(".py"), base / "__init__.py"):
+        if path.is_file():
+            return path
+    return None
+
+
 def test_only_the_check_reaches_into_the_internet() -> None:
-    """#185: the service that faces the mesh gets no new reach; the check runs in its own unit."""
-    package = ROOT / "src" / "meshcore_home_gateway"
+    """#185: the service that faces the mesh gets no new reach; the check runs in its own unit,
+    and nothing the service runs imports the module that fetches (ADR 0039)."""
+    package = ROOT / "src" / PACKAGE
     fetching = {
         path.relative_to(package).as_posix()
         for path in package.rglob("*.py")
@@ -82,4 +105,13 @@ def test_only_the_check_reaches_into_the_internet() -> None:
         )
     }
     assert fetching == {"updates.py"}
-    assert "meshcore_home_gateway.updates" not in (package / "wiring.py").read_text()
+    reached, waiting = set(), [f"{PACKAGE}.wiring"]
+    while waiting:
+        name = waiting.pop()
+        path = _module_path(name)
+        if name in reached or path is None:
+            continue
+        reached.add(name)
+        waiting += _imports(path)
+    assert f"{PACKAGE}.update_notice" in reached  # the walk follows the service's imports
+    assert f"{PACKAGE}.updates" not in reached

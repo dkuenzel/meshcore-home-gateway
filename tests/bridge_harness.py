@@ -227,6 +227,7 @@ async def running(
     telemetry_lanes: LaneFactory | None = None,
     homie: HomieDevice | None = None,
     replaced: Replaced | None = None,
+    state_dir: Path | None = None,
 ) -> AsyncIterator[tuple[Bridge, FakeBus, list[str]]]:
     bus = bus or FakeBus()
     stop, notes = asyncio.Event(), []
@@ -259,6 +260,7 @@ async def running(
         telemetry_lanes=telemetry_lanes,
         homie=homie,
         replaced=replaced,
+        state_dir=state_dir,
     )
     task = asyncio.create_task(bridge.run(stop))
     try:

@@ -23,6 +23,7 @@ and no closed lists of values: this page stays normative.
 | `rx` | gateway → | no | JSON per received packet, only with `publish_rx_log` |
 | `stats` | gateway → | yes | JSON: the radio's own measurements |
 | `counts` | gateway → | yes | JSON: what the gateway did, counted across restarts ([activity counters](#activity-counters-counts)) |
+| `update` | gateway → | yes | JSON: the installed version and a newer one, which the daily check found ([update](#update-update)) |
 | `contacts` | gateway → | yes | JSON index of the radio's contact table |
 | `contacts/<key>` | gateway → | yes | JSON per contact, `<key>` its full public key in lower-case hex; cleared (empty retained message) when the contact leaves the table |
 | `contacts/<key>/send` | → gateway | must not be | UTF-8 text for a companion in the contact table |
@@ -472,6 +473,34 @@ smaller than before is a new start, after `state.json` was lost or replaced; a f
 keeps statistics takes it as one (Home Assistant's `total_increasing`). The counts of a day are
 the difference of two values. What the radio holds while the gateway is stopped is counted when
 the gateway fetches it.
+
+## Update: `update`
+
+Retained; what the daily update check found
+([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md)). The check runs in a
+unit of its own and writes `update/` in the state directory; the gateway reads that at its start
+and each hour, and publishes the document at the minute's tick when it changed, and with every
+document after a connect to the broker. The gateway itself fetches nothing. Home Assistant's
+update entity *Gateway update* reads it.
+
+```json
+{"installed_version": "2.3.0a2", "latest_version": "2.3.0", "title": "meshcore-home-gateway",
+ "release_url": "https://github.com/dkuenzel/meshcore-home-gateway/releases/tag/v2.3.0",
+ "release_summary": "The update may ask about 1 setting. Make the dashboard again after it.",
+ "checked_at": "2026-12-21T04:12:09+00:00"}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `installed_version` | the version that runs |
+| `latest_version` | the newest release the check found, when it comes after the installed version; a pre-release only while a pre-release is installed. Otherwise the installed version: no update. Also while `[updates] check` is `false` and before a first check ([configuration](configuration.md#updates)) |
+| `title` | `meshcore-home-gateway` |
+| `release_url` | the release page of `latest_version`, made from the version, never taken from what the check fetched |
+| `release_summary` | `null` without an update; else at most 255 characters in `[homeassistant] language`: how many settings the update's review may ask about (the most it asks: a recommendation the configuration follows or kept is not asked), the broker's new lines when Home Assistant's broker user needs them (`meshcore-home-gateway broker acl`), the radio's firmware when the release is not tested with it, and the dashboard to make again |
+| `checked_at` | when the check last ran, also when it failed; `null` before a first check and while `[updates] check` is `false` |
+
+A failed check keeps the release it found last; the check's own journal says why it failed
+(`journalctl -u meshcore-home-gateway-update-check`).
 
 ## Contacts: `contacts` and `contacts/<key>`
 

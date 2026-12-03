@@ -1,0 +1,247 @@
+"""The update entity (ADR 0039): what the service makes of the files the update check wrote,
+and the retained `update` document that Home Assistant's update entity reads."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from meshcore_home_gateway import i18n
+from meshcore_home_gateway.core.release import Release, as_document, questions
+from meshcore_home_gateway.mqtt.topics import Topics
+from meshcore_home_gateway.observer import Observer
+from meshcore_home_gateway.update_notice import (
+    READ_INTERVAL_S,
+    SUMMARY_LIMIT,
+    UpdateNotice,
+    document,
+    read_found,
+    summary,
+)
+from tests.bridge_harness import (
+    FakeBus,
+    fast_timers,  # noqa: F401 - autouse
+    make_config,
+    running,
+    scenario,
+)
+from tests.radio_emulator import EmulatedRadio
+
+ENGLISH = i18n.ENGLISH
+CHECKED = "2026-12-21T04:12:09+00:00"
+
+
+def release(**changes: Any) -> Release:
+    fields: dict[str, Any] = {
+        "version": "2.3.0",
+        "prerelease": False,
+        "published": "2026-12-20",
+        "settings": (("telemetry.last_known_days", "2.3.0", "default", "widens"),),
+        "acl_since": ("2.2.0",),
+        "dashboard": True,
+        "home_assistant": "2026.10",
+        "firmware_tested": ("1.13.0",),
+    }
+    return Release(**(fields | changes))
+
+
+def write(state_dir: Path, found: Release | None, checked: object = None) -> None:
+    directory = state_dir / "update"
+    directory.mkdir(exist_ok=True)
+    if found is not None:
+        (directory / "release.json").write_text(json.dumps(as_document(found)), encoding="utf-8")
+    if checked is not None:
+        (directory / "checked.json").write_text(json.dumps(checked), encoding="utf-8")
+
+
+# --- what the files say -------------------------------------------------------------------------
+
+
+def test_the_files_the_check_wrote_are_read_as_their_schema_allows(tmp_path: Path) -> None:
+    assert read_found(tmp_path) == (None, None)  # no check yet
+    write(tmp_path, release(), {"checked_at": CHECKED, "error": None})
+    assert read_found(tmp_path) == (release(), CHECKED)
+    write(tmp_path, None, {"checked_at": "2026-12-21T04:12:09", "error": "network"})
+    assert read_found(tmp_path) == (release(), None)  # a time without its offset is none
+    (tmp_path / "update" / "release.json").write_text('{"version": "2.3.0"}', encoding="utf-8")
+    assert read_found(tmp_path)[0] is None
+    (tmp_path / "update" / "release.json").write_text("not json", encoding="utf-8")
+    assert read_found(tmp_path)[0] is None
+    (tmp_path / "update" / "release.json").write_text(" " * 70_000 + "{}", encoding="utf-8")
+    assert read_found(tmp_path)[0] is None  # larger than the check ever takes
+
+
+# --- the questions --------------------------------------------------------------------------------
+
+
+def test_the_questions_are_counted_as_the_review_asks_them() -> None:
+    """ADR 0036: a changed default asks unless it is neutral, a recommendation may ask; each
+    key once; only what came after the installed version."""
+    settings = (
+        ("telemetry.last_known_days", "2.3.0", "default", "widens"),
+        ("telemetry.last_known_days", "2.3.0", "recommendation", "neutral"),
+        ("messages.ascii_only", "2.3.0", "default", "neutral"),
+        ("contacts.heard_nodes", "2.3.0", "recommendation", "neutral"),
+        ("history.messages_days", "2.2.0", "default", "deletes"),
+    )
+    found = release(settings=settings)
+    assert questions(found, "2.2.0") == 2
+    assert questions(found, "2.1.0") == 3  # the deleting default of 2.2.0 too
+    assert questions(found, "2.3.0") == 0
+
+
+def test_from_a_pre_release_a_default_that_widens_is_asked_again() -> None:
+    """#186: an installed pre-release counts as its release, but as the one before it for a
+    default that grants or widens."""
+    found = release(
+        settings=(
+            ("updates.check", "2.3.0", "default", "widens"),
+            ("history.messages_days", "2.3.0", "default", "deletes"),
+        )
+    )
+    assert questions(found, "2.3.0a2") == 1
+
+
+# --- the document -----------------------------------------------------------------------------
+
+
+def test_a_newer_release_is_the_latest_version_with_its_page_and_summary() -> None:
+    shown = document("2.2.0", (release(), CHECKED), "v1.13.0", ENGLISH)
+    assert shown == {
+        "installed_version": "2.2.0",
+        "latest_version": "2.3.0",
+        "title": "meshcore-home-gateway",
+        "release_url": "https://github.com/dkuenzel/meshcore-home-gateway/releases/tag/v2.3.0",
+        "release_summary": "The update may ask about 1 setting. Make the dashboard again after it.",
+        "checked_at": CHECKED,
+    }
+
+
+@pytest.mark.parametrize(
+    ("installed", "found"),
+    [
+        ("2.3.0", release()),  # installed already
+        ("2.4.0", release()),  # older than the installed version
+        ("2.2.0", release(version="2.3.0rc1", prerelease=True)),  # a release is installed
+        ("2.2.0", None),  # no check yet, or [updates] check off
+    ],
+)
+def test_without_an_update_the_latest_version_is_the_installed_one(
+    installed: str, found: Release | None
+) -> None:
+    shown = document(installed, (found, None), None, ENGLISH)
+    assert shown["latest_version"] == installed
+    assert shown["release_summary"] is None
+    assert shown["release_url"].endswith(f"/tag/v{installed}")
+
+
+def test_a_pre_release_is_shown_while_a_pre_release_is_installed() -> None:
+    found = release(version="2.3.0rc1", prerelease=True)
+    assert document("2.3.0a2", (found, None), None, ENGLISH)["latest_version"] == "2.3.0rc1"
+
+
+def test_the_summary_names_the_broker_lines_and_firmware_the_release_is_not_tested_with() -> None:
+    found = release(acl_since=("2.2.0", "2.3.0"), dashboard=False)
+    assert summary(found, "2.2.0", "v1.12.0", ENGLISH) == (
+        "The update may ask about 1 setting. Give the broker its new lines first: "
+        "meshcore-home-gateway broker acl. It is not tested with the radio's firmware 1.12.0."
+    )
+    plain = release(dashboard=False)  # its broker lines are those of 2.2.0, installed already
+    assert summary(plain, "2.2.0", "v1.13.0", ENGLISH) == "The update may ask about 1 setting."
+    assert summary(plain, "2.2.0", None, ENGLISH) == "The update may ask about 1 setting."
+    assert summary(release(settings=()), "2.2.0", None, ENGLISH) == (
+        "The update asks about no setting. Make the dashboard again after it."
+    )
+
+
+@pytest.mark.parametrize("language", sorted(i18n.LANGUAGES))
+def test_the_longest_summary_fits_home_assistants_limit(language: str) -> None:
+    """Home Assistant takes at most 255 characters of `release_summary`: the longest summary
+    a valid release.json can give fits in every shipped language, uncut."""
+    keys = [f"key_{chr(97 + n // 26)}{chr(97 + n % 26)}.value" for n in range(64)]
+    found = release(
+        version="9999.9999.9999",
+        settings=tuple((key, "9999.9999.9999", "default", "widens") for key in keys),
+        acl_since=("9999.9999.9999",),
+    )
+    text = summary(found, "2.2.0", "v9999.9999.9999", i18n.translator(language))
+    assert "64" in text
+    assert "9999.9999.9999" in text
+    assert len(text) <= SUMMARY_LIMIT
+    assert not text.endswith("…")
+
+
+# --- reading at the start and each hour -------------------------------------------------------
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def test_the_files_are_read_at_the_start_and_then_each_hour(tmp_path: Path) -> None:
+    clock, firmware = Clock(), ["v1.13.0"]
+    notice = UpdateNotice(
+        tmp_path,
+        "en",
+        check=True,
+        firmware=lambda: firmware[0],
+        installed="2.2.0",
+        monotonic=clock,
+    )
+    assert notice()["latest_version"] == "2.2.0"
+    write(tmp_path, release(), {"checked_at": CHECKED, "error": None})
+    clock.now += READ_INTERVAL_S - 1
+    assert notice()["latest_version"] == "2.2.0"
+    clock.now += 1
+    assert notice()["latest_version"] == "2.3.0"
+    firmware[0] = "v1.12.0"  # the radio, as it reports itself now
+    assert "1.12.0" in notice()["release_summary"]
+
+
+def test_with_the_check_off_nothing_is_read_and_no_update_shown(tmp_path: Path) -> None:
+    write(tmp_path, release(), {"checked_at": CHECKED, "error": None})
+    notice = UpdateNotice(tmp_path, "en", check=False, firmware=lambda: None, installed="2.2.0")
+    assert notice() == document("2.2.0", (None, None), None, ENGLISH)
+
+
+def test_the_observer_publishes_the_document_retained_when_it_changes(tmp_path: Path) -> None:
+    bus, topics = FakeBus(), Topics("meshcore", "radio1")
+    observer = Observer(bus, topics)
+    clock = Clock()
+    observer.update_notice = UpdateNotice(
+        tmp_path, "en", check=True, firmware=lambda: None, installed="2.2.0", monotonic=clock
+    )
+    observer.tick()
+    observer.tick()
+    write(tmp_path, release(), {"checked_at": CHECKED, "error": None})
+    clock.now += READ_INTERVAL_S
+    observer.tick()
+    sent = [(json.loads(p), keep) for t, p, keep in bus.published if t == topics.update]
+    assert [(d["latest_version"], keep) for d, keep in sent] == [("2.2.0", True), ("2.3.0", True)]
+
+
+def test_the_service_shows_what_the_check_found_with_its_radios_firmware(tmp_path: Path) -> None:
+    """Through the bridge: the radio's firmware as it reported itself at the connect."""
+    write(tmp_path, release(version="99.0.0", firmware_tested=("1.13.0",)), None)
+
+    async def run() -> None:
+        async with running(make_config(), EmulatedRadio(), tmp_path, state_dir=tmp_path) as (
+            bridge,
+            bus,
+            _,
+        ):
+            bridge.observer.tick()
+            (*_, (_, payload, keep)) = [p for p in bus.published if p[0].endswith("/update")]
+            shown = json.loads(payload)
+            assert keep
+            assert shown["latest_version"] == "99.0.0"
+            assert "firmware 1.18.0" in shown["release_summary"]
+
+    scenario(run)

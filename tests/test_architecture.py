@@ -50,6 +50,7 @@ SPEAKING = {
     "mqtt/manage_entities.py",
     "mqtt/contact_devices.py",
     "dashboard.py",
+    "update_notice.py",  # the update entity's summary (ADR 0039)
 }
 I18N = "meshcore_home_gateway.i18n"
 

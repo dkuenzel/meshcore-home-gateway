@@ -74,6 +74,14 @@ HEALTH_ATTRIBUTES = (
     + ", ".join(f"'{key}': h.get('{key}')" for key in HEALTH_KEYS)
     + "} | tojson }}"
 )
+# the `update` document as Home Assistant's update entity takes it: only the keys it knows, and
+# a summary that is a text, empty without an update (ADR 0039)
+UPDATE_STATE = (
+    "{{ {'installed_version': value_json.installed_version, "
+    "'latest_version': value_json.latest_version, 'title': value_json.title, "
+    "'release_url': value_json.release_url, "
+    "'release_summary': value_json.release_summary or ''} | tojson }}"
+)
 
 
 def device_id(config: Config) -> str:
@@ -286,6 +294,19 @@ def discovery_payload(
             json_attributes_topic=topics.state,
             json_attributes_template=HEALTH_ATTRIBUTES,
             **diagnostic,
+        ),
+        "update": component(
+            "update",
+            "update",
+            # Translators: update entity of the gateway: a newer version of the gateway's own
+            # program, which the daily check found (ADR 0039); nothing is installed from it
+            ha_name("Gateway update"),
+            entity_category="config",
+            state_topic=topics.update,
+            # Home Assistant refuses a key it does not know and a null summary: its keys only
+            value_template=UPDATE_STATE,
+            json_attributes_topic=topics.update,
+            json_attributes_template="{{ {'checked_at': value_json.checked_at} | tojson }}",
         ),
         "message": component(
             "message",
@@ -909,6 +930,7 @@ _REQUIRED: dict[str, dict[str, Any]] = {
     "select": {"command_topic": "{root}/removed", "options": ["removed"]},
     "text": {"command_topic": "{root}/removed"},
     "switch": {"command_topic": "{root}/removed"},
+    "update": {"state_topic": "{root}/removed"},
 }
 
 

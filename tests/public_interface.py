@@ -134,6 +134,7 @@ from meshcore_home_gateway.state import (
     JsonStateFile,
     ProfileRecords,
 )
+from meshcore_home_gateway.update_notice import UpdateNotice
 from meshcore_home_gateway.wiring import gateway
 from tests.radio_emulator import (
     LPP_ALL,
@@ -596,6 +597,28 @@ async def _until(events: asyncio.Task[None], step: Awaitable[None]) -> None:
     raise AssertionError(f"the bridge's event loop did not get there in {EVENTS_S} s")
 
 
+def _found_update(state_dir: Path) -> None:
+    """`update/` as the update check writes it: a release after the installed version, whose
+    review asks, with new broker lines, and the time of the check (ADR 0039)."""
+    directory = state_dir / "update"
+    directory.mkdir()
+    release = {
+        "version": "99.0.0",
+        "prerelease": False,
+        "published": "2099-01-01",
+        "settings": [
+            {"key": "updates.check", "since": "99.0.0", "kind": "default", "effect": "widens"}
+        ],
+        "acl_since": ["99.0.0"],
+        "dashboard": True,
+        "home_assistant": "2099.1",
+        "firmware_tested": ["99.0.0"],
+    }
+    (directory / "release.json").write_text(json.dumps(release), encoding="utf-8")
+    checked = {"checked_at": "2099-01-01T04:00:00+00:00", "error": None}
+    (directory / "checked.json").write_text(json.dumps(checked), encoding="utf-8")
+
+
 async def _published(tmp: Path) -> tuple[_Paho, _Paho]:
     """Every publish path of the gateway once, through the MQTT adapter, and every value of the
     lists that the producers build where they publish them: the bridge never runs, its observer
@@ -671,7 +694,15 @@ async def _published(tmp: Path) -> tuple[_Paho, _Paho]:
     observer.radio_event(ContactsRead({KEY: alice}, T))  # removed: its document, device and draft
     observer.position_cleared(KEY)  # the gateway cleared an old advert position (ADR 0035)
     observer.forget_former(KEY_B, "f1")  # a former contact forgotten (ADR 0037)
-    observer.tick()  # the activity counters (#170) go out with the tick
+    _found_update(tmp)  # what the update check's own unit wrote (ADR 0039)
+    observer.update_notice = UpdateNotice(
+        tmp,
+        config.homeassistant.language,
+        check=True,
+        firmware=lambda: "v1.0.0",  # untested: the summary says so
+        monotonic=lambda: 0.0,
+    )
+    observer.tick()  # the activity counters (#170) and the update (ADR 0039) go out with it
     observer.telemetry(KEY, Answer(lpp.decode(LPP_ALL), T, False, 1, False))  # every reading key
     observer.telemetry_event("answered", KEY, "answering")
     observer.telemetry_event("unanswered", KEY, "away")
