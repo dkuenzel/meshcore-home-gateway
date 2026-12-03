@@ -287,7 +287,10 @@ the keys of the next section), which gives the same file with the same mode.
   * if the radio comes back with a different device number after re-plugging (for example
     `ttyACM1` instead of `ttyACM0`), the container keeps the old one until it restarts. The
     simple rule: after re-plugging the radio, `pct reboot 105`. Until then the gateway reports the
-    radio as disconnected and keeps retrying.
+    radio as disconnected and keeps retrying, and its log says so when the host no longer has
+    the old number: `radio: cannot connect ([Errno 19] the radio's device 166:0 is no longer on
+    the host: it was plugged in again as ttyACM1 (166:1), which the container gets when it
+    starts again (pct reboot on the Proxmox host) ...)`.
 
   The script writes `path=` explicitly because device names may contain `=`. It refuses a radio
   that another container of the host already passes through (a `devN` entry or an
@@ -960,6 +963,7 @@ was written against meshcore-cli 1.6.10 from its source; the project does not te
 | `pct start` fails: `Device /dev/serial/by-id/... does not exist` | The radio is unplugged or has a different name (another radio, other firmware): plug it in, or pass the new path with `pct set <id> --dev0 path=<path>,gid=20,mode=0660` and set the same path as `device` in `[radio]` of `/etc/meshcore-home-gateway/config.toml` |
 | Installer: `… is already passed through to another container (ID …)` | That container can open the radio: often one made by a setup script that gets every `/dev/ttyACM*` and `/dev/ttyUSB*` by name. If it needs none, take those lines out of its configuration ([Install](#install)) |
 | `radio: cannot connect (... No such file or directory)` | Device not passed through: check `pct config <id>` for `dev0` |
+| `radio: cannot connect (... the radio's device ... is no longer on the host ...)` | The radio was unplugged, or plugged in again and numbered anew by the host's kernel; the container keeps the number it got at its start. Plug it in, and restart the container on the Proxmox host: `pct reboot <id>` ([device passthrough](#what-the-script-does)) |
 | `radio: it restarted into its download mode (...)` | An ESP32 radio was reset while its BOOT button was held, or something on the board held that pin low: it waits for a firmware upload and answers nothing. Press its reset button, or switch it off and on, without holding BOOT; the gateway connects again by itself once it answers |
 | `radio: it restarted (reset reason ...)` | An ESP32 radio restarted while the gateway held its port, after a firmware crash or a brown-out, for example at high transmit power. The gateway goes on with it, or connects again when it does not answer; if it repeats, check the power supply and the cable |
 | `radio: cannot connect (no answer from the radio)` | Another program or the phone app holds the radio, or wrong firmware: a BLE-only build, or a USB build made without its USB interface (four of the release builds, among them the T-Echo Lite's with display: [platform-notes.md](platform-notes.md#meshcore-companion-firmware)); close the app, check the firmware type |

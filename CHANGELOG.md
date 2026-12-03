@@ -49,6 +49,10 @@ format, the command line and Home Assistant discovery are public interfaces
   the service restarts itself once no message is queued or being delivered, and says what was
   replaced: under systemd it exits with status 75 for a start (#185,
   [operations](docs/deployment.md#4-operations)).
+- A radio plugged in again under another device number than the container got at its start is
+  named in the log's `radio: cannot connect`, with its new name and number and the restart of
+  the container that brings it back; sysfs tells, which the container sees (#185,
+  [troubleshooting](docs/deployment.md#5-troubleshooting)).
 
 ## [2.3.0a2] - 2026-12-03
 
