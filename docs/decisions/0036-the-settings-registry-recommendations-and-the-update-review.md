@@ -978,7 +978,7 @@ depends on neither.
 * [ADR 0035](0035-the-companion-state-model.md): `[telemetry] last_known_days` and
   `rest_radius_m` get registry entries. `last_known_days` recommends its default from 2.3.0, as
   every key whose default changed, and widens; `rest_radius_m` has no recommendation.
-* ADR 0039 (2.3.0a1, to be written): the daily check in its own sandboxed unit (decision 6 of
+* [ADR 0039](0039-the-daily-update-check-and-the-update-entity.md) (proposed): the daily check in its own sandboxed unit (decision 6 of
   the 2.3 plan), `release.json` built from this registry, and the update entity whose summary
   says what the update will ask. Referenced here, decided there.
 * Later records: the maintenance port (2.4, an `offered` item that grants), installing updates
