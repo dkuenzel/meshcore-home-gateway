@@ -33,7 +33,7 @@ REPEATED_S = 5.0  # longer than a repeater's longest delay for an advert
 STRANGER = 9  # a stand-in on the air: a stranger's radio in range of A
 MAX_FRAME = 176  # the radio's longest frame (src/helpers/BaseSerialInterface.h:5)
 # a `contact` event: never a coordinate
-EVENT_KEYS = {"event_type", "key", "prefix", "name", "type", "request", "id", "reason"}
+EVENT_KEYS = {"event_type", "key", "prefix", "name", "type", "request", "id", "reason", "forgotten"}
 
 
 @dataclass(frozen=True)
