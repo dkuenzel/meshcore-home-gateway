@@ -41,6 +41,7 @@ from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.ports import RadioInfo
 from meshcore_home_gateway.protocol.codec import DeviceInfo, SelfInfo
 from meshcore_home_gateway.protocol.codes import NodeType
+from meshcore_home_gateway.update_notice import document as update_document
 from meshcore_home_gateway.views import (
     SELF_ADVERT_EVENTS,
     HistoryEntry,
@@ -160,7 +161,9 @@ def test_document_has_the_mandatory_parts() -> None:
     assert doc["availability"] == [{"topic": "meshcore/radio-1/availability"}]
     assert doc["qos"] == 1
     for key, component in doc["cmps"].items():
-        assert component["p"] in {"binary_sensor", "sensor", "event", "notify", "button", "text"}
+        assert component["p"] in {
+            *("binary_sensor", "sensor", "event", "notify", "button", "text", "update"),
+        }
         assert component["unique_id"] == f"meshcore_home_gateway_radio-1_{key}"
         # a draft's Send button `write_<alias>__send` keeps the entity ID it had; no other key
         # holds "__"
@@ -216,6 +219,7 @@ def test_entities_and_their_sources() -> None:
         "radio_clock_offset",
         "radio_link_contested",
         "degraded",
+        "update",  # ADR 0039
         "message_history",
         "pending_messages",
         "configuration",
@@ -251,6 +255,7 @@ def test_every_template_reads_a_key_of_its_document() -> None:
         TOPICS.pending: pending_document([]),
         TOPICS.config: config_document(0.0, target_settings(CONFIG, None), shown_settings(CONFIG)),
         TOPICS.refused_commands: refused_document([]),
+        TOPICS.update: update_document("2.3.0", (None, None), None, i18n.ENGLISH),
     }
     for topic, document in documents.items():
         assert _template_keys(cmps, topic) <= set(document), topic
@@ -696,7 +701,7 @@ def test_every_platform_announced_can_be_removed() -> None:
         )
         found += contact_payload(CONFIG, TOPICS, tracked, "alice")["cmps"].values()
     platforms = {component["p"] for component in found}
-    assert {"switch", "device_tracker", "select", "text", "notify", "button"} <= platforms
+    assert {"switch", "device_tracker", "select", "text", "notify", "button", "update"} <= platforms
     for platform in platforms:
         stand_in = placeholder(f"uid_{platform}", platform, TOPICS, i18n.ENGLISH.ha_name)
         assert stand_in is not None, platform

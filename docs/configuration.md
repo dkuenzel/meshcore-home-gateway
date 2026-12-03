@@ -539,7 +539,10 @@ its own runs `meshcore-home-gateway update check` once a day, as the service's u
 radio and without the configuration: it fetches the list of releases from GitHub's API and the
 newest release's `release.json`, codes and numbers that the gateway shows, never runs. GitHub
 sees the container's public address and the program's version, nothing else; a pre-release is
-shown only while a pre-release is installed.
+shown only while a pre-release is installed. The gateway shows what the check found in the
+retained `update` document ([mqtt-api.md](mqtt-api.md#update-update)) and in Home Assistant's
+*Gateway update* ([home-assistant.md](home-assistant.md)), with how many settings the update may
+ask about.
 
 | Key | Default | Meaning |
 | --- | --- | --- |

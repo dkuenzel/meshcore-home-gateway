@@ -181,6 +181,8 @@ class Observer:
     on_forget: list[Callable[[str], None]]
     # which recent messages the `history` document shows (show_channels); None: all
     _channel_shown: Callable[[HistoryEntry], bool] | None = None
+    # the `update` document as it is now (update_notice, ADR 0039); None: not published
+    update_notice: Callable[[], dict[str, Any]] | None = None
 
     def __init__(
         self,
@@ -690,7 +692,7 @@ class Observer:
         history hourly, expire the documents of the last run and store the current ones; the
         time listened since the last tick goes to each contact's silence, and the documents of
         those whose presence changed go out (ADR 0035); the counters go out when they changed
-        (#170)."""
+        (#170), and the `update` document (ADR 0039)."""
         now = self._wall()
         self._prune_adverts(now)  # also on a quiet mesh
         aged = self.mesh.age_adverts(now)  # a day left the heard nodes' advert counts (#173)
@@ -717,6 +719,8 @@ class Observer:
         self._restate_all()
         self.flush()
         self._publish_counts()
+        if self.update_notice is not None:  # when it changed: a check, or the radio's firmware
+            self._publish(self._topics.update, self.update_notice())
 
     def _publish_counts(self) -> None:
         """The counters (#170): published when they changed, and handed to the state file."""

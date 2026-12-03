@@ -215,3 +215,12 @@ entity's summary names it when the radio's firmware is not among the release's
   `install switch` installs them, reloads systemd and starts the timer. The privacy note has a
   box of its own right before the installer's last screen, whose worst case fills its 24 rows; it
   is shown while the started service has written that the check is on.
+* Amended on 2026-12-03 (#185), the entity: the summary says how many settings the update *may*
+  ask about. `release.json` carries codes, not the household's values, and a recommendation the
+  configuration already follows, or one kept, is not asked: the count is the most the review
+  asks. Without an update `release_summary` is `null`. Home Assistant's update entity refuses a
+  state with a key it does not know, or a summary that is `null`: its value template passes
+  only its own keys, an empty summary for `null`, and `checked_at` is an attribute. The schema
+  of `release.json` and what it means for the installed version are a module of their own
+  (`core.release`), which the service and the check share; the service never imports the
+  module that fetches.

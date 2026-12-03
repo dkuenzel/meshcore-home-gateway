@@ -2845,6 +2845,37 @@
           "default": "radio1"
         }
       }
+    },
+    "update": {
+      "address": "{base_topic}/{node_id}/update",
+      "messages": {
+        "update": {
+          "name": "update",
+          "contentType": "application/json",
+          "summary": "a document",
+          "payload": {
+            "type": "object",
+            "properties": {
+              "checked_at": {},
+              "installed_version": {},
+              "latest_version": {},
+              "release_summary": {},
+              "release_url": {},
+              "title": {}
+            }
+          }
+        }
+      },
+      "parameters": {
+        "base_topic": {
+          "description": "`[mqtt] base_topic`",
+          "default": "meshcore"
+        },
+        "node_id": {
+          "description": "`[mqtt] node_id`",
+          "default": "radio1"
+        }
+      }
     }
   },
   "operations": {
@@ -4519,6 +4550,24 @@
       "messages": [
         {
           "$ref": "#/channels/telemetry/messages/telemetry"
+        }
+      ]
+    },
+    "send_update": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/update"
+      },
+      "bindings": {
+        "mqtt": {
+          "qos": 1,
+          "retain": true,
+          "bindingVersion": "0.2.0"
+        }
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/update/messages/update"
         }
       ]
     }

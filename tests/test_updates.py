@@ -16,7 +16,8 @@ from typing import Any
 import pytest
 
 from meshcore_home_gateway import updates
-from meshcore_home_gateway.updates import FetchError, Release
+from meshcore_home_gateway.core.release import Release, parse_release
+from meshcore_home_gateway.updates import FetchError
 
 RELEASE: dict[str, Any] = {
     "version": "2.3.0",
@@ -44,7 +45,7 @@ def listed(tag: str, *, prerelease: bool = False, draft: bool = False) -> dict[s
 
 
 def test_release_json_is_taken_only_as_its_schema_says() -> None:
-    assert updates.parse_release(RELEASE) == Release(
+    assert parse_release(RELEASE) == Release(
         "2.3.0",
         False,
         "2026-12-20",
@@ -70,8 +71,8 @@ def test_release_json_is_taken_only_as_its_schema_says() -> None:
         [RELEASE],
     ]
     for document in bad:
-        assert updates.parse_release(document) is None, document
-    assert updates.parse_release({**RELEASE, "version": "2.3.0rc1", "prerelease": True})
+        assert parse_release(document) is None, document
+    assert parse_release({**RELEASE, "version": "2.3.0rc1", "prerelease": True})
 
 
 def test_the_newest_release_is_shown_and_a_pre_release_only_to_who_runs_one() -> None:
@@ -122,7 +123,7 @@ def test_a_check_keeps_the_release_and_says_when_and_how_it_went(tmp_path: Path)
         (f"{BASE}/v2.3.0/release.json", updates.RELEASE_LIMIT),
     ]
     kept = json.loads((tmp_path / "update" / "release.json").read_text())
-    assert updates.parse_release(kept) == updates.parse_release(RELEASE)
+    assert parse_release(kept) == parse_release(RELEASE)
     assert checked(tmp_path) == {"checked_at": "2025-12-06T05:46:40+00:00", "error": None}
     assert (tmp_path / "update" / "release.json").stat().st_mode & 0o777 == 0o600
 

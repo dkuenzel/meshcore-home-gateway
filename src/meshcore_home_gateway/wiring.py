@@ -111,6 +111,7 @@ from meshcore_home_gateway.state import (
 from meshcore_home_gateway.status import Status
 from meshcore_home_gateway.systemd import notify, under_systemd
 from meshcore_home_gateway.telemetry_poller import TelemetryPoller
+from meshcore_home_gateway.update_notice import UpdateNotice
 
 log = logging.getLogger(__name__)
 
@@ -316,8 +317,23 @@ def _last_known_s(config: Config) -> float:
     return days * DAY_S
 
 
-def _observer(config: Config, observer: Observer) -> Observer:
-    """The observer, set as the configuration says, before it publishes."""
+def _observer(
+    config: Config,
+    observer: Observer,
+    radio: RadioLink,
+    state_dir: Path | None,
+    monotonic: Callable[[], float],
+) -> Observer:
+    """The observer, set as the configuration says, before it publishes; with `state_dir`, it
+    publishes what the update check's own unit found (ADR 0039)."""
+    if state_dir is not None:
+        observer.update_notice = UpdateNotice(
+            state_dir,
+            config.homeassistant.language,
+            check=config.updates.check,
+            firmware=lambda: radio.info.device.version if radio.info is not None else None,
+            monotonic=monotonic,
+        )
     observer.manage, observer.manage_reason, observer.heard_nodes = (
         config.contacts.manage,
         "no_radio" if config.contacts.manage else "management_off",  # until the radio connects
@@ -361,12 +377,15 @@ def gateway(
     contacts as a Homie device (EXT-011); `replaced`: what an update may replace under the
     service, for its restart (#185)."""
     topics, protected = Topics(config.mqtt.base_topic, config.mqtt.node_id), protected_keys(config)
+    radio = RadioLink(monotonic)
     observer = _observer(
         config,
         observer
         or Observer(bus, topics, protected=protected, wall_clock=wall_clock, monotonic=monotonic),
+        radio,
+        state_dir,
+        monotonic,
     )
-    radio = RadioLink(monotonic)
     events: asyncio.Queue[RadioEvent] = asyncio.Queue()
     outbox = Delivery(
         config,

@@ -53,7 +53,7 @@ format, the command line and Home Assistant discovery are public interfaces
   named in the log's `radio: cannot connect`, with its new name and number and the restart of
   the container that brings it back; sysfs tells, which the container sees (#185,
   [troubleshooting](docs/deployment.md#5-troubleshooting)).
-- The daily update check, first part ([ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md),
+- The daily update check ([ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md),
   #185): `[updates] check`, on by default since 2.3.0, which an update from 2.2 asks about
   before it turns it on, as GitHub then sees the container's public address once a day; the
   command `update check`, which fetches the newest release's `release.json` into the state
@@ -63,8 +63,12 @@ format, the command line and Home Assistant discovery are public interfaces
   `install switch` installs: once a day at a random hour, as the service's user without the
   radio, the devices and the configuration, writing only `update/` of the state directory, and
   only while the service has written there that the check is on
-  ([operations](docs/deployment.md#4-operations), [privacy](docs/privacy.md#where)). The update
-  entity in Home Assistant follows.
+  ([operations](docs/deployment.md#4-operations), [privacy](docs/privacy.md#where)). The
+  service reads what the check found and publishes the retained `update` document
+  ([mqtt-api](docs/mqtt-api.md#update-update)); Home Assistant shows it as *Gateway update*,
+  with a summary in the gateway's language: how many settings the update may ask about, the
+  broker's new lines, the radio's firmware when the release is not tested with it, and the
+  dashboard. It offers no *Install*.
 
 ## [2.3.0a2] - 2026-12-03
 

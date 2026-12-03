@@ -2341,6 +2341,13 @@
      ],
      "platform": "sensor"
     },
+    "update": {
+     "attributes": [
+      "checked_at"
+     ],
+     "entity_id": "update.<device>_update",
+     "platform": "update"
+    },
     "uptime": {
      "device_class": "duration",
      "entity_id": "sensor.<device>_uptime",
@@ -2863,6 +2870,14 @@
     "name",
     "prefix",
     "state"
+   ],
+   "update": [
+    "checked_at",
+    "installed_version",
+    "latest_version",
+    "release_summary",
+    "release_url",
+    "title"
    ]
   },
   "last_will": {
@@ -2999,6 +3014,11 @@
     "payload": "json",
     "qos": 1,
     "retained": false
+   },
+   "<base_topic>/<node_id>/update": {
+    "payload": "json",
+    "qos": 1,
+    "retained": true
    },
    "<prefix>/device/<device>/config": {
     "payload": "json",
