@@ -69,6 +69,15 @@ Golden frames built from these layouts are in [`tests/test_codec.py`](../tests/t
 * **Several interfaces at once** (`src/helpers/MultiSerialInterface.h:160-198`): every response and
   push goes to all interfaces, and whichever client sends `SYNC_NEXT_MESSAGE` first takes the
   message from the shared queue. The gateway should be the radio's only client.
+* **Boot line of ESP32 radios** (esptool documentation, *Boot Mode Selection*, *Boot Log*, for
+  the ESP32 and the ESP32-S3): after every reset the chip's ROM prints at 115200 bps, as its second
+  line, why and how it booted: `rst:0xNN (REASON),boot:0xNN (MODE)`, such as
+  `rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)`. A MODE that starts with `DOWNLOAD`
+  (`DOWNLOAD_BOOT(UART0/UART1/SDIO_REI_REO_V2)`, `DOWNLOAD(USB/UART0)`) is the download mode, which
+  waits for a firmware upload and runs no firmware; `SPI_FAST_FLASH_BOOT` is the normal boot. A
+  board whose USB-UART bridge stays connected passes the line to the port between the frames; the
+  gateway keeps the newest 512 bytes between frames, finds the line there and logs the restart,
+  the download mode as an error (#180).
 
 ## 2 Commands
 
