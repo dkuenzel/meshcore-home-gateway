@@ -30,6 +30,7 @@ One line per fact, by section.
 * On Proxmox VE 8, `pct create` makes a privileged container unless `--unprivileged 1` is given; on 8 and 9, nesting stays off unless `--features nesting=1` is given.
 * pve-container accepts every Debian 13 point release only from 5.3.1 on.
 * A passed-through device (`devN`) is resolved when the container starts.
+* A container sees the host's devices in sysfs.
 * Container IDs are 100 to 999999999, and `pvesh get /cluster/nextid --vmid N` fails differently below 100.
 
 **[Shell](#shell)**
@@ -375,6 +376,16 @@ One line per fact, by section.
   `src/PVE/LXC/Tools.pm:150-157` (`Device <path> does not exist`), `src/PVE/LXC.pm:768-786`
   (`update_lxc_config()` allows exactly that device's major and minor number) and
   `src/PVE/LXC.pm:3193` (`vm_start()` calls `update_lxc_config()`) at `7d99e49`.
+* **A container sees the host's devices in sysfs.** LXC mounts `/sys` read-only into every
+  container (`lxc.mount.auto = cgroup:mixed proc:mixed sys:mixed` in LXC's
+  `config/templates/common.conf.in`), and sysfs is not divided by namespaces, so
+  `/sys/dev/char/<major>:<minor>` names the host's character devices, and
+  `/sys/class/tty/ttyACM*/dev` the numbers the host's USB serial ports have now. The service's
+  sandbox leaves both readable (`ProtectKernelTunables=yes` makes `/sys` read-only), and
+  `/proc/self/maps` too (`ProcSubset=pid`). *Here:* `radio/transport.py` `device_gone()`, and
+  `replaced.py`. Read in the source, not run on a host. *Check:* in the container,
+  `ls /sys/dev/char | grep '^166:'` while the radio is plugged in, and after a replug that
+  numbered it anew (hardware checklist, step 66).
 * **Container IDs are 100 to 999999999, and `pvesh get /cluster/nextid --vmid N` fails
   differently below 100.** It returns a free ID, fails with `VM N already exists` for a used one,
   and fails its parameter check for an ID below 100. An earlier installer reported IDs below 100

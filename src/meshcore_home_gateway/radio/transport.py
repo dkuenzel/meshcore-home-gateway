@@ -10,17 +10,50 @@ import contextlib
 import errno
 import fcntl
 import os
+import stat
 import struct
 import termios
+from pathlib import Path
 
 BAUDRATE = 115200  # MeshCore companion firmware, USB serial
 FORBIDDEN_BAUDRATE = 1200  # "1200 baud touch": nRF52 boards reboot into the bootloader
 CONNECT_TIMEOUT_S = 10.0
+SYS = Path("/sys")  # sysfs: the host's devices, also in a container
+USB_SERIAL = ("ttyACM*", "ttyUSB*")  # the names of USB serial ports in /sys/class/tty
 
 
 class ClosedByRadioError(ConnectionError):
     """The radio ended the TCP connection: it serves one client and replaces the connection when
     another one connects (SEC-003). A restart does not end it first (core.link)."""
+
+
+def device_gone(device: str, sysfs: Path) -> str | None:
+    """Why the radio's device node opens no device, when its number is no longer the host's: a
+    container keeps the node and the number Proxmox allowed at its start, and a radio plugged in
+    again may get another (docs/platform-notes.md, devN; #185). None when the node is no
+    character device, the host has its number, or sysfs cannot tell."""
+    try:
+        node = os.stat(device)
+    except OSError:
+        return None
+    number = f"{os.major(node.st_rdev)}:{os.minor(node.st_rdev)}"
+    chars = sysfs / "dev" / "char"
+    if not stat.S_ISCHR(node.st_mode) or not chars.is_dir() or (chars / number).exists():
+        return None
+    now = []
+    for pattern in USB_SERIAL:
+        for tty in sorted((sysfs / "class" / "tty").glob(pattern)):
+            with contextlib.suppress(OSError):
+                now.append(f"{tty.name} ({(tty / 'dev').read_text().strip()})")
+    restart = "when it starts again (pct reboot on the Proxmox host)"
+    if now:
+        again = f"it was plugged in again as {', '.join(now)}, which the container gets {restart}"
+    else:
+        again = (
+            "it was unplugged; plugged in again with another number, the container gets it "
+            + restart
+        )
+    return f"the radio's device {number} is no longer on the host: {again}"
 
 
 class SerialTransport:
@@ -44,7 +77,13 @@ class SerialTransport:
         self._data: asyncio.Queue[bytes | Exception] = asyncio.Queue()
 
     async def open(self) -> None:
-        fd = os.open(self.device, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK | os.O_CLOEXEC)
+        try:
+            fd = os.open(self.device, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK | os.O_CLOEXEC)
+        except OSError as exc:
+            no_device = exc.errno in (errno.ENXIO, errno.ENODEV)
+            if no_device and (gone := device_gone(self.device, SYS)) is not None:
+                raise OSError(exc.errno, gone, self.device) from exc
+            raise
         try:
             fcntl.ioctl(fd, termios.TIOCEXCL)
             _make_raw(fd, self._speed)

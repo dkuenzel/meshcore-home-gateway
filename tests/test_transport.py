@@ -280,3 +280,61 @@ def test_tcp_connect_timeout_names_the_radio(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(transport_module, "CONNECT_TIMEOUT_S", 0.01)
     with pytest.raises(TimeoutError, match=r"tcp 192\.0\.2\.10:5000: no connection within"):
         asyncio.run(TcpTransport("192.0.2.10", 5000).open())
+
+
+def sysfs(root: Path, *ttys: tuple[str, str]) -> Path:
+    """A /sys with the character devices and the USB serial ttys the host has now."""
+    (root / "dev" / "char").mkdir(parents=True)
+    for name, number in ttys:
+        (root / "dev" / "char" / number).mkdir()
+        (root / "class" / "tty" / name).mkdir(parents=True)
+        (root / "class" / "tty" / name / "dev").write_text(number + "\n")
+    return root
+
+
+def number_of(device: str) -> str:
+    rdev = os.stat(device).st_rdev
+    return f"{os.major(rdev)}:{os.minor(rdev)}"
+
+
+def test_a_device_node_whose_number_the_host_no_longer_has_says_so(tmp_path: Path) -> None:
+    """#185: Proxmox allows the container the radio's device number when it starts; plugged in
+    again, the radio may get another, which the container gets only at its next start."""
+    node = "/dev/null"  # a character device of every system: as the container's node
+    number = number_of(node)
+    again = sysfs(tmp_path / "again", ("ttyACM1", "166:1"), ("ttyS0", "4:64"))
+    assert transport_module.device_gone(node, again) == (
+        f"the radio's device {number} is no longer on the host: it was plugged in again as "
+        "ttyACM1 (166:1), which the container gets when it starts again (pct reboot on the "
+        "Proxmox host)"
+    )
+    unplugged = sysfs(tmp_path / "unplugged")
+    assert transport_module.device_gone(node, unplugged) == (
+        f"the radio's device {number} is no longer on the host: it was unplugged; plugged in "
+        "again with another number, the container gets it when it starts again (pct reboot on "
+        "the Proxmox host)"
+    )
+    present = sysfs(tmp_path / "present", ("ttyACM0", number))
+    assert transport_module.device_gone(node, present) is None
+    assert transport_module.device_gone(node, tmp_path / "no-sysfs") is None
+    assert transport_module.device_gone(str(tmp_path / "missing"), again) is None
+
+
+def test_an_open_that_fails_on_such_a_node_names_the_cause(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def gone(*_: object) -> int:
+        raise OSError(errno.ENODEV, "No such device", "/dev/null")
+
+    monkeypatch.setattr(os, "open", gone)
+    monkeypatch.setattr(transport_module, "SYS", sysfs(tmp_path, ("ttyACM1", "166:1")))
+    with pytest.raises(OSError, match=r"plugged in again as ttyACM1 \(166:1\)") as raised:
+        asyncio.run(SerialTransport("/dev/null").open())
+    assert raised.value.errno == errno.ENODEV
+
+    def busy(*_: object) -> int:  # another program has it: a pty has no number in sysfs either
+        raise OSError(errno.EBUSY, "Device or resource busy", "/dev/null")
+
+    monkeypatch.setattr(os, "open", busy)
+    with pytest.raises(OSError, match="busy"):
+        asyncio.run(SerialTransport("/dev/null").open())
