@@ -744,8 +744,11 @@ updates wait for.
     profile's memory; the telemetry schedule: per companion when it is next due, its unanswered
     requests, when it last answered, was asked and flooded, how long its answers count and when
     one last carried a position, and whether it was last moving, no positions; and what is left
-    of the first-start hour; the airtime budget's level; and from the start of a stop, the
-    messages on their way, the one in flight included, until the next start takes them.
+    of the first-start hour; the airtime budget's level; from the start of a stop, the
+    messages on their way, the one in flight included, until the next start takes them; and the
+    contacts whose forget has not ended (`forget`, their keys and when it began; the next start
+    finishes it, [ADR 0037](decisions/0037-forgetting-a-contact.md)). A backup from before a
+    forget brings the contact's data back: forget it again after the restore.
   * `telemetry-excluded.json` holds the companions the household excluded from telemetry, and
     with `[telemetry] ask = "household"` those it included: without it a restored system asks the
     excluded ones again, or no longer the included ones. An exclusions file that cannot be parsed

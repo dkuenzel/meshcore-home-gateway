@@ -271,6 +271,12 @@ class Inbox:
         self._ledger.refusal(refusal)
         observe(self._observer.refused, self._ledger.refused)
 
+    def forgotten(self, key: str) -> None:
+        """Observer listener: the contact is forgotten (ADR 0037). Its refused commands keep
+        when, why and the prefix; `refused_commands` follows."""
+        if self._ledger.forget(key):
+            observe(self._observer.refused, self._ledger.refused)
+
     def _sender(self, message: InboundMessage, session: RadioPort) -> Contact | None:
         """The contact the message's key prefix names, if exactly one; with `[messages]
         clean_received` its name cleaned as the text is (#137)."""

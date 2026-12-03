@@ -174,6 +174,7 @@ def test_contacts_gone_while_the_gateway_was_stopped_are_cleared(tmp_path: Path)
                     "request": None,
                     "id": None,
                     "reason": None,
+                    "forgotten": False,
                 }
             ]
 
@@ -2225,6 +2226,7 @@ def test_an_advert_that_carries_the_position_is_checked_then_announced(
             "request": None,
             "id": None,
             "reason": None,
+            "forgotten": None,
         }
     ]
     assert before_the_event(bus, f"{ROOT}/contacts/{key}")["advert_carries_position"] is True
@@ -3327,6 +3329,7 @@ def test_restarts_raise_nothing_and_an_advert_while_stopped_errs_to_warn(tmp_pat
                         "request": None,
                         "id": None,
                         "reason": None,
+                        "forgotten": None,
                     }
                 ]
                 if advert

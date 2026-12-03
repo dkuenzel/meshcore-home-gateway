@@ -293,8 +293,8 @@ def test_the_event_of_the_advert_check_comes_from_the_scenarios_advert(
     the radio's push and the table read that shows it (ADR 0025). If the check learns
     nothing from it, no path emits the event type, and the snapshot is refused."""
     monkeypatch.setattr(adverts, "outcome", lambda *_: adverts.Outcome())
-    emitted = ["added", "excluded", "failed", "hidden", "included", "position_cleared"]
-    emitted += ["refused", "removed", "shown"]
+    emitted = ["added", "excluded", "failed", "forgotten", "hidden", "included"]
+    emitted += ["position_cleared", "refused", "removed", "shown"]
     with pytest.raises(
         AssertionError,
         match=re.escape(

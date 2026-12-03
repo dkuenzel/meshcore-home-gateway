@@ -827,6 +827,7 @@ def test_every_contact_event_has_every_key() -> None:
         "request": "add",
         "id": "x1",
         "reason": "invalid_link",
+        "forgotten": None,
     }
     claimed = contact_event("added", KEY, name="Hill", node_type=3)
     assert (claimed["prefix"], claimed["type"]) == (KEY[:12], "room")

@@ -258,6 +258,20 @@ class History:
             ]
         )
 
+    def forget_contact(self, key: str) -> int | None:
+        """Delete every row of the contact's key, all or none (ADR 0037): its messages both
+        ways, its positions, its readings and its node row. The rows deleted, or None without a
+        working history. A purge that runs is waited for."""
+        self._finish_purge()
+        return self._write_all(
+            [
+                ("DELETE FROM message WHERE contact_key = ?", [(key,)]),
+                ("DELETE FROM position WHERE contact_key = ?", [(key,)]),
+                ("DELETE FROM reading WHERE contact_key = ?", [(key,)]),
+                ("DELETE FROM node WHERE key = ?", [(key,)]),
+            ]
+        )
+
     def forget_received_channels(self, kept: Iterable[int]) -> int | None:
         """Delete the received messages of every channel but those `kept`, for good (#136): the
         rows an earlier version kept of channels that are not published. The gateway's own

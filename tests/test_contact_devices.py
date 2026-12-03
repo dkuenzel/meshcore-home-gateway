@@ -1158,6 +1158,7 @@ def test_a_device_deleted_in_home_assistant_stays_hidden(tmp_path: Path) -> None
         "request": None,
         "id": None,
         "reason": None,
+        "forgotten": None,
     }
     contacts.update(mesh)
     contacts.announce_all()

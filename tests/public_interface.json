@@ -1983,6 +1983,7 @@
       "added",
       "excluded",
       "failed",
+      "forgotten",
       "hidden",
       "included",
       "position_cleared",
@@ -2389,6 +2390,7 @@
    ],
    "contact": [
     "event_type",
+    "forgotten",
     "id",
     "key",
     "name",
@@ -3255,6 +3257,7 @@
     "added",
     "excluded",
     "failed",
+    "forgotten",
     "hidden",
     "included",
     "position_cleared",

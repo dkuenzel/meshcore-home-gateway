@@ -5,8 +5,9 @@ times of its recent wrong codes and the latest refused commands, the Home Assist
 of the last discovery document and the contact devices announced (docs/home-assistant.md), the
 contacts whose retained documents were published, the documents of the companions whose answers
 are current (ADR 0024), the last checked advert of each companion (ADR 0018), the radio profile's
-memory (ADR 0020) and the telemetry schedule (ADR 0018). The contacts the household excluded from
-telemetry have a file of their own (TelemetryExclusions).
+memory (ADR 0020), the telemetry schedule (ADR 0018) and the forgets of contacts not ended yet
+(ADR 0037). The contacts the household excluded from telemetry have a file of their own
+(TelemetryExclusions).
 """
 
 from __future__ import annotations
@@ -230,6 +231,20 @@ class CommandLedger:
         self._refused = (refusal, *self._refused)[:REFUSALS_KEPT]
         self._store.put(self._REFUSED, [_refusal_entry(r) for r in self._refused])
 
+    def forget(self, key: str) -> bool:
+        """The contact is forgotten (ADR 0037): its refused commands keep when, why and the
+        prefix, without its key and name. True when one changed; the next flush writes it (the
+        forget's journal flushes at its end)."""
+        kept = tuple(
+            replace(r, sender_key=None, sender_name=None) if r.sender_key == key else r
+            for r in self._refused
+        )
+        if kept == self._refused:
+            return False
+        self._refused = kept
+        self._store.put(self._REFUSED, [_refusal_entry(r) for r in kept])
+        return True
+
     def clean_names(self) -> None:
         """With `[messages] clean_received`, at the start: the senders' names that a run with it
         off kept as they came, cleaned as the inbox cleans a new refusal's. Stored at once when
@@ -381,6 +396,12 @@ class ContactDeviceRecords:
         for rank, key in enumerate(newest):
             if rank >= SLUGS_LEFT or now - self.left[key] >= SLUG_KEEP_S:
                 del self.slugs[key], self.left[key]
+
+    def forget(self, key: str) -> None:
+        """The contact is forgotten (ADR 0037): its slug goes, and when it left. A pending
+        removal of its device stays until Home Assistant took it."""
+        self.slugs.pop(key, None)
+        self.left.pop(key, None)
 
     def save(self) -> None:
         """Hand the records to the state file if they changed (its next flush writes them)."""
@@ -668,6 +689,15 @@ class TelemetryExclusions:
         self._stored_again()
         return True
 
+    def forget(self, key: str) -> bool:
+        """The contact is forgotten (ADR 0037): no longer included; excluded stays, the
+        household's "do not ask". In effect also if the file cannot be written, as an exclusion
+        (it only narrows who is asked): True when stored."""
+        if key not in self._included:
+            return True
+        self._included.discard(key)
+        return self._store()
+
     def flush(self) -> None:
         """Store a pending change; never raises; an info line once it is stored. Called at
         every status tick (bridge)."""
@@ -952,6 +982,64 @@ class TelemetryRecords:
                 "motion_age_s": None,
             }
             self._store.put(self._KEY, {**raw, "contacts": {**entries, key: forgotten}})
+
+    def drop(self, key: str) -> None:
+        """The contact is forgotten while telemetry is off (ADR 0037): its entry goes whole.
+        Never raises: a file that cannot be read is logged."""
+        try:
+            raw = self._store.load().get(self._KEY)
+        except OSError as exc:
+            log.warning("telemetry: cannot forget the schedule of %s: %s", key[:12], exc)
+            return
+        entries = raw.get("contacts") if isinstance(raw, dict) else None
+        if isinstance(raw, dict) and isinstance(entries, dict) and key in entries:
+            kept = {k: entry for k, entry in entries.items() if k != key}
+            self._store.put(self._KEY, {**raw, "contacts": kept})
+
+
+class ForgetJournal:
+    """The contacts whose forget has begun and not ended (ADR 0037): `forget` = {key: when it
+    began}, written at once. An entry stays until every step ran, the history's too, so that a
+    start finishes a forget a stop cut short, or one whose history could not be written."""
+
+    _KEY = "forget"
+
+    def __init__(self, store: JsonStateFile) -> None:
+        self._store = store
+        raw = store.load().get(self._KEY)
+        self._entries = {
+            key: float(at)
+            for key, at in (raw.items() if isinstance(raw, dict) else ())
+            if isinstance(key, str) and is_key(key) and _finite(at)
+        }
+
+    @property
+    def entries(self) -> tuple[tuple[str, float], ...]:
+        """Each key with when its forget began, the oldest first."""
+        return tuple(sorted(self._entries.items(), key=lambda entry: (entry[1], entry[0])))
+
+    def begin(self, key: str, now: float) -> None:
+        """Written at once; a key begun before keeps its first time."""
+        self._entries.setdefault(key, now)
+        self._write()
+
+    def done(self, key: str) -> None:
+        """The forget ended: its entry goes, written at once with every change the steps
+        handed to the state file."""
+        self._entries.pop(key, None)
+        self._write()
+
+    def flush(self) -> None:
+        """A forget that did not end (its history could not be written): the entry stays, and
+        the changes of the other steps are written now."""
+        self._store.flush()
+
+    def _write(self) -> None:
+        if self._entries:
+            self._store.put(self._KEY, dict(self._entries))
+        else:
+            self._store.drop(self._KEY)
+        self._store.flush()
 
 
 class AirtimeLevel:

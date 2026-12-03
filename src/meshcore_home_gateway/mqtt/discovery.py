@@ -779,6 +779,7 @@ def _mesh_components(
                 "included",
                 "position_in_advert",
                 "position_cleared",
+                "forgotten",
             ],
         ),
         "node": component(

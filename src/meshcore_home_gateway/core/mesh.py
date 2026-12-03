@@ -366,6 +366,12 @@ class Mesh:
             changed = True
         return changed
 
+    def forget(self, key: str) -> bool:
+        """A contact no longer on the radio is forgotten (ADR 0037): its heard node, and what was
+        kept for its first table read. True if it was a heard node."""
+        self._restored.pop(key, None)
+        return self.nodes.pop(key, None) is not None
+
     def path_reset(self, key: str) -> bool:
         """The radio forgot its path to the contact; True if the record had one."""
         tracked = self.contacts.get(key)

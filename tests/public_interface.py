@@ -668,6 +668,7 @@ async def _published(tmp: Path) -> tuple[_Paho, _Paho]:
         await asyncio.sleep(0)  # the request reaches the event loop
     observer.radio_event(ContactsRead({KEY: alice}, T))  # removed: its document, device and draft
     observer.position_cleared(KEY)  # the gateway cleared an old advert position (ADR 0035)
+    observer.forget_former(KEY_B, "f1")  # a former contact forgotten (ADR 0037)
     observer.telemetry(KEY, Answer(lpp.decode(LPP_ALL), T, False, 1, False))  # every reading key
     observer.telemetry_event("answered", KEY, "answering")
     observer.telemetry_event("unanswered", KEY, "away")
