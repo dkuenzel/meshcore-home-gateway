@@ -45,3 +45,4 @@ or name a later record that supersedes a part of it, and a reversed decision nee
 | [0035](0035-the-companion-state-model.md) | The companion state model: presence, positions that age, and confirmed movement, in one module | proposed |
 | [0036](0036-the-settings-registry-recommendations-and-the-update-review.md) | The settings registry, recommendations and the update review by the new version | proposed; amended 2026-12-01 (a pre-release asked again; the unattended rules in the program; the installer's review; the marks of Settings; the derived burst as built); amended 2026-12-03 (a kept mark and the notes after a pre-release) |
 | [0037](0037-forgetting-a-contact.md) | Forgetting a contact | proposed |
+| [0040](0040-findings-as-codes-where-the-household-is.md) | Findings as codes, where the household is | proposed |
