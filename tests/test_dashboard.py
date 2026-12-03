@@ -541,6 +541,7 @@ DELIVERY_REASONS = [
     "no_radio",
     "airtime_budget",
     "exceeds_airtime_burst",
+    "contact_forgotten",
     "internal_error",
 ]
 CONTACT_REASONS = [
