@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from meshcore_home_gateway import dashboard, i18n
+from meshcore_home_gateway import __version__, dashboard, i18n
 from meshcore_home_gateway.core import contacts, telemetry, untrusted
 from meshcore_home_gateway.core.mesh import NODE_TYPES
 from meshcore_home_gateway.core.model import DeliveryState
@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GUIDE = ROOT / "docs" / "home-assistant.md"
 # the guide of a release: the guide the gateway's device page links to, at the release's tag
 GUIDE_URL = DOCUMENTATION_URL.replace("/blob/main/", "/blob/v{version}/")
-VERSION = "2.3.0a1"
+VERSION = __version__  # the dashboard of this version links its guide
 NODE = "radio1"
 GW = "meshcore_home_gateway_radio1"
 # rule 18: a chat page's thread, and its refused line, which alone reads the delivery event
