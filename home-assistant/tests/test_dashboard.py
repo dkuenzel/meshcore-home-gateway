@@ -698,8 +698,8 @@ async def test_the_dashboard_names_only_entities_that_exist(
     assert WRITE not in names
     controls = {
         "switch.mesh_alice_telemetry",
-        "button.mesh_alice_remove",
-        "button.mesh_hilltop_remove",
+        "button.mesh_alice_forget",
+        "button.mesh_hilltop_forget",
     }
     assert controls <= names  # IMP-049: the household's controls; a repeater is never asked
     assert "switch.mesh_hilltop_telemetry" not in names

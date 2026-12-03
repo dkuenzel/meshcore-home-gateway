@@ -3194,11 +3194,6 @@ msgctxt "dashboard"
 msgid "For your administrator: on this gateway, this contact's control has another entity ID: {real}. Rename it in Home Assistant's Settings › Devices & services › Entities, or set a contact prefix for this gateway."
 msgstr "Für Admins: Auf diesem Gateway hat das Bedienelement dieses Kontakts eine andere Entitäts-ID: {real}. Benenne es in Home Assistant unter Einstellungen › Geräte & Dienste › Entitäten um, oder setze ein Kontaktpräfix für dieses Gateway."
 
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
-msgid "For your administrator: the gateway deletes the history of a removed contact only as it ages; the readings and positions it asked the contact for can go at once."
-msgstr "Für Admins: Das Gateway löscht den Verlauf eines entfernten Kontakts erst, wenn die Einträge alt genug sind; die Messwerte und Positionen, die es bei dem Kontakt abgefragt hat, lassen sich sofort löschen."
-
 #. the menus and words of Home Assistant as its own translation names them
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3372,6 +3367,11 @@ msgctxt "dashboard"
 msgid "Home Assistant keeps a history of what it shows: also every text left in a chat's field, even one deleted before sending, unless your administrator turned that off."
 msgstr "Home Assistant speichert einen Verlauf dessen, was es anzeigt: auch jeden Text, der im Feld eines Chats stand, selbst einen vor dem Senden gelöschten, sofern die Admins das nicht abgeschaltet haben."
 
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Home Assistant's own history keeps what it recorded of the contact for a few days; your administrator can delete it sooner."
+msgstr "Der eigene Verlauf von Home Assistant behält, was er von dem Kontakt aufgezeichnet hat, noch einige Tage; die Admins können ihn früher löschen."
+
 #. Return (↵) is the keyboard's key: the same word as in the name beside a chat's Send button (Return, then Send); Add at once names the list above as its label begins
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3492,8 +3492,8 @@ msgstr "Es hat heute geantwortet, zuletzt aber nicht mehr: außer Reichweite ode
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "It asks first. A contact your administrator keeps on purpose cannot be removed, and its row is missing."
-msgstr "Vorher kommt eine Rückfrage. Ein Kontakt, den die Admins absichtlich behalten, lässt sich nicht entfernen, und seine Zeile fehlt."
+msgid "It asks first, and it cannot be undone. A contact your administrator keeps on purpose cannot be removed, and its row is missing."
+msgstr "Vorher kommt eine Rückfrage, und es lässt sich nicht rückgängig machen. Ein Kontakt, den die Admins absichtlich behalten, lässt sich nicht entfernen, und seine Zeile fehlt."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3514,6 +3514,11 @@ msgstr "Es weiß nicht, wer in diesem Zuhause eine Nachricht gesendet hat: Eine 
 msgctxt "dashboard"
 msgid "It is on the radio already."
 msgstr "Der Kontakt ist schon auf dem Funkgerät."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "It keeps only whether the contact may be asked for a position, so adding it again does not ask it without your say."
+msgstr "Es behält nur, ob der Kontakt nach seiner Position gefragt werden darf, damit er nach erneutem Hinzufügen nicht ohne deine Zustimmung gefragt wird."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4346,7 +4351,6 @@ msgid "Red: act now; nothing gets through, or someone else controls the radio."
 msgstr "Rot: jetzt handeln; nichts kommt durch, oder jemand anderes steuert das Funkgerät."
 
 #. the label of the button that takes a contact off the radio
-#. the button of the question that removes the contact
 #. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4358,6 +4362,12 @@ msgctxt "dashboard"
 msgid "Remove a contact"
 msgstr "Kontakt entfernen"
 
+#. the button of the question that removes the contact and deletes what the gateway keeps of it
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Remove and delete"
+msgstr "Entfernen und löschen"
+
 #. count and limit are whole numbers: the contacts on the radio and how many it holds
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4368,13 +4378,13 @@ msgstr "Entferne Kontakte, die du nicht mehr brauchst."
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
-msgid "Remove {name} from the radio?"
-msgstr "{name} vom Funkgerät entfernen?"
+msgid "Remove {name} and delete the chat?"
+msgstr "{name} entfernen und den Chat löschen?"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "Remove: the contact leaves the radio; to talk again, add it again."
-msgstr "Entfernen: Der Kontakt wird vom Funkgerät genommen; um wieder zu schreiben, füge ihn erneut hinzu."
+msgid "Remove: the contact leaves the radio, and the gateway deletes the chat and the messages, positions and readings it kept of the contact; to talk again, add it again."
+msgstr "Entfernen: Der Kontakt wird vom Funkgerät genommen, und das Gateway löscht den Chat sowie die Nachrichten, Positionen und Messwerte, die es von dem Kontakt gespeichert hat; um wieder zu schreiben, füge ihn erneut hinzu."
 
 #. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #. the name beside a chat's send button: the keyboard's key in the words
@@ -4711,11 +4721,6 @@ msgstr "Die Meldung verschwindet, sobald das Gateway ein Advert ohne Position ge
 msgctxt "dashboard"
 msgid "The change works now, but the gateway could not store it. Tell your administrator."
 msgstr "Die Änderung wirkt jetzt, aber das Gateway konnte sie nicht speichern. Sag den Admins Bescheid."
-
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
-msgid "The chat and the gateway's history of the contact stay: messages, positions and readings, until they are older than Settings shows."
-msgstr "Der Chat und der Verlauf des Gateways von dem Kontakt bleiben: Nachrichten, Positionen und Messwerte, bis sie älter sind, als unter Einstellungen steht."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -7219,12 +7224,12 @@ msgctxt "dashboard"
 msgid "{names} may control this home's radio over the air."
 msgstr "Steuerung des Funkgeräts dieses Zuhauses über Funk erlaubt für: {names}."
 
-#. name is a contact's name
+#. name is a contact's name; Home Assistant's own history is its recorder
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
-msgid "{name} can then no longer write to this home, and nobody here can write to {name}. The chat and the gateway's history of {name} stay. You can add {name} again later."
-msgstr "{name} kann diesem Zuhause dann nicht mehr schreiben, und niemand hier kann an {name} schreiben. Der Chat und der Verlauf des Gateways von {name} bleiben. Du kannst {name} später wieder hinzufügen."
+msgid "{name} can then no longer write to this home, and nobody here can write to {name}. The gateway deletes the chat with {name} and the positions and readings it kept; it keeps only whether {name} may be asked for a position. Home Assistant's own history keeps them for a few days. This cannot be undone; you can add {name} again later."
+msgstr "{name} kann diesem Zuhause dann nicht mehr schreiben, und niemand hier kann an {name} schreiben. Das Gateway löscht den Chat mit {name} und die Positionen und Messwerte, die es gespeichert hat; es behält nur, ob {name} nach der Position gefragt werden darf. Der eigene Verlauf von Home Assistant behält sie noch einige Tage. Das lässt sich nicht rückgängig machen; du kannst {name} später wieder hinzufügen."
 
 #. name is a person's name; hidden: someone deleted the contact's device in Home Assistant, which hides the contact
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -7581,6 +7586,13 @@ msgstr "Leistung"
 msgctxt "home assistant"
 msgid "Pressure"
 msgstr "Druck"
+
+#. button of a contact: removes it from the radio, and the gateway deletes
+#. what it keeps of it (its chat, history, positions and readings)
+#: src/meshcore_home_gateway/mqtt/contact_devices.py
+msgctxt "home assistant"
+msgid "Remove and delete"
+msgstr "Entfernen und löschen"
 
 #. button of a contact: removes it from the contacts of the gateway's radio
 #: src/meshcore_home_gateway/mqtt/contact_devices.py

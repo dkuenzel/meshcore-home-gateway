@@ -1752,6 +1752,17 @@
      "state_class": "measurement",
      "unit": "V"
     },
+    "forget": {
+     "entity_id": "button.mesh_<slug>_forget",
+     "node_types": [
+      "chat",
+      "repeater",
+      "room",
+      "sensor",
+      "type_0"
+     ],
+     "platform": "button"
+    },
     "hops": {
      "entity_id": "sensor.mesh_<slug>_hops",
      "node_types": [
