@@ -7671,6 +7671,13 @@ msgctxt "home assistant"
 msgid "Advert nearby"
 msgstr ""
 
+#. sensor of the gateway: a counter of the adverts its radio heard
+#. (advert: a node's signed announcement of its name and key)
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Adverts heard"
+msgstr ""
+
 #. sensor (duration) of the gateway: the transmit time left in its
 #. hourly budget
 #: src/meshcore_home_gateway/mqtt/discovery.py
@@ -7685,10 +7692,35 @@ msgctxt "home assistant"
 msgid "Airtime last hour"
 msgstr ""
 
+#. sensor of the gateway: a counter of the channel messages it received
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Channel messages received"
+msgstr ""
+
+#. sensor of the gateway: a counter of the channel messages its radio sent
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Channel messages sent"
+msgstr ""
+
 #. event entity of the gateway: a command word from an allowed sender
 #: src/meshcore_home_gateway/mqtt/discovery.py
 msgctxt "home assistant"
 msgid "Command"
+msgstr ""
+
+#. sensor of the gateway: a counter of the commands it accepted
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Commands accepted"
+msgstr ""
+
+#. sensor of the gateway: a counter of every command it refused, beside
+#. Refused commands, which lists the latest five
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Commands refused in total"
 msgstr ""
 
 #. binary sensor (problem) of the gateway: on while a companion of the
@@ -7731,6 +7763,18 @@ msgstr ""
 #: src/meshcore_home_gateway/mqtt/discovery.py
 msgctxt "home assistant"
 msgid "Delivery"
+msgstr ""
+
+#. sensor of the gateway: a counter of the direct messages it received
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Direct messages received"
+msgstr ""
+
+#. sensor of the gateway: a counter of the direct messages its radio sent
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Direct messages sent"
 msgstr ""
 
 #. binary sensor (problem) of the gateway: on while a part of it is in
@@ -7927,6 +7971,13 @@ msgstr ""
 #: src/meshcore_home_gateway/mqtt/discovery.py
 msgctxt "home assistant"
 msgid "Telemetry airtime last hour"
+msgstr ""
+
+#. sensor of the gateway: a counter of the telemetry answers it got
+#. (telemetry: a companion's position and battery, on request)
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Telemetry answers"
 msgstr ""
 
 #. sensor (duration) of the gateway: the airtime its telemetry requests

@@ -35,6 +35,7 @@ from meshcore_home_gateway.core.commands import (
     recent_code_failures,
 )
 from meshcore_home_gateway.core.contacts import is_key
+from meshcore_home_gateway.core.counts import Counts
 from meshcore_home_gateway.core.mesh import AdvertCheck
 from meshcore_home_gateway.core.profile import Applied, Attempt, Value
 from meshcore_home_gateway.core.telemetry import Saved, SavedContact
@@ -995,6 +996,36 @@ class TelemetryRecords:
         if isinstance(raw, dict) and isinstance(entries, dict) and key in entries:
             kept = {k: entry for k, entry in entries.items() if k != key}
             self._store.put(self._KEY, {**raw, "contacts": kept})
+
+
+class CountsRecord:
+    """The activity counters (#170): `counts` = {"since": time, "values": {name: count}}, handed
+    to the state file at every tick and at the stop, so a crash loses at most a tick's worth."""
+
+    _KEY = "counts"
+
+    def __init__(self, store: JsonStateFile) -> None:
+        self._store = store
+        self._saved: dict[str, Any] | None = None
+
+    def load(self, wall_now: float) -> Counts:
+        """The counters of the last run; from zero, since `wall_now`, without them. Values that
+        are no counts are taken as zero."""
+        raw = self._store.load().get(self._KEY)
+        if (
+            isinstance(raw, dict)
+            and _finite(raw.get("since"))
+            and isinstance(raw.get("values"), dict)
+        ):
+            return Counts(float(raw["since"]), raw["values"])
+        return Counts(wall_now)
+
+    def save(self, counts: Counts) -> None:
+        """Hand them to the state file if they changed (its next flush writes them)."""
+        entry = {"since": counts.since, "values": dict(counts.values)}
+        if entry != self._saved:
+            self._store.put(self._KEY, entry)
+            self._saved = entry
 
 
 class ForgetJournal:

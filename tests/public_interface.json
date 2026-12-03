@@ -2027,6 +2027,46 @@
      "platform": "sensor",
      "state_class": "measurement"
     },
+    "count_adverts": {
+     "entity_id": "sensor.<device>_count_adverts",
+     "platform": "sensor",
+     "state_class": "total_increasing"
+    },
+    "count_commands": {
+     "entity_id": "sensor.<device>_count_commands",
+     "platform": "sensor",
+     "state_class": "total_increasing"
+    },
+    "count_commands_refused": {
+     "entity_id": "sensor.<device>_count_commands_refused",
+     "platform": "sensor",
+     "state_class": "total_increasing"
+    },
+    "count_received_channel": {
+     "entity_id": "sensor.<device>_count_received_channel",
+     "platform": "sensor",
+     "state_class": "total_increasing"
+    },
+    "count_received_direct": {
+     "entity_id": "sensor.<device>_count_received_direct",
+     "platform": "sensor",
+     "state_class": "total_increasing"
+    },
+    "count_sent_channel": {
+     "entity_id": "sensor.<device>_count_sent_channel",
+     "platform": "sensor",
+     "state_class": "total_increasing"
+    },
+    "count_sent_direct": {
+     "entity_id": "sensor.<device>_count_sent_direct",
+     "platform": "sensor",
+     "state_class": "total_increasing"
+    },
+    "count_telemetry_answers": {
+     "entity_id": "sensor.<device>_count_telemetry_answers",
+     "platform": "sensor",
+     "state_class": "total_increasing"
+    },
     "degraded": {
      "attributes": [
       "disk_free_mb",
@@ -2526,6 +2566,17 @@
     "text",
     "text_type"
    ],
+   "counts": [
+    "adverts",
+    "commands",
+    "commands_refused",
+    "received_channel",
+    "received_direct",
+    "sent_channel",
+    "sent_direct",
+    "since",
+    "telemetry_answers"
+   ],
    "delivery": [
     "airtime_ms",
     "attempt",
@@ -2831,6 +2882,11 @@
     "payload": "json",
     "qos": 1,
     "retained": false
+   },
+   "<base_topic>/<node_id>/counts": {
+    "payload": "json",
+    "qos": 1,
+    "retained": true
    },
    "<base_topic>/<node_id>/delivery": {
     "payload": "json",

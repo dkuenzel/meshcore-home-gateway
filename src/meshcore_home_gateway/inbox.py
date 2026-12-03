@@ -247,6 +247,7 @@ class Inbox:
                 encode(command_payload(command, name, message.received_at)),
                 qos=0,
             )
+            observe(self._observer.count, "commands")
         if decision is not None:
             self._refused(decision, message, sender)
             self._answer(decision, command)
@@ -270,6 +271,7 @@ class Inbox:
         )
         self._ledger.refusal(refusal)
         observe(self._observer.refused, self._ledger.refused)
+        observe(self._observer.count, "commands_refused")
 
     def forgotten(self, key: str) -> None:
         """Observer listener: the contact is forgotten (ADR 0037). Its refused commands keep

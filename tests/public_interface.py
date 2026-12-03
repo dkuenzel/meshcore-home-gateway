@@ -669,6 +669,7 @@ async def _published(tmp: Path) -> tuple[_Paho, _Paho]:
     observer.radio_event(ContactsRead({KEY: alice}, T))  # removed: its document, device and draft
     observer.position_cleared(KEY)  # the gateway cleared an old advert position (ADR 0035)
     observer.forget_former(KEY_B, "f1")  # a former contact forgotten (ADR 0037)
+    observer.tick()  # the activity counters (#170) go out with the tick
     observer.telemetry(KEY, Answer(lpp.decode(LPP_ALL), T, False, 1, False))  # every reading key
     observer.telemetry_event("answered", KEY, "answering")
     observer.telemetry_event("unanswered", KEY, "away")
