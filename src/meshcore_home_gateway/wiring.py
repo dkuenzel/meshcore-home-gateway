@@ -89,6 +89,7 @@ from meshcore_home_gateway.radio.profile import RadioProfile
 from meshcore_home_gateway.radio.session import default_session_factory
 from meshcore_home_gateway.radio.transport import SerialTransport, TcpTransport
 from meshcore_home_gateway.radio_link import RadioLink
+from meshcore_home_gateway.replaced import Replaced
 from meshcore_home_gateway.state import (
     EXCLUSIONS_FILE,
     AdvertChecks,
@@ -106,7 +107,7 @@ from meshcore_home_gateway.state import (
     TelemetryRecords,
 )
 from meshcore_home_gateway.status import Status
-from meshcore_home_gateway.systemd import notify
+from meshcore_home_gateway.systemd import notify, under_systemd
 from meshcore_home_gateway.telemetry_poller import TelemetryPoller
 
 
@@ -118,9 +119,11 @@ def event_expiries(config: Config) -> tuple[int, int]:
     return ttl, round(config.commands.max_age_s) or ttl
 
 
-async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> None:
+async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> int:
     """The service until `stop` is set: the adapters (the MQTT client, the radio's transport, the
-    state file and the history in `state_dir`) and the bridge with its parts."""
+    state file and the history in `state_dir`) and the bridge with its parts. The exit status:
+    EX_TEMPFAIL when the service stopped for a restart after an update, which only systemd
+    performs (#185)."""
     topics = Topics(config.mqtt.base_topic, config.mqtt.node_id)
     ha = config.homeassistant
     ha_status = ha.status_topic if ha.discovery else None
@@ -191,6 +194,7 @@ async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> None:
         telemetry_records=TelemetryRecords(store),
         state_dir=state_dir,
         homie=homie.device if homie is not None else None,
+        replaced=Replaced.running() if under_systemd() else None,
     )
     try:
         if homie is not None:
@@ -201,6 +205,7 @@ async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> None:
             await homie.stop()
         if history is not None:
             history.close()
+    return bridge.exit_status
 
 
 def _drafts(
@@ -338,13 +343,15 @@ def gateway(
     telemetry_lanes: LaneFactory | None = None,
     state_dir: Path | None = None,
     homie: HomieDevice | None = None,
+    replaced: Replaced | None = None,
 ) -> Bridge:
     """The bridge with its parts, each connected to what it hears of (the table above).
     `components`, `manage_components`: what earlier runs announced to Home Assistant;
     `devices`: the contacts' devices in Home Assistant; `profile`: the managed radio profile
     (ADR 0020); `telemetry_lanes`: builds the telemetry lanes (tests); `state_dir`: where the
     state and the history are kept, for the free space in the health section; `homie`: the
-    contacts as a Homie device (EXT-011)."""
+    contacts as a Homie device (EXT-011); `replaced`: what an update may replace under the
+    service, for its restart (#185)."""
     topics, protected = Topics(config.mqtt.base_topic, config.mqtt.node_id), protected_keys(config)
     observer = _observer(
         config,
@@ -511,4 +518,5 @@ def gateway(
         profile=profile,
         notifier=notifier,
         monotonic=monotonic,
+        replaced=replaced,
     )

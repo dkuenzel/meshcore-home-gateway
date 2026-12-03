@@ -36,6 +36,7 @@ from meshcore_home_gateway.protocol.codes import Command
 from meshcore_home_gateway.radio import session as session_module
 from meshcore_home_gateway.radio.profile import RadioProfile
 from meshcore_home_gateway.radio.session import CompanionSession, default_session_factory
+from meshcore_home_gateway.replaced import Replaced
 from meshcore_home_gateway.state import (
     AnnouncedComponents,
     CommandLedger,
@@ -225,6 +226,7 @@ async def running(
     profile: RadioProfile | None = None,
     telemetry_lanes: LaneFactory | None = None,
     homie: HomieDevice | None = None,
+    replaced: Replaced | None = None,
 ) -> AsyncIterator[tuple[Bridge, FakeBus, list[str]]]:
     bus = bus or FakeBus()
     stop, notes = asyncio.Event(), []
@@ -256,6 +258,7 @@ async def running(
         telemetry_records=TelemetryRecords(store),
         telemetry_lanes=telemetry_lanes,
         homie=homie,
+        replaced=replaced,
     )
     task = asyncio.create_task(bridge.run(stop))
     try:

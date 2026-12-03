@@ -661,9 +661,14 @@ updates wait for.
   `--update` updates only the gateway. The installer installs `unattended-upgrades`, which
   installs the updates of Debian's security archive and point releases every day, as its
   default configuration in `/etc/apt/apt.conf.d/50unattended-upgrades` says, and never reboots
-  (the kernel is the host's). A running service keeps the Python and paho-mqtt it started with:
-  restart it after an update of them (`grep -E 'python3|paho'
-  /var/log/unattended-upgrades/unattended-upgrades.log`). `systemctl list-timers
+  (the kernel is the host's). A running service keeps the Python, paho-mqtt and libraries it
+  started with, and so notices when an update replaced them, as `needrestart` does: a file it
+  started with (the interpreter, the standard library, paho-mqtt) that has another inode or is
+  gone, and a library it loaded, such as OpenSSL, that `/proc/self/maps` marks as deleted. Once
+  no message is queued or being delivered it stops as at any stop, keeping what a stop keeps, and
+  exits with status 75, which systemd answers with a start (`Restart=on-failure`); the journal
+  says what was replaced (`an update replaced …`). Started by hand, without systemd, it goes on
+  with the old ones. `systemctl list-timers
   apt-daily-upgrade.timer` shows the next run, and `apt-config dump APT::Periodic` must show
   `APT::Periodic::Update-Package-Lists` and `APT::Periodic::Unattended-Upgrade` with `"1"` (the
   package switches itself on when it is installed without dialogs); `doctor` warns when either
@@ -809,7 +814,8 @@ to the administrator for now.
   acknowledged, and flooded after `flood_after` unacknowledged attempts
   ([`[messages]`](configuration.md#messages)). The radio and the broker are reconnected without a
   restart, systemd restarts a crashed or hung service, and a stop keeps the queue for the next
-  start ([Operations](#4-operations)).
+  start ([Operations](#4-operations)). After an update replaced Python, paho-mqtt or a library
+  the service loaded, it restarts itself once no message is on its way (above).
 * **Warnings** go to the log, to `state` and to Home Assistant (*Gateway degraded*, and the
   problems on the dashboard's *Overview*); `doctor` checks what is easily missed. At every connect
   the log says when the burst cannot hold an alert and an advert at the radio's preset: a
@@ -872,8 +878,8 @@ to the administrator for now.
   steps in the changelog. After an update whose changelog says so (each minor and major version,
   and each patch that changes the dashboard), after a new target and after contacts got a
   device, make the dashboard again and paste it into Home Assistant
-  ([Dashboard](home-assistant.md#dashboard)). After Debian updated Python or paho-mqtt, restart
-  the service (above). Making the dashboard again and updating recur with releases; #169 (the
+  ([Dashboard](home-assistant.md#dashboard)). Making the dashboard again and updating recur with
+  releases; #169 (the
   dashboard) and #185 (fewer manual steps) track taking them off the administrator.
 
 ### Changing the radio's settings
