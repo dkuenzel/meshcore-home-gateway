@@ -4483,6 +4483,16 @@ msgstr "Jemand hat das Gerät des Kontakts in Home Assistant gelöscht oder auf 
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "Someone here asked the gateway to forget a person who was no longer a contact: it deleted the chat, the positions and the readings it kept of them."
+msgstr "Jemand hier hat das Gateway eine Person vergessen lassen, die kein Kontakt mehr war: Es hat den Chat, die Positionen und die Messwerte gelöscht, die es von ihr gespeichert hatte."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Someone here removed the person and deleted the chat. To write to them again, add them again."
+msgstr "Jemand hier hat die Person entfernt und den Chat gelöscht. Um ihr wieder zu schreiben, füge sie erneut hinzu."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "Someone missing: see Where everyone is."
 msgstr "Fehlt jemand? Siehe „Wo alle sind“."
 
@@ -6263,6 +6273,11 @@ msgctxt "dashboard"
 msgid "its adverts carry its position"
 msgstr "seine Adverts enthalten seine Position"
 
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "its data deleted from the gateway"
+msgstr "seine Daten im Gateway gelöscht"
+
 #. since is a version, such as 2.3.0; reason says why, a sentence
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -6895,6 +6910,11 @@ msgstr "Text zu lang"
 msgctxt "dashboard"
 msgid "the contact table is full"
 msgstr "die Kontakttabelle ist voll"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "the contact was removed and its data deleted"
+msgstr "der Kontakt wurde entfernt und seine Daten gelöscht"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"

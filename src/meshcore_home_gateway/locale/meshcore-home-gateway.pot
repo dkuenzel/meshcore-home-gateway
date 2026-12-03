@@ -4481,6 +4481,16 @@ msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "Someone here asked the gateway to forget a person who was no longer a contact: it deleted the chat, the positions and the readings it kept of them."
+msgstr ""
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Someone here removed the person and deleted the chat. To write to them again, add them again."
+msgstr ""
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "Someone missing: see Where everyone is."
 msgstr ""
 
@@ -6261,6 +6271,11 @@ msgctxt "dashboard"
 msgid "its adverts carry its position"
 msgstr ""
 
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "its data deleted from the gateway"
+msgstr ""
+
 #. since is a version, such as 2.3.0; reason says why, a sentence
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -6892,6 +6907,11 @@ msgstr ""
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "the contact table is full"
+msgstr ""
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "the contact was removed and its data deleted"
 msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
