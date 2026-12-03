@@ -58,7 +58,13 @@ format, the command line and Home Assistant discovery are public interfaces
   before it turns it on, as GitHub then sees the container's public address once a day; the
   command `update check`, which fetches the newest release's `release.json` into the state
   directory (a pre-release only while one is installed); and `release.json` as an asset of each
-  release, codes and numbers only. Its timer unit and the update entity in Home Assistant follow.
+  release, codes and numbers only. The check runs in units of its own,
+  `meshcore-home-gateway-update-check.service` and `.timer`, which the program carries and
+  `install switch` installs: once a day at a random hour, as the service's user without the
+  radio, the devices and the configuration, writing only `update/` of the state directory, and
+  only while the service has written there that the check is on
+  ([operations](docs/deployment.md#4-operations), [privacy](docs/privacy.md#where)). The update
+  entity in Home Assistant follows.
 
 ## [2.3.0a2] - 2026-12-03
 

@@ -27,6 +27,7 @@ from typing import Any, Final
 
 from meshcore_home_gateway import __version__
 from meshcore_home_gateway.core.settings import Effect
+from meshcore_home_gateway.units import DIRECTORY
 
 REPOSITORY: Final = "dkuenzel/meshcore-home-gateway"
 RELEASES_URL: Final = f"https://api.github.com/repos/{REPOSITORY}/releases"
@@ -36,7 +37,6 @@ LIST_LIMIT: Final = 256 * 1024
 RELEASE_LIMIT: Final = 64 * 1024
 TIMEOUT_S: Final = 30.0
 MAX_ENTRIES: Final = 64
-DIRECTORY: Final = "update"
 KINDS: Final = frozenset({"default", "recommendation"})
 
 _VERSION = re.compile(r"(\d{1,4})\.(\d{1,4})\.(\d{1,4})(?:(a|b|rc)(\d{1,4}))?")

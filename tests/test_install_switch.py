@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from meshcore_home_gateway import __version__
+from meshcore_home_gateway import __version__, units
 from meshcore_home_gateway.cli import install, main
 from meshcore_home_gateway.cli.common import EX_FAILURE, EX_OK
 
@@ -90,7 +90,14 @@ def test_the_program_switches_first_then_the_configuration(host: Host) -> None:
     installed = host.units / "meshcore-home-gateway.service"
     assert installed.read_text(encoding="utf-8") == "[Service]\n"
     assert stat.S_IMODE(installed.stat().st_mode) == 0o644
-    assert host.calls == [["systemctl", "daemon-reload"]]
+    for name, text in units.CHECK_UNITS.items():  # ADR 0039: the program carries them
+        check = host.units / name
+        assert check.read_text(encoding="utf-8") == text
+        assert stat.S_IMODE(check.stat().st_mode) == 0o644
+    assert host.calls == [
+        ["systemctl", "daemon-reload"],
+        ["systemctl", "enable", "--now", units.CHECK_TIMER],
+    ]
     assert host.config.read_text(encoding="utf-8") == "new\n"
     assert kept.read_text(encoding="utf-8") == "old\n"
     assert stat.S_IMODE(kept.stat().st_mode) == 0o640

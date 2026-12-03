@@ -14,6 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from meshcore_home_gateway import units
 from meshcore_home_gateway.cli.common import (
     DEFAULT_CONFIG,
     EX_FAILURE,
@@ -38,10 +39,14 @@ def _replace_link(link: Path, target: str) -> None:
 
 def _install_unit(unit: Path) -> None:
     """The unit file into systemd's directory, mode 0644, renamed into place."""
-    with tempfile.NamedTemporaryFile(dir=UNITS, prefix=f".{unit.name}.", delete=False) as fresh:
-        fresh.write(unit.read_bytes())
+    _install_text(unit.name, unit.read_bytes())
+
+
+def _install_text(name: str, text: bytes) -> None:
+    with tempfile.NamedTemporaryFile(dir=UNITS, prefix=f".{name}.", delete=False) as fresh:
+        fresh.write(text)
     os.chmod(fresh.name, 0o644)
-    os.replace(fresh.name, UNITS / unit.name)
+    os.replace(fresh.name, UNITS / name)
 
 
 def _switch_config(config: Path, new: Path, kept: Path) -> None:
@@ -62,7 +67,8 @@ def switch(
     config_new: tuple[Path, Path] | None = None,
 ) -> Path:
     """The switch, step 6 of ADR 0036: the program under its versioned name, `current.pyz` and
-    the command pointing at it, the unit, systemd reloaded; then, with `config_new` (the new
+    the command pointing at it, the unit with the update check's units that the program carries
+    (ADR 0039), systemd reloaded and the check's timer enabled; then, with `config_new` (the new
     file and where the old one is kept), the configuration. Returns where the program now is."""
     target = LIB / f"meshcore-home-gateway-{version}.pyz"
     if program.resolve() != target.resolve():
@@ -71,7 +77,11 @@ def switch(
     _replace_link(BIN, str(LIB / "current.pyz"))
     if unit is not None:
         _install_unit(unit)
+        for name, text in units.CHECK_UNITS.items():
+            _install_text(name, text.encode())
         subprocess.run(["systemctl", "daemon-reload"], check=True)  # noqa: S607 - systemd's own
+        timer = ["systemctl", "enable", "--now", units.CHECK_TIMER]
+        subprocess.run(timer, check=True)  # noqa: S603 - a fixed command of systemd's
     if config_new is not None:
         _switch_config(config, *config_new)
     return target

@@ -181,6 +181,11 @@ msgstr ""
 msgid "Node id (in topics and entity IDs)"
 msgstr ""
 
+#. what leaves the container (ADR 0039): translate all of it, add nothing.
+#, python-brace-format
+msgid "Once a day the container asks GitHub for a new version, which Home Assistant shows; GitHub sees its public address. Off: [updates] check = false in {config}."
+msgstr ""
+
 #. security text (docs/translations.md): asks for the broker's password.
 #, python-brace-format
 msgid "Password of MQTT user '{user}' (empty: keep the current one)"
