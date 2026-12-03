@@ -210,6 +210,11 @@ schedule), the contact manager, the devices and the inbox each forget their part
   other, under `heard_nodes`.
 * **`forgotten` in every `contact` event**: `null` where it does not apply, as `request`, `id`
   and `reason` are.
-* **The command line** (`contacts remove --forget`, `history export --contact`), Home
-  Assistant's button and the dashboard's question are the next steps. `contacts forget KEY` is
-  left out: `contacts remove --forget` forgets a former contact as the request does.
+* **Home Assistant's button and the dashboard's question** are the next step.
+
+**The command line (#166).** `contacts remove --forget KEY` sends `{"forget": true}`, says on
+standard error what goes and what stays, and succeeds on `removed` or `forgotten` without a
+reason (`not_forgotten` fails: the history stayed). `history export --contact KEY` writes only
+the contact's rows of the table it exports. `contacts forget KEY` is left out: `contacts remove
+--forget` forgets a former contact as the request does, by its full key (the contacts' index no
+longer lists it, so a label cannot name it).

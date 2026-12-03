@@ -22,6 +22,8 @@ format, the command line and Home Assistant discovery are public interfaces
   at the next start. The `excluded` mark, the look-alike memory, channel messages and the copies
   outside the gateway stay ([privacy](docs/privacy.md), #166,
   [ADR 0037](docs/decisions/0037-forgetting-a-contact.md)).
+- `contacts remove --forget KEY` forgets a contact, also one removed before (by its full key), and
+  `history export --contact KEY` writes a copy of its rows first (#166).
 
 ## [2.3.0a2] - 2026-12-03
 

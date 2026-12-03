@@ -1238,6 +1238,7 @@ def _types() -> dict[Any, _Type]:
         cli._wait_seconds: _Type("seconds", 0.0, cli.MAX_WAIT_S),
         cli._count: _Type("count", 0),
         cli_history.since_time: _Type("date"),
+        cli_history.contact_key: _Type("key"),
     }
 
 

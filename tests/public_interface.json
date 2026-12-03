@@ -475,6 +475,12 @@
       "takes_value": true,
       "type": "path"
      },
+     "--forget": {
+      "names": [
+       "--forget"
+      ],
+      "takes_value": false
+     },
      "--wait": {
       "default": 30.0,
       "max": 86400.0,
@@ -590,6 +596,13 @@
    },
    "history export": {
     "options": {
+     "--contact": {
+      "names": [
+       "--contact"
+      ],
+      "takes_value": true,
+      "type": "key"
+     },
      "--format": {
       "choices": [
        "csv",
