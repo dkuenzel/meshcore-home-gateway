@@ -158,3 +158,10 @@ providers pure.
   published back; a press ends in a `delivery` event, except a blank press within 2 s after a
   queued press of the same chat (a double tap's second), whose outcome is that send's events; a
   retained request is ignored.
+* Amended on 2026-12-03 with [ADR 0039](0039-the-daily-update-check-and-the-update-entity.md)
+  and [ADR 0040](0040-findings-as-codes-where-the-household-is.md) (2.3.0a3): one document
+  carries translated text, `release_summary` of `update`, in `[homeassistant] language`, because
+  Home Assistant's update entity shows it as it comes and cannot word codes; the gateway makes it
+  from the codes of `release.json`, never from a release's own words, and the rest of `update`
+  follows the rules above. Every other new document keeps them: `counts` and `findings` carry
+  codes and numbers, which each front end words itself, `doctor` included.
