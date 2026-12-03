@@ -80,7 +80,8 @@ class SerialTransport:
         try:
             fd = os.open(self.device, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK | os.O_CLOEXEC)
         except OSError as exc:
-            if (gone := device_gone(self.device, SYS)) is not None:
+            no_device = exc.errno in (errno.ENXIO, errno.ENODEV)
+            if no_device and (gone := device_gone(self.device, SYS)) is not None:
                 raise OSError(exc.errno, gone, self.device) from exc
             raise
         try:

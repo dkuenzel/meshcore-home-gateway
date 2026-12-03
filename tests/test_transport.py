@@ -331,3 +331,10 @@ def test_an_open_that_fails_on_such_a_node_names_the_cause(
     with pytest.raises(OSError, match=r"plugged in again as ttyACM1 \(166:1\)") as raised:
         asyncio.run(SerialTransport("/dev/null").open())
     assert raised.value.errno == errno.ENODEV
+
+    def busy(*_: object) -> int:  # another program has it: a pty has no number in sysfs either
+        raise OSError(errno.EBUSY, "Device or resource busy", "/dev/null")
+
+    monkeypatch.setattr(os, "open", busy)
+    with pytest.raises(OSError, match="busy"):
+        asyncio.run(SerialTransport("/dev/null").open())
