@@ -334,7 +334,7 @@ sequenceDiagram
   so a wrong host clock written to it would stay ([protocol.md](protocol.md#5-semantics)): the
   host's time is written only when it is plausible, not before the gateway's release, at most ten
   years after it, and at most `set_clock_max_days` (30) ahead of a radio clock that was set (one
-  before the release never was); otherwise a warning says why ([SEC-002](audit/2026-11-security-architecture-review/03-security-findings.md#sec-002-set_clock-moves-the-radios-clock-forward-irreversibly-from-a-wrong-host-clock)).
+  before the release never was); otherwise a warning says why.
   `set_clock_max_days = 0` lifts both bounds. Ahead by more than a minute and at most an hour,
   the session restarts the radio: at start the firmware sets its clock to its newest contact time
   plus a second, also back, and the next connect sets it forward. The radio stamps a contact with
@@ -1462,9 +1462,8 @@ reasons (security review 2026-11, ARC-017).
   restart without effect: the firmware tests of the next release show which came
   (`tests/firmware/test_clock.py`).
 * Drafts of proposals for MeshCore: [upstream/](upstream/README.md).
-* What the security and architecture review of 2026-11 deferred, each with the condition that
-  brings it back, is in its
-  [triage log](audit/2026-11-security-architecture-review/13-triage-log.md).
+* What the security and architecture review of 2026-11 deferred is tracked as issues with the
+  label `audit-2026-11`.
 
 ## 13 Roadmap: the mesh observer
 

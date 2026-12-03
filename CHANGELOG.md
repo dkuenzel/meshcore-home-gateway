@@ -1191,7 +1191,7 @@ this candidate: their use follows the release, and what it finds ships as 2.1.1.
   2026-11-04, with pull requests up to #64, and its 162 fixed items counted six that defer a
   part. It now lists the 10 deferred items, the 6 deferred parts and the 3 drafts for MeshCore
   not sent, each with the condition that brings it back and the issue that tracks it
-  ([triage log](docs/audit/2026-11-security-architecture-review/13-triage-log.md#deferred-to-be-tracked),
+  ([triage log](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.3.0a3/docs/audit/2026-11-security-architecture-review/13-triage-log.md#deferred-to-be-tracked),
   #104).
 - The update guide: from 1.x to 2.0, the setting that a radio over TCP (`[radio]
   tcp_unauthenticated`) or commands over a broker without credentials or TLS (`[mqtt] insecure`)
@@ -1435,7 +1435,7 @@ of Home Assistant check it ([testing.md](docs/testing.md#release-check),
 
 A pre-release of 2.0.0, with the changes from the independent security and architecture review of
 2026-11 ([issue #34](https://github.com/dkuenzel/meshcore-home-gateway/issues/34), [triage
-log](docs/audit/2026-11-security-architecture-review/13-triage-log.md)). By default the gateway now
+log](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.3.0a3/docs/audit/2026-11-security-architecture-review/13-triage-log.md)). By default the gateway now
 keeps less of other people. It refuses setups that would let strangers command it or control the
 radio. The outgoing queue survives a stop. New options: MQTT 5, a Homie device, command codes from
 an authenticator app, and the MQTT API as an AsyncAPI document.
