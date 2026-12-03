@@ -149,7 +149,8 @@ points as recommended:
   code and the names among its values are: a number it measures (seconds, megabytes) may move.
   `checked_at` is when the host was last checked. Each code declares the names of its values
   (`findings.CODES`), which the tests hold. `mqtt_without_user` and `mqtt_without_tls` are the
-  configuration's warnings, which `insecure = true` silences as at the start. Two codes of the
-  first set follow with their own change: `radio_replugged` and `radio_download_mode`, which the
-  radio's session only logs so far. The *Gateway* page of the dashboard lists the findings, each
+  configuration's warnings, which `insecure = true` silences as at the start. `radio_replugged`
+  comes from a connect that fails on a device number the host no longer has, and
+  `radio_download_mode` from an ESP32's boot line in a session; both are problems and last
+  until the radio answers again. The *Gateway* page of the dashboard lists the findings, each
   in words with where it is fixed, a problem in bold; a code it does not know shows as itself.

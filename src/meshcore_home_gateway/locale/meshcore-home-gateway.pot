@@ -5226,6 +5226,16 @@ msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "The radio waits for a firmware upload: press its reset button."
+msgstr ""
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "The radio was plugged in again: the container gets it when it starts again."
+msgstr ""
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "The radio's clock is far off."
 msgstr ""
 
@@ -7617,6 +7627,14 @@ msgstr ""
 #. authentication (SEC-003)
 #: src/meshcore_home_gateway/findings.py
 msgid "the radio over TCP: anyone who reaches its port controls the radio and can read its private key; prefer USB (docs/deployment.md)"
+msgstr ""
+
+#: src/meshcore_home_gateway/findings.py
+msgid "the radio restarted into its download mode and waits for a firmware upload: press its reset button, or switch it off and on, without holding its BOOT button"
+msgstr ""
+
+#: src/meshcore_home_gateway/findings.py
+msgid "the radio was plugged in again and got another device number: the container gets it when it starts again (pct reboot on the Proxmox host)"
 msgstr ""
 
 #: src/meshcore_home_gateway/findings.py

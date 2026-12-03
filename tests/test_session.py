@@ -755,8 +755,10 @@ def test_the_boot_line_of_an_esp32_radio_is_logged(caplog: pytest.LogCaptureFixt
         await session.start()
         radio.emit_raw(ESP32_BOOT)
         await session.get_battery()  # the bytes before its answer are read
+        assert not session.download_mode
         radio.emit_raw(ESP32_DOWNLOAD)
         await session.get_battery()
+        assert session.download_mode  # the bridge's finding (ADR 0040)
 
     run(radio, scenario)
     logged = [

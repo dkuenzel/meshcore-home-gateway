@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import json
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,16 @@ from meshcore_home_gateway import findings_board
 from meshcore_home_gateway.config import parse_config
 from meshcore_home_gateway.findings import Finding
 from meshcore_home_gateway.findings_board import MAX_BYTES, MAX_FINDINGS, FindingsBoard
+from meshcore_home_gateway.ports import RadioReplugged
 from meshcore_home_gateway.texts import Text
+from tests.bridge_harness import (
+    Unreachable,
+    fast_timers,  # noqa: F401 - autouse: reconnects at once
+    make_config,
+    running,
+    scenario,
+)
+from tests.radio_emulator import EmulatedRadio
 
 PLAIN = parse_config(  # a USB radio, a local broker with a login: nothing to find
     '[radio]\ntransport = "serial"\ndevice = "/dev/ttyUSB0"\n'
@@ -121,3 +131,51 @@ def test_without_a_state_directory_the_host_is_not_checked() -> None:
     asyncio.run(findings.run())
     assert calls == []
     assert findings_board.HOST_INTERVAL_S == 3600.0
+
+
+def test_what_keeps_the_radio_away_lasts_until_it_answers() -> None:
+    """A replugged radio while its connects fail; the download mode from the session that saw
+    it until a connect succeeds, also over the failures after it."""
+    findings, sent = board()
+
+    def codes() -> list[tuple[str, str]]:
+        return [(f["code"], f["level"]) for f in sent[-1]["findings"]]
+
+    findings.radio_failed(replugged=True)
+    assert codes() == [("radio_replugged", "problem")]
+    findings.radio_in_download_mode()
+    findings.radio_failed(replugged=False)
+    assert codes() == [("radio_download_mode", "problem")]
+    findings.radio_connected()
+    assert codes() == []
+
+
+class Replugged(Unreachable):
+    """A radio plugged in again under another device number (radio.transport.device_gone)."""
+
+    async def open(self) -> None:
+        raise RadioReplugged(errno.ENODEV, "plugged in again", "/dev/ttyACM0")
+
+
+def test_the_bridge_finds_a_replugged_radio_and_clears_it_once_it_answers(
+    tmp_path: Path,
+) -> None:
+    radio, attempts = EmulatedRadio(), [0]
+
+    def transport() -> Any:
+        attempts[0] += 1
+        return Replugged() if attempts[0] == 1 else radio
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path, transport) as (_, bus, _):
+            found = await bus.wait_for("/findings", lambda d: "radio_replugged" in _codes(d))
+            after = bus.payloads("/findings").index(found)
+            await bus.wait_for(
+                "/findings", lambda d: "radio_replugged" not in _codes(d), since=after
+            )
+
+    scenario(main)
+
+
+def _codes(document: dict[str, Any]) -> list[str]:
+    return [f["code"] for f in document["findings"]]

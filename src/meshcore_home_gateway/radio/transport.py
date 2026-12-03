@@ -15,6 +15,8 @@ import struct
 import termios
 from pathlib import Path
 
+from meshcore_home_gateway.ports import RadioReplugged
+
 BAUDRATE = 115200  # MeshCore companion firmware, USB serial
 FORBIDDEN_BAUDRATE = 1200  # "1200 baud touch": nRF52 boards reboot into the bootloader
 CONNECT_TIMEOUT_S = 10.0
@@ -82,7 +84,7 @@ class SerialTransport:
         except OSError as exc:
             no_device = exc.errno in (errno.ENXIO, errno.ENODEV)
             if no_device and (gone := device_gone(self.device, SYS)) is not None:
-                raise OSError(exc.errno, gone, self.device) from exc
+                raise RadioReplugged(exc.errno, gone, self.device) from exc
             raise
         try:
             fcntl.ioctl(fd, termios.TIOCEXCL)

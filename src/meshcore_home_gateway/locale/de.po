@@ -5228,6 +5228,16 @@ msgstr "Das Funkgerät teilt den Funkgeräten in direkter Reichweite einmal sein
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "The radio waits for a firmware upload: press its reset button."
+msgstr "Das Funkgerät wartet auf einen Firmware-Upload: drücke seine Reset-Taste."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "The radio was plugged in again: the container gets it when it starts again."
+msgstr "Das Funkgerät wurde neu eingesteckt: der Container bekommt es, wenn er neu startet."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "The radio's clock is far off."
 msgstr "Die Uhr des Funkgeräts weicht stark ab."
 
@@ -7620,6 +7630,14 @@ msgstr "Firmware {firmware} ist keine, mit der das Gateway getestet ist: es nimm
 #: src/meshcore_home_gateway/findings.py
 msgid "the radio over TCP: anyone who reaches its port controls the radio and can read its private key; prefer USB (docs/deployment.md)"
 msgstr "das Funkgerät über TCP: wer seinen Port erreicht, steuert das Funkgerät und kann seinen privaten Schlüssel lesen; verwende lieber USB (docs/deployment.md)"
+
+#: src/meshcore_home_gateway/findings.py
+msgid "the radio restarted into its download mode and waits for a firmware upload: press its reset button, or switch it off and on, without holding its BOOT button"
+msgstr "das Funkgerät ist in seinen Download-Modus neu gestartet und wartet auf einen Firmware-Upload: drücke seine Reset-Taste oder schalte es aus und ein, ohne seine BOOT-Taste zu halten"
+
+#: src/meshcore_home_gateway/findings.py
+msgid "the radio was plugged in again and got another device number: the container gets it when it starts again (pct reboot on the Proxmox host)"
+msgstr "das Funkgerät wurde neu eingesteckt und hat eine andere Gerätenummer bekommen: der Container bekommt sie, wenn er neu startet (pct reboot auf dem Proxmox-Host)"
 
 #: src/meshcore_home_gateway/findings.py
 #, python-brace-format

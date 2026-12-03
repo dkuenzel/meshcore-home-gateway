@@ -50,13 +50,35 @@ class FindingsBoard:
             "host": [],
             "radio": [],
             "restart": [],
+            "link": [],
         }
+        self._replugged = self._download_mode = False
         self._since: dict[tuple[str, str], float] = {}
         self._checked_at = wall_clock()
 
     def radio(self, state: Mapping[str, Any], manage_reason: str | None) -> None:
         """The state document just published, and why contact requests are refused."""
         self._set("radio", findings.radio(state, {"manage_reason": manage_reason}))
+
+    def radio_connected(self) -> None:
+        """The radio answered: whatever kept it away is over."""
+        self._replugged = self._download_mode = False
+        self._link()
+
+    def radio_failed(self, *, replugged: bool) -> None:
+        """A connect failed; `replugged`: its device was plugged in again under another number."""
+        self._replugged = replugged
+        self._link()
+
+    def radio_in_download_mode(self) -> None:
+        """A session saw the radio restart into its download mode: until it answers again."""
+        self._download_mode = True
+        self._link()
+
+    def _link(self) -> None:
+        self._set(
+            "link", findings.link(replugged=self._replugged, download_mode=self._download_mode)
+        )
 
     def restart_waiting(self, replaced: Sequence[str]) -> None:
         """An update replaced what the service loaded; it restarts once nothing is on its way."""

@@ -550,6 +550,8 @@ a login of its own: whether the broker takes clients without a user name.
 | `radio_untested_firmware` | radio | `firmware` | firmware the gateway is not tested with: it takes no contact requests |
 | `radio_clock_ahead`, `radio_clock_behind` | radio | `seconds` | the radio's clock more than 60 s off the host's |
 | `radio_link_contested` | radio | | another client took the radio's TCP link in the last hour |
+| `radio_replugged` | radio | | the radio was plugged in again and got another device number, which the container gets when it starts again (a problem) |
+| `radio_download_mode` | radio | | an ESP32 radio restarted into its download mode and waits for a firmware upload, until it answers again (a problem) |
 
 ## Contacts: `contacts` and `contacts/<key>`
 

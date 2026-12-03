@@ -35,6 +35,11 @@ class RadioRestartedError(RadioError):
     """The session restarted the radio to set its clock back: connect again."""
 
 
+class RadioReplugged(OSError):  # noqa: N818 - an OSError as the transport raises it
+    """The radio's device node opens no device: the radio was plugged in again and got another
+    device number, which a container gets only when it starts again (#185)."""
+
+
 class CommandFailedError(RadioError):
     """The radio refused a command: ERR with an error name, or `disabled`."""
 

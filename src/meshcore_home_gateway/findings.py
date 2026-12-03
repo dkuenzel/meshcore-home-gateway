@@ -61,6 +61,8 @@ CODES: Final[Mapping[str, tuple[Level, Where, tuple[str, ...]]]] = {
     "radio_clock_ahead": (WARNING, "radio", ("seconds",)),
     "radio_clock_behind": (WARNING, "radio", ("seconds",)),
     "radio_link_contested": (WARNING, "radio", ()),
+    "radio_replugged": (PROBLEM, "radio", ()),
+    "radio_download_mode": (PROBLEM, "radio", ()),
 }
 PLACES: Final[tuple[Where, ...]] = ("gateway", "installer", "host", "radio", "meshcore_app")
 
@@ -270,4 +272,23 @@ def radio(state: Mapping[str, object], contacts: object) -> list[Finding]:
             firmware=firmware,
         )
         found.append(Finding("radio_untested_firmware", text, {"firmware": firmware}))
+    return found
+
+
+def link(*, replugged: bool, download_mode: bool) -> list[Finding]:
+    """Why the radio cannot be reached, where the gateway knows: plugged in again under another
+    device number (radio.transport.device_gone), or restarted into its download mode."""
+    found = []
+    if replugged:
+        text = Text(
+            "the radio was plugged in again and got another device number: the container gets "
+            "it when it starts again (pct reboot on the Proxmox host)"
+        )
+        found.append(Finding("radio_replugged", text))
+    if download_mode:
+        text = Text(
+            "the radio restarted into its download mode and waits for a firmware upload: press "
+            "its reset button, or switch it off and on, without holding its BOOT button"
+        )
+        found.append(Finding("radio_download_mode", text))
     return found
