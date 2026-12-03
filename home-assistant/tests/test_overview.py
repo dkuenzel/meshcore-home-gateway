@@ -754,7 +754,8 @@ async def test_where_everyone_is_lists_the_contacts_with_a_position(
     def rows() -> list[tuple[str, str]]:
         where = render(hass, card(cards(loaded, "overview"), WHERE))
         found = re.findall(r"<li><b><bdi>(.*?)</bdi></b> · (.*?)</li>", where)
-        return [(name, re.sub(r"\d\d:\d\d", "10:31", said)) for name, said in found]
+        # a time three hours ago is yesterday's in the first three hours of the test's day
+        return [(name, re.sub(r"(?:yesterday )?\d\d:\d\d", "10:31", said)) for name, said in found]
 
     def reported(ago_s: float, **attributes: Any) -> None:  # Alice's Last known position
         hass.states.async_set(last, iso(time.time() - ago_s), attributes)
