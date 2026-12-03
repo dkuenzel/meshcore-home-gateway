@@ -63,8 +63,8 @@ once, run `contacts telemetry --forget KEY off`, also after the removal, which l
 excluded; its messages and the positions its adverts carried stay until they age out
 ([what a removal keeps](home-assistant.md#adding-and-removing-contacts)).
 
-A removal with `forget` (`{"forget": true}` on `contacts/<key>/remove`, also for a contact
-removed before) deletes what the gateway keeps of it, for good
+A removal with `forget` (`meshcore-home-gateway contacts remove --forget KEY`, or
+`{"forget": true}` on `contacts/<key>/remove`; also for a contact removed before) deletes what the gateway keeps of it, for good
 ([forgetting a contact](mqtt-api.md#forgetting-a-contact),
 [ADR 0037](decisions/0037-forgetting-a-contact.md)): its messages both ways, positions, readings
 and node row in the history, its chat in `history`, its heard node, its state in `state.json`,
@@ -74,7 +74,8 @@ the look-alike memory of 24 hours, a warning without a message; the newest accep
 of a former command sender; channel messages, which name no key; direct messages the gateway
 could not attribute to a key; and the copies outside the gateway: backups, the broker's
 persistence, the journal and Home Assistant's recorder ([Home Assistant](home-assistant.md#privacy)).
-Should the contact advertise again, it is a heard node as any other.
+Should the contact advertise again, it is a heard node as any other. A forget cannot be undone:
+`history export --contact KEY` writes a copy of its rows first.
 
 A look-alike, a node with the first 6 bytes of a contact's key, is kept even with `heard_nodes =
 "off"`: it is the warning that someone could pass for that contact

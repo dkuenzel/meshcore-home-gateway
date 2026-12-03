@@ -120,7 +120,7 @@ class FakeGateway:
             "remove": "removed",
             "telemetry": "excluded" if request.get("telemetry") == "off" else "included",
         }
-        done = results[kind] if self.answer == "ok" else "refused"
+        done = results[kind] if self.answer == "ok" else self.answer
         reason = "look_alike" if done == "refused" else self.reason
         for event_id, event_type in (("other", "added"), (request["id"], done)):
             body = {
@@ -281,6 +281,31 @@ def test_remove_by_key_or_label(
     err = capsys.readouterr().err
     assert "the radio drops its direct messages" in err
     assert "\x1b" not in err  # a hostile name, made harmless
+
+
+@pytest.mark.broker
+@pytest.mark.parametrize(("answer", "contact"), [("ok", ERIN), ("forgotten", DAVE)])
+def test_remove_with_forget_asks_the_gateway_to_forget_and_says_what_goes(
+    tmp_path: Path,
+    broker: Broker,
+    capsys: pytest.CaptureFixture[str],
+    answer: str,
+    contact: str,
+) -> None:
+    """ADR 0037: `{"forget": true}`; its result is `removed`, or `forgotten` for a key no longer
+    on the radio. Standard error says what goes and what stays, before the request."""
+    gateway = FakeGateway(broker, answer=answer, documents={"contacts": contacts_index()})
+    try:
+        assert run(tmp_path, broker, "remove", "--forget", contact) == EX_OK
+    finally:
+        gateway.stop()
+    ((topic, payload),) = gateway.requests
+    assert topic == f"{ROOT}/contacts/{contact}/remove"
+    assert json.loads(payload)["forget"] is True
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)["event_type"] == ("removed" if answer == "ok" else answer)
+    assert "deletes its chat" in captured.err
+    assert "cannot be undone" in captured.err
 
 
 @pytest.mark.broker

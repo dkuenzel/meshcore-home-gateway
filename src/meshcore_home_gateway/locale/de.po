@@ -34,6 +34,11 @@ msgstr "einen Kontakt zum Funkgerät hinzufügen"
 
 #: src/meshcore_home_gateway/cli/__init__.py
 #, python-format
+msgid "also delete what the gateway keeps of it: its chat, its history, positions and readings; also of a contact removed before (its full key)"
+msgstr "auch löschen, was das Gateway über ihn speichert: seinen Chat, seinen Verlauf, Positionen und Messwerte; auch für einen früher entfernten Kontakt (sein vollständiger Schlüssel)"
+
+#: src/meshcore_home_gateway/cli/__init__.py
+#, python-format
 msgid "also log in to the broker with the configured user name and password"
 msgstr "sich auch mit dem konfigurierten Benutzernamen und Passwort am Broker anmelden"
 
@@ -173,6 +178,11 @@ msgstr "kein Host in {text!r}"
 #, python-format
 msgid "off: excluded; on: asked again"
 msgstr "off: ausgenommen; on: wieder abgefragt"
+
+#: src/meshcore_home_gateway/cli/__init__.py
+#, python-format
+msgid "only the rows of this contact (its full key): a copy before it is forgotten"
+msgstr "nur die Zeilen dieses Kontakts (sein vollständiger Schlüssel): eine Kopie, bevor er vergessen wird"
 
 #: src/meshcore_home_gateway/cli/__init__.py
 #, python-brace-format
@@ -773,6 +783,10 @@ msgid "the gateway takes no add or remove requests: it is not tested with the ra
 msgstr "das Gateway nimmt keine Anfragen zum Hinzufügen oder Entfernen an: es ist nicht mit der Firmware des Funkgeräts getestet (radio.profile.manage = \"always\" erlaubt sie; docs/deployment.md, Troubleshooting)"
 
 #: src/meshcore_home_gateway/cli/contacts.py
+msgid "the gateway then deletes its chat, its messages, positions and readings and what else it keeps of it; it keeps an exclusion from telemetry, and copies outside it (backups, Home Assistant's recorder) stay. This cannot be undone: history export --contact KEY writes a copy first"
+msgstr "das Gateway löscht danach seinen Chat, seine Nachrichten, Positionen und Messwerte und was es sonst über ihn speichert; einen Ausschluss von der Telemetrie behält es, und Kopien außerhalb davon (Sicherungen, der Recorder von Home Assistant) bleiben. Das lässt sich nicht rückgängig machen: history export --contact KEY schreibt vorher eine Kopie"
+
+#: src/meshcore_home_gateway/cli/contacts.py
 msgid "the radio drops its direct messages from then on; messages queued to it fail"
 msgstr "das Funkgerät verwirft ab dann Direktnachrichten von diesem Kontakt; Nachrichten an ihn in der Warteschlange schlagen fehl"
 
@@ -972,6 +986,11 @@ msgstr "Warnung"
 #, python-brace-format
 msgid "{free} MB free for {path}"
 msgstr "{free} MB frei für {path}"
+
+#: src/meshcore_home_gateway/cli/history.py
+#, python-brace-format
+msgid "a contact's full key, 64 hex digits: {value}"
+msgstr "der vollständige Schlüssel eines Kontakts, 64 Hex-Ziffern: {value}"
 
 #: src/meshcore_home_gateway/cli/history.py
 #, python-brace-format

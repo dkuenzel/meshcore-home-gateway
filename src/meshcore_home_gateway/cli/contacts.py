@@ -244,11 +244,22 @@ def _contacts_remove(args: argparse.Namespace) -> int:
             tr("the radio drops its direct messages from then on; messages queued to it fail"),
             file=sys.stderr,
         )
+        if args.forget:  # ADR 0037
+            print(
+                tr(
+                    "the gateway then deletes its chat, its messages, positions and readings and "
+                    "what else it keeps of it; it keeps an exclusion from telemetry, and copies "
+                    "outside it (backups, Home Assistant's recorder) stay. This cannot be undone: "
+                    "history export --contact KEY writes a copy first"
+                ),
+                file=sys.stderr,
+            )
         return session.request(
             session.topics.contact_remove(entry["key"]),
-            {},
+            {"forget": True} if args.forget else {},
             args.wait,
-            {"removed", "refused", "failed"},
+            {"removed", "forgotten", "refused", "failed"},
+            frozenset({"removed", "forgotten"}),  # not_forgotten fails: the history stayed
         )
     finally:
         session.close()
