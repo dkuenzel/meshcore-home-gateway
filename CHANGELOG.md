@@ -8,6 +8,22 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+## [2.3.0a2] - 2026-12-03
+
+The second pre-release of 2.3: the companion state, in one module (#168, #177, #184,
+[ADR 0035](docs/decisions/0035-the-companion-state-model.md)). Each contact's presence; positions
+that age, with a *Last known position* for `[telemetry] last_known_days`; one movement rule that
+publishes a move only once the next answer confirms it, and `motion`; the gateway's own clear of
+an old advert position on the radio; every companion's tracker from the start; and the
+dashboard's rows and map for these states. Also the update review after a pre-release (#186). It
+had no release check: CI, with the Home Assistant contract tests on 2026.10.2 and 2026.11.0, and
+the tests against the real firmware, checked it.
+
+For the administrator: update with the installer's `--update`. Its review asks about
+`[telemetry] last_known_days`, which shows every user of Home Assistant where a device no longer
+heard was last, for 7 days; an update without a person keeps `0`, as up to 2.2. Make the dashboard
+again after the update.
+
 ### Added
 
 - The gateway deletes the position a companion's record on the radio keeps from an older
