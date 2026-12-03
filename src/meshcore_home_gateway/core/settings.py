@@ -330,6 +330,22 @@ REGISTRY: Final[tuple[Key, ...]] = (
     ),
     _key("homie.enabled", bool, False),
     _key("homie.contacts", int, 50),
+    # ADR 0039: a daily check shows a new version; GitHub sees the container's address
+    Key(
+        "updates.check",
+        bool,
+        (Default("2.3.0", True, Effect.WIDENS, before=False),),
+        title=Text("Daily check for a new version"),
+        recommended=Recommendation(
+            True,
+            "2.3.0",
+            Concern.SECURITY,
+            Text(
+                "Shows a new version in Home Assistant; GitHub sees this home's address once a day."
+            ),
+            Effect.WIDENS,
+        ),
+    ),
     # ADR 0036: "Keep mine" answers, KEY@X.Y.Z; changes no behaviour of the gateway
     Key("settings.kept", list, (Default("2.3.0", []),)),
 )

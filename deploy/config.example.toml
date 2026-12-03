@@ -96,3 +96,8 @@ log_level = "info"
 # [homie]
 # enabled = false                                      # the default; true publishes it
 # contacts = 50                                        # the default
+
+# The daily check for a new version, in a unit of its own; GitHub sees the container's public
+# address once a day (docs/configuration.md).
+# [updates]
+# check = true                                         # the default; false: no check

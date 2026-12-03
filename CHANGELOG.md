@@ -53,6 +53,12 @@ format, the command line and Home Assistant discovery are public interfaces
   named in the log's `radio: cannot connect`, with its new name and number and the restart of
   the container that brings it back; sysfs tells, which the container sees (#185,
   [troubleshooting](docs/deployment.md#5-troubleshooting)).
+- The daily update check, first part ([ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md),
+  #185): `[updates] check`, on by default since 2.3.0, which an update from 2.2 asks about
+  before it turns it on, as GitHub then sees the container's public address once a day; the
+  command `update check`, which fetches the newest release's `release.json` into the state
+  directory (a pre-release only while one is installed); and `release.json` as an asset of each
+  release, codes and numbers only. Its timer unit and the update entity in Home Assistant follow.
 
 ## [2.3.0a2] - 2026-12-03
 

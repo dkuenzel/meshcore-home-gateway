@@ -85,7 +85,7 @@ msgstr ""
 msgid "connect to a radio directly and list what it knows"
 msgstr ""
 
-#: src/meshcore_home_gateway/cli/__init__.py
+#: src/meshcore_home_gateway/cli/__init__.py src/meshcore_home_gateway/cli/update.py
 #, python-format
 msgid "default: $STATE_DIRECTORY or /var/lib/meshcore-home-gateway"
 msgstr ""
@@ -1759,6 +1759,22 @@ msgstr ""
 msgid "online"
 msgstr ""
 
+#: src/meshcore_home_gateway/cli/update.py
+#, python-format
+msgid "fetch the newest release's release.json from GitHub into the state directory"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/update.py
+#, python-format
+msgid "the daily check for a new version"
+msgstr ""
+
+#. {code} is a short code such as network or http_404
+#: src/meshcore_home_gateway/cli/update.py
+#, python-brace-format
+msgid "update check failed: {code}"
+msgstr ""
+
 #. the rule of node IDs and target aliases, after "use" or "alias must be".
 #: src/meshcore_home_gateway/config.py
 msgid "1-32 of a-z, 0-9, '-', '_', starting with a letter or digit, not ending with '-' or '_', and no two of them in a row"
@@ -2160,6 +2176,10 @@ msgid "Clean names and texts from the mesh"
 msgstr ""
 
 #: src/meshcore_home_gateway/core/settings.py
+msgid "Daily check for a new version"
+msgstr ""
+
+#: src/meshcore_home_gateway/core/settings.py
 msgid "Days a silent device shows where it was last"
 msgstr ""
 
@@ -2189,6 +2209,10 @@ msgstr ""
 
 #: src/meshcore_home_gateway/core/settings.py
 msgid "Removes control, direction and hidden characters from what strangers write; emoji stay."
+msgstr ""
+
+#: src/meshcore_home_gateway/core/settings.py
+msgid "Shows a new version in Home Assistant; GitHub sees this home's address once a day."
 msgstr ""
 
 #: src/meshcore_home_gateway/core/settings.py

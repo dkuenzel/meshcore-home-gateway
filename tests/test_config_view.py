@@ -131,6 +131,8 @@ SHOWN = {
     "commands.senders",
     "commands.codes",
     "commands.reply",
+    "updates",
+    "updates.check",
 }
 
 # a value in every setting the document must never show: hosts, ports, device paths, user

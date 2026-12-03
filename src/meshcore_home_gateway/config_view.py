@@ -101,6 +101,7 @@ def shown_settings(config: Config, burst_s: float | None = None) -> dict[str, di
             "codes": commands.codes_file is not None,
             "reply": commands.reply,
         },
+        "updates": {"check": config.updates.check},
     }
 
 

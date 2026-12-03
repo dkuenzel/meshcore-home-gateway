@@ -220,6 +220,13 @@ class HomieConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class UpdatesConfig:
+    """The daily check for a new version, in a unit of its own (ADR 0039)."""
+
+    check: bool = True
+
+
+@dataclass(frozen=True, slots=True)
 class SettingsConfig:
     """What the update review remembers (ADR 0036): `kept`, the recommendations an administrator
     answered "Keep mine" to, as `KEY@X.Y.Z`. It changes no behaviour of the gateway."""
@@ -244,6 +251,7 @@ class Config:
     telemetry: TelemetryConfig = field(default_factory=TelemetryConfig)
     diagnostics: DiagnosticsConfig = field(default_factory=DiagnosticsConfig)
     homie: HomieConfig = field(default_factory=HomieConfig)
+    updates: UpdatesConfig = field(default_factory=UpdatesConfig)
     settings: SettingsConfig = field(default_factory=SettingsConfig)
 
 
@@ -529,6 +537,7 @@ def _build(root: _Section) -> Config:
         telemetry=_checked(root.section("telemetry"), _telemetry),
         diagnostics=_checked(root.section("diagnostics"), _diagnostics),
         homie=_checked(root.section("homie"), _homie),
+        updates=_checked(root.section("updates"), _updates),
         settings=_checked(root.section("settings"), _settings),
     )
     root.check_unknown()
@@ -957,6 +966,10 @@ def _homie(s: _Section) -> HomieConfig:
         enabled=s.boolean("enabled", False),
         contacts=s.integer("contacts", 50, 0, MAX_CONTACT_DEVICES),
     )
+
+
+def _updates(s: _Section) -> UpdatesConfig:
+    return UpdatesConfig(check=s.boolean("check", True))
 
 
 def _settings(s: _Section) -> SettingsConfig:

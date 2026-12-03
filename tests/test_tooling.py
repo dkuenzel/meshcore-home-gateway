@@ -1051,6 +1051,7 @@ case "$1" in
   -c) echo 9.9.9 ;;
   tools/build_pyz.py) printf '#!/bin/sh\\necho 9.9.9\\n' >"$5" && chmod +x "$5" ;;
   tools/release_notes.py) echo notes ;;
+  tools/release_json.py) echo '{{}}' ;;
   *) exec {python} "$@" ;;
 esac
 """
@@ -1147,6 +1148,7 @@ def test_a_release_publishes_the_pack_of_each_language_its_installer_offers(
     digest = hashlib.sha256(pack.encode("utf-8")).hexdigest()
     sums = (dist / "release" / "SHA256SUMS").read_text(encoding="utf-8")
     assert f"{digest}  meshcore-home-gateway-lxc.xx.messages\n" in sums
+    assert "  release.json\n" in sums  # ADR 0039
     assert f"[xx]={digest}" in (dist / "release" / "meshcore-home-gateway-lxc.sh").read_text(
         encoding="utf-8"
     )

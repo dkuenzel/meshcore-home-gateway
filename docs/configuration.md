@@ -531,6 +531,20 @@ connection to the broker is a second one, with the settings of `[mqtt]`.
 | `enabled` | `false` | publish the device `homie/meshcore-<node_id>` (`_` as `-`); the broker's ACL needs `homie/meshcore-<node_id>/#` for the gateway's user. A node ID with `_` shares the device with the node ID that has `-` for it (`radio_1` and `radio-1`: `homie/meshcore-radio-1`), so the service at every start, `check-config` and `doctor` warn about it. Switched off, the device stays on the broker until you clear it ([Homie](mqtt-api.md#homie-homiehomie_device)) |
 | `contacts` | `50` | contacts with a node, 0 to 1000, chosen as for their devices in Home Assistant (`homeassistant.contact_devices`) |
 
+## `[updates]`
+
+The daily check for a new version
+([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md)). A timer unit of
+its own runs `meshcore-home-gateway update check` once a day, as the service's user without the
+radio and without the configuration: it fetches the list of releases from GitHub's API and the
+newest release's `release.json`, codes and numbers that the gateway shows, never runs. GitHub
+sees the container's public address and the program's version, nothing else; a pre-release is
+shown only while a pre-release is installed.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `check` | `true` | check once a day; `false`: no request leaves the container for it. Since 2.3.0; an update from 2.2 asks before it turns the check on |
+
 ## `[settings]`
 
 What the update review remembers
@@ -562,6 +576,7 @@ published, kept or sent; *neutral* none of these. Written from the settings regi
 | `[telemetry] last_known_days` | `7` | `0` before 2.3.0, `7` (2.3.0, widens) | `7` since 2.3.0 (feature) | A device no longer heard stays on the map where it was last, with its age, for a week; every user of Home Assistant sees it. |
 | `[diagnostics] publish_rx_log` | `false` | – | `false` since 2.0.0 (privacy) | Publishes every packet the radio hears, strangers' too, to the broker. |
 | `[diagnostics] log_level` | `"info"` | – | `"info"` since 2.0.0 (privacy) | Debug writes texts, positions and keys into the journal. |
+| `[updates] check` | `true` | `false` before 2.3.0, `true` (2.3.0, widens) | `true` since 2.3.0 (security) | Shows a new version in Home Assistant; GitHub sees this home's address once a day. |
 <!-- end of the recommendations -->
 
 `meshcore-home-gateway config review [--config FILE] [--from-version X.Y.Z] [--state-dir DIR]`

@@ -247,6 +247,8 @@ release: venv ## Release files in dist/release: zipapp, unit, installer and its 
 	  $(BIN)/python tools/asyncapi.py --release "$$version" || exit 1; \
 	  cp docs/mqtt-api.asyncapi.yaml "dist/release/meshcore-home-gateway-$$version.asyncapi.yaml"; \
 	  chmod 0644 "dist/release/meshcore-home-gateway-$$version.asyncapi.yaml"; \
+	  $(BIN)/python tools/release_json.py "$$version" >dist/release/release.json || exit 1; \
+	  chmod 0644 dist/release/release.json; \
 	  if ! $(BIN)/python tools/release_notes.py "$$version" >dist/release-notes.md; then \
 	    if [ -n "$(RELEASE_TAG)" ]; then exit 1; fi; \
 	    echo "release: dry run; with RELEASE_TAG=v$$version this stops here (see above)" >&2; fi; \
