@@ -734,6 +734,40 @@
         }
       }
     },
+    "counts": {
+      "address": "{base_topic}/{node_id}/counts",
+      "messages": {
+        "counts": {
+          "name": "counts",
+          "contentType": "application/json",
+          "summary": "a document",
+          "payload": {
+            "type": "object",
+            "properties": {
+              "adverts": {},
+              "commands": {},
+              "commands_refused": {},
+              "received_channel": {},
+              "received_direct": {},
+              "sent_channel": {},
+              "sent_direct": {},
+              "since": {},
+              "telemetry_answers": {}
+            }
+          }
+        }
+      },
+      "parameters": {
+        "base_topic": {
+          "description": "`[mqtt] base_topic`",
+          "default": "meshcore"
+        },
+        "node_id": {
+          "description": "`[mqtt] node_id`",
+          "default": "radio1"
+        }
+      }
+    },
     "delivery": {
       "address": "{base_topic}/{node_id}/delivery",
       "messages": {
@@ -3394,6 +3428,24 @@
       "messages": [
         {
           "$ref": "#/channels/contacts_key_received/messages/contacts_key_received"
+        }
+      ]
+    },
+    "send_counts": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/counts"
+      },
+      "bindings": {
+        "mqtt": {
+          "qos": 1,
+          "retain": true,
+          "bindingVersion": "0.2.0"
+        }
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/counts/messages/counts"
         }
       ]
     },

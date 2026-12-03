@@ -32,6 +32,7 @@ and example automations are in [`home-assistant.md`](home-assistant.md).
 | Contacts, Nodes heard | `sensor` | `contacts` → `total`, `nodes` → `total` |
 | Contact, New node | `event` | `contact`, `node` |
 | Noise floor, Radio transmit time last hour, uptime and packet counters | `sensor`, diagnostic; the counters disabled by default | `stats` |
+| The activity counters (*Direct messages received* … *Telemetry answers*) | `sensor`, diagnostic, `total_increasing`, enabled: their long-term statistics are the counts per day | `counts` |
 | Contact with remote access, Companion position in adverts | `binary_sensor` (problem) | `contacts` → `remote_cli_total`, `advert_carries_position_total`; since 2.3 those that are `recent` (heard within the last day) as the attributes `recent`, `recent_total` |
 | Look-alike node heard | `binary_sensor` (problem) | `nodes` → `look_alike_total` |
 | Show hidden contacts | `button` | → `homeassistant/show_hidden` |

@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 from meshcore_home_gateway import __version__, i18n
 from meshcore_home_gateway.config import DEFAULT_DEVICE_NAME, Config
 from meshcore_home_gateway.core import telemetry
+from meshcore_home_gateway.core.counts import Counter
 from meshcore_home_gateway.core.model import DeliveryState, MessageKind, Target
 from meshcore_home_gateway.core.text import TextPolicy, room_bytes, text_limit
 from meshcore_home_gateway.mqtt.topics import Topics
@@ -599,6 +600,82 @@ def with_removed(
             components[key] = stand_in or {"p": platform}
 
 
+def _count_components(
+    component: Callable[..., dict[str, Any]], topics: Topics, ha_name: Callable[..., str]
+) -> dict[str, dict[str, Any]]:
+    """The activity counters (#170), the `counts` document: sensors that only grow, whose
+    long-term statistics in Home Assistant give the counts per day."""
+    counter = {
+        "state_class": "total_increasing",
+        "entity_category": "diagnostic",
+        "state_topic": topics.counts,
+    }
+
+    def count(key: Counter, name: str, icon: str) -> dict[str, Any]:
+        return component(
+            f"count_{key}",
+            "sensor",
+            name,
+            icon=icon,
+            value_template=f"{{{{ value_json.{key} }}}}",
+            **counter,
+        )
+
+    return {
+        "count_received_direct": count(
+            "received_direct",
+            # Translators: sensor of the gateway: a counter of the direct messages it received
+            ha_name("Direct messages received"),
+            "mdi:message-arrow-left",
+        ),
+        "count_received_channel": count(
+            "received_channel",
+            # Translators: sensor of the gateway: a counter of the channel messages it received
+            ha_name("Channel messages received"),
+            "mdi:forum",
+        ),
+        "count_sent_direct": count(
+            "sent_direct",
+            # Translators: sensor of the gateway: a counter of the direct messages its radio sent
+            ha_name("Direct messages sent"),
+            "mdi:message-arrow-right",
+        ),
+        "count_sent_channel": count(
+            "sent_channel",
+            # Translators: sensor of the gateway: a counter of the channel messages its radio sent
+            ha_name("Channel messages sent"),
+            "mdi:forum-outline",
+        ),
+        "count_commands": count(
+            "commands",
+            # Translators: sensor of the gateway: a counter of the commands it accepted
+            ha_name("Commands accepted"),
+            "mdi:console",
+        ),
+        "count_commands_refused": count(
+            "commands_refused",
+            # Translators: sensor of the gateway: a counter of every command it refused, beside
+            # Refused commands, which lists the latest five
+            ha_name("Commands refused in total"),
+            "mdi:console-line",
+        ),
+        "count_adverts": count(
+            "adverts",
+            # Translators: sensor of the gateway: a counter of the adverts its radio heard
+            # (advert: a node's signed announcement of its name and key)
+            ha_name("Adverts heard"),
+            "mdi:access-point",
+        ),
+        "count_telemetry_answers": count(
+            "telemetry_answers",
+            # Translators: sensor of the gateway: a counter of the telemetry answers it got
+            # (telemetry: a companion's position and battery, on request)
+            ha_name("Telemetry answers"),
+            "mdi:map-marker-check",
+        ),
+    }
+
+
 def _mesh_components(
     component: Callable[..., dict[str, Any]], topics: Topics, ha_name: Callable[..., str]
 ) -> dict[str, dict[str, Any]]:
@@ -674,6 +751,7 @@ def _mesh_components(
             value_template="{{ value_json.receive_errors }}",
             **counter,
         ),
+        **_count_components(component, topics, ha_name),
         "contacts": component(
             "contacts",
             "sensor",

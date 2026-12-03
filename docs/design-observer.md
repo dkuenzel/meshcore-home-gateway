@@ -12,7 +12,7 @@ core's view of the mesh, writes the history
 ([ADR 0016](decisions/0016-history-in-a-local-sqlite-database.md)) and publishes the providers'
 documents ([ADR 0015](decisions/0015-provider-neutral-documents-on-the-bus.md)): `stats`,
 `contacts` and `contacts/<key>`, `nodes`, `history`, `pending`, `config`, `refused_commands`,
-and the events `contact`, `node` and `telemetry`.
+`counts` (the activity counters, #170), and the events `contact`, `node` and `telemetry`.
 
 ```mermaid
 flowchart LR

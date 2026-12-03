@@ -96,6 +96,7 @@ from meshcore_home_gateway.state import (
     CommandLedger,
     CompanionAges,
     ContactDeviceRecords,
+    CountsRecord,
     CurrentDocuments,
     ForgetJournal,
     JsonStateFile,
@@ -158,6 +159,7 @@ async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> None:
         names=gateway_names(config),
         companions=CompanionAges(store),
         journal=ForgetJournal(store),
+        counts=CountsRecord(store),
     )
     profile = RadioProfile(
         config.radio.profile, ProfileRecords(store), protected=protected_names(config)

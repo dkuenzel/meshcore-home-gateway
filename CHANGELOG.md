@@ -27,6 +27,12 @@ format, the command line and Home Assistant discovery are public interfaces
 - Every contact's device in Home Assistant has *Remove and delete* beside *Remove from radio*,
   and the dashboard's *Remove* uses it, after a question that says what goes, what stays and
   that it cannot be undone. Make the dashboard again after the update (#166).
+- Activity counters: the retained document `counts` counts the messages received and sent,
+  direct and on channels, the commands accepted and refused, the adverts heard and the telemetry
+  answers, since `since` and across restarts (`counts` in `state.json`). Home Assistant shows them
+  as eight diagnostic sensors with the state class `total_increasing`, whose long-term statistics
+  give the counts per day; they hold no keys, names or texts
+  ([activity counters](docs/mqtt-api.md#activity-counters-counts), #170).
 
 ## [2.3.0a2] - 2026-12-03
 

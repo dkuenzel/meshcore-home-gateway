@@ -38,6 +38,7 @@ from meshcore_home_gateway.config_view import shown_settings, target_settings
 from meshcore_home_gateway.core.commands import REFUSALS_KEPT, Command, Refusal
 from meshcore_home_gateway.core.companion import position_state
 from meshcore_home_gateway.core.contacts import Contact
+from meshcore_home_gateway.core.counts import COUNTERS, Counts
 from meshcore_home_gateway.core.mesh import Tracked, reported_at
 from meshcore_home_gateway.core.model import (
     DeliveryEvent,
@@ -65,6 +66,7 @@ from meshcore_home_gateway.views import (
     PendingEntry,
     config_document,
     contact_document,
+    counts_document,
     encode,
     history_document,
     pending_document,
@@ -482,6 +484,29 @@ async def test_a_degraded_gateway_is_a_problem_with_its_health_as_attributes(
     well = health | {"degraded": False, "history": "ok", "errors_1h": 0}
     await fire(hass, TOPICS.state, state_document(known=True) | {"health": well})
     assert hass.states.get(sensor).state == "off"
+    assert problems(caplog) == []
+
+
+async def test_the_counts_document_fills_counters_for_the_long_term_statistics(
+    hass: HomeAssistant, mqtt: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """#170: one diagnostic sensor per counter, `total_increasing`, so that Home Assistant keeps
+    its long-term statistics and takes a counter that starts again as a reset."""
+    await announce(hass, discovery_payload(CONFIG, TOPICS))
+    await fire(hass, TOPICS.availability, "online", retain=True)
+    counts = Counts(1_760_000_000.0)
+    for _ in range(3):
+        counts.add("received_direct")
+    counts.add("commands_refused")
+    await fire(hass, TOPICS.counts, counts_document(counts), retain=True)
+    registry = er.async_get(hass)
+    for name in COUNTERS:
+        entity = f"sensor.{PREFIX}_count_{name}"
+        state = hass.states.get(entity)
+        assert state.state == str(counts.values[name])
+        assert state.attributes["state_class"] == "total_increasing"
+        assert registry.async_get(entity).entity_category is const.EntityCategory.DIAGNOSTIC
+    assert hass.states.get(f"sensor.{PREFIX}_count_received_direct").state == "3"
     assert problems(caplog) == []
 
 

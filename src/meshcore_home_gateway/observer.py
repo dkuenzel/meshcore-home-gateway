@@ -40,6 +40,7 @@ from meshcore_home_gateway.core.companion import (
     position_state,
 )
 from meshcore_home_gateway.core.contacts import Contact, HeardNodes
+from meshcore_home_gateway.core.counts import Counter, Counts
 from meshcore_home_gateway.core.mesh import (
     COMPANION,
     AdvertCheck,
@@ -84,6 +85,7 @@ from meshcore_home_gateway.protocol.packet import parse_advert, parse_packet
 from meshcore_home_gateway.state import (
     AdvertChecks,
     CompanionAges,
+    CountsRecord,
     CurrentDocuments,
     ForgetJournal,
     RetainedKeys,
@@ -100,6 +102,7 @@ from meshcore_home_gateway.views import (
     contact_document,
     contact_event,
     contacts_document,
+    counts_document,
     encode,
     history_document,
     iso,
@@ -196,6 +199,7 @@ class Observer:
         companions: CompanionAges | None = None,
         monotonic: Callable[[], float] = time.monotonic,
         journal: ForgetJournal | None = None,
+        counts: CountsRecord | None = None,
     ) -> None:
         """`manage`: contact add and remove requests are taken (ADR 0017). `names`: those the
         gateway goes by, which a heard node's name is compared with (SEC-007). `exclusions`: the
@@ -203,7 +207,8 @@ class Observer:
         `current`: the documents of the companions whose answers are current, kept across a
         restart. `advert_checks`: the last checked advert of each companion, kept across a
         restart (ADR 0018). `companions`: each contact's presence record, kept across a restart
-        (ADR 0035). `journal`: the forgets begun and not ended (ADR 0037)."""
+        (ADR 0035). `journal`: the forgets begun and not ended (ADR 0037). `counts`: the
+        activity counters, kept across a restart (#170)."""
         self.mesh = Mesh()
         # the one holder: an empty set is falsy, so `or` would replace one that was given
         self.exclusions = exclusions if exclusions is not None else TelemetryExclusions(None)
@@ -229,8 +234,12 @@ class Observer:
         # manager and the documents read it here
         self.telemetry_types: frozenset[int] = frozenset({NodeType.CHAT})
         self._bus, self._topics = bus, topics
-        self._history = history
-        self._retained = retained
+        self._history, self._retained = history, retained
+        # the activity counters (#170), as the last run left them
+        self._counts_store, self.counts = (
+            counts,
+            (counts.load(wall_clock()) if counts is not None else Counts(wall_clock())),
+        )
         self._current_store = current
         # key -> its last document while its answers count as current: before the first table
         # read the documents of the last run, in their latest state also once expired (ADR 0024)
@@ -434,6 +443,7 @@ class Observer:
         (`answer.move`, ADR 0035): an excursion is held, neither published nor stored, until
         its probe drops it or confirms it, and then it is published and stored before the
         probe's own. The answer of a contact excluded meanwhile is dropped."""
+        self.counts.add("telemetry_answers")
         if key in self.exclusions:
             log.debug("telemetry %s: excluded, its answer dropped", key[:12])
             return
@@ -583,6 +593,8 @@ class Observer:
     ) -> None:
         """A received message, after the bridge published it; `target`: the alias it came
         through, as the `received` event names it."""
+        channel = message.kind is MessageKind.CHANNEL
+        self.counts.add("received_channel" if channel else "received_direct")
         signal = Signal(message.hops, message.snr_db)
         text, name = message.text, sender.name if sender else None
         if message.kind is MessageKind.CHANNEL:
@@ -615,6 +627,8 @@ class Observer:
         message to `contacts/<key>/send` has no target there: its alias is the key, which
         `contact_key` holds (aliases have at most 32 characters)."""
         channel = target is not None and target.kind is MessageKind.CHANNEL
+        if event.state is DeliveryState.SENT and event.attempt == 1:  # a message, not a repeat
+            self.counts.add("sent_channel" if channel else "sent_direct")
         final = event.state in _KEPT or (channel and event.state is DeliveryState.SENT)
         if not final or event.text is None or target is None:
             return
@@ -675,7 +689,8 @@ class Observer:
         """Called about once a minute: forget stale heard nodes and logged adverts, purge the
         history hourly, expire the documents of the last run and store the current ones; the
         time listened since the last tick goes to each contact's silence, and the documents of
-        those whose presence changed go out (ADR 0035)."""
+        those whose presence changed go out (ADR 0035); the counters go out when they changed
+        (#170)."""
         now = self._wall()
         self._prune_adverts(now)  # also on a quiet mesh
         if self.mesh.forget_nodes(now):
@@ -700,13 +715,22 @@ class Observer:
             self._save_ages()
         self._restate_all()
         self.flush()
+        self._publish_counts()
+
+    def _publish_counts(self) -> None:
+        """The counters (#170): published when they changed, and handed to the state file."""
+        self._publish(self._topics.counts, counts_document(self.counts))
+        if self._counts_store is not None:
+            self._counts_store.save(self.counts)
 
     def stopped(self) -> None:
-        """The gateway stops: the companions' ages as they are now, and the current documents,
-        go to the state file with its last flush."""
+        """The gateway stops: the companions' ages as they are now, the counters and the current
+        documents go to the state file with its last flush."""
         self._listen()
         self._save_ages()
         self.flush()
+        if self._counts_store is not None:
+            self._counts_store.save(self.counts)
 
     @property
     def history(self) -> History | None:
@@ -1104,6 +1128,11 @@ class Observer:
             self._to_forget.discard(key)
             self.contact_result(result)
 
+    def count(self, name: Counter) -> None:
+        """One more of an activity counter (#170), for the inbox's commands; it goes out with
+        the next tick."""
+        self.counts.add(name)
+
     def contact_result(self, result: dict[str, Any]) -> None:
         """A request's result that no table read reports (refused, failed)."""
         self._event(self._topics.contact_event, result)
@@ -1217,6 +1246,7 @@ class Observer:
             self.forget(key)
 
     def _advert(self, advert: codec.Advert, at: float, frame: adverts.FrameId) -> None:
+        self.counts.add("adverts")
         key = advert.public_key.hex()
         self._prune_adverts(at)
         logged_at, signal = self._logged.pop(key, (0.0, Signal()))

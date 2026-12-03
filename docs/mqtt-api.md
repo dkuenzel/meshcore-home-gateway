@@ -22,6 +22,7 @@ and no closed lists of values: this page stays normative.
 | `command` | gateway → | no | JSON, `event_type` = command word |
 | `rx` | gateway → | no | JSON per received packet, only with `publish_rx_log` |
 | `stats` | gateway → | yes | JSON: the radio's own measurements |
+| `counts` | gateway → | yes | JSON: what the gateway did, counted across restarts ([activity counters](#activity-counters-counts)) |
 | `contacts` | gateway → | yes | JSON index of the radio's contact table |
 | `contacts/<key>` | gateway → | yes | JSON per contact, `<key>` its full public key in lower-case hex; cleared (empty retained message) when the contact leaves the table |
 | `contacts/<key>/send` | → gateway | must not be | UTF-8 text for a companion in the contact table |
@@ -443,6 +444,34 @@ while the radio has not reported them, or when its firmware does not have them.
 | `errors` | the radio's error flags: `queue_full`, `cad_timeout`, `start_rx_timeout` |
 | `airtime_factor`, `duty_cycle_percent` | the radio's own transmit limit, `1 / (1 + factor)` ([protocol.md §7](protocol.md#7-radio-parameters-and-time-on-air)); `null` on firmware without `GET_TUNING_PARAMS` |
 | `receive_errors` | `null` before firmware 1.18 |
+
+## Activity counters: `counts`
+
+Retained; what the gateway did since `since`, counted across its restarts in `state.json` (#170).
+It goes out at the minute's tick when a counter changed, and with every document after a connect
+to the broker. It holds no keys, names or texts, only how many.
+
+```json
+{"since": "2026-12-01T09:00:00+00:00", "received_direct": 12, "received_channel": 40,
+ "sent_direct": 5, "sent_channel": 3, "commands": 2, "commands_refused": 0, "adverts": 310,
+ "telemetry_answers": 96}
+```
+
+| Key | Counts |
+| --- | --- |
+| `since` | when the gateway began to count: its first start with the counters, or the first after `state.json` lost them |
+| `received_direct`, `received_channel` | the messages from a contact and on a channel that the gateway published as `received` events; those left out (a channel not published, a sender's repeat, a flood held back) are not counted |
+| `sent_direct`, `sent_channel` | the messages the radio sent, each once at its first attempt; a repeat is not counted again, and whether a message arrived is in `delivery` |
+| `commands` | the commands accepted, each a `command` event |
+| `commands_refused` | the commands refused, each an entry in `refused_commands` |
+| `adverts` | the adverts the radio reported, of contacts and of other nodes |
+| `telemetry_answers` | the answers to the gateway's telemetry requests |
+
+The counters only grow, by whole numbers from 0, and are never reset by the gateway. A value
+smaller than before is a new start, after `state.json` was lost or replaced; a front end that
+keeps statistics takes it as one (Home Assistant's `total_increasing`). The counts of a day are
+the difference of two values. What the radio holds while the gateway is stopped is counted when
+the gateway fetches it.
 
 ## Contacts: `contacts` and `contacts/<key>`
 

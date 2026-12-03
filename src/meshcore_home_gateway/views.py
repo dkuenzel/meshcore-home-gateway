@@ -17,6 +17,7 @@ from meshcore_home_gateway.core import companion, profile
 from meshcore_home_gateway.core.commands import Refusal
 from meshcore_home_gateway.core.companion import Motion, PositionState, Presence
 from meshcore_home_gateway.core.contacts import PREFIX_HEX_DIGITS, HeardNodes, name_key
+from meshcore_home_gateway.core.counts import Counts
 from meshcore_home_gateway.core.mesh import (
     AirtimeMeter,
     Mesh,
@@ -793,6 +794,12 @@ def refusal_entry(refusal: Refusal) -> dict[str, Any]:
         "sender_name": refusal.sender_name,
         "reason": refusal.reason,
     }
+
+
+def counts_document(counts: Counts) -> dict[str, Any]:
+    """`counts` (#170): the activity counters, never falling while the state file keeps them,
+    and since when they count."""
+    return {"since": iso(counts.since), **{str(k): n for k, n in counts.values.items()}}
 
 
 def refused_document(refusals: Iterable[Refusal]) -> dict[str, Any]:

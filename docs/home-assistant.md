@@ -103,6 +103,7 @@ firmware and public key (as serial number). Its entities, with their IDs for nod
 | `sensor.meshcore_home_gateway_radio1_profile` | enum, diagnostic: `ok`, `written`, `drift`, `differs`, `problem` | the managed radio profile at the last connect; the `settings` document as attributes ([configuration.md](configuration.md#radioprofile)) |
 | `event.meshcore_home_gateway_radio1_setting` | event: `written`, `failed`, `not_taken`, `not_converging`, `drift` | a radio setting set, refused, not taken, given up or found changed |
 | `sensor.meshcore_home_gateway_radio1_uptime`, `..._packets_received`, `..._packets_sent`, `..._receive_errors` | diagnostic | the radio's uptime and packet counters; disabled until enabled in Home Assistant |
+| `sensor.meshcore_home_gateway_radio1_count_received_direct`, `..._count_received_channel`, `..._count_sent_direct`, `..._count_sent_channel`, `..._count_commands`, `..._count_commands_refused`, `..._count_adverts`, `..._count_telemetry_answers` | total increasing, diagnostic | the gateway's activity counters ([mqtt-api.md](mqtt-api.md#activity-counters-counts)): *Direct messages received*, *Channel messages received*, *Direct messages sent*, *Channel messages sent*, *Commands accepted*, *Commands refused in total*, *Adverts heard*, *Telemetry answers*; their long-term statistics give the counts per hour, day or month, in a statistics graph card with *Change* (#170) |
 | `sensor.meshcore_home_gateway_radio1_telemetry_status` | enum, diagnostic: `off`, `on`, `paused`, `unsupported` | whether the gateway asks the companions for telemetry; attribute `reason` while `paused` ([below](#telemetry-of-the-households-companions)) |
 | `sensor.meshcore_home_gateway_radio1_telemetry_airtime`, `..._telemetry_mesh_airtime` | duration (s), diagnostic | *Telemetry airtime last hour*: the gateway's own transmit time for telemetry (its lane allows 18 s an hour); *Telemetry mesh airtime last hour*: the airtime its requests caused in the mesh, as estimated (90 s an hour); disabled until enabled in Home Assistant |
 | `event.meshcore_home_gateway_radio1_telemetry` | event: `answered`, `unanswered` | a companion left two requests in a row unanswered, or answers again; attributes `key`, `prefix`, `name`, `state` |
@@ -730,6 +731,7 @@ and shows a person instead of a tracker that is the person's current source.
 | `rx`: `rssi_dbm`, `snr_db` | the packet sensors; `raw`, `length` and `received_at` stay on MQTT |
 | `send/<alias>` | the notify entities of the targets |
 | `stats`: `noise_floor_dbm`, `tx_airtime_1h_s`, `uptime_s`, `packets_received`, `packets_sent`, `receive_errors` | the radio's sensors; `tx_airtime_window_s`, `airtime_factor`, `duty_cycle_percent` as attributes of *Radio transmit time last hour* |
+| `counts` | the activity counters; `since` stays on MQTT |
 | `contacts`: `total`, `max`, `remote_cli…`, `advert_carries_position…` | *Contacts* and the two problem sensors; `advert_position…` stays on MQTT |
 | `nodes`: `total` | *Nodes heard* |
 | `nodes`: `look_alike`, `look_alike_total` | *Look-alike node heard* |
@@ -1688,6 +1690,11 @@ data:
 
 The gateway's own entities hold the messages of many contacts at once: they go only with their
 age, or for everyone with `recorder.purge`.
+
+The activity counters (`sensor.meshcore_home_gateway_*_count_*`) hold no keys, names or texts,
+only how many, but their long-term statistics stay without end and tell, hour by hour, when the
+household used the mesh. Exclude that pattern from the recorder to keep none; statistics already
+kept go under *Developer tools → Statistics*.
 
 The contacts' trackers store their positions in the history too, which a map card with
 `hours_to_show` draws as their traces ([Traces on the map](#traces-on-the-map)): a companion that
