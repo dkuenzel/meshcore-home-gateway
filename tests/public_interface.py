@@ -320,6 +320,8 @@ rest_radius_m = 75
 [homie]
 enabled = true
 contacts = 10
+[updates]
+check = false
 [settings]
 kept = ["contacts.heard_nodes@2.2.0"]
 """

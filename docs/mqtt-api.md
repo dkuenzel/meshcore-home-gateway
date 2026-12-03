@@ -1305,6 +1305,7 @@ default where the file sets none.
  "history": {"enabled": true, "messages_days": 30.0, "positions_days": 30.0,
              "readings_days": 30.0},
  "commands": {"senders": 1, "codes": false, "reply": "none"},
+ "updates": {"check": true},
  "review": {"version": "2.3.0",
             "open": [{"key": "messages.clean_received", "kind": "deviates", "current": false,
                       "recommended": true, "derived": false, "since": "2.3.0",
@@ -1326,6 +1327,7 @@ default where the file sets none.
 | `homeassistant` | `controls`, `radio_controls`, `contact_entity_prefix`, `language`, `contact_devices`; `hidden_targets` is how many targets are hidden |
 | `radio` | `transport` (`serial` is USB), `tcp_unauthenticated`, `set_clock`, and `profile.manage` (`auto`, `observe` or `always`) |
 | `commands` | `senders`: how many senders may send commands; `codes`: whether `codes_file` is set, so that the senders with a code secret need codes (and, while the gateway ignores a secret in it, the senders without one cannot command: [configuration.md](configuration.md#commands)); `reply` |
+| `updates` | `check`: whether the daily check for a new version runs ([configuration.md](configuration.md#updates)) |
 | `review` | what this version recommends for the settings shown here ([configuration.md](configuration.md#recommended-values-and-changed-defaults), [ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)): `version` of the gateway; `open`, each key whose value is not the recommended one, with its `kind` (`deviates`: the file sets it; `offered`: the default is not the recommendation), the value in effect (`current`), the `recommended` one, `derived` (`true` with `recommended` `null`: let the gateway decide), the recommendation's `since`, its `concern` and the `effect` of taking it; `kept`, each key whose recommendation up to `since` the administrator answered with *Keep mine*; `other_open`, how many recommendations concern settings not shown here. Codes and values only: a front end takes the texts from its own catalogs. Home Assistant applies nothing; the administrator decides with the installer |
 
 Settings that are not listed here are left out on purpose; a later version may add keys.

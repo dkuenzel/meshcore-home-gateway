@@ -27,6 +27,7 @@ from typing import Any
 from meshcore_home_gateway import __version__, i18n
 from meshcore_home_gateway.cli import install as install_cmd
 from meshcore_home_gateway.cli import review as config_review
+from meshcore_home_gateway.cli import update as update_cmd
 from meshcore_home_gateway.cli.advert import _advert
 from meshcore_home_gateway.cli.backup import _backup
 from meshcore_home_gateway.cli.codes import _enrol, _revoke
@@ -212,6 +213,7 @@ def _parser() -> argparse.ArgumentParser:
     _operations_parser(commands, command, state_dir_help)
 
     install_cmd.add_parser(commands)
+    update_cmd.add_parser(commands)
     config_review.add_acl_parser(commands, DEFAULT_CONFIG)
 
     dashboard = command(

@@ -75,7 +75,8 @@
     "telemetry.ask_types",
     "telemetry.enabled",
     "telemetry.last_known_days",
-    "telemetry.rest_radius_m"
+    "telemetry.rest_radius_m",
+    "updates.check"
    ],
    "target.<alias>": [
     "channel:<index>",
@@ -906,6 +907,28 @@
      }
     },
     "positionals": {}
+   },
+   "update": {
+    "options": {},
+    "positionals": {
+     "1": {
+      "name": "action",
+      "required": true,
+      "takes_value": true
+     }
+    }
+   },
+   "update check": {
+    "options": {
+     "--state-dir": {
+      "names": [
+       "--state-dir"
+      ],
+      "takes_value": true,
+      "type": "path"
+     }
+    },
+    "positionals": {}
    }
   },
   "csv": {
@@ -1557,6 +1580,14 @@
    "max": 500,
    "min": 25,
    "type": "integer"
+  },
+  "updates": {
+   "type": "table"
+  },
+  "updates.check": {
+   "answer": "bool",
+   "default": true,
+   "type": "boolean"
   }
  },
  "format": 1,
@@ -2451,7 +2482,9 @@
     "telemetry.ask_types",
     "telemetry.enabled",
     "telemetry.last_known_days",
-    "telemetry.rest_radius_m"
+    "telemetry.rest_radius_m",
+    "updates",
+    "updates.check"
    ],
    "contact": [
     "event_type",

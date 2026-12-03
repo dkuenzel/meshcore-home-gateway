@@ -365,6 +365,15 @@
                   "last_known_days": {},
                   "rest_radius_m": {}
                 }
+              },
+              "updates": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "check": {}
+                }
               }
             }
           }

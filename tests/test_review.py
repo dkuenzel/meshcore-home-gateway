@@ -250,6 +250,7 @@ DEVIATING = {
     "telemetry.last_known_days": 0,
     "diagnostics.publish_rx_log": True,
     "diagnostics.log_level": "debug",
+    "updates.check": False,
 }
 LANGUAGES = (*i18n.LANGUAGES, "xx")  # the languages this version ships, and the pseudo-language
 BURST = "airtime.burst_s"
@@ -396,7 +397,8 @@ def test_the_installer_reads_the_review_as_lines(
     choices, and the menu before four items or more; `--plan` and an unattended `--apply`."""
     path = tmp_path / "config.toml"
     file = BASE + '[messages]\npublish_channels = "all"\nclean_received = false\n'
-    file += "[telemetry]\nlast_known_days = 7\n"  # taken already: three items, no menu
+    # taken already: three items, no menu
+    file += "[telemetry]\nlast_known_days = 7\n[updates]\ncheck = true\n"
     path.write_text(file + '[diagnostics]\nlog_level = "debug"\n', encoding="utf-8")
     argv = ["config", "review", "--config", str(path), "--from-version", "2.2.1"]
     assert main([*argv, "--list"]) == EX_OK
