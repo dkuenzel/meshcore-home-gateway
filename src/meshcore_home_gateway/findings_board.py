@@ -1,0 +1,121 @@
+"""The findings the service publishes (ADR 0040): the retained `findings` document of codes,
+which every front end words in its own language. The configuration's findings are found at the
+start, the host's at the start and then hourly (in a thread: apt-config may take seconds), the
+radio's with each state document, and an update that waits for a restart while it waits."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import time
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any, Final
+
+from meshcore_home_gateway import findings
+from meshcore_home_gateway.config import Config
+from meshcore_home_gateway.findings import Finding
+from meshcore_home_gateway.texts import Text
+from meshcore_home_gateway.views import iso
+
+log = logging.getLogger(__name__)
+
+HOST_INTERVAL_S: Final = 3600.0
+MAX_FINDINGS: Final = 32
+MAX_BYTES: Final = 15 * 1024
+
+
+class FindingsBoard:
+    """What is found now, each with since when this run found it; `publish` gets the document
+    whenever it may have changed (the observer publishes only a changed one)."""
+
+    def __init__(
+        self,
+        config: Config,
+        publish: Callable[[dict[str, Any]], None],
+        *,
+        state_dir: Path | None,
+        wall_clock: Callable[[], float] = time.time,
+        host: Callable[[Path], list[Finding]] = findings.host,
+    ) -> None:
+        self._publish, self._state_dir, self._wall, self._check_host = (
+            publish,
+            state_dir,
+            wall_clock,
+            host,
+        )
+        self._parts: dict[str, list[Finding]] = {
+            "configuration": findings.configuration(config),
+            "host": [],
+            "radio": [],
+            "restart": [],
+        }
+        self._since: dict[tuple[str, str], float] = {}
+        self._checked_at = wall_clock()
+
+    def radio(self, state: Mapping[str, Any], manage_reason: str | None) -> None:
+        """The state document just published, and why contact requests are refused."""
+        self._set("radio", findings.radio(state, {"manage_reason": manage_reason}))
+
+    def restart_waiting(self, replaced: Sequence[str]) -> None:
+        """An update replaced what the service loaded; it restarts once nothing is on its way."""
+        text = Text(
+            "an update replaced {replaced}: the gateway restarts once no message is queued or "
+            "being delivered",
+            replaced=", ".join(replaced),
+        )
+        self._set("restart", [Finding("update_waits_for_restart", text)])
+
+    async def run(self) -> None:
+        """The host's findings at the start and then hourly."""
+        if self._state_dir is None:
+            return
+        while True:
+            try:
+                found = await asyncio.to_thread(self._check_host, self._state_dir)
+            except Exception:  # the next hour tries again
+                log.exception("findings: the host's check failed")
+            else:
+                self._checked_at = self._wall()
+                self._set("host", found)
+            await asyncio.sleep(HOST_INTERVAL_S)
+
+    def _set(self, part: str, found: list[Finding]) -> None:
+        self._parts[part] = found
+        self.publish()
+
+    def publish(self) -> None:
+        self._publish(self.document())
+
+    def document(self) -> dict[str, Any]:
+        """The `findings` document: the problems first, at most 32 findings and 15 KiB."""
+        now = self._wall()
+        found = [f for part in self._parts.values() for f in part]
+        found.sort(key=lambda f: f.level != findings.PROBLEM)  # stable: the order found
+        # a finding is the same while its code and its names are: a number it measures may move
+        keys = [
+            (f.code, json.dumps({k: v for k, v in f.values.items() if isinstance(v, str)}))
+            for f in found
+        ]
+        self._since = {key: self._since.get(key, now) for key in keys}
+        entries = [
+            {
+                "code": f.code,
+                "level": f.level,
+                "where": f.where,
+                "since": iso(self._since[key]),
+                "values": dict(f.values),
+            }
+            for f, key in zip(found, keys, strict=True)
+        ]
+        document: dict[str, Any] = {
+            "checked_at": iso(self._checked_at),
+            "total": len(entries),
+            "truncated": False,
+            "findings": entries[:MAX_FINDINGS],
+        }
+        while document["findings"] and len(json.dumps(document).encode()) > MAX_BYTES:
+            document["findings"].pop()
+        document["truncated"] = len(document["findings"]) < len(entries)
+        return document

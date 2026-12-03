@@ -159,6 +159,7 @@ class Bridge:
                     ("messages", self.inbox.run()),
                     ("status", self._status_loop()),
                     ("lag", self.status.measure_lag()),
+                    ("findings", self.status.findings.run()),
                 ):
                     tasks[name] = group.create_task(coroutine, name=name)
                 if self._telemetry is not None:
@@ -391,6 +392,7 @@ class Bridge:
                 "delivered",
                 ", ".join(self._updated),
             )
+            self.status.findings.restart_waiting(self._updated)
         if self.outbox.activity.busy:
             return
         log.warning(

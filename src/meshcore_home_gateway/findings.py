@@ -1,0 +1,273 @@
+"""Findings as codes (ADR 0040): what is easily missed, each with a stable code, a level, where it
+is fixed and the values its text names. `doctor` prints them in the command line's language; the
+service publishes them as the retained `findings` document, which every front end words in its
+own. A check exists once, here.
+
+Where a finding is fixed: `gateway` (its configuration, or the gateway itself), `installer` (the
+installer on the Proxmox host), `host` (the container's system), `radio` (its firmware, its plug)
+or `meshcore_app` (a companion's app). A value is only what the code's text names, never a key
+beyond its first 12 digits, a password, a host or an address.
+"""
+
+from __future__ import annotations
+
+import shlex
+import shutil
+import subprocess
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Final, Literal
+
+from meshcore_home_gateway import config_checks
+from meshcore_home_gateway.config import Config
+from meshcore_home_gateway.health import DISK_LOW_MB
+from meshcore_home_gateway.texts import Text
+
+Level = Literal["warning", "problem"]
+Where = Literal["gateway", "installer", "host", "radio", "meshcore_app"]
+Value = str | int
+
+WARNING: Final = "warning"
+PROBLEM: Final = "problem"
+CLOCK_OFF_S: Final = 60.0  # a radio clock this far off the host's is worth a word (SEC-002)
+UPGRADER: Final = Path("/usr/bin/unattended-upgrade")  # installed by the installer (OPS-001)
+APT_CONFIG: Final = Path("/usr/bin/apt-config")
+# what apt's daily job reads (apt.systemd.daily): it updates the package lists, then runs
+# unattended-upgrade, each only while its setting is not "0", which is also its default (#107)
+PERIODIC: Final = ("APT::Periodic::Update-Package-Lists", "APT::Periodic::Unattended-Upgrade")
+REBOOT_REQUIRED: Final = Path("/run/reboot-required")  # Debian: an update waits for a restart
+KEY_DIGITS: Final = 12  # of a key, a finding names its first 12 hex digits only
+
+# every code with its level, where it is fixed and the names of its values; a code keeps its
+# meaning within a major version (ADR 0040)
+CODES: Final[Mapping[str, tuple[Level, Where, tuple[str, ...]]]] = {
+    "codes_ignored": (WARNING, "gateway", ("key",)),
+    "sender_without_code": (WARNING, "gateway", ("key",)),
+    "protected_look_alike": (WARNING, "gateway", ("key",)),
+    "alias_pair": (WARNING, "gateway", ("aliases",)),
+    "homie_device_name": (WARNING, "gateway", ("node_id",)),
+    "mqtt_without_user": (WARNING, "gateway", ()),
+    "mqtt_without_tls": (WARNING, "gateway", ()),
+    "log_level_debug": (WARNING, "gateway", ()),
+    "radio_over_tcp": (WARNING, "gateway", ()),
+    "update_waits_for_restart": (WARNING, "gateway", ()),
+    "updates_not_installed": (WARNING, "installer", ()),
+    "disk_low": (PROBLEM, "host", ("free_mb",)),
+    "updates_off": (WARNING, "host", ("setting",)),
+    "updates_unknown": (WARNING, "host", ()),
+    "reboot_required": (WARNING, "host", ()),
+    "radio_untested_firmware": (WARNING, "radio", ("firmware",)),
+    "radio_clock_ahead": (WARNING, "radio", ("seconds",)),
+    "radio_clock_behind": (WARNING, "radio", ("seconds",)),
+    "radio_link_contested": (WARNING, "radio", ()),
+}
+PLACES: Final[tuple[Where, ...]] = ("gateway", "installer", "host", "radio", "meshcore_app")
+
+
+@dataclass(frozen=True, slots=True)
+class Finding:
+    """A finding: its code, the values its text names (published), and `text`, the line of
+    `doctor` and the log, which may say more (a whole key, an error)."""
+
+    code: str
+    text: Text
+    values: Mapping[str, Value] = field(default_factory=dict)
+
+    @property
+    def level(self) -> Level:
+        return CODES[self.code][0]
+
+    @property
+    def where(self) -> Where:
+        return CODES[self.code][1]
+
+
+def _key(text: object) -> str:
+    return str(text)[:KEY_DIGITS]
+
+
+# --- the configuration ------------------------------------------------------------------------
+
+# the configuration's warnings of two kinds each, told apart by how their texts begin
+_KINDS: Final = {
+    "commands.codes_file:": "codes_ignored",
+    "commands.senders:": "sender_without_code",
+    "MQTT without a user name": "mqtt_without_user",
+    "MQTT without TLS": "mqtt_without_tls",
+}
+
+
+def _kind(text: Text) -> str:
+    return next(code for start, code in _KINDS.items() if text.msgid.startswith(start))
+
+
+def configuration(config: Config) -> list[Finding]:
+    """The configuration's warnings (`config_checks.start_warnings`, which the start logs and
+    `check-config` shows), and a radio over TCP."""
+    found = [
+        Finding("protected_look_alike", text, {"key": _key(_first(text))})
+        for text in config_checks.protected_look_alikes(config)
+    ]
+    found += [
+        Finding("alias_pair", text, {"aliases": str(text.values["aliases"])})
+        for text in config_checks.alias_pairs(config)
+    ]
+    found += [
+        Finding("homie_device_name", text, {"node_id": str(text.values["node_id"])})
+        for text in config_checks.homie_device(config)
+    ]
+    for text in config_checks.ignored_codes(config):
+        key = text.values.get("key", text.values.get("sender"))
+        found.append(Finding(_kind(text), text, {"key": _key(key)}))
+    found += [Finding(_kind(text), text) for text in config_checks.broker_warnings(config)]
+    found += [Finding("log_level_debug", t) for t in config_checks.log_level_warnings(config)]
+    if config.radio.transport == "tcp":
+        # Translators: security text (docs/translations.md): the radio's TCP interface has no
+        # authentication (SEC-003)
+        tcp = Text(
+            "the radio over TCP: anyone who reaches its port controls the radio and can read its "
+            "private key; prefer USB (docs/deployment.md)"
+        )
+        found.append(Finding("radio_over_tcp", tcp))
+    return found
+
+
+def _first(text: Text) -> object:
+    """The key of the first contact a look-alike warning names, shortened as it shows it."""
+    first = text.values["first"]
+    return first.values["key"] if isinstance(first, Text) else first
+
+
+# --- the host ---------------------------------------------------------------------------------
+
+
+def host(state_dir: Path) -> list[Finding]:
+    """The host this runs on, which is the gateway's container when run there: the free space
+    where the state is kept, the automatic security updates, an update that waits for a restart.
+    It runs apt-config, at most 30 s: never on the service's event loop."""
+    found = []
+    try:
+        free = shutil.disk_usage(state_dir).free // 1_000_000
+    except OSError:
+        free = None
+    if free is not None and free < DISK_LOW_MB:
+        text = Text("{free} MB free for {path}", free=free, path=state_dir)
+        found.append(Finding("disk_low", text, {"free_mb": free}))
+    found += updates()
+    if REBOOT_REQUIRED.exists():
+        found.append(
+            Finding("reboot_required", Text("an update waits for a restart of the container"))
+        )
+    return found
+
+
+def updates() -> list[Finding]:
+    """Whether apt's daily job installs the security updates: unattended-upgrades installed, and
+    both of its settings on, as the job reads them (#107)."""
+    if not UPGRADER.exists():
+        text = Text(
+            "unattended-upgrades is not installed: security updates wait for someone to install "
+            "them (docs/deployment.md)"
+        )
+        return [Finding("updates_not_installed", text)]
+    names = [f"SETTING{n}" for n in range(len(PERIODIC))]
+    pairs = [part for pair in zip(names, PERIODIC, strict=True) for part in pair]
+    try:
+        answer = subprocess.run(  # noqa: S603 - a fixed program with fixed arguments
+            [str(APT_CONFIG), "shell", *pairs],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        )
+        values = _shell_values(answer.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        text = Text(
+            "cannot read apt's settings for automatic updates ({error}): apt-config dump "
+            "APT::Periodic shows them",
+            error=_failure(exc),
+        )
+        return [Finding("updates_unknown", text)]
+    for name, setting in zip(names, PERIODIC, strict=True):
+        value = values.get(name)
+        if value is None:
+            # Translators: {setting} is the name of an apt setting, such as
+            # APT::Periodic::Unattended-Upgrade
+            text = Text(
+                "automatic updates are off: apt has no {setting}, which counts as 0: security "
+                "updates wait for someone to install them (docs/deployment.md)",
+                setting=setting,
+            )
+            return [Finding("updates_off", text, {"setting": setting})]
+        if value.strip() in ("", "0"):
+            # Translators: {setting} is the name of an apt setting, {value} its value
+            text = Text(
+                'automatic updates are off: apt has {setting} "{value}": security updates wait '
+                "for someone to install them (docs/deployment.md)",
+                setting=setting,
+                value=value,
+            )
+            return [Finding("updates_off", text, {"setting": setting})]
+    return []
+
+
+def _shell_values(output: str) -> dict[str, str]:
+    """The `NAME='value'` lines of `apt-config shell`; a ValueError for one it cannot read."""
+    values: dict[str, str] = {}
+    for line in output.splitlines():
+        name, sep, quoted = line.partition("=")
+        if not sep:
+            raise ValueError(line)
+        values[name] = "".join(shlex.split(quoted))
+    return values
+
+
+def _failure(exc: Exception) -> object:
+    """Why apt-config gave no answer, in a few words."""
+    if isinstance(exc, subprocess.CalledProcessError):
+        # Translators: why apt-config gave no answer, shown in brackets in a line of doctor;
+        # {status} is the number it exited with
+        return Text("exit status {status}", status=exc.returncode)
+    if isinstance(exc, OSError):
+        return str(exc.strerror or exc)
+    return str(exc) or type(exc).__name__
+
+
+# --- the radio --------------------------------------------------------------------------------
+
+
+def radio(state: Mapping[str, object], contacts: object) -> list[Finding]:
+    """What the gateway's `state` and `contacts` documents say of its radio: its clock, its TCP
+    link, its firmware (docs/mqtt-api.md)."""
+    found = []
+    offset = state.get("radio_clock_offset_s")
+    if isinstance(offset, int | float) and offset > CLOCK_OFF_S:
+        text = Text(
+            "the radio's clock is {seconds} s ahead of the host's: up to an hour ahead, or by "
+            "whole jumps of MeshCore's nRF52 clock, the gateway restarts the radio to set it back "
+            "once no message is being delivered (docs/deployment.md, Troubleshooting)",
+            seconds=offset,
+        )
+        found.append(Finding("radio_clock_ahead", text, {"seconds": round(offset)}))
+    elif isinstance(offset, int | float) and -offset > CLOCK_OFF_S:
+        text = Text(
+            "the radio's clock is {seconds} s behind the host's: with [radio] set_clock the "
+            "gateway moves it forward when the host's clock is plausible (docs/configuration.md)",
+            seconds=-offset,
+        )
+        found.append(Finding("radio_clock_behind", text, {"seconds": round(-offset)}))
+    if state.get("radio_link_contested"):
+        # Translators: security text (docs/translations.md): another client took the radio's
+        # TCP link (SEC-003)
+        text = Text("another client took the radio's TCP link in the last hour")
+        found.append(Finding("radio_link_contested", text))
+    if isinstance(contacts, Mapping) and contacts.get("manage_reason") == "untested_firmware":
+        firmware = str(state.get("firmware"))
+        text = Text(
+            "firmware {firmware} is not one the gateway is tested with: it takes no contact "
+            "requests (docs/companions.md)",
+            firmware=firmware,
+        )
+        found.append(Finding("radio_untested_firmware", text, {"firmware": firmware}))
+    return found

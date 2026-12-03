@@ -142,3 +142,14 @@ points as recommended:
    as `disk_free_mb` does; the ACL limits the readers.
 2. A finding names one of five places: `gateway`, `installer`, `host`, `radio`, `meshcore_app`.
 3. The reason of the last failed start and the recent warnings of the log stay out.
+
+### Amendments
+
+* Amended on 2026-12-03 (#185), the build: a finding stays the same, with its `since`, while its
+  code and the names among its values are: a number it measures (seconds, megabytes) may move.
+  `checked_at` is when the host was last checked. Each code declares the names of its values
+  (`findings.CODES`), which the tests hold. `mqtt_without_user` and `mqtt_without_tls` are the
+  configuration's warnings, which `insecure = true` silences as at the start. Two codes of the
+  first set follow with their own change: `radio_replugged` and `radio_download_mode`, which the
+  radio's session only logs so far; and the *Gateway* page of the dashboard, which words each
+  code.

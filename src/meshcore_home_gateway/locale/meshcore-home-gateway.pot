@@ -874,48 +874,8 @@ msgid "TLS: {detail}"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/doctor.py
-msgid "an update waits for a restart of the container"
-msgstr ""
-
-#. security text (docs/translations.md): another client took the radio's
-#. TCP link (SEC-003)
-#: src/meshcore_home_gateway/cli/doctor.py
-msgid "another client took the radio's TCP link in the last hour"
-msgstr ""
-
-#. {setting} is the name of an apt setting, such as
-#. APT::Periodic::Unattended-Upgrade
-#: src/meshcore_home_gateway/cli/doctor.py
-#, python-brace-format
-msgid "automatic updates are off: apt has no {setting}, which counts as 0: security updates wait for someone to install them (docs/deployment.md)"
-msgstr ""
-
-#. {setting} is the name of an apt setting, {value} its value
-#: src/meshcore_home_gateway/cli/doctor.py
-#, python-brace-format
-msgid "automatic updates are off: apt has {setting} \"{value}\": security updates wait for someone to install them (docs/deployment.md)"
-msgstr ""
-
-#: src/meshcore_home_gateway/cli/doctor.py
 #, python-brace-format
 msgid "broker {host}:{port}: logged in"
-msgstr ""
-
-#: src/meshcore_home_gateway/cli/doctor.py
-#, python-brace-format
-msgid "cannot read apt's settings for automatic updates ({error}): apt-config dump APT::Periodic shows them"
-msgstr ""
-
-#. why apt-config gave no answer, shown in brackets in a line of doctor;
-#. {status} is the number it exited with
-#: src/meshcore_home_gateway/cli/doctor.py
-#, python-brace-format
-msgid "exit status {status}"
-msgstr ""
-
-#: src/meshcore_home_gateway/cli/doctor.py
-#, python-brace-format
-msgid "firmware {firmware} is not one the gateway is tested with: it takes no contact requests (docs/companions.md)"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/doctor.py
@@ -956,31 +916,11 @@ msgstr ""
 msgid "the radio is not connected"
 msgstr ""
 
-#. security text (docs/translations.md): the radio's TCP interface has no
-#. authentication (SEC-003)
-#: src/meshcore_home_gateway/cli/doctor.py
-msgid "the radio over TCP: anyone who reaches its port controls the radio and can read its private key; prefer USB (docs/deployment.md)"
-msgstr ""
-
-#: src/meshcore_home_gateway/cli/doctor.py
-#, python-brace-format
-msgid "the radio's clock is {seconds} s ahead of the host's: up to an hour ahead, or by whole jumps of MeshCore's nRF52 clock, the gateway restarts the radio to set it back once no message is being delivered (docs/deployment.md, Troubleshooting)"
-msgstr ""
-
-#: src/meshcore_home_gateway/cli/doctor.py
-#, python-brace-format
-msgid "the radio's clock is {seconds} s behind the host's: with [radio] set_clock the gateway moves it forward when the host's clock is plausible (docs/configuration.md)"
-msgstr ""
-
-#: src/meshcore_home_gateway/cli/doctor.py
-msgid "unattended-upgrades is not installed: security updates wait for someone to install them (docs/deployment.md)"
-msgstr ""
-
 #: src/meshcore_home_gateway/cli/doctor.py
 msgid "warning"
 msgstr ""
 
-#: src/meshcore_home_gateway/cli/doctor.py
+#: src/meshcore_home_gateway/cli/doctor.py src/meshcore_home_gateway/findings.py
 #, python-brace-format
 msgid "{free} MB free for {path}"
 msgstr ""
@@ -7442,6 +7382,71 @@ msgctxt "dashboard"
 msgid "✗ not sent: waited too long"
 msgstr ""
 
+#: src/meshcore_home_gateway/findings.py
+msgid "an update waits for a restart of the container"
+msgstr ""
+
+#. security text (docs/translations.md): another client took the radio's
+#. TCP link (SEC-003)
+#: src/meshcore_home_gateway/findings.py
+msgid "another client took the radio's TCP link in the last hour"
+msgstr ""
+
+#. {setting} is the name of an apt setting, such as
+#. APT::Periodic::Unattended-Upgrade
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "automatic updates are off: apt has no {setting}, which counts as 0: security updates wait for someone to install them (docs/deployment.md)"
+msgstr ""
+
+#. {setting} is the name of an apt setting, {value} its value
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "automatic updates are off: apt has {setting} \"{value}\": security updates wait for someone to install them (docs/deployment.md)"
+msgstr ""
+
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "cannot read apt's settings for automatic updates ({error}): apt-config dump APT::Periodic shows them"
+msgstr ""
+
+#. why apt-config gave no answer, shown in brackets in a line of doctor;
+#. {status} is the number it exited with
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "exit status {status}"
+msgstr ""
+
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "firmware {firmware} is not one the gateway is tested with: it takes no contact requests (docs/companions.md)"
+msgstr ""
+
+#. security text (docs/translations.md): the radio's TCP interface has no
+#. authentication (SEC-003)
+#: src/meshcore_home_gateway/findings.py
+msgid "the radio over TCP: anyone who reaches its port controls the radio and can read its private key; prefer USB (docs/deployment.md)"
+msgstr ""
+
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "the radio's clock is {seconds} s ahead of the host's: up to an hour ahead, or by whole jumps of MeshCore's nRF52 clock, the gateway restarts the radio to set it back once no message is being delivered (docs/deployment.md, Troubleshooting)"
+msgstr ""
+
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "the radio's clock is {seconds} s behind the host's: with [radio] set_clock the gateway moves it forward when the host's clock is plausible (docs/configuration.md)"
+msgstr ""
+
+#: src/meshcore_home_gateway/findings.py
+msgid "unattended-upgrades is not installed: security updates wait for someone to install them (docs/deployment.md)"
+msgstr ""
+
+#: src/meshcore_home_gateway/findings_board.py
+#, python-brace-format
+msgid "an update replaced {replaced}: the gateway restarts once no message is queued or being delivered"
+msgstr ""
+
 #. key is the setting mqtt.cert_file; path and key_file are files.
 #: src/meshcore_home_gateway/mqtt/client.py
 #, python-brace-format
@@ -7799,6 +7804,13 @@ msgstr ""
 #: src/meshcore_home_gateway/mqtt/discovery.py
 msgctxt "home assistant"
 msgid "Direct messages sent"
+msgstr ""
+
+#. sensor of the gateway: how many findings it has, things easily missed
+#. such as automatic updates that are off, each saying where it is fixed (ADR 0040)
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Findings"
 msgstr ""
 
 #. binary sensor (problem) of the gateway: on while a part of it is in

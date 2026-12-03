@@ -25,6 +25,7 @@ from meshcore_home_gateway.core.mesh import (
 )
 from meshcore_home_gateway.core.model import Position
 from meshcore_home_gateway.core.profile import ProfileReport
+from meshcore_home_gateway.findings_board import FindingsBoard
 from meshcore_home_gateway.mqtt.contact_devices import contact_payload, removal_payload
 from meshcore_home_gateway.mqtt.discovery import (
     RADIO_CONNECTED,
@@ -220,6 +221,7 @@ def test_entities_and_their_sources() -> None:
         "radio_link_contested",
         "degraded",
         "update",  # ADR 0039
+        "findings",  # ADR 0040
         "message_history",
         "pending_messages",
         "configuration",
@@ -256,6 +258,7 @@ def test_every_template_reads_a_key_of_its_document() -> None:
         TOPICS.config: config_document(0.0, target_settings(CONFIG, None), shown_settings(CONFIG)),
         TOPICS.refused_commands: refused_document([]),
         TOPICS.update: update_document("2.3.0", (None, None), None, i18n.ENGLISH),
+        TOPICS.findings: FindingsBoard(CONFIG, lambda _: None, state_dir=None).document(),
     }
     for topic, document in documents.items():
         assert _template_keys(cmps, topic) <= set(document), topic

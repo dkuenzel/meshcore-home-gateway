@@ -69,6 +69,14 @@ format, the command line and Home Assistant discovery are public interfaces
   with a summary in the gateway's language: how many settings the update may ask about, the
   broker's new lines, the radio's firmware when the release is not tested with it, and the
   dashboard. It offers no *Install*.
+- Findings as codes ([ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md),
+  #185): what `doctor` checks, the service now checks too and publishes as the retained
+  `findings` document ([mqtt-api](docs/mqtt-api.md#findings-findings)), each finding a code with
+  its level and where it is fixed (the gateway, the installer, the host, the radio or a
+  companion's app): the configuration's warnings at the start, the host's free space, automatic
+  security updates and a waiting restart hourly, the radio's clock, link and firmware with each
+  state document. Home Assistant shows them as the diagnostic sensor *Findings*; `doctor` prints
+  the same in the command line's language.
 
 ## [2.3.0a2] - 2026-12-03
 

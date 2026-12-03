@@ -13,6 +13,7 @@ from typing import Any
 from meshcore_home_gateway import __version__
 from meshcore_home_gateway.config import Config
 from meshcore_home_gateway.core.telemetry import TelemetryStatus
+from meshcore_home_gateway.findings_board import FindingsBoard
 from meshcore_home_gateway.health import DISK_LOW_MB, FAILURES, LAG_TICK_S, LAG_WARN_S, LoopLag
 from meshcore_home_gateway.mqtt.payloads import encode
 from meshcore_home_gateway.mqtt.topics import Topics
@@ -56,6 +57,10 @@ class Status:
         self._notify, self._mono, self._wall = notifier, monotonic, wall_clock
         self._state_dir = state_dir
         self.lag = LoopLag()  # how late the event loop ran (CODE-001)
+        # what is easily missed, as codes (ADR 0040); the radio's with each state document
+        self.findings = FindingsBoard(
+            config, observer.findings, state_dir=state_dir, wall_clock=wall_clock
+        )
         # called with the state document each time it is published: the Homie adapter
         self.on_document: list[Callable[[str, dict[str, Any] | None], None]] = []
 
@@ -156,6 +161,7 @@ class Status:
         self._bus.publish(self._topics.state, encode(state), retain=True)
         for listener in self.on_document:
             listener(self._topics.state, state)
+        self.findings.radio(state, self._observer.manage_reason)
         degraded = ", degraded" if state["health"]["degraded"] else ""
         self._notify(f"STATUS=radio {state['radio']}, queue {state['queue']}{degraded}")
 
