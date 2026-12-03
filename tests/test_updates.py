@@ -227,6 +227,7 @@ def https(tmp_path: Path) -> Iterator[tuple[str, ssl.SSLContext]]:
     server = ThreadingHTTPServer(("localhost", 0), Handler)
     server.agents = []  # type: ignore[attr-defined]
     served = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    served.minimum_version = ssl.TLSVersion.TLSv1_2
     served.load_cert_chain(cert, key)
     server.socket = served.wrap_socket(server.socket, server_side=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
