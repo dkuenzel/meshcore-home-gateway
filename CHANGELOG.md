@@ -75,7 +75,8 @@ format, the command line and Home Assistant discovery are public interfaces
   its level and where it is fixed (the gateway, the installer, the host, the radio or a
   companion's app): the configuration's warnings at the start, the host's free space, automatic
   security updates and a waiting restart hourly, the radio's clock, link and firmware with each
-  state document. Home Assistant shows them as the diagnostic sensor *Findings*; `doctor` prints
+  state document. Home Assistant shows them as the diagnostic sensor *Findings*, and the
+  dashboard's *Gateway* page lists them in words, each with where it is fixed; `doctor` prints
   the same in the command line's language.
 
 ## [2.3.0a2] - 2026-12-03

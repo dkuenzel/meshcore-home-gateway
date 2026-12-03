@@ -1068,7 +1068,10 @@ UNIT_KEY = re.compile(
 # rule 22: the fields of the texts that are numbers, which may have a fraction (the template sets
 # each through num(), tests/test_dashboard.py checks that this list names them all)
 NUMBERS = frozenset(
-    {"volts", "slow", "spare", "hour", "mhz", "khz", "dbm", "cr", "budget", "burst", "hops", "snr"}
+    {
+        *("volts", "slow", "spare", "hour", "mhz", "khz", "dbm", "cr", "budget", "burst"),
+        *("hops", "snr", "mb", "seconds"),  # mb, seconds: the findings (ADR 0040)
+    }
 )
 NUM_MACRO = re.compile(r"\{%-?\s*macro num\(")
 _PERCENT_FORMAT = re.compile(r"""['"]%[-+ #0]*\d*\.""")

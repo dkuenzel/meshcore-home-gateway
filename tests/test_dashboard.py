@@ -1171,8 +1171,8 @@ def test_the_shipped_template_keeps_its_rules() -> None:
         "what",
     } <= names
     assert {line for _, line in _lines(template) if rules.NUM_MACRO.search(line)} == {NUM}
-    assert template.count(MACRO) == 43
-    assert template.count(NUM) == 7
+    assert template.count(MACRO) == 44
+    assert template.count(NUM) == 8
     # the number fields of rule 22: those the template sets through num()
     assert {
         name
@@ -1273,7 +1273,7 @@ def _cards(template: str) -> Iterator[list[str]]:
 def test_every_card_that_prints_a_value_defines_the_macro_first() -> None:
     """After a problem card's class (rule 9)."""
     printing = [card for card in _cards(shipped()) if any(re.search(r"\bm\(", t) for t in card)]
-    assert len(printing) == 43
+    assert len(printing) == 44
     assert all(card[_CLASS.fullmatch(card[0]) is not None] == MACRO for card in printing)
     assert sum(_CLASS.fullmatch(card[0]) is not None for card in printing) == 8
 
@@ -3167,6 +3167,7 @@ def test_the_gateway_page_has_health_radio_settings_and_the_latest_events() -> N
     assert kinds(gateway) == [
         "heading Gateway",
         "markdown",
+        "markdown",  # the findings (ADR 0040)
         "heading Radio",
         "markdown",
         "entities",

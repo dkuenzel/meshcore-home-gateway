@@ -1031,7 +1031,9 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   zone it lies in, for a last known position; and "no position", with the reasons in its fold.
 * *Gateway*: *Health*, each part of the gateway with its state, those that need a look named
   first, the messages on their way and those waiting over a minute, counted as the first line of
-  *Overview* counts them, and the airtime left of the hour's budget; *Radio*, its name, model,
+  *Overview* counts them, and the airtime left of the hour's budget; *Findings*, what the
+  gateway found easily missed, each in words with where it is fixed, as `doctor` lists it
+  ([mqtt-api.md](mqtt-api.md#findings-findings)); *Radio*, its name, model,
   firmware and radio settings, how the gateway reaches it, its background noise and battery and
   a day of airtime; *Radio settings*, what the managed profile wants and what the radio has,
   with who may ask the radio for its battery, position and readings as the radio acts on it;

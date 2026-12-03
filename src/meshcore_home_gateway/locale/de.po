@@ -2225,6 +2225,13 @@ msgctxt "dashboard"
 msgid "A chat's page"
 msgstr "Chatseite"
 
+#. a finding of the gateway (ADR 0040); prefix is the first 12 digits of a contact's key
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "A code secret is ignored: {prefix}… is no command sender."
+msgstr "Ein Code-Geheimnis wird ignoriert: {prefix}… ist kein Befehlsabsender."
+
 #. security text (docs/translations.md): a command needs the sender's current code; a sender without a code secret is refused while the gateway ignores a secret of a key that is no sender; wrong codes may be someone guessing them, and after 5 within an hour the sender is refused
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -2315,6 +2322,11 @@ msgstr "Ein Gerät, dessen Position nicht aktuell ist, hat keine Markierung, nur
 msgctxt "dashboard"
 msgid "A direct message may end in a short code such as #1a2b3c4d; it is hidden here and makes a faked confirmation harder."
 msgstr "Eine Direktnachricht kann mit einem kurzen Code wie #1a2b3c4d enden; er ist hier ausgeblendet und erschwert eine gefälschte Bestätigung."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "A finding goes by itself once it is fixed: the host is checked every hour."
+msgstr "Ein Befund verschwindet von selbst, sobald er behoben ist: der Host wird stündlich geprüft."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -2588,8 +2600,23 @@ msgstr "Eine Automatisierung hat die Anfrage in falscher Form gesendet; die Admi
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "An update waits for a restart of the container."
+msgstr "Ein Update wartet auf einen Neustart des Containers."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "An update waits: the gateway restarts once no message is on its way."
+msgstr "Ein Update wartet: das Gateway startet neu, sobald keine Nachricht mehr unterwegs ist."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "Another contact's key starts the same, so the radio could not tell them apart. Compare the whole key with the node's own screen."
 msgstr "Der Schlüssel eines anderen Kontakts beginnt genauso, daher konnte das Funkgerät die beiden nicht unterscheiden. Vergleiche den ganzen Schlüssel mit der Anzeige auf dem Knoten selbst."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Another device took the radio's network link."
+msgstr "Ein anderes Gerät hat die Netzwerkverbindung zum Funkgerät übernommen."
 
 #. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -2727,6 +2754,18 @@ msgstr "Am Rand: empfangen. Eingerückt: aus diesem Zuhause gesendet, von irgend
 msgctxt "dashboard"
 msgid "Aug"
 msgstr "Aug"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Automatic security updates are not installed."
+msgstr "Automatische Sicherheitsupdates sind nicht installiert."
+
+#. a finding of the gateway (ADR 0040); setting is the name of an apt setting, such as APT::Periodic::Unattended-Upgrade
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Automatic security updates are off ({setting})."
+msgstr "Automatische Sicherheitsupdates sind aus ({setting})."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3103,11 +3142,38 @@ msgctxt "dashboard"
 msgid "Feb"
 msgstr "Feb"
 
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Findings"
+msgstr "Befunde"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Findings: none reported yet."
+msgstr "Befunde: noch keine gemeldet."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Findings: nothing found."
+msgstr "Befunde: nichts gefunden."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Findings: this gateway does not report them (before 2.3)."
+msgstr "Befunde: dieses Gateway meldet sie nicht (vor 2.3)."
+
 #. the facts of the gateway's radio: mhz and khz are numbers such as 869.618 and 62.5, written with this language's decimal mark, cr the coding rate's second number, such as 8 in 4/8, dbm the transmit power, such as 22
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Firmware"
 msgstr "Firmware"
+
+#. where is where a finding is fixed, such as the container's system
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Fixed in: {where}"
+msgstr "Behoben in: {where}"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4111,6 +4177,13 @@ msgctxt "dashboard"
 msgid "Only turn it on for people who agreed."
 msgstr "Schalte die Abfrage nur für Personen ein, die zugestimmt haben."
 
+#. a finding of the gateway (ADR 0040); mb is a whole number of megabytes
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Only {mb} MB of disk left."
+msgstr "Nur noch {mb} MB Speicherplatz frei."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Open the map"
@@ -4676,6 +4749,18 @@ msgctxt "dashboard"
 msgid "The answers are current, without a position: GPS off, no fix, or location not allowed in the app."
 msgstr "Die Antworten sind aktuell, aber ohne Position: GPS aus, keine Ortung oder Standort in der App nicht erlaubt."
 
+#. security text (docs/translations.md): a finding of the gateway (ADR 0040); translate all of it, add nothing
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "The broker connection has no user name."
+msgstr "Die Verbindung zum Broker hat keinen Benutzernamen."
+
+#. security text (docs/translations.md): a finding of the gateway (ADR 0040); translate all of it, add nothing
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "The broker connection is not encrypted."
+msgstr "Die Verbindung zum Broker ist nicht verschlüsselt."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The card goes once the gateway has read an advert without a position."
@@ -4701,6 +4786,13 @@ msgstr "Die Chats dieses Zuhauses. Die Admins legen sie an."
 msgctxt "dashboard"
 msgid "The chats show no new messages until the gateway is restarted. Your administrator checks the disk."
 msgstr "Die Chats zeigen keine neuen Nachrichten, bis das Gateway neu gestartet wurde. Die Admins prüfen den Datenträger."
+
+#. a finding of the gateway (ADR 0040); prefix is the first 12 digits of a command sender's key
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "The command sender {prefix}… has no code secret."
+msgstr "Der Befehlsabsender {prefix}… hat kein Code-Geheimnis."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4995,6 +5087,11 @@ msgstr "Die Liste oben verwendet die Entitäts-IDs, mit denen dieses Dashboard e
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "The log keeps everything (debug): set it back to info."
+msgstr "Das Protokoll hält alles fest (debug): stelle es wieder auf info."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "The map lists the devices that had a position when the dashboard was made; your administrator makes it again for the others."
 msgstr "Die Karte führt die Geräte auf, die eine Position hatten, als das Dashboard erstellt wurde; für die anderen erstellen die Admins es neu."
 
@@ -5037,6 +5134,13 @@ msgstr "Das neueste Ereignis jeder Art, vollständig. Home Assistant behält hie
 msgctxt "dashboard"
 msgid "The next one is possible from {next}."
 msgstr "Das nächste ist ab {next} möglich."
+
+#. a finding of the gateway (ADR 0040); node_id is the gateway's node ID, such as radio_1
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "The node ID {node_id} with Homie: its device may clash with another gateway's."
+msgstr "Die Knoten-ID {node_id} mit Homie: ihr Gerät kann mit dem eines anderen Gateways zusammenfallen."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -5093,6 +5197,12 @@ msgctxt "dashboard"
 msgid "The radio is not known yet. Its code shows once the gateway has reached it."
 msgstr "Das Funkgerät ist noch nicht bekannt. Sein QR-Code erscheint, sobald das Gateway es erreicht hat."
 
+#. security text (docs/translations.md): a finding of the gateway (ADR 0040); translate all of it, add nothing
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "The radio is reached over the network without a password."
+msgstr "Das Funkgerät ist über das Netzwerk ohne Passwort erreichbar."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The radio may send only so much per hour, and many messages were waiting. Send it again later, or shorter."
@@ -5135,6 +5245,20 @@ msgctxt "dashboard"
 msgid "The radio's clock is {d} behind."
 msgstr "Die Uhr des Funkgeräts geht {d} nach."
 
+#. a finding of the gateway (ADR 0040); seconds is a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "The radio's clock is {seconds} s ahead."
+msgstr "Die Uhr des Funkgeräts geht {seconds} s vor."
+
+#. a finding of the gateway (ADR 0040); seconds is a whole number
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "The radio's clock is {seconds} s behind."
+msgstr "Die Uhr des Funkgeräts geht {seconds} s nach."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The radio's contact list changed: by a request here, in the MeshCore app, or by the radio itself."
@@ -5154,6 +5278,13 @@ msgstr "Die Firmware des Funkgeräts kann das nicht."
 msgctxt "dashboard"
 msgid "The radio's firmware is not tested with this gateway, so it adds and removes no contacts. Ask your administrator to update the gateway or the radio."
 msgstr "Die Firmware des Funkgeräts ist mit diesem Gateway nicht getestet, daher fügt das Gateway keine Kontakte hinzu und entfernt keine. Bitte die Admins, das Gateway oder das Funkgerät zu aktualisieren."
+
+#. a finding of the gateway (ADR 0040); firmware is a version, such as v1.13.0
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "The radio's firmware {firmware} is not tested with the gateway."
+msgstr "Die Firmware {firmware} des Funkgeräts ist mit dem Gateway nicht getestet."
 
 #. security text (docs/translations.md): the radio's network link has no password, so whoever reaches its port controls the radio and can read its key
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -5175,6 +5306,11 @@ msgstr "Die Einstellungen des Funkgeräts ließen sich nicht setzen."
 msgctxt "dashboard"
 msgid "The radio's settings: the words"
 msgstr "Einstellungen des Funkgeräts: die Begriffe"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "The same list shows in a shell of the container: meshcore-home-gateway doctor."
+msgstr "Dieselbe Liste zeigt eine Shell im Container: meshcore-home-gateway doctor."
 
 #. the help on writing. Return (↵) is the keyboard's key: the word the phone keyboards of your language show, with the sign ↵, and the same word as in the name beside the Send button (Return, then Send); Send and Write to {name} as their labels are translated. name is the chat's title; minutes, room, window and seconds are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -5220,6 +5356,13 @@ msgctxt "dashboard"
 msgid "The switches and buttons on Contacts."
 msgstr "Die Schalter und Schaltflächen unter Kontakte."
 
+#. a finding of the gateway (ADR 0040); aliases are target names, such as a-b, a_b
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "The targets {aliases} differ only in - and _."
+msgstr "Die Ziele {aliases} unterscheiden sich nur in - und _."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The views"
@@ -5256,6 +5399,11 @@ msgstr "Diese Werte liest das Gateway beim Start aus seiner Konfigurationsdatei.
 msgctxt "dashboard"
 msgid "They go out one at a time, as soon as the radio and the airtime allow."
 msgstr "Sie werden einzeln gesendet, sobald Funkgerät und Sendezeit es erlauben."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Things easily missed that the gateway found: each says what it is and where it is fixed."
+msgstr "Leicht Übersehenes, das das Gateway gefunden hat: jeder Befund sagt, was er ist und wo er behoben wird."
 
 #. the versions of this dashboard, of the gateway and of the radio
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -5368,6 +5516,13 @@ msgstr "Sendeleistung"
 msgctxt "dashboard"
 msgid "Two contacts start alike, so the radio cannot tell them apart; your administrator removes one."
 msgstr "Die Schlüssel zweier Kontakte beginnen gleich, daher kann das Funkgerät sie nicht unterscheiden; die Admins entfernen einen davon."
+
+#. a finding of the gateway (ADR 0040); prefix is the first 12 digits of the contacts' keys
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Two protected contacts begin alike, {prefix}…: the radio can keep only one."
+msgstr "Zwei geschützte Kontakte beginnen gleich, {prefix}…: das Funkgerät kann nur einen behalten."
 
 #. the help on writing. Return (↵) is the keyboard's key: the word the phone keyboards of your language show, with the sign ↵, and the same word as in the name beside the Send button (Return, then Send); Send and Write to {name} as their labels are translated. name is the chat's title; minutes, room, window and seconds are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -5482,6 +5637,11 @@ msgstr "Was die Farben bedeuten"
 msgctxt "dashboard"
 msgid "What the contact is: a person's radio, a radio that passes messages on, a room that keeps messages for a group, or a sensor that reports readings."
 msgstr "Was der Kontakt ist: das Funkgerät einer Person, ein Funkgerät, das Nachrichten weiterleitet, ein Raum, der Nachrichten für eine Gruppe aufbewahrt, oder ein Sensor, der Messwerte liefert."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "What the findings are"
+msgstr "Was die Befunde sind"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -5630,6 +5790,11 @@ msgstr "Standort, Batterie und Abfrage von {name} erscheinen hier, solange {name
 msgctxt "dashboard"
 msgid "Whether everything is fine, what needs a look, the latest chats and where everyone is."
 msgstr "Ob alles in Ordnung ist, was zu prüfen ist, die neuesten Chats und wo alle sind."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Whether security updates install themselves cannot be read."
+msgstr "Ob sich Sicherheitsupdates selbst installieren, lässt sich nicht lesen."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6896,6 +7061,11 @@ msgstr "Text zu lang"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "the MeshCore app"
+msgstr "der MeshCore-App"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "the contact table is full"
 msgstr "die Kontakttabelle ist voll"
 
@@ -6903,6 +7073,11 @@ msgstr "die Kontakttabelle ist voll"
 msgctxt "dashboard"
 msgid "the contact was removed and its data deleted"
 msgstr "der Kontakt wurde entfernt und seine Daten gelöscht"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "the container's system"
+msgstr "dem System des Containers"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6919,10 +7094,26 @@ msgctxt "dashboard"
 msgid "the gateway's own key"
 msgstr "der eigene Schlüssel des Gateways"
 
+#. where a finding is fixed, after "Fixed in:"
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "the gateway's settings"
+msgstr "den Einstellungen des Gateways"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "the installer on the Proxmox host"
+msgstr "dem Installer auf dem Proxmox-Host"
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "the list of people not to ask cannot be read"
 msgstr "Liste „Nicht abfragen“ nicht lesbar"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "the radio"
+msgstr "dem Funkgerät"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"

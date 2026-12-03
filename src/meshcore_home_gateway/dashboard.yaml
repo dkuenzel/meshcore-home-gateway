@@ -1854,6 +1854,75 @@ views:
               <table><tr><th>_("Part")</th><th>_("State")</th></tr><tr><td>_("Radio link")</td><td>{% if link == 'on' and is_state('binary_sensor.@gw@_radio_link_contested', 'on') %}_("taken over in the last hour"){% elif link == 'on' %}_("connected"){% elif link == 'off' %}_("disconnected"){% elif link == 'unavailable' %}_("gateway offline"){% else %}_("no value yet"){% endif %}</td></tr><tr><td>_("Message history")</td><td>{% if history == 'ok' %}_("working"){% elif history == 'off' %}_("off"){% elif history == 'broken' %}_("broken"){% elif history is none %}_("no value yet"){% else %}<code>{{ m(history) }}</code>{% endif %}</td></tr><tr><td>_("State file")</td><td>{% if file == 'ok' %}_("working"){% elif file is none %}_("no value yet"){% else %}_("cannot be written"){% endif %}</td></tr><tr><td>_("List of people not to ask")</td><td>{% if kept == 'ok' %}_("working"){% elif kept == 'unreadable' %}_("unreadable"){% elif kept is none %}_("no value yet"){% else %}_("not saved"){% endif %}</td></tr><tr><td>_("Program errors, last hour")</td><td>{{ m(errors | string) }}</td></tr><tr><td>_("Slowest response, last hour")</td><td>{% if slow %}_("{slow} s"){% else %}_("no value yet"){% endif %}</td></tr><tr><td>_("Free disk")</td><td>{% if free %}_("{free} MB"){% else %}_("no value yet"){% endif %}</td></tr><tr><td>_("Events dropped, last hour")</td><td>{{ m(dropped | string) }}</td></tr><tr><td>_("Radio clock")</td><td>{% if states('sensor.@gw@_radio_clock_offset') in ['unknown', 'unavailable'] %}_("no value yet"){% elif offset | abs < 300 %}_("on time"){% elif offset > 0 %}_("{d} ahead"){% else %}_("{d} behind"){% endif %}</td></tr><tr><td>_("Radio settings")</td><td>{{ profile(status) }}</td></tr><tr><td>_("Asking for position and battery")</td><td>{% if asking == 'on' %}_("on"){% elif asking == 'off' %}_("off"){% elif asking == 'paused' %}_("paused: {why}"){% elif asking == 'unsupported' %}_("not supported by the radio"){% else %}_("no value yet"){% endif %}</td></tr><tr><td>_("Messages on their way")</td><td>{% if states[p] is none %}–{% else %}_("{total} ({waiting} waiting over a minute)"){% endif %}</td></tr><tr><td>_("Airtime left this hour")</td><td>{% if spare and hour %}_("{spare} of {hour} s"){% else %}_("no value yet"){% endif %}</td></tr></table>
               {%- endif %}
               <details><summary>_("What each part means and what to do")</summary><ul><li><b>_("Radio link")</b>: _("The gateway's connection to its radio. Disconnected: check the radio's power and cable. Taken over: see the red card on Overview.")</li><li><b>_("Message history")</b>: _("Off: your administrator turned it off. Broken: chats show no new messages until the gateway restarts.")</li><li><b>_("State file")</b>: _("Cannot be written: the disk is full or read-only.")</li><li><b>_("List of people not to ask")</b>: _("Unreadable: asking is paused until the file is fixed or deleted. Not saved: a restart would forget the latest change.")</li><li><b>_("Program errors, last hour")</b>: _("Errors the gateway caught; it runs on, and its log has the details.")</li><li><b>_("Slowest response, last hour")</b>: _("1 s or more: the computer gives the gateway too little time, such as during a backup.")</li><li><b>_("Free disk")</b>: _("Below 100 MB: free some space.")</li><li><b>_("Events dropped, last hour")</b>: _("Events lost while the broker was away; no fault of the gateway.")</li><li><b>_("Radio clock")</b>: _("Far off: check the computer's clock first.")</li><li><b>_("Radio settings")</b>: _("Whether the radio has the settings this home needs; Radio settings below shows each one.")</li><li><b>_("Asking for position and battery")</b>: _("Paused: the reason follows; it starts again by itself, or your administrator acts.")</li><li><b>_("Messages on their way")</b>: _("Messages the gateway took and has not delivered yet. Waiting over a minute: the radio or the airtime holds them up.")</li><li><b>_("Airtime left this hour")</b>: _("What the gateway may still send this hour; messages wait when it is used up.")</li><li><b>_("no value yet")</b>: _("The gateway has not reported it since Home Assistant started.")</li><li>_("Tell your administrator the time and what this table says.")</li></ul></details>
+          - type: markdown
+            content: |-
+              {%- macro m(x) -%}{{ (x or '') | string | regex_replace('[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]', '') | regex_replace('[\t\r\n\u2028\u2029]', ' ') | e }}{%- endmacro -%}
+              {%- macro num(v, digits=none) -%}{%- set f = v | float if v | is_number else none -%}{%- set f = f | round(digits) if f is not none and digits is not none else f -%}{%- if f is none -%}{{ m(v) }}{%- elif f % 1 == 0 -%}{{ m(f | int | string) }}{%- else -%}{{ m(f | string | replace('.', '@decimal@')) }}{%- endif -%}{%- endmacro -%}
+              {%- macro finding(x) -%}
+              {%- set v = x.get('values') if x.get('values') is mapping else {} -%}{%- set c = x.get('code') -%}
+              {%- set prefix = m(v.get('key')) -%}{%- set aliases = m(v.get('aliases')) -%}{%- set node_id = m(v.get('node_id')) -%}{%- set setting = m(v.get('setting')) -%}{%- set firmware = m(v.get('firmware')) -%}
+              {%- set mb = num(v.get('free_mb'), 0) -%}{%- set seconds = num(v.get('seconds'), 0) -%}
+              {#- Translators: a finding of the gateway (ADR 0040); prefix is the first 12 digits of a contact's key -#}
+              {%- if c == 'codes_ignored' -%}_("A code secret is ignored: {prefix}… is no command sender.")
+              {#- Translators: a finding of the gateway (ADR 0040); prefix is the first 12 digits of a command sender's key -#}
+              {%- elif c == 'sender_without_code' -%}_("The command sender {prefix}… has no code secret.")
+              {#- Translators: a finding of the gateway (ADR 0040); prefix is the first 12 digits of the contacts' keys -#}
+              {%- elif c == 'protected_look_alike' -%}_("Two protected contacts begin alike, {prefix}…: the radio can keep only one.")
+              {#- Translators: a finding of the gateway (ADR 0040); aliases are target names, such as a-b, a_b -#}
+              {%- elif c == 'alias_pair' -%}_("The targets {aliases} differ only in - and _.")
+              {#- Translators: a finding of the gateway (ADR 0040); node_id is the gateway's node ID, such as radio_1 -#}
+              {%- elif c == 'homie_device_name' -%}_("The node ID {node_id} with Homie: its device may clash with another gateway's.")
+              {#- Translators: security text (docs/translations.md): a finding of the gateway (ADR 0040); translate all of it, add nothing -#}
+              {%- elif c == 'mqtt_without_user' -%}_("The broker connection has no user name.")
+              {#- Translators: security text (docs/translations.md): a finding of the gateway (ADR 0040); translate all of it, add nothing -#}
+              {%- elif c == 'mqtt_without_tls' -%}_("The broker connection is not encrypted.")
+              {%- elif c == 'log_level_debug' -%}_("The log keeps everything (debug): set it back to info.")
+              {#- Translators: security text (docs/translations.md): a finding of the gateway (ADR 0040); translate all of it, add nothing -#}
+              {%- elif c == 'radio_over_tcp' -%}_("The radio is reached over the network without a password.")
+              {%- elif c == 'update_waits_for_restart' -%}_("An update waits: the gateway restarts once no message is on its way.")
+              {%- elif c == 'updates_not_installed' -%}_("Automatic security updates are not installed.")
+              {#- Translators: a finding of the gateway (ADR 0040); mb is a whole number of megabytes -#}
+              {%- elif c == 'disk_low' -%}_("Only {mb} MB of disk left.")
+              {#- Translators: a finding of the gateway (ADR 0040); setting is the name of an apt setting, such as APT::Periodic::Unattended-Upgrade -#}
+              {%- elif c == 'updates_off' -%}_("Automatic security updates are off ({setting}).")
+              {%- elif c == 'updates_unknown' -%}_("Whether security updates install themselves cannot be read.")
+              {%- elif c == 'reboot_required' -%}_("An update waits for a restart of the container.")
+              {#- Translators: a finding of the gateway (ADR 0040); firmware is a version, such as v1.13.0 -#}
+              {%- elif c == 'radio_untested_firmware' -%}_("The radio's firmware {firmware} is not tested with the gateway.")
+              {#- Translators: a finding of the gateway (ADR 0040); seconds is a whole number -#}
+              {%- elif c == 'radio_clock_ahead' -%}_("The radio's clock is {seconds} s ahead.")
+              {#- Translators: a finding of the gateway (ADR 0040); seconds is a whole number -#}
+              {%- elif c == 'radio_clock_behind' -%}_("The radio's clock is {seconds} s behind.")
+              {%- elif c == 'radio_link_contested' -%}_("Another device took the radio's network link.")
+              {%- else -%}<code>{{ m(c) }}</code>
+              {%- endif -%}
+              {%- endmacro -%}
+              {%- macro fixed_in(v) -%}
+              {#- Translators: where a finding is fixed, after "Fixed in:" -#}
+              {%- if v == 'gateway' -%}_("the gateway's settings")
+              {%- elif v == 'installer' -%}_("the installer on the Proxmox host")
+              {%- elif v == 'host' -%}_("the container's system")
+              {%- elif v == 'radio' -%}_("the radio")
+              {%- elif v == 'meshcore_app' -%}_("the MeshCore app")
+              {%- else -%}{{ m(v) }}
+              {%- endif -%}
+              {%- endmacro -%}
+              {%- set f = 'sensor.@gw@_findings' -%}
+              {%- set items = state_attr(f, 'findings') -%}
+              {%- if states[f] is none -%}
+              <div>_("Findings: this gateway does not report them (before 2.3).")</div>
+              {%- elif is_state(f, 'unavailable') -%}
+              <div>_("The gateway is offline: this shows again when it is back.")</div>
+              {%- elif states(f) == 'unknown' -%}
+              <div>_("Findings: none reported yet.")</div>
+              {%- elif not items -%}
+              <div>_("Findings: nothing found.")</div>
+              {%- else -%}
+              <div><b>_("Findings")</b></div>
+              {#- Translators: where is where a finding is fixed, such as the container's system -#}
+              <ul>{%- for x in items if x is mapping -%}{%- set where = fixed_in(x.get('where')) -%}<li>{% if x.get('level') == 'problem' %}<b>{{ finding(x) }}</b>{% else %}{{ finding(x) }}{% endif %}<br><small>_("Fixed in: {where}")</small></li>{%- endfor -%}</ul>
+              {%- endif %}
+              <details><summary>_("What the findings are")</summary><ul><li>_("Things easily missed that the gateway found: each says what it is and where it is fixed.")</li><li>_("The same list shows in a shell of the container: meshcore-home-gateway doctor.")</li><li>_("A finding goes by itself once it is fixed: the host is checked every hour.")</li></ul></details>
       - type: grid
         cards:
           - type: heading
