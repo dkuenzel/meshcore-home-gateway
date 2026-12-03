@@ -84,6 +84,27 @@ def test_a_kept_mark_hides_its_recommendation_up_to_its_version() -> None:
     assert "messages.clean_received" in _items(file, kept=("messages.clean_received@2.2.0",))
 
 
+def test_a_kept_mark_of_its_release_asks_again_while_a_pre_release_is_installed() -> None:
+    """ADR 0036's amendment: an installed pre-release counts as the release before it for what
+    grants or widens, so *Keep* answered in a pre-release does not end the question at the
+    release; a neutral recommendation stays kept, and so does one kept in a release."""
+    kept = ("telemetry.last_known_days@2.3.0", "messages.clean_received@2.3.0")
+    file = {"telemetry.last_known_days": 0, "messages.clean_received": False}
+    for installed in ("2.3.0a1", "2.3.0rc1"):
+        items = _items(file, installed=installed, kept=kept)
+        item = items["telemetry.last_known_days"]
+        assert (item.kind, item.effect, item.preselected) == (
+            Kind.DEVIATES,
+            Effect.WIDENS,
+            Answer.KEEP,
+        )
+        assert "messages.clean_received" not in items  # neutral: kept
+    for other in ("2.3.0", "2.3.1", "2.2.1", None):
+        assert "telemetry.last_known_days" not in _items(file, installed=other, kept=kept)
+    early = ("telemetry.last_known_days@2.2.0",)  # a mark of an older release: asked anyway
+    assert "telemetry.last_known_days" in _items(file, installed="2.3.0", kept=early)
+
+
 def test_a_recommendation_that_does_not_apply_is_not_asked() -> None:
     """log_level is asked only while the file has "debug"."""
     assert "diagnostics.log_level" not in _items({"diagnostics.log_level": "warning"})
@@ -502,3 +523,27 @@ def test_broker_acl_is_the_documented_one_and_says_what_an_update_needs(
         "    topic write meshcore/radio1/homeassistant/draft/+/+/request",
         "  and 2 more (in the log)",
     ]
+
+
+def test_an_update_from_a_pre_release_of_its_release_has_its_notes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """2.3.0a1 to 2.3.0a2, or to 2.3.0: the dashboard is made again, and the broker lines of the
+    release are named, since the table does not say which pre-release brought one; the same
+    version, or an older one, has none."""
+    config = parse_config(BASE)
+    monkeypatch.setattr(cli_review, "_version", lambda: "2.2.0a2")
+    notes = cli_review.after_update(config, "2.2.0a1")
+    assert notes == [
+        "Home Assistant's MQTT user needs this line (not its Mosquitto app):",
+        "  topic write meshcore/radio1/advert/send",
+        "Make the dashboard again: docs/home-assistant.md#dashboard",
+    ]
+    monkeypatch.setattr(cli_review, "_version", lambda: "2.2.0")
+    assert cli_review.after_update(config, "2.2.0rc1") == notes
+    assert cli_review.after_update(config, "2.2.0") == []
+    monkeypatch.setattr(cli_review, "_version", lambda: "2.2.0a1")
+    assert cli_review.after_update(config, "2.2.0a2") == []  # back to an older one
+    assert cli_review.after_update(config, "2.2.0") == []
+    assert cli_review.acl_lines(config, "2.2.0") == []
+    assert cli_review.acl_lines(config, "2.2.0b1") == ["topic write meshcore/radio1/advert/send"]

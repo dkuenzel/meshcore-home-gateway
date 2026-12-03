@@ -1423,6 +1423,8 @@ Write the node ID as configured, also in the discovery topics: for node `radio-1
 have `_` for `-`. `meshcore-home-gateway broker acl` prints Home Assistant's lines for the
 configuration, from the table this example comes from; with `--since X.Y.Z` only the lines a
 later version added, which an update through the Proxmox installer names after the update.
+After a pre-release (`--since 2.3.0a1`) the lines of its release count too: the table names
+releases, not the pre-release that brought a line.
 
 Home Assistant needs `homeassistant/#` for discovery and its own birth and status messages. Only
 the gateway may write the event topics (`received`, `command`, `delivery`, `contact`, `node`,
