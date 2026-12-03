@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-03
 decision-makers: maintainers
 ---
@@ -130,7 +130,9 @@ The service reads `update/` at its start and each hour, and publishes on
 * `release_summary` (at most 255 characters, as Home Assistant documents) is the installed
   version's text, in `[homeassistant] language`: how many questions the update's review will
   ask (the settings of `release.json` after the installed version whose effect or kind asks,
-  by ADR 0036's rules), and the notes after it (broker lines, the dashboard). The `release_url` is
+  by ADR 0036's rules), and the notes after it (broker lines, the dashboard). When the radio's
+  firmware is not among the release's `firmware_tested`, the summary says so, as #185 proposed.
+  The `release_url` is
   made from the validated version, not taken from the file.
 * While `[updates] check` is `false`, or before a first check, `latest_version` equals
   `installed_version`: no update is shown.
@@ -198,7 +200,8 @@ The service reads `update/` at its start and each hour, and publishes on
 * Decision 8 of the 2.3 plan: installing from Home Assistant in 2.5, which may reuse this unit's
   result and adds `command_topic`.
 
-### Open decisions
+### Decision of the review
 
-* Whether the entity shows `firmware_tested` against the radio's firmware. Recommended: in the
-  summary when the radio's firmware is not among them, as #185 proposed.
+The maintainer accepted this record on 2026-12-03, with its one open point as recommended: the
+entity's summary names it when the radio's firmware is not among the release's
+`firmware_tested`, as #185 proposed (*The update entity*, above).

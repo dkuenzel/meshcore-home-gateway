@@ -797,6 +797,8 @@ def test_heard_nodes_keys_or_off_publish_less_of_strangers() -> None:
         "hops",
         "snr_db",
         "rssi_dbm",
+        "adverts_7d",
+        "shares_position",
     ]
     assert "Dave" not in json.dumps(keys)
     off = nodes_document(mesh, heard="off")
@@ -827,6 +829,7 @@ def test_every_contact_event_has_every_key() -> None:
         "request": "add",
         "id": "x1",
         "reason": "invalid_link",
+        "forgotten": None,
     }
     claimed = contact_event("added", KEY, name="Hill", node_type=3)
     assert (claimed["prefix"], claimed["type"]) == (KEY[:12], "room")

@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from meshcore_home_gateway import dashboard, i18n
+from meshcore_home_gateway import __version__, dashboard, i18n
 from meshcore_home_gateway.core import contacts, telemetry, untrusted
 from meshcore_home_gateway.core.mesh import NODE_TYPES
 from meshcore_home_gateway.core.model import DeliveryState
@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GUIDE = ROOT / "docs" / "home-assistant.md"
 # the guide of a release: the guide the gateway's device page links to, at the release's tag
 GUIDE_URL = DOCUMENTATION_URL.replace("/blob/main/", "/blob/v{version}/")
-VERSION = "2.3.0a1"
+VERSION = __version__  # the dashboard of this version links its guide
 NODE = "radio1"
 GW = "meshcore_home_gateway_radio1"
 # rule 18: a chat page's thread, and its refused line, which alone reads the delivery event
@@ -88,7 +88,8 @@ QUOTES: dict[str, tuple[str, ...]] = {
     "Return, then Send": ("Send",),
     # the heading above the remove rows and the question before a remove name its button
     "Remove a contact": ("Remove",),
-    "Remove {name} from the radio?": ("Remove",),
+    "Remove {name} and delete the chat?": ("Remove",),
+    "Remove and delete": ("Remove",),  # the question's button names the row's
     (
         "Type in the field “Write here” at the bottom, tap Return (↵), then tap Send. "
         "Return only keeps the text; Send sends it."
@@ -137,11 +138,10 @@ QUOTES: dict[str, tuple[str, ...]] = {
         "whether its person would be asked."
     ): ("Settings",),
     "To write back from here, add that person under Add a contact.": ("Add a contact",),
-    "Remove: the contact leaves the radio; to talk again, add it again.": ("Remove",),
     (
-        "The chat and the gateway's history of the contact stay: messages, positions and readings, "
-        "until they are older than Settings shows."
-    ): ("Settings",),
+        "Remove: the contact leaves the radio, and the gateway deletes the chat and the messages, "
+        "positions and readings it kept of the contact; to talk again, add it again."
+    ): ("Remove",),
     "Show again brings back all hidden contacts.": ("Show again",),
     (
         "Other people's radios that this home's radio heard in the last 7 days. Add one under Add "
@@ -383,8 +383,8 @@ HOUSEHOLD = Household(
     ],
     switches=[{"entity": "switch.mesh_alice_telemetry", "title": "Alice", "key": ALICE}],
     removes=[
-        {"entity": "button.mesh_alice_remove", "title": "Alice", "key": ALICE},
-        {"entity": "button.mesh_bob_remove", "title": "Bob", "key": BOB},
+        {"entity": "button.mesh_alice_forget", "title": "Alice", "key": ALICE},
+        {"entity": "button.mesh_bob_forget", "title": "Bob", "key": BOB},
     ],
     trackers=["device_tracker.mesh_alice"],
 )
@@ -831,7 +831,7 @@ def rule_5(template: str, source: Any, loaded: Any, household: Household) -> lis
     """No entity row for a remove button; a remove asks first, naming the person."""
     found = []
     for node, above in nodes(loaded):
-        if isinstance(node, str) and node.startswith("button.") and node.endswith("_remove"):
+        if isinstance(node, str) and node.startswith("button.") and node.endswith("_forget"):
             parent = above[-1] if above else None
             in_list = (
                 isinstance(parent, list) and len(above) > 1 and above[-2].get("entities") is parent

@@ -811,9 +811,12 @@ class CompanionSession:
         try:
             while True:
                 data = await self._transport.read()
+                discarded = self._decoder.discarded
                 for frame in self._decoder.feed(data):
                     if not self._discarding:
                         await self._dispatch(frame)
+                if self._decoder.discarded != discarded:
+                    self._boot_line()
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - any failure ends the session
@@ -821,6 +824,23 @@ class CompanionSession:
             # clock while this read waited: the end of the stream is its own (core.link, #88)
             self.closed_by_radio = isinstance(exc, ClosedByRadioError) and not self.closed
             self._end(exc if isinstance(exc, RadioError) else RadioError(str(exc) or repr(exc)))
+
+    def _boot_line(self) -> None:
+        """An ESP32 radio's ROM said that it restarted (#180, protocol.framing); in its download
+        mode it runs no firmware, so its silence that follows has a cause the log can name."""
+        boot = self._decoder.boot()
+        if boot is None:
+            return
+        if boot.download:
+            log.error(
+                "radio: it restarted into its download mode (%s, reset reason %s) and waits for "
+                "a firmware upload: press its reset button, or switch it off and on, without "
+                "holding its BOOT button",
+                boot.mode,
+                boot.reason,
+            )
+        else:
+            log.warning("radio: it restarted (reset reason %s)", boot.reason)
 
     async def _dispatch(self, frame: bytes) -> None:
         self._frames_read += 1

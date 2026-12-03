@@ -212,7 +212,12 @@ def test_a_contact_whose_title_ends_in_www_still_gets_its_dashboard(
     checked as their translators wrote them, so a title that makes a text hold "www." neither
     stops the dashboard nor turns a German text into the English one."""
     slug = title.lower().replace(" ", "_")
-    announced = {ALICE: {"slug": slug, "cmps": {"telemetry": "switch", "remove": "button"}}}
+    announced = {
+        ALICE: {
+            "slug": slug,
+            "cmps": {"telemetry": "switch", "remove": "button", "forget": "button"},
+        }
+    }
     (tmp_path / "state.json").write_text(
         json.dumps({"ha_contact_devices": {"announced": announced}}), encoding="utf-8"
     )
@@ -436,9 +441,11 @@ def test_the_switches_and_remove_buttons_are_guarded_rows_of_the_state(tmp_path:
         return {"slug": slug, "cmps": components}
 
     announced = {
-        zed: record("zed", remove="button"),  # a repeater: never asked
-        ALICE: record("alice", telemetry="switch", remove="button", last_heard="sensor"),
-        CAROL: record('x"]\n- y', telemetry="switch", remove="button"),
+        zed: record("zed", remove="button", forget="button"),  # a repeater: never asked
+        ALICE: record(
+            "alice", telemetry="switch", remove="button", forget="button", last_heard="sensor"
+        ),
+        CAROL: record('x"]\n- y', telemetry="switch", remove="button", forget="button"),
         BOB: record("bob", telemetry="sensor"),  # never a switch of that key
     }
     state = tmp_path / "state.json"
@@ -453,7 +460,7 @@ def test_the_switches_and_remove_buttons_are_guarded_rows_of_the_state(tmp_path:
     switches = [row["entity"] for row, _ in rows if "entity" in row]
     removes = [row["tap_action"]["target"]["entity_id"] for row, _ in rows if "entity" not in row]
     assert switches == ["switch.mesh_alice_telemetry"]
-    assert removes == ["button.mesh_alice_remove", "button.mesh_zed_remove"]
+    assert removes == ["button.mesh_alice_forget", "button.mesh_zed_forget"]
     keys = [ALICE, ALICE, zed]
     for (row, guard), key in zip(rows, keys, strict=True):
         assert f"device_attr(device_id(e), 'serial_number') == '{key}'" in guard, row
@@ -468,25 +475,33 @@ def test_the_switches_and_remove_buttons_are_guarded_rows_of_the_state(tmp_path:
     assert "type: conditional" not in text
 
 
-KEPT = (
-    "The chat and the gateway's history of the contact stay: messages, positions and readings, "
-    "until they are older than Settings shows."
+# ADR 0037: Remove forgets; what goes, what stays, and Home Assistant's own history
+GOES = (
+    "Remove: the contact leaves the radio, and the gateway deletes the chat and the messages, "
+    "positions and readings it kept of the contact; to talk again, add it again."
 )
-# what `contacts telemetry --forget KEY off` deletes: the readings and the positions from
-# telemetry; the positions from adverts stay (history.forget_telemetry)
-FORGET = (
-    "For your administrator: the gateway deletes the history of a removed contact only as it "
-    "ages; the readings and positions it asked the contact for can go at once."
+STAYS = (
+    "It keeps only whether the contact may be asked for a position, so adding it again does not "
+    "ask it without your say."
+)
+RECORDER = (
+    "Home Assistant's own history keeps what it recorded of the contact for a few days; your "
+    "administrator can delete it sooner."
 )
 
 
 @pytest.mark.parametrize("removable", [True, False])
-def test_removing_says_that_the_chat_and_the_history_stay(tmp_path: Path, removable: bool) -> None:
-    """#166: Remove takes a contact off the radio and its device out of Home Assistant; the
-    gateway keeps its chat, messages, positions and readings until they age out. The question
-    and the fold What removing does say so, with a row to remove and without; the line for the
-    administrator links the guide's steps to delete what can go at once."""
-    announced = {ALICE: {"slug": "alice", "cmps": {"remove": "button"}}} if removable else {}
+def test_removing_says_what_goes_and_what_stays(tmp_path: Path, removable: bool) -> None:
+    """#166, ADR 0037: Remove presses Remove and delete: the contact leaves the radio and Home
+    Assistant, and the gateway deletes its chat, messages, positions and readings; whether it may
+    be asked stays, and so does Home Assistant's own history for a while. The question and the
+    fold What removing does say so, with a row to remove and without; the line on Home
+    Assistant's history links the guide's steps."""
+    announced = (
+        {ALICE: {"slug": "alice", "cmps": {"remove": "button", "forget": "button"}}}
+        if removable
+        else {}
+    )
     state = tmp_path / "state.json"
     state.write_text(json.dumps({"ha_contact_devices": {"announced": announced}}), encoding="utf-8")
     text, _ = dashboard.dashboard(config(), tmp_path)
@@ -497,18 +512,20 @@ def test_removing_says_that_the_chat_and_the_history_stay(tmp_path: Path, remova
         [
             (
                 "Alice can then no longer write to this home, and nobody here can write to "
-                "Alice. The chat and the gateway's history of Alice stay. You can add Alice "
-                "again later."
+                "Alice. The gateway deletes the chat with Alice and the positions and readings "
+                "it kept; it keeps only whether Alice may be asked for a position. Home "
+                "Assistant's own history keeps them for a few days. This cannot be undone; you "
+                "can add Alice again later."
             )
         ]
         if removable
         else []
     )
     (fold,) = [t for t in rules.texts(contacts) if "What removing does" in t]
-    assert f"<li>{KEPT}</li>" in fold
+    assert f"<li>{GOES}</li><li>{STAYS}</li>" in fold
     guide = rules.GUIDE_URL.format(version=rules.VERSION)
     link = f'<a href="{guide}#adding-and-removing-contacts">How, in the guide</a>'
-    assert f"<li>{FORGET} {link}</li>" in fold
+    assert f"<li>{RECORDER} {link}</li>" in fold
 
 
 def test_the_generator_takes_no_fixed_list_of_controls() -> None:
@@ -541,6 +558,7 @@ DELIVERY_REASONS = [
     "no_radio",
     "airtime_budget",
     "exceeds_airtime_burst",
+    "contact_forgotten",
     "internal_error",
 ]
 CONTACT_REASONS = [
@@ -1335,10 +1353,10 @@ def test_a_list_outside_its_each_is_a_flag_and_the_others_are_items_too() -> Non
         "# @each removes\n- @removes.entity@ @removes.title@ @removes.key@\n# @end\n"
         "# @each switches\n- @switches.entity@\n# @end\n"
     )
-    remove = {"entity": "button.mesh_alice_remove", "title": "Alice", "key": ALICE}
+    remove = {"entity": "button.mesh_alice_forget", "title": "Alice", "key": ALICE}
     switch = {"entity": "switch.mesh_alice_telemetry", "title": "Alice", "key": ALICE}
     assert pages(template, removes=[remove], switches=[switch]) == (
-        f"none\n- button.mesh_alice_remove Alice {ALICE}\n- switch.mesh_alice_telemetry\n"
+        f"none\n- button.mesh_alice_forget Alice {ALICE}\n- switch.mesh_alice_telemetry\n"
     )
     assert pages(template, FAMILY).startswith("some\n")
 
@@ -1420,7 +1438,7 @@ def test_an_item_needs_exactly_its_fields() -> None:
         "",
     )
     assert dashboard.refused("chats", FAMILY | {"colour": "red"}) == ("colour", "red")
-    remove = {"entity": "button.mesh_alice_remove", "title": "Alice", "key": ALICE}
+    remove = {"entity": "button.mesh_alice_forget", "title": "Alice", "key": ALICE}
     assert dashboard.refused("removes", remove) is None
     assert dashboard.refused("removes", remove | {"entity": ""}) == ("entity", "")
     assert dashboard.refused("switches", remove | {"key": ""}) == ("key", "")
@@ -1577,11 +1595,13 @@ def household(directory: Path) -> ContactDeviceRecords:
     return state(
         directory,
         {
-            ALICE: record("alice", send="notify", telemetry="switch", remove="button"),
-            BOB: record("bob", send="notify", remove="button"),
-            FIRST: record("1st", send="notify", remove="button"),
-            ATTACK: record('x"]\n- y', send="notify", remove="button"),
-            HILL: record("zed_hill", remove="button"),
+            ALICE: record(
+                "alice", send="notify", telemetry="switch", remove="button", forget="button"
+            ),
+            BOB: record("bob", send="notify", remove="button", forget="button"),
+            FIRST: record("1st", send="notify", remove="button", forget="button"),
+            ATTACK: record('x"]\n- y', send="notify", remove="button", forget="button"),
+            HILL: record("zed_hill", remove="button", forget="button"),
         },
     )
 
@@ -1721,10 +1741,10 @@ def test_the_controls_items_come_from_the_state(tmp_path: Path) -> None:
         {"entity": "switch.mesh_alice_telemetry", "title": "Alice", "key": ALICE}
     ]
     assert dashboard.removes(records, "mesh_2") == [
-        {"entity": "button.mesh_2_1st_remove", "title": "1st", "key": FIRST},
-        {"entity": "button.mesh_2_alice_remove", "title": "Alice", "key": ALICE},
-        {"entity": "button.mesh_2_bob_remove", "title": "Bob", "key": BOB},
-        {"entity": "button.mesh_2_zed_hill_remove", "title": "Zed hill", "key": HILL},
+        {"entity": "button.mesh_2_1st_forget", "title": "1st", "key": FIRST},
+        {"entity": "button.mesh_2_alice_forget", "title": "Alice", "key": ALICE},
+        {"entity": "button.mesh_2_bob_forget", "title": "Bob", "key": BOB},
+        {"entity": "button.mesh_2_zed_hill_forget", "title": "Zed hill", "key": HILL},
     ]
 
 
@@ -1757,7 +1777,7 @@ def test_a_control_whose_values_fail_their_patterns_is_reported(tmp_path: Path) 
     """A switch or button of a slug the gateway never gives is left out, and the command line
     says so, as it says so of a page."""
     records = household(tmp_path)
-    assert dashboard.left_out(records, "mesh_2") == (("entity", 'button.mesh_2_x"]\n- y_remove'),)
+    assert dashboard.left_out(records, "mesh_2") == (("entity", 'button.mesh_2_x"]\n- y_forget'),)
     assert dashboard.build(config(), tmp_path).left_out == dashboard.left_out(records)
 
 
@@ -2167,9 +2187,9 @@ BROKEN = [
         [
             "          - type: entities",
             "            entities:",
-            "              - button.mesh_carol_remove",
+            "              - button.mesh_carol_forget",
         ],
-        "rule 5: button.mesh_carol_remove",
+        "rule 5: button.mesh_carol_forget",
     ),
     (
         [
@@ -2675,7 +2695,7 @@ GERMAN = {  # a catalog that says the labels and the key as its controls do
     NOTHING: "Nichts gesendet. Tippe im Feld Eingabe (↵), dann Abschicken.",
     "Remove": "Entfernen",
     "Remove a contact": "Entfernen eines Kontakts",
-    "Remove {name} from the radio?": "Entfernen von {name} aus dem Funkgerät?",
+    "Remove {name} and delete the chat?": "Entfernen von {name} und Löschen des Chats?",
     "Paste a key or contact link into the field above, then tap Return (↵).": (
         "Füge einen Schlüssel oder Kontaktlink ins Feld oben ein, dann tippe Eingabe (↵)."
     ),
@@ -2796,7 +2816,7 @@ def test_the_name_beside_send_says_the_buttons_label() -> None:
         "rule 16: 'Return, then Send' names 'Send', not in QUOTES",  # also on Help
         f"rule 16: {HOW!r} quotes 'Write here', not in QUOTES",
         "rule 16: 'Remove a contact' names 'Remove', not in QUOTES",
-        "rule 16: 'Remove {name} from the radio?' names 'Remove', not in QUOTES",
+        "rule 16: 'Remove {name} and delete the chat?' names 'Remove', not in QUOTES",
     ):
         assert finding in found
     assert len(found) == sum(len(labels) for labels in rules.QUOTES.values())  # each one needed
@@ -2873,9 +2893,9 @@ def test_the_example_configuration_gives_the_same_bytes_every_time(tmp_path: Pat
     """Same configuration and state, same file: the contacts in any order of the state file."""
     example = load_config(ROOT / "deploy" / "config.example.toml")
     records = {
-        ALICE: record("alice", send="notify", telemetry="switch", remove="button"),
-        BOB: record("bob", send="notify", remove="button"),
-        HILL: record("zed_hill", remove="button", position="device_tracker"),
+        ALICE: record("alice", send="notify", telemetry="switch", remove="button", forget="button"),
+        BOB: record("bob", send="notify", remove="button", forget="button"),
+        HILL: record("zed_hill", remove="button", forget="button", position="device_tracker"),
     }
     state(tmp_path / "one", records)
     state(tmp_path / "two", dict(reversed(records.items())))

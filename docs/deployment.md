@@ -636,6 +636,7 @@ name as `device` in `[radio]` ([Boards](#boards)).
 | Change the radio's settings | stop the service, use MeshCore's command line client, start the service ([below](#changing-the-radios-settings)) |
 | Back up | `meshcore-home-gateway backup /root/gateway-$(date +%F).tar.gz` (below) |
 | Export the history | `meshcore-home-gateway history export --format csv > messages.csv` |
+| Forget a contact | `meshcore-home-gateway history export --contact <key> > contact.jsonl` first if a copy should stay, then `meshcore-home-gateway contacts remove --forget <key>` ([what goes](privacy.md)) |
 | Before the container goes | `systemctl stop meshcore-home-gateway && meshcore-home-gateway retire --yes` |
 
 `status` exits with 1 while the gateway is offline or its health section degraded, `doctor` when
@@ -744,8 +745,12 @@ updates wait for.
     profile's memory; the telemetry schedule: per companion when it is next due, its unanswered
     requests, when it last answered, was asked and flooded, how long its answers count and when
     one last carried a position, and whether it was last moving, no positions; and what is left
-    of the first-start hour; the airtime budget's level; and from the start of a stop, the
-    messages on their way, the one in flight included, until the next start takes them.
+    of the first-start hour; the airtime budget's level; from the start of a stop, the
+    messages on their way, the one in flight included, until the next start takes them; and the
+    contacts whose forget has not ended (`forget`, their keys and when it began; the next start
+    finishes it, [ADR 0037](decisions/0037-forgetting-a-contact.md)); and the activity counters
+    (`counts`, without them they start again from 0). A backup from before a
+    forget brings the contact's data back: forget it again after the restore.
   * `telemetry-excluded.json` holds the companions the household excluded from telemetry, and
     with `[telemetry] ask = "household"` those it included: without it a restored system asks the
     excluded ones again, or no longer the included ones. An exclusions file that cannot be parsed
@@ -949,6 +954,8 @@ was written against meshcore-cli 1.6.10 from its source; the project does not te
 | `pct start` fails: `Device /dev/serial/by-id/... does not exist` | The radio is unplugged or has a different name (another radio, other firmware): plug it in, or pass the new path with `pct set <id> --dev0 path=<path>,gid=20,mode=0660` and set the same path as `device` in `[radio]` of `/etc/meshcore-home-gateway/config.toml` |
 | Installer: `… is already passed through to another container (ID …)` | That container can open the radio: often one made by a setup script that gets every `/dev/ttyACM*` and `/dev/ttyUSB*` by name. If it needs none, take those lines out of its configuration ([Install](#install)) |
 | `radio: cannot connect (... No such file or directory)` | Device not passed through: check `pct config <id>` for `dev0` |
+| `radio: it restarted into its download mode (...)` | An ESP32 radio was reset while its BOOT button was held, or something on the board held that pin low: it waits for a firmware upload and answers nothing. Press its reset button, or switch it off and on, without holding BOOT; the gateway connects again by itself once it answers |
+| `radio: it restarted (reset reason ...)` | An ESP32 radio restarted while the gateway held its port, after a firmware crash or a brown-out, for example at high transmit power. The gateway goes on with it, or connects again when it does not answer; if it repeats, check the power supply and the cable |
 | `radio: cannot connect (no answer from the radio)` | Another program or the phone app holds the radio, or wrong firmware: a BLE-only build, or a USB build made without its USB interface (four of the release builds, among them the T-Echo Lite's with display: [platform-notes.md](platform-notes.md#meshcore-companion-firmware)); close the app, check the firmware type |
 | State `disconnected` after re-plugging the radio | The device number changed: `pct reboot <id>` |
 | State `disconnected`, log shows `connection lost` every few minutes | USB power or cable; check `dmesg` on the host |

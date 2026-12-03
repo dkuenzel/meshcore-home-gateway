@@ -304,11 +304,11 @@ async def test_a_second_gateways_alice_has_her_own_rows_and_the_first_names_the_
         await connected(hass, config)
     loaded = await load(hass, hass_ws_client, files)
     viewer = await household_viewer(hass, hass_ws_client)
-    assert hass.states.get("button.mesh_alice_remove").state == "unknown"  # never pressed
+    assert hass.states.get("button.mesh_alice_forget").state == "unknown"  # never pressed
     for node_id, shown in (("radio1", True), ("radio-2", False), ("radio-3", False)):
         view = page(loaded[f"mesh-{node_id}"], "contacts")
         guarded = rows(view)
-        assert set(guarded) == {"switch.mesh_alice_telemetry", "button.mesh_alice_remove"}
+        assert set(guarded) == {"switch.mesh_alice_telemetry", "button.mesh_alice_forget"}
         for entity, row in guarded.items():
             assert await viewer.shown(view, row) is shown, (node_id, entity, viewer.errors)
             frame = entities_card(view, entity)  # no empty frame around hidden rows
@@ -325,7 +325,7 @@ async def test_a_second_gateways_alice_has_her_own_rows_and_the_first_names_the_
         assert len(named) == 2, (node_id, named)
         for text, real in zip(
             named,
-            (f"switch.mesh_alice_telemetry{suffix}", f"button.mesh_alice_remove{suffix}"),
+            (f"switch.mesh_alice_telemetry{suffix}", f"button.mesh_alice_forget{suffix}"),
             strict=True,
         ):
             assert text.startswith(
@@ -398,7 +398,7 @@ async def test_a_removed_contact_leaves_no_row_and_no_warning(
     viewer = await household_viewer(hass, hass_ws_client)
     view = page(loaded, "contacts")
     for entity, row in rows(view).items():
-        assert await viewer.shown(view, row) is (entity == "button.mesh_hilltop_remove"), entity
+        assert await viewer.shown(view, row) is (entity == "button.mesh_hilltop_forget"), entity
     for each in markdown(view):
         if FOREIGN in each["content"] or UNLISTED in each["content"]:
             shows_nothing(hass, each)
@@ -430,8 +430,8 @@ async def test_with_no_contact_removable_the_section_says_so(
     await connected(hass, config)
     viewer = await household_viewer(hass, hass_ws_client)
     view = page(loaded, "contacts")
-    removes = {entity: row for entity, row in rows(view).items() if entity.endswith("_remove")}
-    assert set(removes) == {"button.mesh_alice_remove", "button.mesh_hilltop_remove"}
+    removes = {entity: row for entity, row in rows(view).items() if entity.endswith("_forget")}
+    assert set(removes) == {"button.mesh_alice_forget", "button.mesh_hilltop_forget"}
     for entity, row in removes.items():
         assert await viewer.shown(view, row) is removable, entity
     (help_,) = [c for c in markdown(view) if "What removing does" in c["content"]]
@@ -459,7 +459,7 @@ async def test_a_prefix_set_later_keeps_the_table_and_names_the_real_ids(
     await gateway(hass, config)
     await deliver(hass, config, broker, mesh)
     view = page(loaded, "contacts")
-    assert set(rows(view)) == {"switch.mesh_2_alice_telemetry", "button.mesh_2_alice_remove"}
+    assert set(rows(view)) == {"switch.mesh_2_alice_telemetry", "button.mesh_2_alice_forget"}
     viewer = await household_viewer(hass, hass_ws_client)
     for entity, row in rows(view).items():
         assert not await viewer.shown(view, row), entity
@@ -467,7 +467,7 @@ async def test_a_prefix_set_later_keeps_the_table_and_names_the_real_ids(
     assert ">Alice</a>" in render(hass, card(cards(loaded, "contacts"), PEOPLE))
     named = [render(hass, c) for c in markdown(view) if FOREIGN in c["content"]]
     assert ["entity ID: switch.mesh_alice_telemetry. " in t for t in named] == [True, False]
-    assert ["entity ID: button.mesh_alice_remove. " in t for t in named] == [False, True]
+    assert ["entity ID: button.mesh_alice_forget. " in t for t in named] == [False, True]
     assert problems(caplog) == []
 
 
@@ -520,7 +520,7 @@ async def test_while_the_gateway_is_offline_the_controls_hide_and_a_red_line_say
     for needle in (ASKING, ADDING):
         shows_nothing(hass, card(contacts, needle))
     lists = [
-        entities_card(view, e) for e in ("switch.mesh_alice_telemetry", "button.mesh_alice_remove")
+        entities_card(view, e) for e in ("switch.mesh_alice_telemetry", "button.mesh_alice_forget")
     ]
     assert [await viewer.shown(view, each) for each in lists] == [True, True]
     await fire(hass, topics_of(config).availability, "offline")
@@ -568,7 +568,7 @@ async def test_while_the_radio_is_disconnected_contacts_says_so_in_red_as_every_
     assert s3.startswith('<div><ha-alert alert-type="error"><b>The radio is disconnected.</b>')
     shows_nothing(hass, card(contacts, ASKING))
     switches, removes = (
-        entities_card(view, e) for e in ("switch.mesh_alice_telemetry", "button.mesh_alice_remove")
+        entities_card(view, e) for e in ("switch.mesh_alice_telemetry", "button.mesh_alice_forget")
     )
     assert await viewer.shown(view, switches)
     assert not await viewer.shown(view, removes)  # every row hidden: no empty frame
@@ -1056,14 +1056,14 @@ async def test_every_control_works_for_a_user_who_is_no_administrator(
         await hass.auth.async_create_refresh_token(user, CLIENT_ID)
     )
     client = await hass_ws_client(hass, token)
-    remove = rows(view)["button.mesh_bob_remove"]["row"]["tap_action"]
+    remove = rows(view)["button.mesh_bob_forget"]["row"]["tap_action"]
     (show,) = [
         r["tap_action"] for r in walk(view) if r.get("entity") == f"button.{PREFIX}_show_hidden"
     ]
     (advert,) = [r["tap_action"] for r in walk(view) if r.get("entity") == SEND_ADVERT]
     assert "confirmation" not in advert
     assert remove["confirmation"]["text"].startswith("Bob can then no longer write")
-    assert "The chat and the gateway's history of Bob stay." in remove["confirmation"]["text"]
+    assert "The gateway deletes the chat with Bob" in remove["confirmation"]["text"]
     assert "confirmation" not in show
     options = hass.states.get(f"select.{PREFIX}_add_node").attributes["options"]
     alerts, switch = f"{PREFIX}_write_alerts", "switch.mesh_bob_telemetry"
@@ -1098,4 +1098,7 @@ async def test_every_control_works_for_a_user_who_is_no_administrator(
         assert answer["success"], (domain, service, answer)
         await hass.async_block_till_done()
         assert mqtt.async_publish.call_args_list, (domain, service)
+        if target == remove["target"]:  # Remove forgets too (ADR 0037)
+            sent = [c.args[:2] for c in mqtt.async_publish.call_args_list]
+            assert sent == [(f"meshcore/radio1/contacts/{BOB}/remove", '{"forget": true}')]
     assert problems(caplog) == []

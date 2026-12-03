@@ -388,7 +388,7 @@ def switches(records: ContactDeviceRecords, prefix: str = "mesh") -> list[dict[s
 
 
 def removes(records: ContactDeviceRecords, prefix: str = "mesh") -> list[dict[str, str]]:
-    """The items of `removes`: each contact's button *Remove from radio*, by slug."""
+    """The items of `removes`: each contact's button *Remove and delete*, by slug."""
     return _controls("removes", records, prefix)[0]
 
 
@@ -401,7 +401,7 @@ def left_out(records: ContactDeviceRecords, prefix: str = "mesh") -> tuple[tuple
 # each list of controls: the component of a contact's device, and its entity ID
 _CONTROLS: Final = {
     "switches": ("telemetry", "switch.{prefix}_{slug}_telemetry"),
-    "removes": ("remove", "button.{prefix}_{slug}_remove"),
+    "removes": ("forget", "button.{prefix}_{slug}_forget"),  # Remove and delete (ADR 0037)
 }
 
 

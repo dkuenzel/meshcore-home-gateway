@@ -17,6 +17,7 @@ from meshcore_home_gateway.core import companion, profile
 from meshcore_home_gateway.core.commands import Refusal
 from meshcore_home_gateway.core.companion import Motion, PositionState, Presence
 from meshcore_home_gateway.core.contacts import PREFIX_HEX_DIGITS, HeardNodes, name_key
+from meshcore_home_gateway.core.counts import Counts
 from meshcore_home_gateway.core.mesh import (
     AirtimeMeter,
     Mesh,
@@ -385,9 +386,10 @@ def nodes_document(
     heard: HeardNodes = "full",
     reserved: Iterable[str] = (),
 ) -> dict[str, Any]:
-    """`nodes`: nodes the radio heard but did not add, most recently heard first; no positions.
-    `heard` (`[contacts] heard_nodes`, SEC-015): with `keys` without their names, times and
-    signal; with `off` none of them, only the look-alikes' and the taken names' keys."""
+    """`nodes`: nodes the radio heard but did not add, most recently heard first; no positions,
+    only whether a node's newest advert carries one (#173). `heard` (`[contacts] heard_nodes`,
+    SEC-015): with `keys` without their names, times, signal, advert counts and that flag; with
+    `off` none of them, only the look-alikes' and the taken names' keys."""
     flagged = look_alike_nodes(mesh, protected)
     taken = name_taken_nodes(mesh, reserved)
     full = heard == "full"
@@ -402,6 +404,8 @@ def nodes_document(
             "look_alike": t.node.public_key in flagged,
             "name_taken": t.node.public_key in taken,
             **(_heard(t) if full else dict.fromkeys(_HEARD_FIELDS)),
+            "adverts_7d": sum(t.adverts.values()) if full and t.adverts is not None else None,
+            "shares_position": t.shares_position if full else None,
         }
         for t in listed
     )
@@ -429,9 +433,11 @@ def contact_event(
     request: str | None = None,
     request_id: str | None = None,
     reason: str | None = None,
+    forgotten: bool | None = None,
 ) -> dict[str, Any]:
     """A `contact` event: what changed in the table, or a request's result. Name and type from
-    the node, else as given (a request's claim)."""
+    the node, else as given (a request's claim). `forgotten` (ADR 0037): in `removed`, whether
+    the gateway forgot the contact; True in `forgotten`; None in the others."""
     kind_of = node.node_type if node else node_type
     return {
         "event_type": kind,
@@ -442,6 +448,7 @@ def contact_event(
         "request": request,
         "id": request_id,
         "reason": reason,
+        "forgotten": forgotten,
     }
 
 
@@ -790,6 +797,12 @@ def refusal_entry(refusal: Refusal) -> dict[str, Any]:
         "sender_name": refusal.sender_name,
         "reason": refusal.reason,
     }
+
+
+def counts_document(counts: Counts) -> dict[str, Any]:
+    """`counts` (#170): the activity counters, never falling while the state file keeps them,
+    and since when they count."""
+    return {"since": iso(counts.since), **{str(k): n for k, n in counts.values.items()}}
 
 
 def refused_document(refusals: Iterable[Refusal]) -> dict[str, Any]:

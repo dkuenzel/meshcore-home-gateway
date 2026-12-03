@@ -32,6 +32,11 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/__init__.py
 #, python-format
+msgid "also delete what the gateway keeps of it: its chat, its history, positions and readings; also of a contact removed before (its full key)"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/__init__.py
+#, python-format
 msgid "also log in to the broker with the configured user name and password"
 msgstr ""
 
@@ -170,6 +175,11 @@ msgstr ""
 #: src/meshcore_home_gateway/cli/__init__.py
 #, python-format
 msgid "off: excluded; on: asked again"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/__init__.py
+#, python-format
+msgid "only the rows of this contact (its full key): a copy before it is forgotten"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/__init__.py
@@ -771,6 +781,10 @@ msgid "the gateway takes no add or remove requests: it is not tested with the ra
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/contacts.py
+msgid "the gateway then deletes its chat, its messages, positions and readings and what else it keeps of it; it keeps an exclusion from telemetry, and copies outside it (backups, Home Assistant's recorder) stay. This cannot be undone: history export --contact KEY writes a copy first"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/contacts.py
 msgid "the radio drops its direct messages from then on; messages queued to it fail"
 msgstr ""
 
@@ -969,6 +983,11 @@ msgstr ""
 #: src/meshcore_home_gateway/cli/doctor.py
 #, python-brace-format
 msgid "{free} MB free for {path}"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/history.py
+#, python-brace-format
+msgid "a contact's full key, 64 hex digits: {value}"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/history.py
@@ -3173,11 +3192,6 @@ msgctxt "dashboard"
 msgid "For your administrator: on this gateway, this contact's control has another entity ID: {real}. Rename it in Home Assistant's Settings › Devices & services › Entities, or set a contact prefix for this gateway."
 msgstr ""
 
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
-msgid "For your administrator: the gateway deletes the history of a removed contact only as it ages; the readings and positions it asked the contact for can go at once."
-msgstr ""
-
 #. the menus and words of Home Assistant as its own translation names them
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3351,6 +3365,11 @@ msgctxt "dashboard"
 msgid "Home Assistant keeps a history of what it shows: also every text left in a chat's field, even one deleted before sending, unless your administrator turned that off."
 msgstr ""
 
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Home Assistant's own history keeps what it recorded of the contact for a few days; your administrator can delete it sooner."
+msgstr ""
+
 #. Return (↵) is the keyboard's key: the same word as in the name beside a chat's Send button (Return, then Send); Add at once names the list above as its label begins
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3471,7 +3490,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "It asks first. A contact your administrator keeps on purpose cannot be removed, and its row is missing."
+msgid "It asks first, and it cannot be undone. A contact your administrator keeps on purpose cannot be removed, and its row is missing."
 msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -3492,6 +3511,11 @@ msgstr ""
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "It is on the radio already."
+msgstr ""
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "It keeps only whether the contact may be asked for a position, so adding it again does not ask it without your say."
 msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -4325,7 +4349,6 @@ msgid "Red: act now; nothing gets through, or someone else controls the radio."
 msgstr ""
 
 #. the label of the button that takes a contact off the radio
-#. the button of the question that removes the contact
 #. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4335,6 +4358,12 @@ msgstr ""
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Remove a contact"
+msgstr ""
+
+#. the button of the question that removes the contact and deletes what the gateway keeps of it
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Remove and delete"
 msgstr ""
 
 #. count and limit are whole numbers: the contacts on the radio and how many it holds
@@ -4347,12 +4376,12 @@ msgstr ""
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
-msgid "Remove {name} from the radio?"
+msgid "Remove {name} and delete the chat?"
 msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "Remove: the contact leaves the radio; to talk again, add it again."
+msgid "Remove: the contact leaves the radio, and the gateway deletes the chat and the messages, positions and readings it kept of the contact; to talk again, add it again."
 msgstr ""
 
 #. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
@@ -4477,6 +4506,16 @@ msgstr ""
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Someone deleted the contact's device in Home Assistant, or tapped Show again."
+msgstr ""
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Someone here asked the gateway to forget a person who was no longer a contact: it deleted the chat, the positions and the readings it kept of them."
+msgstr ""
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Someone here removed the person and deleted the chat. To write to them again, add them again."
 msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -4679,11 +4718,6 @@ msgstr ""
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The change works now, but the gateway could not store it. Tell your administrator."
-msgstr ""
-
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
-msgid "The chat and the gateway's history of the contact stay: messages, positions and readings, until they are older than Settings shows."
 msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -6261,6 +6295,11 @@ msgctxt "dashboard"
 msgid "its adverts carry its position"
 msgstr ""
 
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "its data deleted from the gateway"
+msgstr ""
+
 #. since is a version, such as 2.3.0; reason says why, a sentence
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -6896,6 +6935,11 @@ msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "the contact was removed and its data deleted"
+msgstr ""
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "the dashboard and the gateway are of different versions"
 msgstr ""
 
@@ -7178,11 +7222,11 @@ msgctxt "dashboard"
 msgid "{names} may control this home's radio over the air."
 msgstr ""
 
-#. name is a contact's name
+#. name is a contact's name; Home Assistant's own history is its recorder
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
-msgid "{name} can then no longer write to this home, and nobody here can write to {name}. The chat and the gateway's history of {name} stay. You can add {name} again later."
+msgid "{name} can then no longer write to this home, and nobody here can write to {name}. The gateway deletes the chat with {name} and the positions and readings it kept; it keeps only whether {name} may be asked for a position. Home Assistant's own history keeps them for a few days. This cannot be undone; you can add {name} again later."
 msgstr ""
 
 #. name is a person's name; hidden: someone deleted the contact's device in Home Assistant, which hides the contact
@@ -7541,6 +7585,13 @@ msgctxt "home assistant"
 msgid "Pressure"
 msgstr ""
 
+#. button of a contact: removes it from the radio, and the gateway deletes
+#. what it keeps of it (its chat, history, positions and readings)
+#: src/meshcore_home_gateway/mqtt/contact_devices.py
+msgctxt "home assistant"
+msgid "Remove and delete"
+msgstr ""
+
 #. button of a contact: removes it from the contacts of the gateway's radio
 #: src/meshcore_home_gateway/mqtt/contact_devices.py
 msgctxt "home assistant"
@@ -7620,6 +7671,13 @@ msgctxt "home assistant"
 msgid "Advert nearby"
 msgstr ""
 
+#. sensor of the gateway: a counter of the adverts its radio heard
+#. (advert: a node's signed announcement of its name and key)
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Adverts heard"
+msgstr ""
+
 #. sensor (duration) of the gateway: the transmit time left in its
 #. hourly budget
 #: src/meshcore_home_gateway/mqtt/discovery.py
@@ -7634,10 +7692,35 @@ msgctxt "home assistant"
 msgid "Airtime last hour"
 msgstr ""
 
+#. sensor of the gateway: a counter of the channel messages it received
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Channel messages received"
+msgstr ""
+
+#. sensor of the gateway: a counter of the channel messages its radio sent
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Channel messages sent"
+msgstr ""
+
 #. event entity of the gateway: a command word from an allowed sender
 #: src/meshcore_home_gateway/mqtt/discovery.py
 msgctxt "home assistant"
 msgid "Command"
+msgstr ""
+
+#. sensor of the gateway: a counter of the commands it accepted
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Commands accepted"
+msgstr ""
+
+#. sensor of the gateway: a counter of every command it refused, beside
+#. Refused commands, which lists the latest five
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Commands refused in total"
 msgstr ""
 
 #. binary sensor (problem) of the gateway: on while a companion of the
@@ -7680,6 +7763,18 @@ msgstr ""
 #: src/meshcore_home_gateway/mqtt/discovery.py
 msgctxt "home assistant"
 msgid "Delivery"
+msgstr ""
+
+#. sensor of the gateway: a counter of the direct messages it received
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Direct messages received"
+msgstr ""
+
+#. sensor of the gateway: a counter of the direct messages its radio sent
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Direct messages sent"
 msgstr ""
 
 #. binary sensor (problem) of the gateway: on while a part of it is in
@@ -7876,6 +7971,13 @@ msgstr ""
 #: src/meshcore_home_gateway/mqtt/discovery.py
 msgctxt "home assistant"
 msgid "Telemetry airtime last hour"
+msgstr ""
+
+#. sensor of the gateway: a counter of the telemetry answers it got
+#. (telemetry: a companion's position and battery, on request)
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Telemetry answers"
 msgstr ""
 
 #. sensor (duration) of the gateway: the airtime its telemetry requests

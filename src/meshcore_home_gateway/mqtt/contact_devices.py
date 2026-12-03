@@ -412,6 +412,25 @@ def contact_payload(
         ],
         availability_mode="all",
     )
+    components["forget"] = component(  # beside it; the dashboard's Remove presses this one
+        "forget",
+        "button",
+        "_forget",
+        # Translators: button of a contact: removes it from the radio, and the gateway deletes
+        # what it keeps of it (its chat, history, positions and readings)
+        name=ha_name("Remove and delete"),
+        command_topic=topics.contact_remove(key),
+        payload_press='{"forget": true}',  # ADR 0037
+        entity_category="config",
+        icon="mdi:account-remove-outline",
+        availability=[
+            {"topic": topics.availability},
+            {"topic": topics.state, "value_template": RADIO_CONNECTED},
+            {"topic": document, "value_template": REMOVABLE},
+            *off,
+        ],
+        availability_mode="all",
+    )
     companion = node.node_type == NodeType.CHAT
     asked = node.node_type in config.telemetry.node_types  # companions, also sensors (EXT-005)
     if asked or "telemetry" in kept:  # also with telemetry off: exclude before it asks
@@ -748,6 +767,12 @@ class ContactDevices:
         """Home Assistant went offline (or the broker connection was lost, which hides it):
         removals from now on wait for its next start."""
         self._ha_running = False
+
+    def forgotten(self, key: str) -> None:
+        """Observer listener: the contact is forgotten (ADR 0037): the slug of its device goes. A
+        removal still pending stays until Home Assistant took it."""
+        self._records.forget(key)
+        self._records.save()
 
     def discovery_message(self, topic: str, payload: bytes, retained: bool) -> None:
         """A message on one of the contact discovery topics (the gateway's own come back too)."""

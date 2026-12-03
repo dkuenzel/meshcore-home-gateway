@@ -22,6 +22,7 @@ from meshcore_home_gateway.cli.common import (
     _json_text,
     tr,
 )
+from meshcore_home_gateway.core.contacts import is_key
 from meshcore_home_gateway.core.untrusted import csv_cell
 
 HISTORY_FILE = "history.sqlite3"
@@ -87,7 +88,7 @@ def _history_export(args: argparse.Namespace) -> int:
                 )
                 print(PREFIX + newer, file=sys.stderr)
                 return EX_FAILURE
-            rows = _rows(db, args.table, since)
+            rows = _rows(db, args.table, since, args.contact)
             _write(rows, args.table, args.format)
         finally:
             db.close()
@@ -97,7 +98,9 @@ def _history_export(args: argparse.Namespace) -> int:
     return EX_OK
 
 
-def _rows(db: sqlite3.Connection, table: str, since: float | None) -> list[dict[str, Any]]:
+def _rows(
+    db: sqlite3.Connection, table: str, since: float | None, contact: str | None = None
+) -> list[dict[str, Any]]:
     name, columns = TABLES[table]
     known = {row[1] for row in db.execute(f"PRAGMA table_info({name})")}
     if not known:  # a history from before the table existed
@@ -105,8 +108,11 @@ def _rows(db: sqlite3.Connection, table: str, since: float | None) -> list[dict[
     # a history the service has not yet migrated lacks the newer columns: empty in the export
     selected = ", ".join(c if c in known else f"NULL AS {c}" for c, _ in columns)
     query = f"SELECT {selected} FROM {name}"  # noqa: S608 - the names of TABLES
-    query += " WHERE at >= ? ORDER BY at, id" if since is not None else " ORDER BY at, id"
-    cursor = db.execute(query, (since,) if since is not None else ())
+    conditions = [("at >= ?", since), ("contact_key = ?", contact)]
+    given = [(sql, value) for sql, value in conditions if value is not None]
+    if given:
+        query += " WHERE " + " AND ".join(sql for sql, _ in given)
+    cursor = db.execute(query + " ORDER BY at, id", tuple(value for _, value in given))
     return [
         {
             column: _iso(value) if time else _flag(value) if column in FLAGS else value
@@ -158,3 +164,13 @@ def since_time(text: str) -> datetime:
             tr("not a date such as 2026-11-01 or 2026-11-01T08:00:00+01:00: {value}", value=text)
         ) from None
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def contact_key(text: str) -> str:
+    """--contact: a contact's full key, 64 hex digits in any case; in lower case."""
+    key = text.strip().lower()
+    if not is_key(key):
+        raise argparse.ArgumentTypeError(
+            tr("a contact's full key, 64 hex digits: {value}", value=text)
+        )
+    return key

@@ -51,7 +51,7 @@ from meshcore_home_gateway.cli.contacts import (
 )
 from meshcore_home_gateway.cli.dashboard import _dashboard
 from meshcore_home_gateway.cli.doctor import _doctor
-from meshcore_home_gateway.cli.history import _history_export, since_time
+from meshcore_home_gateway.cli.history import _history_export, contact_key, since_time
 from meshcore_home_gateway.cli.messages import _listen, _send
 from meshcore_home_gateway.cli.probe import _probe
 from meshcore_home_gateway.cli.retire import _retire
@@ -337,6 +337,13 @@ def _operations_parser(
         metavar="DATE",
         help=tr_help("from this date or time on (ISO 8601; without a zone, UTC)"),
     )
+    export.add_argument(
+        "--contact",
+        type=contact_key,
+        default=None,
+        metavar="KEY",
+        help=tr_help("only the rows of this contact (its full key): a copy before it is forgotten"),
+    )
     export.add_argument("--state-dir", type=Path, default=None, help=state_dir_help)
 
 
@@ -415,6 +422,14 @@ def _contacts_parser(commands: argparse._SubParsersAction[argparse.ArgumentParse
     )
     remove.add_argument(
         "contact", help=tr_help("its public key, or KEY12…KEY8 (a name may follow)")
+    )
+    remove.add_argument(
+        "--forget",
+        action="store_true",
+        help=tr_help(
+            "also delete what the gateway keeps of it: its chat, its history, positions and "
+            "readings; also of a contact removed before (its full key)"
+        ),
     )
     remove.add_argument(
         "--wait", type=_wait_seconds, default=30.0, metavar="SECONDS", help=wait_help

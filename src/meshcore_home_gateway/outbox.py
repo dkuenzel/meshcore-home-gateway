@@ -176,6 +176,14 @@ class Outbox:
         """Every message, in the order they would leave; the queue keeps them."""
         return [entry[2] for entry in sorted(self._heap)]
 
+    def withdraw(self, unwanted: Callable[[Outgoing], bool]) -> list[Outgoing]:
+        """Take the messages `unwanted` names out of the queue, in the order they would leave."""
+        gone = sorted(entry for entry in self._heap if unwanted(entry[2]))
+        if gone:
+            self._heap = [entry for entry in self._heap if not unwanted(entry[2])]
+            heapq.heapify(self._heap)
+        return [entry[2] for entry in gone]
+
     def _push(self, item: Outgoing, order: int) -> None:
         heapq.heappush(self._heap, (0 if item.alert else 1, order, item))
         self._ready.set()
@@ -307,6 +315,9 @@ class Delivery:
         self._pending: dict[str, Outgoing] = {}
         self._pending_due = False  # `pending` goes out once this moment's steps are done
         self._kept = False  # the stop's last save is done: a request now would be lost (#92)
+        # the message in flight to a contact forgotten meanwhile (ADR 0037), by id: it finishes,
+        # and ends at once where it would be put back or kept
+        self._dropped: set[str] = set()
 
     def queued(self) -> int:
         return self._queue.qsize()
@@ -514,7 +525,7 @@ class Delivery:
         while True:
             item = await self._queue.get()
             if flight.stopping:  # no attempt starts any more: kept for the next start
-                self._queue.put_back(item)
+                self._put_back(item)
                 return
             flight.item = item
             flight.idle.clear()
@@ -522,7 +533,7 @@ class Delivery:
             try:
                 await self._deliver(item)
             except asyncio.CancelledError:
-                self._queue.put_back(item)  # the stop: kept for the next start
+                self._put_back(item)  # the stop: kept for the next start
                 raise
             except Exception:
                 log.exception("delivery %s failed unexpectedly", item.id)
@@ -550,7 +561,7 @@ class Delivery:
         while item.sent < attempts:
             if item.sent and (self._flight.stopping or self._overtaken(item)):
                 log.info("delivery %s: paused after attempt %d", item.id, item.sent)
-                self._queue.put_back(item)
+                self._put_back(item)
                 return
             try:
                 session = await self._unless_alert(item, self._radio.until(deadline))
@@ -560,7 +571,7 @@ class Delivery:
                 outcome = await self._attempt(session, item, deadline=deadline)
             except _OvertakenError:
                 log.info("delivery %s: an alert goes first (%d attempts sent)", item.id, item.sent)
-                self._queue.put_back(item)
+                self._put_back(item)
                 return
             except _FinalError as exc:
                 outcome = self._final(item, exc.state, exc.reason, item.sent)
@@ -583,6 +594,27 @@ class Delivery:
     def _overtaken(self, item: Outgoing) -> bool:
         """An alert waits behind this message, which is none."""
         return not item.alert and self._queue.alert_waiting
+
+    def forgotten(self, key: str) -> None:
+        """Observer listener: the contact is forgotten (ADR 0037). Its messages in the queue end
+        `failed` with `contact_forgotten`; one on the air finishes, and the observer records
+        nothing of it. Paused, or at the stop, it ends so too: it is not kept."""
+        for item in self._queue.withdraw(lambda item: item.target.public_key == key):
+            self._withdrawn(item)
+        if (flying := self._flight.item) is not None and flying.target.public_key == key:
+            self._dropped.add(flying.id)
+
+    def _put_back(self, item: Outgoing) -> None:
+        if item.id in self._dropped:
+            self._withdrawn(item)
+        else:
+            self._queue.put_back(item)
+
+    def _withdrawn(self, item: Outgoing) -> None:
+        failed = self._event(
+            item, DeliveryState.FAILED, attempt=item.sent, reason="contact_forgotten"
+        )
+        self._end(item, failed)
 
     async def _unless_alert(self, item: Outgoing, waiting: Coroutine[Any, Any, T]) -> T:
         """What `waiting` returns; for a message that is no alert, ended early by an alert that
@@ -829,6 +861,7 @@ class Delivery:
         if (item := self._pending.get(event.id)) is not None:  # a step of a message on its way
             if _is_final(event.state, item.target):
                 del self._pending[event.id]
+                self._dropped.discard(event.id)
             else:
                 item.step = event.state
             self._pending_changed()
@@ -921,8 +954,8 @@ class Delivery:
         the queue's, with the one in flight first among its kind, as it would be put back. The
         number kept."""
         waiting, flying = self._queue.waiting(), self._flight.item
-        if flying is not None:  # never in the queue too: put back only as it leaves the flight
-            waiting.insert(0, flying)
+        if flying is not None and flying.id not in self._dropped:  # never in the queue too
+            waiting.insert(0, flying)  # put back only as it leaves the flight
         ordered = sorted(waiting, key=lambda item: not item.alert)  # stable: in order otherwise
         now = self._mono()
         kept = [

@@ -26,7 +26,7 @@ import paho.mqtt.client as paho
 import pytest
 from paho.mqtt.enums import CallbackAPIVersion
 
-from meshcore_home_gateway.cli import EX_FAILURE, EX_OK, main
+from meshcore_home_gateway.cli import EX_FAILURE, EX_OK, EX_USAGE, main
 from meshcore_home_gateway.cli import backup as cli_backup
 from meshcore_home_gateway.cli import broker as cli_broker
 from meshcore_home_gateway.cli import doctor as cli_doctor
@@ -1019,6 +1019,23 @@ def test_history_export_csv_has_a_header_and_safe_texts(
     assert capsys.readouterr().out.splitlines()[1:] == [
         f"{KEY},2023-11-14T22:15:00+00:00,battery_v,4.1"
     ]
+
+
+def test_history_export_of_one_contact(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """`--contact`: only the contact's rows, as a copy before it is forgotten (ADR 0037); the
+    key in any case. Something else than a full key is refused before the history is read."""
+    directory = _history(tmp_path)
+    argv = ["history", "export", "--state-dir", str(directory), "--contact"]
+    assert main([*argv, KEY.upper()]) == EX_OK
+    assert [json.loads(line)["text"] for line in capsys.readouterr().out.splitlines()] == [
+        "hi\x1b[2J"
+    ]
+    assert main([*argv, "b2" * 32, "--table", "readings"]) == EX_OK
+    assert capsys.readouterr().out == ""
+    with pytest.raises(SystemExit) as refused:
+        main([*argv, KEY[:12]])
+    assert refused.value.code == EX_USAGE
+    assert "64 hex digits" in capsys.readouterr().err
 
 
 def test_history_export_has_the_keys_of_2_1_after_those_of_2_0(

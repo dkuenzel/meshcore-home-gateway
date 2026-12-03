@@ -951,6 +951,14 @@ Refinements of this record, for the review of this pull request:
   card's marks name the recommendation "set by the gateway for this radio's settings"; a kept
   burst takes the common kept text. The `config` document's `airtime.burst_s` is the budget's
   capacity itself, which a test compares with `state`.
+* Amended on 2026-12-03 (#186, the rest of the pre-release rule of 2026-11-16). While a
+  pre-release of a mark's version is installed, the mark does not hide a recommendation that
+  grants or widens: *Keep* answered in 2.3.0a1 writes `KEY@2.3.0`, and the review asks again at
+  the next pre-release and at 2.3.0, then keeps it. A mark records no pre-release, so one
+  written by 2.3.0 itself and then taken back to a pre-release asks again too, which errs to
+  ask. The notes after an update compare whole versions, pre-releases in their order, so
+  2.3.0a1 to 2.3.0a2 has them; after a pre-release, `broker acl --since` names the lines of its
+  release too, since the table names releases, not the pre-release that brought a line.
 
 ### Open decisions
 
@@ -978,7 +986,7 @@ depends on neither.
 * [ADR 0035](0035-the-companion-state-model.md): `[telemetry] last_known_days` and
   `rest_radius_m` get registry entries. `last_known_days` recommends its default from 2.3.0, as
   every key whose default changed, and widens; `rest_radius_m` has no recommendation.
-* [ADR 0039](0039-the-daily-update-check-and-the-update-entity.md) (proposed): the daily check in its own sandboxed unit (decision 6 of
+* [ADR 0039](0039-the-daily-update-check-and-the-update-entity.md) (accepted): the daily check in its own sandboxed unit (decision 6 of
   the 2.3 plan), `release.json` built from this registry, and the update entity whose summary
   says what the update will ask. Referenced here, decided there.
 * Later records: the maintenance port (2.4, an `offered` item that grants), installing updates

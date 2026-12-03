@@ -40,6 +40,7 @@ from meshcore_home_gateway.core.companion import (
     position_state,
 )
 from meshcore_home_gateway.core.contacts import Contact, HeardNodes
+from meshcore_home_gateway.core.counts import Counter, Counts
 from meshcore_home_gateway.core.mesh import (
     COMPANION,
     AdvertCheck,
@@ -84,7 +85,9 @@ from meshcore_home_gateway.protocol.packet import parse_advert, parse_packet
 from meshcore_home_gateway.state import (
     AdvertChecks,
     CompanionAges,
+    CountsRecord,
     CurrentDocuments,
+    ForgetJournal,
     RetainedKeys,
     TelemetryExclusions,
 )
@@ -99,6 +102,7 @@ from meshcore_home_gateway.views import (
     contact_document,
     contact_event,
     contacts_document,
+    counts_document,
     encode,
     history_document,
     iso,
@@ -167,6 +171,16 @@ class Observer:
     telemetry_motion: Callable[[str], tuple[Motion, float] | None]
     # an excursion's fix until its probe drops or confirms it (ADR 0035); memory only
     _held_fixes: dict[str, Fix]
+    # forgetting a contact (ADR 0037): the journal in the state file; the keys forgotten in this
+    # run, whose messages are not recorded until the contact is added again; the keys of remove
+    # requests that forget, until their table read; called with each key forgotten, before its
+    # history goes: the outbox, the poller, the contact manager, the devices, the inbox
+    _journal: ForgetJournal | None
+    _forgotten: set[str]
+    _to_forget: set[str]
+    on_forget: list[Callable[[str], None]]
+    # which recent messages the `history` document shows (show_channels); None: all
+    _channel_shown: Callable[[HistoryEntry], bool] | None = None
 
     def __init__(
         self,
@@ -184,6 +198,8 @@ class Observer:
         names: frozenset[str] = frozenset(),
         companions: CompanionAges | None = None,
         monotonic: Callable[[], float] = time.monotonic,
+        journal: ForgetJournal | None = None,
+        counts: CountsRecord | None = None,
     ) -> None:
         """`manage`: contact add and remove requests are taken (ADR 0017). `names`: those the
         gateway goes by, which a heard node's name is compared with (SEC-007). `exclusions`: the
@@ -191,7 +207,8 @@ class Observer:
         `current`: the documents of the companions whose answers are current, kept across a
         restart. `advert_checks`: the last checked advert of each companion, kept across a
         restart (ADR 0018). `companions`: each contact's presence record, kept across a restart
-        (ADR 0035)."""
+        (ADR 0035). `journal`: the forgets begun and not ended (ADR 0037). `counts`: the
+        activity counters, kept across a restart (#170)."""
         self.mesh = Mesh()
         # the one holder: an empty set is falsy, so `or` would replace one that was given
         self.exclusions = exclusions if exclusions is not None else TelemetryExclusions(None)
@@ -216,10 +233,13 @@ class Observer:
         # the node types asked for telemetry, `[telemetry] ask_types`: the poller, the contact
         # manager and the documents read it here
         self.telemetry_types: frozenset[int] = frozenset({NodeType.CHAT})
-        self._bus = bus
-        self._topics = topics
-        self._history = history
-        self._retained = retained
+        self._bus, self._topics = bus, topics
+        self._history, self._retained = history, retained
+        # the activity counters (#170), as the last run left them
+        self._counts_store, self.counts = (
+            counts,
+            (counts.load(wall_clock()) if counts is not None else Counts(wall_clock())),
+        )
         self._current_store = current
         # key -> its last document while its answers count as current: before the first table
         # read the documents of the last run, in their latest state also once expired (ADR 0024)
@@ -250,6 +270,7 @@ class Observer:
         # adapters of other front ends, fed by the same documents (the Homie adapter)
         self.on_document: list[Callable[[str, dict[str, Any] | None], None]] = []
         self._profiles, self.on_old_positions, self._held_fixes = {}, [], {}
+        self._journal, self._forgotten, self._to_forget, self.on_forget = journal, set(), set(), []
         # contact requests whose write went out: (event type, key) -> (request, id); the table
         # read that shows the change reports it as the request's result
         self._expected: dict[tuple[str, str], tuple[str, str]] = {}
@@ -318,6 +339,7 @@ class Observer:
             channel, own = entry.kind == "channel", entry.direction == "out"
             return not channel or own or published(entry.channel_index)
 
+        self._channel_shown = shown
         recent: Iterable[HistoryEntry] = filter(shown, self._recent)
         if self._history is not None and not self._history.broken:  # also from further back
             recent = reversed(self._history.recent_messages(RECENT_MESSAGES, shown))
@@ -421,6 +443,7 @@ class Observer:
         (`answer.move`, ADR 0035): an excursion is held, neither published nor stored, until
         its probe drops it or confirms it, and then it is published and stored before the
         probe's own. The answer of a contact excluded meanwhile is dropped."""
+        self.counts.add("telemetry_answers")
         if key in self.exclusions:
             log.debug("telemetry %s: excluded, its answer dropped", key[:12])
             return
@@ -570,6 +593,8 @@ class Observer:
     ) -> None:
         """A received message, after the bridge published it; `target`: the alias it came
         through, as the `received` event names it."""
+        channel = message.kind is MessageKind.CHANNEL
+        self.counts.add("received_channel" if channel else "received_direct")
         signal = Signal(message.hops, message.snr_db)
         text, name = message.text, sender.name if sender else None
         if message.kind is MessageKind.CHANNEL:
@@ -602,6 +627,8 @@ class Observer:
         message to `contacts/<key>/send` has no target there: its alias is the key, which
         `contact_key` holds (aliases have at most 32 characters)."""
         channel = target is not None and target.kind is MessageKind.CHANNEL
+        if event.state is DeliveryState.SENT and event.attempt == 1:  # a message, not a repeat
+            self.counts.add("sent_channel" if channel else "sent_direct")
         final = event.state in _KEPT or (channel and event.state is DeliveryState.SENT)
         if not final or event.text is None or target is None:
             return
@@ -662,10 +689,12 @@ class Observer:
         """Called about once a minute: forget stale heard nodes and logged adverts, purge the
         history hourly, expire the documents of the last run and store the current ones; the
         time listened since the last tick goes to each contact's silence, and the documents of
-        those whose presence changed go out (ADR 0035)."""
+        those whose presence changed go out (ADR 0035); the counters go out when they changed
+        (#170)."""
         now = self._wall()
         self._prune_adverts(now)  # also on a quiet mesh
-        if self.mesh.forget_nodes(now):
+        aged = self.mesh.age_adverts(now)  # a day left the heard nodes' advert counts (#173)
+        if self.mesh.forget_nodes(now) or aged:
             self._publish_nodes()
         elif self._nodes_waiting and self._nodes_due(now):
             self._send_nodes(now)
@@ -687,13 +716,22 @@ class Observer:
             self._save_ages()
         self._restate_all()
         self.flush()
+        self._publish_counts()
+
+    def _publish_counts(self) -> None:
+        """The counters (#170): published when they changed, and handed to the state file."""
+        self._publish(self._topics.counts, counts_document(self.counts))
+        if self._counts_store is not None:
+            self._counts_store.save(self.counts)
 
     def stopped(self) -> None:
-        """The gateway stops: the companions' ages as they are now, and the current documents,
-        go to the state file with its last flush."""
+        """The gateway stops: the companions' ages as they are now, the counters and the current
+        documents go to the state file with its last flush."""
         self._listen()
         self._save_ages()
         self.flush()
+        if self._counts_store is not None:
+            self._counts_store.save(self.counts)
 
     @property
     def history(self) -> History | None:
@@ -729,6 +767,7 @@ class Observer:
             gone = tuple(sorted(known - set(records)))
             change = TableChange(tuple(k for k in change.added if k not in known), gone)
         self._keep_companions(first)
+        self._forgotten -= set(change.added)  # added again: its messages are recorded again
         # before the listeners, the devices and the documents of this read, which show the check
         started = self._check_adverts(before, heard, at)
         # added with a check that carries: heard before the add (ADR 0025)
@@ -748,12 +787,26 @@ class Observer:
         self._publish_index()
         self._publish_nodes(read=joined_or_left)  # an added node left them, a removed one is back
         # last: whoever acts on the event finds the device, the documents and the recipient
-        self._contact_events(change, before)
+        forgetting = self._contact_events(change, before)
         self._advert_events(started)
         self._store_advert_checks()
         self._mark_old_positions()
         if self._retained is not None:
             self._retained.replace(set(self.mesh.contacts))
+        for key, node, request, request_id in forgetting:  # after the state of this read
+            done = self.forget(key)
+            event = contact_event(
+                "removed",
+                key,
+                node,
+                request=request,
+                request_id=request_id,
+                reason=None if done else "not_forgotten",
+                forgotten=True,
+            )
+            self._event(self._topics.contact_event, event)
+        if first:
+            self._finish_forgets()
 
     def _contacts_changed(self) -> None:
         for listener in self.on_contacts:
@@ -857,9 +910,10 @@ class Observer:
     def _take_heard_nodes(self) -> None:
         """Nodes from the history that are not contacts become heard nodes again. One already
         heard in this run (before the first table read) keeps when it was heard; of the two
-        records, the one of the newer advert stays, also in the history. With `heard_nodes = off`
-        the rows of an earlier run go with the next purge; with `keys` their names and signal go
-        at once."""
+        records, the one of the newer advert stays, also in the history, and its advert counts
+        add to the history's (#173). With `heard_nodes = off` the rows of an earlier run go with
+        the next purge; with `keys` their names, signal and advert counts go at once."""
+        full = self.heard_nodes == "full"
         for row in self._heard_rows:
             if row.key in self.mesh.contacts:
                 continue
@@ -869,21 +923,38 @@ class Observer:
             if tracked is None:
                 self.mesh.node_heard(node, row.heard)
                 tracked = self.mesh.nodes.get(row.key)
-                if self.heard_nodes == "keys" and (row.name or row.heard.signal != Signal()):
+                if tracked is not None and full:
+                    tracked.adverts, tracked.shares_position = row.adverts, row.shares_position
+                kept = row.name or row.heard.signal != Signal() or row.adverts is not None
+                if self.heard_nodes == "keys" and (kept or row.shares_position is not None):
                     self._store_heard(row.key, node, row.heard)
             elif row.last_advert > tracked.node.last_advert:  # this run heard a replay first
                 tracked.node = node
+                if full:
+                    tracked.adverts, tracked.shares_position = row.adverts, row.shares_position
                 if tracked.heard is not None:
                     self._store_heard(row.key, node, tracked.heard)
+            elif row.adverts and full and tracked.heard is not None:  # this run heard newer ones
+                counts = dict(tracked.adverts or {})
+                for day, n in row.adverts.items():
+                    counts[day] = counts.get(day, 0) + n
+                tracked.adverts = counts
+                self._store_heard(row.key, tracked.node, tracked.heard)
             if tracked is not None:
                 tracked.first_heard = row.first_heard
                 # heard at two times: more than once (not one of a flood of invented keys)
                 tracked.heard_again |= row.heard.at > row.first_heard
         self._heard_rows = []
         self.mesh.forget_nodes(self._wall())
+        self.mesh.age_adverts(self._wall())
         self._publish_nodes(read=True)
 
-    def _contact_events(self, change: TableChange, before: Mapping[str, Node]) -> None:
+    def _contact_events(
+        self, change: TableChange, before: Mapping[str, Node]
+    ) -> list[tuple[str, Node | None, str | None, str | None]]:
+        """The events of the read; a removal a request asked to forget is returned instead, with
+        its node and request: its event follows the forget (ADR 0037)."""
+        forgetting = []
         for kind, keys in (("added", change.added), ("removed", change.removed)):
             for key in keys:
                 tracked = self.mesh.contacts.get(key)
@@ -893,8 +964,21 @@ class Observer:
                 log.info(
                     "contact %s %r %s%s", key[:12], node.name if node else None, kind, on_request
                 )
-                event = contact_event(kind, key, node, request=request, request_id=request_id)
+                removed = kind == "removed"
+                if removed and key in self._to_forget:
+                    self._to_forget.discard(key)
+                    forgetting.append((key, node, request, request_id))
+                    continue
+                event = contact_event(
+                    kind,
+                    key,
+                    node,
+                    request=request,
+                    request_id=request_id,
+                    forgotten=False if removed else None,
+                )
                 self._event(self._topics.contact_event, event)
+        return forgetting
 
     # --- positions in adverts (ADR 0018, ADR 0025) --------------------------------------------
 
@@ -1041,21 +1125,142 @@ class Observer:
 
     # --- contact requests (ADR 0017) -----------------------------------------------------------
 
-    def expect(self, kind: str, key: str, request: str, request_id: str) -> None:
+    def expect(
+        self, kind: str, key: str, request: str, request_id: str, *, forget: bool = False
+    ) -> None:
         """A request's write goes out now: the table read that shows the change (`added`,
-        `removed`) is its result."""
+        `removed`) is its result. `forget`: a removal that forgets the contact (ADR 0037)."""
         self._expected[(kind, key)] = (request, request_id)
+        if forget:
+            self._to_forget.add(key)
+        else:
+            self._to_forget.discard(key)
 
     def request_done(self, kind: str, key: str, result: dict[str, Any]) -> None:
         """The request's own result, unless a table read already reported it."""
         if self._expected.pop((kind, key), None) is not None:
+            self._to_forget.discard(key)
             self.contact_result(result)
+
+    def count(self, name: Counter) -> None:
+        """One more of an activity counter (#170), for the inbox's commands; it goes out with
+        the next tick."""
+        self.counts.add(name)
 
     def contact_result(self, result: dict[str, Any]) -> None:
         """A request's result that no table read reports (refused, failed)."""
         self._event(self._topics.contact_event, result)
 
+    # --- forgetting a contact (ADR 0037) --------------------------------------------------------
+
+    def forget(self, key: str) -> bool:
+        """Forget a contact no longer on the radio, in this order: the journal entry, written at
+        once; the listeners (the outbox withdraws its messages, the poller, the contact manager,
+        the devices, the refused commands); the history's rows; the recent messages, refilled,
+        and `history`; the heard node; its presence, kept document and advert check; `included`
+        (`excluded` stays); its retained topic. The key stays in memory until it is added
+        again: a late result of a message records nothing. True once the history's rows are
+        gone, and the journal entry goes; False without a working history: the entry stays,
+        and the next start tries again (the other steps change nothing then)."""
+        if self._journal is not None:
+            self._journal.begin(key, self._wall())
+        self._forgotten.add(key)
+        for listener in self.on_forget:
+            try:
+                listener(key)
+            except Exception:  # the other steps still run
+                log.exception("forget listener failed")
+        rows = self._history.forget_contact(key) if self._history is not None else None
+        self._forget_recent(key, refill=rows is not None)
+        if self.mesh.forget(key):
+            self._publish_nodes(read=True)
+        self._forget_state(key)
+        if rows is None:
+            log.warning(
+                "contact %s forgotten, but not in the history (off, or it cannot be written): "
+                "the next start tries again",
+                key[:12],
+            )
+            if self._journal is not None:
+                self._journal.flush()
+            return False
+        log.info("contact %s forgotten: %d rows deleted from the history", key[:12], rows)
+        if self._journal is not None:
+            self._journal.done(key)
+        return True
+
+    def forget_former(self, key: str, request_id: str) -> None:
+        """A remove request with `forget` for a key the radio does not hold, a former contact:
+        only forgotten, and the event `forgotten` names it as the gateway heard it."""
+        tracked = self.mesh.nodes.get(key)
+        node = tracked.node if tracked is not None else None
+        done = self.forget(key)
+        event = contact_event(
+            "forgotten",
+            key,
+            node,
+            request="remove",
+            request_id=request_id,
+            reason=None if done else "not_forgotten",
+            forgotten=True,
+        )
+        self._event(self._topics.contact_event, event)
+
+    def _forget_recent(self, key: str, *, refill: bool) -> None:
+        """Its entries leave the recent messages; the newest the history holds take their
+        place."""
+        recent: Iterable[HistoryEntry] = (e for e in self._recent if e.contact_key != key)
+        if refill and self._history is not None:
+            recent = reversed(self._history.recent_messages(RECENT_MESSAGES, self._channel_shown))
+        self._recent = deque(recent, maxlen=RECENT_MESSAGES)
+        self._publish(self._topics.history, history_document(self._published_recent()))
+
+    def _forget_state(self, key: str) -> None:
+        """Its presence, kept document, advert check and the memories of it; `included`; its
+        retained topic, unless this run cleared it already."""
+        self.companions.records.pop(key, None)
+        self._save_ages()
+        memories: tuple[dict[str, Any], ...] = (
+            self._held_fixes,
+            self._stored_fixes,
+            self._answered,
+            self._shown,
+            self._logged,
+            self._pending,
+            self._current,
+        )
+        for kept in memories:
+            kept.pop(key, None)
+        self._logged_adverts = deque(
+            (e for e in self._logged_adverts if e.key != key), maxlen=adverts.MAX_LOGGED
+        )
+        self.flush()
+        self._store_advert_checks()
+        self.exclusions.forget(key)
+        topic = self._topics.contact(key)
+        if self._published.get(topic) != b"":
+            self._clear(topic)
+
+    def _finish_forgets(self) -> None:
+        """At the first table read: the forgets an earlier run began and did not end. One whose
+        contact is on the radio again (added while the gateway was stopped) is dropped."""
+        if self._journal is None:
+            return
+        for key, began in self._journal.entries:
+            if key in self.mesh.contacts:
+                log.warning(
+                    "contact %s is on the radio again: the forget begun at %s is dropped; "
+                    "remove it with forget to forget it",
+                    key[:12],
+                    iso(began),
+                )
+                self._journal.done(key)
+                continue
+            log.info("contact %s: the forget begun at %s goes on", key[:12], iso(began))
+            self.forget(key)
+
     def _advert(self, advert: codec.Advert, at: float, frame: adverts.FrameId) -> None:
+        self.counts.add("adverts")
         key = advert.public_key.hex()
         self._prune_adverts(at)
         logged_at, signal = self._logged.pop(key, (0.0, Signal()))
@@ -1081,7 +1286,7 @@ class Observer:
                 self._publish_contact(key)
             return
         node = _node(advert.record, self.clean_names)
-        new = self.mesh.node_heard(node, heard)
+        new = self.mesh.node_heard(node, heard, advert=True)
         if key in self.mesh.contacts:  # firmware 1.11: a contact it has just added
             self._pending[key] = pushed
             self._report(key, at, "advert")
@@ -1166,14 +1371,26 @@ class Observer:
 
     def _store_heard(self, key: str, node: Node, heard: Heard) -> None:
         """Of a node not added, only what `heard_nodes` publishes, and when it was heard (for the
-        retention); with `off` nothing (SEC-015)."""
+        retention); with `off` nothing (SEC-015). A heard node's advert counts and position flag
+        only with `full` (#173)."""
         if self._history is None:
             return
+        tracked = self.mesh.nodes.get(key)
+        adverts, shares = (tracked.adverts, tracked.shares_position) if tracked else (None, None)
         if key not in self.mesh.contacts and self.heard_nodes != "full":
             if self.heard_nodes == "off":
                 return
             node, heard = replace(node, name=""), Heard(heard.at, heard.how)
-        self._history.node_heard(key, node.name, node.node_type, heard, node.last_advert)
+            adverts = shares = None
+        self._history.node_heard(
+            key,
+            node.name,
+            node.node_type,
+            heard,
+            node.last_advert,
+            adverts=adverts,
+            shares_position=shares,
+        )
 
     def _store_fix(self, key: str, fix: Fix | None) -> None:
         if fix is None or self._history is None or self._stored_fixes.get(key) == fix:
@@ -1323,6 +1540,8 @@ class Observer:
     # --- history and publishing ---------------------------------------------------------------
 
     def _record(self, entry: HistoryEntry) -> None:
+        if entry.contact_key in self._forgotten:  # a late result of a forgotten contact's message
+            return
         self._recent.append(entry)
         if self._history is not None:
             self._history.add_message(entry)

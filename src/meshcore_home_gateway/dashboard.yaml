@@ -736,6 +736,7 @@ views:
               {%- elif v == 'no_radio' -%}_("no radio")
               {%- elif v == 'airtime_budget' -%}_("airtime used up")
               {%- elif v == 'exceeds_airtime_burst' -%}_("needs more airtime than one burst")
+              {%- elif v == 'contact_forgotten' -%}_("the contact was removed and its data deleted")
               {%- elif v == 'internal_error' -%}_("internal error: see the log")
               {%- else -%}<code>{{ m(v) }}</code>
               {%- endif -%}
@@ -1261,6 +1262,7 @@ views:
               {%- elif v == 'included' -%}_("asked for position and battery")
               {%- elif v == 'position_in_advert' -%}_("broadcasts its position to everyone in range")
               {%- elif v == 'position_cleared' -%}_("old position cleared from the radio")
+              {%- elif v == 'forgotten' -%}_("its data deleted from the gateway")
               {%- else -%}{{ m(v) }}
               {%- endif -%}
               {%- endmacro -%}
@@ -1457,11 +1459,11 @@ views:
                       entity_id: "@removes.entity@"
                     confirmation:
                       # Translators: name is a contact's name
-                      title: _("Remove {name} from the radio?")
-                      # Translators: name is a contact's name
-                      text: _("{name} can then no longer write to this home, and nobody here can write to {name}. The chat and the gateway's history of {name} stay. You can add {name} again later.")
-                      # Translators: the button of the question that removes the contact
-                      confirm_text: _("Remove")
+                      title: _("Remove {name} and delete the chat?")
+                      # Translators: name is a contact's name; Home Assistant's own history is its recorder
+                      text: _("{name} can then no longer write to this home, and nobody here can write to {name}. The gateway deletes the chat with {name} and the positions and readings it kept; it keeps only whether {name} may be asked for a position. Home Assistant's own history keeps them for a few days. This cannot be undone; you can add {name} again later.")
+                      # Translators: the button of the question that removes the contact and deletes what the gateway keeps of it
+                      confirm_text: _("Remove and delete")
                       # Translators: the button of the question that keeps the contact
                       dismiss_text: _("Keep")
 # @end
@@ -1472,15 +1474,15 @@ views:
               {#- now(): the card renders again each minute, as the registry it reads tells no listener -#}
               {%- set clock = now() -%}
               {%- set gw = device_id('binary_sensor.@gw@_radio') -%}
-              {%- set removable = [] if gw is none else integration_entities('mqtt') | select('match', 'button\\.\\w+_remove(_\\d+)?$') | select('is_device_attr', 'via_device_id', gw) | reject('is_state', 'unavailable') | list -%}
+              {%- set removable = [] if gw is none else integration_entities('mqtt') | select('match', 'button\\.\\w+_forget(_\\d+)?$') | select('is_device_attr', 'via_device_id', gw) | reject('is_state', 'unavailable') | list -%}
               {%- if not removable -%}<div>_("No contact can be removed here.")</div>{%- endif %}
-              <details><summary>_("What removing does")</summary><ul><li>_("Remove: the contact leaves the radio; to talk again, add it again.")</li><li>_("The chat and the gateway's history of the contact stay: messages, positions and readings, until they are older than Settings shows.")</li><li>_("It asks first. A contact your administrator keeps on purpose cannot be removed, and its row is missing.")</li><li>_("For your administrator: the gateway deletes the history of a removed contact only as it ages; the readings and positions it asked the contact for can go at once.") <a href="@guide@#adding-and-removing-contacts">_("How, in the guide")</a></li></ul></details>
+              <details><summary>_("What removing does")</summary><ul><li>_("Remove: the contact leaves the radio, and the gateway deletes the chat and the messages, positions and readings it kept of the contact; to talk again, add it again.")</li><li>_("It keeps only whether the contact may be asked for a position, so adding it again does not ask it without your say.")</li><li>_("It asks first, and it cannot be undone. A contact your administrator keeps on purpose cannot be removed, and its row is missing.")</li><li>_("Home Assistant's own history keeps what it recorded of the contact for a few days; your administrator can delete it sooner.") <a href="@guide@#adding-and-removing-contacts">_("How, in the guide")</a></li></ul></details>
 # @else
           - type: markdown
             text_only: true
             content: |-
               <div>_("No contact can be removed here.")</div>
-              <details><summary>_("What removing does")</summary><ul><li>_("Remove: the contact leaves the radio; to talk again, add it again.")</li><li>_("The chat and the gateway's history of the contact stay: messages, positions and readings, until they are older than Settings shows.")</li><li>_("It asks first. A contact your administrator keeps on purpose cannot be removed, and its row is missing.")</li><li>_("For your administrator: the gateway deletes the history of a removed contact only as it ages; the readings and positions it asked the contact for can go at once.") <a href="@guide@#adding-and-removing-contacts">_("How, in the guide")</a></li></ul></details>
+              <details><summary>_("What removing does")</summary><ul><li>_("Remove: the contact leaves the radio, and the gateway deletes the chat and the messages, positions and readings it kept of the contact; to talk again, add it again.")</li><li>_("It keeps only whether the contact may be asked for a position, so adding it again does not ask it without your say.")</li><li>_("It asks first, and it cannot be undone. A contact your administrator keeps on purpose cannot be removed, and its row is missing.")</li><li>_("Home Assistant's own history keeps what it recorded of the contact for a few days; your administrator can delete it sooner.") <a href="@guide@#adding-and-removing-contacts">_("How, in the guide")</a></li></ul></details>
 # @end
           - type: markdown
             text_only: true
@@ -1507,7 +1509,7 @@ views:
               {%- set devices = [] if gw is none else integration_entities('mqtt') | select('is_device_attr', 'via_device_id', gw) | map('device_id') | unique | list -%}
               {%- for i in ns.items -%}
               {%- for d in devices if device_attr(d, 'serial_number') == i[1] -%}
-              {%- for e in device_entities(d) | select('match', 'button\\.\\w+_remove(_\\d+)?$') if e != i[0] -%}{%- set ns.found = ns.found + [[i[2], e]] -%}{%- endfor -%}
+              {%- for e in device_entities(d) | select('match', 'button\\.\\w+_forget(_\\d+)?$') if e != i[0] -%}{%- set ns.found = ns.found + [[i[2], e]] -%}{%- endfor -%}
               {%- endfor -%}
               {%- endfor -%}
               {%- if ns.found -%}
@@ -1531,7 +1533,7 @@ views:
               # @end
               {#- this gateway's contacts with such a control that this dashboard does not list: they got it after it was made -#}
               {%- for d in ([] if gw is none else integration_entities('mqtt') | select('is_device_attr', 'via_device_id', gw) | map('device_id') | unique | list) if device_attr(d, 'serial_number') not in ns.keys -%}
-              {%- for e in device_entities(d) | select('match', 'button\\.\\w+_remove(_\\d+)?$') -%}{%- set ns.names = ns.names + [device_attr(d, 'name_by_user') or device_attr(d, 'name') or '?'] -%}{%- endfor -%}
+              {%- for e in device_entities(d) | select('match', 'button\\.\\w+_forget(_\\d+)?$') -%}{%- set ns.names = ns.names + [device_attr(d, 'name_by_user') or device_attr(d, 'name') or '?'] -%}{%- endfor -%}
               {%- endfor -%}
               {%- if ns.names -%}
               {%- set names = m(ns.names | unique | sort | join(', ')) -%}
@@ -2060,6 +2062,7 @@ views:
               {%- elif v == 'included' -%}_("asked for position and battery")
               {%- elif v == 'position_in_advert' -%}_("broadcasts its position to everyone in range")
               {%- elif v == 'position_cleared' -%}_("old position cleared from the radio")
+              {%- elif v == 'forgotten' -%}_("its data deleted from the gateway")
               {%- else -%}{{ m(v) }}
               {%- endif -%}
               {%- endmacro -%}
@@ -2354,7 +2357,7 @@ views:
           - type: markdown
             text_only: true
             content: |-
-              <details><summary>_("Why a message was not sent")</summary><ul><li><b>_("no acknowledgement")</b>: _("The person's radio did not confirm it: out of range, switched off, or the way through the mesh changed.")</li><li><b>_("not a contact on the radio")</b>, <b>_("not a companion")</b>: _("The radio cannot send to this person now; your administrator checks the contact.")</li><li><b>_("no such target")</b>, <b>_("channel not set up on the radio")</b>: _("The chat does not exist on the gateway or on the radio; your administrator checks the configuration.")</li><li><b>_("another contact has the same key prefix")</b>: _("Two contacts start alike, so the radio cannot tell them apart; your administrator removes one.")</li><li><b>_("text too long")</b>, <b>_("request too large")</b>: _("Write a shorter text.")</li><li><b>_("text not UTF-8")</b>, <b>_("published with the retain flag")</b>: _("An automation sent it in a wrong form; your administrator fixes it.")</li><li><b>_("empty text")</b>: _("There was nothing to send.")</li><li><b>_("queue full")</b>, <b>_("waited too long")</b>, <b>_("airtime used up")</b>, <b>_("needs more airtime than one burst")</b>: _("The radio may send only so much per hour, and many messages were waiting. Send it again later, or shorter.")</li><li><b>_("no radio")</b>: _("The gateway had no connection to its radio.")</li><li><b>_("the gateway was stopping")</b>: _("The gateway was shutting down or restarting. Send it again once it is back.")</li><li><b>_("internal error: see the log")</b>: _("The gateway hit an error; tell your administrator the time.")</li></ul></details>
+              <details><summary>_("Why a message was not sent")</summary><ul><li><b>_("no acknowledgement")</b>: _("The person's radio did not confirm it: out of range, switched off, or the way through the mesh changed.")</li><li><b>_("not a contact on the radio")</b>, <b>_("not a companion")</b>: _("The radio cannot send to this person now; your administrator checks the contact.")</li><li><b>_("no such target")</b>, <b>_("channel not set up on the radio")</b>: _("The chat does not exist on the gateway or on the radio; your administrator checks the configuration.")</li><li><b>_("another contact has the same key prefix")</b>: _("Two contacts start alike, so the radio cannot tell them apart; your administrator removes one.")</li><li><b>_("text too long")</b>, <b>_("request too large")</b>: _("Write a shorter text.")</li><li><b>_("text not UTF-8")</b>, <b>_("published with the retain flag")</b>: _("An automation sent it in a wrong form; your administrator fixes it.")</li><li><b>_("empty text")</b>: _("There was nothing to send.")</li><li><b>_("queue full")</b>, <b>_("waited too long")</b>, <b>_("airtime used up")</b>, <b>_("needs more airtime than one burst")</b>: _("The radio may send only so much per hour, and many messages were waiting. Send it again later, or shorter.")</li><li><b>_("no radio")</b>: _("The gateway had no connection to its radio.")</li><li><b>_("the contact was removed and its data deleted")</b>: _("Someone here removed the person and deleted the chat. To write to them again, add them again.")</li><li><b>_("the gateway was stopping")</b>: _("The gateway was shutting down or restarting. Send it again once it is back.")</li><li><b>_("internal error: see the log")</b>: _("The gateway hit an error; tell your administrator the time.")</li></ul></details>
           - type: markdown
             text_only: true
             content: |-
@@ -2362,7 +2365,7 @@ views:
           - type: markdown
             text_only: true
             content: |-
-              <details><summary>_("What happened to a contact")</summary><ul><li><b>_("added to the radio")</b>, <b>_("removed from the radio")</b>: _("The radio's contact list changed: by a request here, in the MeshCore app, or by the radio itself.")</li><li><b>_("hidden: its device was deleted in Home Assistant")</b>, <b>_("shown again")</b>: _("Someone deleted the contact's device in Home Assistant, or tapped Show again.")</li><li><b>_("request refused")</b>, <b>_("request failed")</b>: _("Adding or removing did not work; the reason in brackets says why.")</li><li><b>_("no longer asked for position and battery")</b>, <b>_("asked for position and battery")</b>: _("Someone turned Ask for position and battery off or on for this person.")</li><li><b>_("broadcasts its position to everyone in range")</b>: _("That person's device tells everyone nearby where it is; Overview says what to do.")</li><li><b>_("old position cleared from the radio")</b>: _("That person's device no longer tells everyone where it is, and the gateway deleted the position this home's radio still remembered for it.")</li></ul></details>
+              <details><summary>_("What happened to a contact")</summary><ul><li><b>_("added to the radio")</b>, <b>_("removed from the radio")</b>: _("The radio's contact list changed: by a request here, in the MeshCore app, or by the radio itself.")</li><li><b>_("hidden: its device was deleted in Home Assistant")</b>, <b>_("shown again")</b>: _("Someone deleted the contact's device in Home Assistant, or tapped Show again.")</li><li><b>_("request refused")</b>, <b>_("request failed")</b>: _("Adding or removing did not work; the reason in brackets says why.")</li><li><b>_("no longer asked for position and battery")</b>, <b>_("asked for position and battery")</b>: _("Someone turned Ask for position and battery off or on for this person.")</li><li><b>_("broadcasts its position to everyone in range")</b>: _("That person's device tells everyone nearby where it is; Overview says what to do.")</li><li><b>_("old position cleared from the radio")</b>: _("That person's device no longer tells everyone where it is, and the gateway deleted the position this home's radio still remembered for it.")</li><li><b>_("its data deleted from the gateway")</b>: _("Someone here asked the gateway to forget a person who was no longer a contact: it deleted the chat, the positions and the readings it kept of them.")</li></ul></details>
           - type: markdown
             text_only: true
             content: |-
@@ -2493,6 +2496,7 @@ views:
               {%- elif v == 'no_radio' -%}_("no radio")
               {%- elif v == 'airtime_budget' -%}_("airtime used up")
               {%- elif v == 'exceeds_airtime_burst' -%}_("needs more airtime than one burst")
+              {%- elif v == 'contact_forgotten' -%}_("the contact was removed and its data deleted")
               {%- elif v == 'internal_error' -%}_("internal error: see the log")
               {%- else -%}<code>{{ m(v) }}</code>
               {%- endif -%}
@@ -2642,6 +2646,7 @@ views:
               {%- elif v == 'no_radio' -%}_("no radio")
               {%- elif v == 'airtime_budget' -%}_("airtime used up")
               {%- elif v == 'exceeds_airtime_burst' -%}_("needs more airtime than one burst")
+              {%- elif v == 'contact_forgotten' -%}_("the contact was removed and its data deleted")
               {%- elif v == 'internal_error' -%}_("internal error: see the log")
               {%- else -%}<code>{{ m(v) }}</code>
               {%- endif -%}

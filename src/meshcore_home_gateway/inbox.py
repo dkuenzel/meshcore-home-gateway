@@ -247,6 +247,7 @@ class Inbox:
                 encode(command_payload(command, name, message.received_at)),
                 qos=0,
             )
+            observe(self._observer.count, "commands")
         if decision is not None:
             self._refused(decision, message, sender)
             self._answer(decision, command)
@@ -270,6 +271,13 @@ class Inbox:
         )
         self._ledger.refusal(refusal)
         observe(self._observer.refused, self._ledger.refused)
+        observe(self._observer.count, "commands_refused")
+
+    def forgotten(self, key: str) -> None:
+        """Observer listener: the contact is forgotten (ADR 0037). Its refused commands keep
+        when, why and the prefix; `refused_commands` follows."""
+        if self._ledger.forget(key):
+            observe(self._observer.refused, self._ledger.refused)
 
     def _sender(self, message: InboundMessage, session: RadioPort) -> Contact | None:
         """The contact the message's key prefix names, if exactly one; with `[messages]

@@ -13,6 +13,10 @@ are connected here (`gateway`). Who tells, when, and the listeners in the order 
   `poller.exclusion_changed`; with telemetry off, the saved schedule forgets the contact;
 * `observer.on_contact_added`, the radio added a contact: `poller.contact_added`; with telemetry
   off, the saved schedule forgets it;
+* `observer.on_forget`, a contact is forgotten (ADR 0037), before its history goes:
+  `outbox.forgotten`, which withdraws its queued messages; `poller.forgotten`, with telemetry
+  off the saved schedule drops it; `contacts.forgotten`; `devices.forgotten`;
+  `inbox.forgotten`, its refused commands;
 * `observer.telemetry_state`, a document shows a companion's telemetry: `poller.state_of`;
 * `poller.on_status`, the telemetry's status changed: `status.publish`;
 * the announcer's `publish_state`, an announcement went out: `status.publish`;
@@ -92,7 +96,9 @@ from meshcore_home_gateway.state import (
     CommandLedger,
     CompanionAges,
     ContactDeviceRecords,
+    CountsRecord,
     CurrentDocuments,
+    ForgetJournal,
     JsonStateFile,
     ProfileRecords,
     RetainedKeys,
@@ -152,6 +158,8 @@ async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> None:
         advert_checks=AdvertChecks(store),
         names=gateway_names(config),
         companions=CompanionAges(store),
+        journal=ForgetJournal(store),
+        counts=CountsRecord(store),
     )
     profile = RadioProfile(
         config.radio.profile, ProfileRecords(store), protected=protected_names(config)
@@ -236,6 +244,29 @@ def _call_later(delay_s: float, callback: Callable[[], None]) -> asyncio.TimerHa
     return asyncio.get_running_loop().call_later(delay_s, callback)
 
 
+def _hear_forgets(
+    observer: Observer,
+    *,
+    outbox: Delivery,
+    poller: TelemetryPoller | None,
+    records: TelemetryRecords | None,
+    contacts: ContactManager,
+    devices: ContactDevices | None,
+    inbox: Inbox,
+) -> None:
+    """The forget's part of the table above (ADR 0037): the outbox first, so that its
+    withdrawn messages end before the rest goes."""
+    observer.on_forget.append(outbox.forgotten)
+    if poller is not None:
+        observer.on_forget.append(poller.forgotten)
+    elif records is not None:
+        observer.on_forget.append(records.drop)
+    observer.on_forget.append(contacts.forgotten)
+    if devices is not None:
+        observer.on_forget.append(devices.forgotten)
+    observer.on_forget.append(inbox.forgotten)
+
+
 def _contacts(
     config: Config,
     observer: Observer,
@@ -314,8 +345,7 @@ def gateway(
     (ADR 0020); `telemetry_lanes`: builds the telemetry lanes (tests); `state_dir`: where the
     state and the history are kept, for the free space in the health section; `homie`: the
     contacts as a Homie device (EXT-011)."""
-    topics = Topics(config.mqtt.base_topic, config.mqtt.node_id)
-    protected = protected_keys(config)
+    topics, protected = Topics(config.mqtt.base_topic, config.mqtt.node_id), protected_keys(config)
     observer = _observer(
         config,
         observer
@@ -429,6 +459,15 @@ def gateway(
         # (design §6.11)
         observer.on_telemetry_exclusion.append(lambda key, _: records.forget(key))
         observer.on_contact_added.append(records.forget)
+    _hear_forgets(
+        observer,
+        outbox=outbox,
+        poller=poller,
+        records=telemetry_records,
+        contacts=contacts,
+        devices=devices,
+        inbox=inbox,
+    )
     bus.on_connected.extend((announcer.connected, lambda: observe(observer.publish_all)))
     bus.on_stopping.append(lambda: observe(outbox.bus_stopping))
     bus.on_ha_online.append(lambda: announcer.schedule(birth=True))

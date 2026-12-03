@@ -186,6 +186,7 @@ def test_a_companion_can_be_messaged_and_sends_messages() -> None:
         "write",
         "write_send",
         "remove",
+        "forget",
         "telemetry",
         "telemetry_state",
         "presence",
@@ -209,6 +210,7 @@ def test_a_companion_can_be_messaged_and_sends_messages() -> None:
         "text.mesh_alice_write",
         "button.mesh_alice_write_send",
         "button.mesh_alice_remove",
+        "button.mesh_alice_forget",
         "switch.mesh_alice_telemetry",
         "sensor.mesh_alice_telemetry_state",
         "sensor.mesh_alice_heard",
@@ -247,6 +249,15 @@ def test_the_remove_button_is_available_only_while_a_request_would_be_taken() ->
         assert entry["value_template"].startswith("{{ 'online' if value_json is defined and ")
     assert "value_json.removable is true" in button["availability"][2]["value_template"]
     assert "availability" not in cmps["telemetry"]  # the device's
+    forget = cmps["forget"]  # ADR 0037: the same request with `forget`, as available
+    assert (forget["p"], forget["entity_category"]) == ("button", "config")
+    assert forget["command_topic"] == button["command_topic"]
+    assert json.loads(forget["payload_press"]) == {"forget": True}
+    assert forget["default_entity_id"] == "button.mesh_alice_forget"
+    assert (forget["availability"], forget["availability_mode"]) == (
+        button["availability"],
+        "all",
+    )
 
 
 def test_with_controls_off_remove_and_telemetry_are_unavailable() -> None:
@@ -260,8 +271,9 @@ def test_with_controls_off_remove_and_telemetry_are_unavailable() -> None:
         "topic": "meshcore/radio1/homeassistant/off",  # never published: unavailable
         "value_template": "{{ 'offline' }}",
     }
-    assert cmps["remove"]["availability"][-1] == offline
-    assert len(cmps["remove"]["availability"]) == 4
+    for button in (cmps["remove"], cmps["forget"]):
+        assert button["availability"][-1] == offline
+        assert len(button["availability"]) == 4
     switch = cmps["telemetry"]
     assert switch["availability"] == [{"topic": "meshcore/radio1/availability"}, offline]
     assert switch["availability_mode"] == "all"
@@ -274,7 +286,7 @@ def test_a_repeater_with_a_position_gets_a_tracker_only() -> None:
     repeater = node(HILL, "Hilltop", NodeType.REPEATER, position=Position(52.1, 9.2))
     mesh = mesh_of(repeater)
     cmps = contact_payload(CONFIG, TOPICS, mesh.contacts[HILL], "hilltop")["cmps"]
-    assert set(cmps) == {"last_heard", "hops", "snr", "position", "remove"}
+    assert set(cmps) == {"last_heard", "hops", "snr", "position", "remove", "forget"}
     tracker = cmps["position"]
     assert tracker["default_entity_id"] == "device_tracker.mesh_hilltop"
     assert tracker["json_attributes_topic"] == f"meshcore/radio1/contacts/{HILL}"
@@ -333,7 +345,7 @@ def test_every_template_reads_a_key_of_its_document() -> None:
         TOPICS.state: STATE_KEYS,
         TOPICS.contact_draft(ALICE): {"text"},  # the draft the gateway holds (drafts.py)
     }
-    assert len(cmps) == 16 + len(LPP_ALL_READINGS)  # every component a contact can have
+    assert len(cmps) == 17 + len(LPP_ALL_READINGS)  # every component a contact can have
     for component in cmps.values():
         templates = [
             component.get("value_template", ""),
@@ -480,7 +492,7 @@ def test_the_last_known_position_shows_once_nobody_confirms_it() -> None:
 def test_only_companions_are_asked_so_only_they_get_telemetry_entities(node_type: int) -> None:
     tracked = answered(HILL, "Hilltop", node_type=node_type)  # readings it cannot have had
     cmps = contact_payload(CONFIG, TOPICS, tracked, "hilltop")["cmps"]
-    assert set(cmps) <= {"last_heard", "hops", "snr", "message", "remove"}
+    assert set(cmps) <= {"last_heard", "hops", "snr", "message", "remove", "forget"}
 
 
 def test_with_sensors_asked_a_sensor_gets_the_telemetry_entities_and_its_readings() -> None:
@@ -842,6 +854,7 @@ def test_a_removed_contact_loses_its_device(tmp_path: Path) -> None:
         "write",
         "write_send",
         "remove",
+        "forget",
         "telemetry",
         "telemetry_state",
         "presence",
@@ -1158,6 +1171,7 @@ def test_a_device_deleted_in_home_assistant_stays_hidden(tmp_path: Path) -> None
         "request": None,
         "id": None,
         "reason": None,
+        "forgotten": None,
     }
     contacts.update(mesh)
     contacts.announce_all()

@@ -10,6 +10,60 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ### Added
 
+- Forgetting a contact: `contacts/<key>/remove` with `{"forget": true}` removes the contact from
+  the radio and then deletes what the gateway keeps of it: its messages both ways, positions,
+  readings and node row in the history, its entries in `history`, its heard node, its state in
+  `state.json`, the slug of its device, its `included` mark, and its key and name in the refused
+  commands, which keep the prefix. Messages still queued to it end `failed` with the new reason
+  `contact_forgotten`. A key no longer on the radio, a former contact, is only forgotten, with
+  the new `contact` event `forgotten`. `removed` carries the new key `forgotten` (every
+  `contact` event has it, `null` where it does not apply), and the reason `not_forgotten` says
+  that the history could not be written; a journal in `state.json` (`forget`) finishes a forget
+  at the next start. The `excluded` mark, the look-alike memory, channel messages and the copies
+  outside the gateway stay ([privacy](docs/privacy.md), #166,
+  [ADR 0037](docs/decisions/0037-forgetting-a-contact.md)).
+- `contacts remove --forget KEY` forgets a contact, also one removed before (by its full key), and
+  `history export --contact KEY` writes a copy of its rows first (#166).
+- Every contact's device in Home Assistant has *Remove and delete* beside *Remove from radio*,
+  and the dashboard's *Remove* uses it, after a question that says what goes, what stays and
+  that it cannot be undone. Make the dashboard again after the update (#166).
+- Activity counters: the retained document `counts` counts the messages received and sent,
+  direct and on channels, the commands accepted and refused, the adverts heard and the telemetry
+  answers, since `since` and across restarts (`counts` in `state.json`). Home Assistant shows them
+  as eight diagnostic sensors with the state class `total_increasing`, whose long-term statistics
+  give the counts per day; they hold no keys, names or texts
+  ([activity counters](docs/mqtt-api.md#activity-counters-counts), #170).
+- Heard nodes in detail: each entry of `nodes` has `adverts_7d`, the node's adverts heard on the
+  last 7 days (each advert once), and `shares_position`, whether its newest advert carries a
+  position, never where; the history keeps both, and with `heard_nodes = "keys"` they are `null`.
+  *Nodes heard* in Home Assistant has the `nodes` document as its attributes: its recorder stores
+  strangers' names, keys and signal with every change, and [privacy.md](docs/privacy.md#other-people)
+  gives the pattern that keeps them out (#173,
+  [ADR 0032](docs/decisions/0032-heard-nodes-kept-with-name-signal-and-time-by-default.md),
+  amended).
+- The gateway finds an ESP32 radio's boot line between the frames and logs that the radio
+  restarted, and as an error that it restarted into its download mode, where it waits for a
+  firmware upload and answers nothing, with what to do (#180,
+  [troubleshooting](docs/deployment.md#5-troubleshooting)).
+
+## [2.3.0a2] - 2026-12-03
+
+The second pre-release of 2.3: the companion state, in one module (#168, #177, #184,
+[ADR 0035](docs/decisions/0035-the-companion-state-model.md)). Each contact's presence; positions
+that age, with a *Last known position* for `[telemetry] last_known_days`; one movement rule that
+publishes a move only once the next answer confirms it, and `motion`; the gateway's own clear of
+an old advert position on the radio; every companion's tracker from the start; and the
+dashboard's rows and map for these states. Also the update review after a pre-release (#186). It
+had no release check: CI, with the Home Assistant contract tests on 2026.10.2 and 2026.11.0, and
+the tests against the real firmware, checked it.
+
+For the administrator: update with the installer's `--update`. Its review asks about
+`[telemetry] last_known_days`, which shows every user of Home Assistant where a device no longer
+heard was last, for 7 days; an update without a person keeps `0`, as up to 2.2. Make the dashboard
+again after the update.
+
+### Added
+
 - The gateway deletes the position a companion's record on the radio keeps from an older
   advert, once it checked that the companion's newest advert carries none: the radio no longer
   keeps a place the person stopped sharing. Under the managed profile only (not with
@@ -89,6 +143,14 @@ format, the command line and Home Assistant discovery are public interfaces
   position when its advert carries none, a change proposed for MeshCore: a record that turned to
   no position is no longer proof on its own of an advert with one while that advert's own log
   decides, so the warning ends when the companion stops sharing (#184).
+
+### Fixed
+
+- The update review after a pre-release (#186, ADR 0036): an update from 2.3.0a1 to a later
+  pre-release or to 2.3.0 gives its notes after the update (the dashboard made again, and the
+  broker lines of the release), which it left out as the same release; and *Keep* answered while
+  a pre-release was installed no longer ends a question that grants or widens at the release, as
+  the maintainer decided for a pre-release.
 
 ## [2.3.0a1] - 2026-12-01
 

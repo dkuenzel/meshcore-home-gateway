@@ -31,6 +31,7 @@ from meshcore_home_gateway.state import (
     ContactDeviceRecords,
     CurrentDocuments,
     DeviceRecord,
+    ForgetJournal,
     JsonStateFile,
     OutboxRecords,
     RemovedDevice,
@@ -723,6 +724,79 @@ def test_the_slugs_of_contacts_that_left_are_kept_for_a_while(tmp_path: Path) ->
     assert again.left == {}
 
 
+def test_a_forgotten_contact_leaves_its_slug_and_nothing_else(tmp_path: Path) -> None:
+    """ADR 0037: the slug and when it left go; its pending removal stays until Home Assistant
+    took it, and another contact keeps its slug."""
+    store = JsonStateFile(tmp_path / "state.json")
+    records = ContactDeviceRecords(store)
+    gone, other = "d4" * 32, "b2" * 32
+    records.slugs |= {gone: "dave", other: "bob"}
+    records.left[gone] = 5.0
+    records.removed[gone] = RemovedDevice({"tracker": "device_tracker"}, 5.0)
+    records.forget(gone)
+    records.forget("e5" * 32)  # unknown: nothing
+    records.save()
+    assert store.flush()
+    again = ContactDeviceRecords(JsonStateFile(store.path))
+    assert (again.slugs, again.left) == ({other: "bob"}, {})
+    assert list(again.removed) == [gone]
+
+
+def test_a_forgotten_contacts_refused_commands_keep_only_the_prefix(tmp_path: Path) -> None:
+    """ADR 0037: its entries keep when, why and the prefix; the key and the name go. Another
+    sender's stay whole. True when one changed; the next flush writes it."""
+    path = tmp_path / "state.json"
+    store = JsonStateFile(path)
+    ledger = CommandLedger(store)
+    dave, bob = "d4" * 32, "b2" * 32
+    ledger.refusal(Refusal(1.0, "sender_not_allowed", dave[:12], dave, "Dave"))
+    ledger.refusal(Refusal(2.0, "sender_not_allowed", bob[:12], bob, "Bob"))
+    ledger.refusal(Refusal(3.0, "code_invalid", dave[:12], dave, "Dave"))
+    assert ledger.forget(dave)
+    assert not ledger.forget(dave)
+    assert ledger.refused == (
+        Refusal(3.0, "code_invalid", dave[:12]),
+        Refusal(2.0, "sender_not_allowed", bob[:12], bob, "Bob"),
+        Refusal(1.0, "sender_not_allowed", dave[:12]),
+    )
+    assert store.flush()
+    assert dave not in path.read_text(encoding="utf-8")
+    assert CommandLedger(JsonStateFile(path)).refused == ledger.refused
+
+
+def test_the_forget_journal_holds_each_key_until_it_is_done(tmp_path: Path) -> None:
+    """ADR 0037: `forget` = {key: when it began}, written at once, the oldest first; a key
+    begun again keeps its first time; done drops it, and the section goes with the last one.
+    Entries that are no key or no time are skipped."""
+    path = tmp_path / "state.json"
+    store = JsonStateFile(path)
+    journal = ForgetJournal(store)
+    dave, bob = "d4" * 32, "b2" * 32
+    journal.begin(dave, 20.0)
+    journal.begin(bob, 10.0)
+    journal.begin(dave, 30.0)
+    assert JsonStateFile(path).load()["forget"] == {dave: 20.0, bob: 10.0}  # at once
+    assert ForgetJournal(JsonStateFile(path)).entries == ((bob, 10.0), (dave, 20.0))
+    journal.done(bob)
+    assert ForgetJournal(JsonStateFile(path)).entries == ((dave, 20.0),)
+    journal.done(dave)
+    assert "forget" not in JsonStateFile(path).load()
+    store.save({"forget": {dave: 1.0, "x": 2.0, bob: "soon", "D4" * 32: 3.0}})
+    assert ForgetJournal(JsonStateFile(path)).entries == ((dave, 1.0),)
+    store.save({"forget": [dave]})
+    assert ForgetJournal(JsonStateFile(path)).entries == ()
+
+
+def test_a_saved_schedule_drops_a_forgotten_contact(tmp_path: Path) -> None:
+    """ADR 0037, with telemetry off: the contact's entry goes whole; the rest stays."""
+    store = JsonStateFile(tmp_path / "state.json")
+    records = TelemetryRecords(store)
+    records.save(Saved({A: SavedContact(812.5), B: SavedContact(10.0)}), 1_800_000_000.0)
+    records.drop(A)
+    records.drop("c" * 64)  # not in the schedule: nothing
+    assert records.load(1_800_000_000.0) == (Saved({B: SavedContact(10.0)}), 0.0)
+
+
 # --- telemetry schedule (ADR 0018) --------------------------------------------------------------
 
 A, B = "a1" * 32, "b2" * 32
@@ -1118,6 +1192,22 @@ def test_exclusions_round_trip_in_their_own_private_file(
         assert excluded.exclude(key)
     assert json.loads(path.read_text(encoding="utf-8")) == {"excluded": sorted([*many, B])}
     assert "telemetry exclusions stored" not in caplog.text  # only after a failed write
+
+
+def test_a_forgotten_contact_is_no_longer_included_and_stays_excluded(tmp_path: Path) -> None:
+    """ADR 0037: forgetting drops `included` (stored at once, in effect also when it cannot
+    be) and keeps `excluded`, the household's "do not ask"."""
+    path = tmp_path / EXCLUSIONS_FILE
+    dave, bob = "d4" * 32, "b2" * 32
+    exclusions = TelemetryExclusions(path, household=True)
+    assert exclusions.include(dave)
+    assert exclusions.include(bob)
+    assert exclusions.exclude("e5" * 32)
+    assert exclusions.forget(dave)
+    assert exclusions.forget("e5" * 32)
+    stored = TelemetryExclusions(path, household=True)
+    assert (stored.included, stored.keys) == (frozenset({bob}), frozenset({"e5" * 32}))
+    assert dave in stored  # with `household`: not asked until included again
 
 
 def test_with_ask_household_only_included_and_protected_keys_are_asked(tmp_path: Path) -> None:

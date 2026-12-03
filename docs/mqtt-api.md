@@ -22,10 +22,11 @@ and no closed lists of values: this page stays normative.
 | `command` | gateway → | no | JSON, `event_type` = command word |
 | `rx` | gateway → | no | JSON per received packet, only with `publish_rx_log` |
 | `stats` | gateway → | yes | JSON: the radio's own measurements |
+| `counts` | gateway → | yes | JSON: what the gateway did, counted across restarts ([activity counters](#activity-counters-counts)) |
 | `contacts` | gateway → | yes | JSON index of the radio's contact table |
 | `contacts/<key>` | gateway → | yes | JSON per contact, `<key>` its full public key in lower-case hex; cleared (empty retained message) when the contact leaves the table |
 | `contacts/<key>/send` | → gateway | must not be | UTF-8 text for a companion in the contact table |
-| `contacts/<key>/remove` | → gateway | must not be | any payload, or JSON `{"id": "…"}`: remove that contact from the radio ([managing contacts](#managing-contacts-add_contact-and-contactskeyremove)) |
+| `contacts/<key>/remove` | → gateway | must not be | any payload, or JSON `{"id": "…", "forget": true}`: remove that contact from the radio, and with `forget` delete what the gateway keeps of it ([managing contacts](#managing-contacts-add_contact-and-contactskeyremove)) |
 | `add_contact` | → gateway | must not be | a public key, contact link or contact card, or JSON `{"contact": "…", "id": "…"}`: add a contact to the radio |
 | `contacts/<key>/telemetry` | → gateway | must not be | `on` or `off`, or JSON `{"telemetry": "off", "id": "…", "forget": true}`: ask a companion for its telemetry, or exclude it ([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)) |
 | `contacts/<key>/received` | gateway → | no | the `received` events of messages from that contact |
@@ -36,7 +37,7 @@ and no closed lists of values: this page stays normative.
 | `refused_commands` | gateway → | yes | JSON: the latest commands the gateway refused, without their words ([refused commands](#refused-commands-refused_commands)) |
 | `settings` | gateway → | yes | JSON: the managed radio profile at the last connect |
 | `config` | gateway → | yes | JSON: the settings of the configuration in effect, by an allowlist ([configuration](#configuration-config)) |
-| `contact` | gateway → | no | JSON, `event_type` = `added`, `removed`, `hidden`, `shown`, `excluded`, `included`, `refused`, `failed`, `position_in_advert` or `position_cleared` |
+| `contact` | gateway → | no | JSON, `event_type` = `added`, `removed`, `forgotten`, `hidden`, `shown`, `excluded`, `included`, `refused`, `failed`, `position_in_advert` or `position_cleared` |
 | `telemetry` | gateway → | no | JSON, `event_type` = `answered` or `unanswered`: a companion answers again or stopped answering ([telemetry events](#telemetry-events-telemetry)) |
 | `advert` | gateway → | no | JSON, `event_type` = `sent`, `refused` or `failed`: what became of an advert request; adverts heard are `node` events and the `nodes` document |
 | `node` | gateway → | no | JSON, `event_type` = `new`: a node heard for the first time |
@@ -129,7 +130,7 @@ the send topics gets no event for the excess, which the log counts (at most once
 | `queued` | accepted, waiting for the radio and for airtime; again after a restart that kept it | – |
 | `sent` | handed to the radio; `attempt` numbers this transmission from 1, `airtime_ms` is the estimate | – |
 | `confirmed` | the radio received the acknowledgement of an attempt, which proves less than it sounds ([below](#what-confirmed-proves)); `rtt_ms` is its round trip as the radio measured it, `suspect` `true` when that was shorter than the message's path allows (`null` in other events) | – |
-| `failed` | given up | `no_acknowledgement` (sent, but not acknowledged in time), `unknown_contact`, `unknown_target` (kept by a stop, its target no longer configured), `ambiguous_target`, `channel_not_configured`, `too_long`, `exceeds_airtime_burst`, `internal_error` (a bug; see the log), the radio's refusals: `disabled` or an error name such as `not_found`, `table_full`, `error_<code>` |
+| `failed` | given up | `no_acknowledgement` (sent, but not acknowledged in time), `unknown_contact`, `unknown_target` (kept by a stop, its target no longer configured), `ambiguous_target`, `channel_not_configured`, `too_long`, `exceeds_airtime_burst`, `contact_forgotten` (queued to a contact the gateway forgot, [ADR 0037](decisions/0037-forgetting-a-contact.md)), `internal_error` (a bug; see the log), the radio's refusals: `disabled` or an error name such as `not_found`, `table_full`, `error_<code>` |
 | `expired` | never sent within `queue_ttl_s` | `no_radio`, `queue_ttl` (waited behind other messages), `airtime_budget` |
 | `duplicate` | same target and text within `dedup_window_s`, unless that message ended `failed` or `expired`: one that never arrived can be sent again at once | – |
 | `rejected` | not accepted | `unknown_target`, `unknown_contact`, `not_a_companion`, `retained`, `too_large`, `invalid_utf8`, `empty`, `too_long`, `queue_full`, `stopping` (the gateway stops and has kept its queue already) |
@@ -444,6 +445,34 @@ while the radio has not reported them, or when its firmware does not have them.
 | `airtime_factor`, `duty_cycle_percent` | the radio's own transmit limit, `1 / (1 + factor)` ([protocol.md §7](protocol.md#7-radio-parameters-and-time-on-air)); `null` on firmware without `GET_TUNING_PARAMS` |
 | `receive_errors` | `null` before firmware 1.18 |
 
+## Activity counters: `counts`
+
+Retained; what the gateway did since `since`, counted across its restarts in `state.json` (#170).
+It goes out at the minute's tick when a counter changed, and with every document after a connect
+to the broker. It holds no keys, names or texts, only how many.
+
+```json
+{"since": "2026-12-01T09:00:00+00:00", "received_direct": 12, "received_channel": 40,
+ "sent_direct": 5, "sent_channel": 3, "commands": 2, "commands_refused": 0, "adverts": 310,
+ "telemetry_answers": 96}
+```
+
+| Key | Counts |
+| --- | --- |
+| `since` | when the gateway began to count: its first start with the counters, or the first after `state.json` lost them |
+| `received_direct`, `received_channel` | the messages from a contact and on a channel that the gateway published as `received` events; those left out (a channel not published, a sender's repeat, a flood held back) are not counted |
+| `sent_direct`, `sent_channel` | the messages the radio sent, each once at its first attempt; a repeat is not counted again, and whether a message arrived is in `delivery` |
+| `commands` | the commands accepted, each a `command` event |
+| `commands_refused` | the commands refused, each an entry in `refused_commands` |
+| `adverts` | the adverts the radio reported, of contacts and of other nodes |
+| `telemetry_answers` | the answers to the gateway's telemetry requests |
+
+The counters only grow, by whole numbers from 0, and are never reset by the gateway. A value
+smaller than before is a new start, after `state.json` was lost or replaced; a front end that
+keeps statistics takes it as one (Home Assistant's `total_increasing`). The counts of a day are
+the difference of two values. What the radio holds while the gateway is stopped is counted when
+the gateway fetches it.
+
 ## Contacts: `contacts` and `contacts/<key>`
 
 The radio's contact table, as the gateway last read it: an index, and one document per contact
@@ -644,7 +673,8 @@ GPS is the position, never a reading; other types are not published.
 Nodes the radio heard advertising but did not add (it adds contacts only on request), most
 recently heard first: the last 50 of the last 7 days, at most 15 KiB. A contact that leaves the
 table is listed again while it counts as heard (among the last 50, within 7 days), so it can be
-added back. **No positions**: the gateway does not keep where strangers are. When 50 are listed,
+added back. **No positions**: the gateway does not keep where strangers are, only whether a
+node's newest advert carries one (`shares_position`). When 50 are listed,
 a node heard once makes room before one heard again (a newer advert, or a former contact), so a
 flood of adverts with invented keys does not push out the nodes the household knows. The
 document goes out at once when a contact joins or leaves the table; while only heard nodes
@@ -656,7 +686,8 @@ change, at most every 30 seconds (up to a minute later than the advert).
  "nodes": [{"key": "c3d4…", "prefix": "c3d4e5f6a7b8", "name": "Hilltop", "type": "repeater",
             "first_heard_at": "2026-10-17T20:00:00+00:00", "look_alike": false,
             "name_taken": false, "heard_at": "2026-10-18T09:00:00+00:00", "heard_via": "advert",
-            "hops": 3, "snr_db": 5.5, "rssi_dbm": -95}]}
+            "hops": 3, "snr_db": 5.5, "rssi_dbm": -95, "adverts_7d": 4,
+            "shares_position": false}]}
 ```
 
 `look_alike` marks a node whose 6-byte prefix another node has: a contact, a protected key or
@@ -685,11 +716,21 @@ delay is 0, only from the advert's own log, `null` without it; with a delay abov
 radio does not report, from a log of its key within 10 s. That log is not authenticated, so treat
 them as a hint.
 
+`adverts_7d` counts the node's adverts the gateway heard on the last 7 days, today's included
+(days in UTC): each advert once, by the time it carries, so a copy or a replayed older one is not
+counted again. The history keeps the counts per day, and the oldest day leaves at the turn of a
+day, also without an advert. `shares_position` says whether the node's newest advert carries a
+position, which every radio in range can read: `true` or `false`, never where; an advert with
+0, 0 carries none. Both are `null` until the gateway counts an advert of the node: one kept by a
+version before 2.3, and a former contact (#173,
+[ADR 0032](decisions/0032-heard-nodes-kept-with-name-signal-and-time-by-default.md)).
+
 The nodes are other people's radios ([What the gateway keeps](privacy.md)). By default
 (`[contacts] heard_nodes = "full"`, since 2.2) each entry is filled, as in the example; a node
 kept while `"keys"` was set has an empty `name` and no signal until its next advert. With
 `"keys"` each entry has its key, prefix, type, `look_alike` and `name_taken` only: `name`,
-`first_heard_at`, `heard_at`, `heard_via`, `hops`, `snr_db` and `rssi_dbm` are `null`. With
+`first_heard_at`, `heard_at`, `heard_via`, `hops`, `snr_db`, `rssi_dbm`, `adverts_7d` and
+`shares_position` are `null`. With
 `"off"`, `total` is 0 and `nodes` empty; `look_alike` and `look_alike_total` still name the
 look-alikes, and `name_taken` and `name_taken_total` the heard nodes whose name is taken
 ([configuration](configuration.md#contacts)).
@@ -856,7 +897,7 @@ stored text ends in no event, its outcome is the draft published back.
 
 ```json
 {"event_type": "added", "key": "a1b2…", "prefix": "a1b2c3d4e5f6", "name": "Alice",
- "type": "chat", "request": null, "id": null, "reason": null}
+ "type": "chat", "request": null, "id": null, "reason": null, "forgotten": null}
 {"event_type": "new", "key": "c3d4…", "prefix": "c3d4e5f6a7b8", "name": "Hilltop",
  "type": "repeater", "hops": 3, "snr_db": 5.5, "rssi_dbm": -95,
  "heard_at": "2026-10-18T09:00:00+00:00", "look_alike": false, "name_taken": false}
@@ -866,7 +907,11 @@ stored text ends in no event, its outcome is the draft published back.
 the results of contact requests (`refused`, `failed`, and `added` or `removed` with `request` and
 `id`; see [managing contacts](#managing-contacts-add_contact-and-contactskeyremove)), also of
 telemetry requests (`excluded`, `included`, with `request: "telemetry"`; see
-[excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)). After a
+[excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)). `removed` carries
+`forgotten`: `true` when the gateway also forgot the contact, `false` otherwise; `forgotten`, an
+event of its own, reports a former contact the gateway forgot on request (both
+[ADR 0037](decisions/0037-forgetting-a-contact.md)); the other events carry `forgotten: null`.
+After a
 start of the gateway, it reports what changed while it was stopped: contacts that are new, and
 contacts that are gone (`name` and `type` are then `null`). `hidden` and `shown` report a
 contact device deleted in Home Assistant and shown again; the contact stays on the radio.
@@ -918,8 +963,11 @@ advert. It is subscribed only with Home Assistant's discovery on.
 
 `contacts/<key>/remove` takes any payload; `<key>` is the full key in lower-case hex. Each
 request may be a JSON object instead (its first character `{`): `{"contact": "…", "id": "…"}` and
-`{"id": "…"}`. The `id` (1 to 64 of `A-Z a-z 0-9 . _ : -`) comes back in the request's result;
-without one the gateway makes one of 8 hex digits. Other keys are ignored.
+`{"id": "…", "forget": true}`. The `id` (1 to 64 of `A-Z a-z 0-9 . _ : -`) comes back in the request's result;
+without one the gateway makes one of 8 hex digits. `forget` (a remove only, `true` or `false`,
+anything else is `invalid_request`) deletes what the gateway keeps of the contact once the
+radio confirmed the removal ([forgetting a contact](#forgetting-a-contact)). Other keys are
+ignored.
 
 A request is checked at once, in this order: size (1 KiB), UTF-8, the JSON envelope, retained,
 the key, text or label, `[contacts] manage`, the gateway's own key, protected (remove), and a free
@@ -941,6 +989,7 @@ signature is not checked. A bare key without a name gets its first 12 digits.
 | `event_type` | Meaning |
 | --- | --- |
 | `added`, `removed` | the table read shows the change: the request's result. The device, the documents and the recipient exist when it arrives |
+| `forgotten` | a remove with `forget` of a key the table lacks: the gateway forgot that former contact; the radio was not asked |
 | `refused` | a check said no; **nothing was written** |
 | `failed` | the write went to the radio, and the change is not confirmed |
 
@@ -952,7 +1001,7 @@ signature is not checked. A bare key without a name gets its first 12 digits.
 | `unsupported_link` | add | another `meshcore://` link (channels are not managed) |
 | `unsupported_type` | add | a type other than 1 to 4 |
 | `unknown_node` | add | the label names no heard node or contact, or more than one |
-| `unknown_contact` | remove | the topic level is no key as the gateway writes it, or the contact is not in the table |
+| `unknown_contact` | remove | the topic level is no key as the gateway writes it, or the contact is not in the table (without `forget`) |
 | `management_off` | both | `[contacts] manage = false` |
 | `own_key` | add | the gateway's own key (its link pasted back) |
 | `protected` | remove | a contact target or command sender, also with `protect_contacts = false` |
@@ -979,12 +1028,41 @@ nor has one still queued when the gateway stops; otherwise every request has exa
 What follows a removal: the radio drops the node's direct messages; messages queued to it fail
 with `unknown_contact`; a removed look-alike of a command sender keeps that sender
 `sender_ambiguous` for 24 hours (ADR 0009). A removed contact is offered again among the heard
-nodes while it counts as heard. A removal deletes nothing the gateway recorded: the contact's
-entries in `history` and its messages, positions and readings in the history stay until they
-age out ([`[history]`](configuration.md#history)), and so does its mark in
-`telemetry-excluded.json`; `contacts/<key>/telemetry` with `forget` deletes its readings and its
-positions from telemetry at once, also for a key that is no longer on the radio
+nodes while it counts as heard. A removal without `forget` deletes nothing the gateway
+recorded: the contact's entries in `history` and its messages, positions and readings in the
+history stay until they age out ([`[history]`](configuration.md#history)), and so does its mark
+in `telemetry-excluded.json`; `contacts/<key>/telemetry` with `forget` deletes its readings and
+its positions from telemetry at once, also for a key that is no longer on the radio
 ([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)).
+
+### Forgetting a contact
+
+A remove with `"forget": true` deletes what the gateway keeps of the contact
+([ADR 0037](decisions/0037-forgetting-a-contact.md)), after the table read that shows it gone,
+or at once for a key the table lacks (a former contact, `forgotten`):
+
+* its messages still queued end in `delivery` `failed` with `contact_forgotten`; one on the air
+  finishes, and neither its result nor the stop keeps it;
+* the history: its messages both ways, its positions, its readings and its node row;
+* its entries in `history`, refilled with the newest others;
+* its heard node in `nodes`;
+* its telemetry schedule, presence, advert check and kept document in `state.json`, and the
+  slug of its device;
+* its `included` mark (its `excluded` mark stays: the household's "do not ask");
+* in `refused_commands`, its key and name: its entries keep the prefix.
+
+What stays: the `excluded` mark, the look-alike memory of 24 hours, the newest accepted command
+time of a former command sender, channel messages (they name no key), direct messages the
+gateway could not attribute to a key, a removal of its device that waits for Home Assistant's
+next start, and the copies outside the gateway: backups, the broker's persistence, the journal
+and Home Assistant's recorder ([privacy](privacy.md)). A forget cannot be undone. Should the
+contact advertise again, it is a heard node as any other; added again, it starts afresh.
+
+The forget is journaled in `state.json` (`forget`): a stop in the middle, or a history that
+cannot be written (off, broken, or of a newer version), leaves the entry, and the next start
+finishes it at its first table read; then `removed` or `forgotten` carries the reason
+`not_forgotten`, the other steps having run. An entry whose contact is on the radio again at
+that start is dropped, with a warning: remove it with `forget` again.
 
 ## Excluding a contact from telemetry: `contacts/<key>/telemetry`
 
@@ -1424,6 +1502,8 @@ Write the node ID as configured, also in the discovery topics: for node `radio-1
 have `_` for `-`. `meshcore-home-gateway broker acl` prints Home Assistant's lines for the
 configuration, from the table this example comes from; with `--since X.Y.Z` only the lines a
 later version added, which an update through the Proxmox installer names after the update.
+After a pre-release (`--since 2.3.0a1`) the lines of its release count too: the table names
+releases, not the pre-release that brought a line.
 
 Home Assistant needs `homeassistant/#` for discovery and its own birth and status messages. Only
 the gateway may write the event topics (`received`, `command`, `delivery`, `contact`, `node`,

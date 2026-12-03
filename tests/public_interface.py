@@ -668,6 +668,8 @@ async def _published(tmp: Path) -> tuple[_Paho, _Paho]:
         await asyncio.sleep(0)  # the request reaches the event loop
     observer.radio_event(ContactsRead({KEY: alice}, T))  # removed: its document, device and draft
     observer.position_cleared(KEY)  # the gateway cleared an old advert position (ADR 0035)
+    observer.forget_former(KEY_B, "f1")  # a former contact forgotten (ADR 0037)
+    observer.tick()  # the activity counters (#170) go out with the tick
     observer.telemetry(KEY, Answer(lpp.decode(LPP_ALL), T, False, 1, False))  # every reading key
     observer.telemetry_event("answered", KEY, "answering")
     observer.telemetry_event("unanswered", KEY, "away")
@@ -1237,6 +1239,7 @@ def _types() -> dict[Any, _Type]:
         cli._wait_seconds: _Type("seconds", 0.0, cli.MAX_WAIT_S),
         cli._count: _Type("count", 0),
         cli_history.since_time: _Type("date"),
+        cli_history.contact_key: _Type("key"),
     }
 
 
@@ -1815,6 +1818,8 @@ def _tracked(node_type: int, key: str = KEY) -> Tracked:
         advert=AdvertCheck(int(T) - 60, True),
         heard_again=True,
         advert_heard_at=T - 30,
+        adverts={int(T // 86_400): 2},
+        shares_position=True,
     )
     _filled(tracked)
     return tracked

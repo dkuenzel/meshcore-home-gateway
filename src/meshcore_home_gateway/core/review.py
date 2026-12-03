@@ -101,7 +101,11 @@ def review(
             continue
         mark = marks.get(key.key)
         if mark is not None and settings.version(mark) >= settings.version(recommended.since):
-            continue
+            # Keep answered in a pre-release of the mark's release does not end a question that
+            # grants or widens: the pre-release counts as the release before it (ADR 0036)
+            same = settings.version(mark) == settings.version(installed or "0.0.0")
+            if not (early and same and recommended.effect_from(current) in ASKS_AGAIN):
+                continue
         kind = Kind.DEVIATES if key.key in file else Kind.OFFERED
         items.append(
             Item(

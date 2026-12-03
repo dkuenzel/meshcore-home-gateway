@@ -12,6 +12,7 @@ from meshcore_home_gateway.config import DEFAULT_DEVICE_NAME, Config, parse_conf
 from meshcore_home_gateway.config_view import shown_settings, target_settings
 from meshcore_home_gateway.core import telemetry
 from meshcore_home_gateway.core.commands import Refusal
+from meshcore_home_gateway.core.counts import COUNTERS
 from meshcore_home_gateway.core.lpp import Named
 from meshcore_home_gateway.core.mesh import (
     AirtimeMeter,
@@ -195,6 +196,7 @@ def test_entities_and_their_sources() -> None:
         "packets_received",
         "packets_sent",
         "receive_errors",
+        *(f"count_{name}" for name in COUNTERS),  # the activity counters (#170)
         "contacts",
         "nodes",
         "remote_cli",
@@ -675,6 +677,7 @@ def test_the_telemetry_entities_are_always_there() -> None:
             "included",
             "position_in_advert",
             "position_cleared",
+            "forgotten",
         ]
 
 

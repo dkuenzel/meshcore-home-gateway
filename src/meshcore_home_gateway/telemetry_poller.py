@@ -868,6 +868,20 @@ class TelemetryPoller:
         self._scheduler.forget(key, self._mono())
         self._reported.pop(key, None)
 
+    def forgotten(self, key: str) -> None:
+        """Observer listener: the contact is forgotten (ADR 0037). Its schedule and what the
+        poller holds of it go; the saved schedule follows at once."""
+        self._scheduler.drop(key)
+        self._heard.pop(key, None)
+        self._routes.pop(key, None)
+        self._states.pop(key, None)
+        self._reported.pop(key, None)
+        self._newest.pop(key, None)
+        self._absent.pop(key, None)
+        self._seeded.discard(key)
+        self._held = deque((h for h in self._held if h[0] != key), maxlen=HELD_ANSWERS)
+        self._save(at_once=True)
+
     def radio_connected(self) -> None:
         """The bridge has a session: the step that finds it comes now, not a STEP_S later."""
         self._wake.set()
