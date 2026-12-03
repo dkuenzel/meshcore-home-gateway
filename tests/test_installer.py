@@ -167,6 +167,7 @@ STUBS = {
                 printf '%b' "${PROBE_PROFILE:-$PROBE_DEFAULT}" ;;
               "getent group dialout") printf 'dialout:x:%s:\n' "${CT_DIALOUT_GID:-20}" ;;
               *"config answers"*) cat "$STUB/current" ;;
+              "test -f /var/lib/meshcore-home-gateway/update/check") [[ -n ${CHECK_MARKER-} ]] ;;
               "test -f "*) [[ -e $STUB/current ]] ;;
             esac ;;
         esac
@@ -596,9 +597,10 @@ def test_unattended_install_creates_and_configures_the_container(host: Host) -> 
     assert any("SystemMaxUse=100M" in c for c in inside)  # OPS-009
     assert any("build_pyz.py" in c and "/usr/bin/python3 -I" in c for c in inside)
     assert any("config render" in c and "--group meshcore-home-gateway" in c for c in inside)
-    assert inside[-3:] == [
+    assert inside[-4:] == [
         "systemctl enable --now meshcore-home-gateway",
         "systemctl is-active --quiet meshcore-home-gateway",
+        "test -f /var/lib/meshcore-home-gateway/update/check",  # ADR 0039, for the summary
         f"bash -c {host.script(SELF_TEST)}",
     ]
 
@@ -720,6 +722,21 @@ def test_the_summary_names_how_the_broker_connection_is_secured(
     assert result.returncode == 0, result.stderr
     assert f"Broker:       login accepted ({posture})\n" in result.stderr
     assert "After re-plugging the radio: pct reboot 105" in result.stderr
+
+
+@pytest.mark.parametrize("check", ["1", ""])
+def test_the_summary_says_what_the_daily_update_check_shows_github(host: Host, check: str) -> None:
+    """ADR 0039: while the started service has switched the check on, the last screen says that
+    GitHub sees the container's address once a day, and how to switch it off; a version that
+    has no check, or a configuration with it off, gets no such line."""
+    result = run_installer(host, "--answers", str(answers_file(host)), env={"CHECK_MARKER": check})
+    assert result.returncode == 0, result.stderr
+    note = (
+        "Once a day the container asks GitHub for a new version, which Home Assistant shows; "
+        f"GitHub sees its public address. Off: [updates] check = false in {CONFIG}."
+    )
+    assert (note in " ".join(result.stderr.split())) is bool(check)
+    assert "test -f /var/lib/meshcore-home-gateway/update/check" in host.inside()
 
 
 def doctor_runs(host: Host) -> int:
@@ -1314,7 +1331,7 @@ def test_a_refused_login_can_be_kept(host: Host) -> None:
     assert result.returncode == 0, result.stderr
     assert "warning: the broker login failed: broker refused the connection" in result.stderr
     assert "login failed (see above), the service keeps trying" in result.stderr
-    assert host.inside()[-1].startswith("systemctl is-active")
+    assert host.inside()[-2].startswith("systemctl is-active")  # no self-test after it
     assert "Self-test:    not run (the broker login failed)\n" in result.stderr
 
 

@@ -588,28 +588,33 @@ python3 tools/build_pyz.py --interpreter '/usr/bin/python3 -I' \
 apt install python3 python3-paho-mqtt
 install -d /usr/local/lib/meshcore-home-gateway
 install -m 0755 meshcore-home-gateway-X.Y.Z.pyz /usr/local/lib/meshcore-home-gateway/
-ln -sfn meshcore-home-gateway-X.Y.Z.pyz /usr/local/lib/meshcore-home-gateway/current.pyz
-ln -sfn /usr/local/lib/meshcore-home-gateway/current.pyz /usr/local/bin/meshcore-home-gateway
 useradd --system --user-group --groups dialout --no-create-home --home-dir /nonexistent \
   --shell /usr/sbin/nologin meshcore-home-gateway
 install -D -m 0640 -g meshcore-home-gateway deploy/config.example.toml \
   /etc/meshcore-home-gateway/config.toml
-install -m 0644 deploy/systemd/meshcore-home-gateway.service /etc/systemd/system/
+python3 -I /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-X.Y.Z.pyz install switch \
+  --unit deploy/systemd/meshcore-home-gateway.service
 editor /etc/meshcore-home-gateway/config.toml && meshcore-home-gateway check-config
-systemctl daemon-reload && systemctl enable --now meshcore-home-gateway
+systemctl enable --now meshcore-home-gateway
 ```
 
-To update, check the configuration with the new version first, then switch to it and install
-the unit of its tag too. The unit changes with releases: since 2.0 it gives a stop 90 s
+`install switch` makes the file the installed program (`current.pyz` and
+`/usr/local/bin/meshcore-home-gateway` point at it), installs the unit and the two units of the
+daily update check, which the program carries ([configuration.md](configuration.md#updates)),
+reloads systemd and starts the check's timer. The check runs only while the service has
+written that `[updates] check` is on.
+
+To update, check the configuration with the new version first, then switch to it with the unit
+of its tag. The unit changes with releases: since 2.0 it gives a stop 90 s
 (`TimeoutStopSec`), which the gateway needs to wait for the acknowledgement of a message in
 flight; the unit of 1.x gives 20 s.
 
 ```sh
 install -m 0755 meshcore-home-gateway-X.Y.Z.pyz /usr/local/lib/meshcore-home-gateway/
 python3 -I /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-X.Y.Z.pyz check-config
-ln -sfn meshcore-home-gateway-X.Y.Z.pyz /usr/local/lib/meshcore-home-gateway/current.pyz
-install -m 0644 deploy/systemd/meshcore-home-gateway.service /etc/systemd/system/
-systemctl daemon-reload && systemctl restart meshcore-home-gateway
+python3 -I /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-X.Y.Z.pyz install switch \
+  --unit deploy/systemd/meshcore-home-gateway.service
+systemctl restart meshcore-home-gateway
 ```
 
 The command line's texts follow `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`
@@ -660,6 +665,14 @@ updates wait for.
   waits up to a minute for the acknowledgement of a
   message in flight (`TimeoutStopSec=90`) and keeps the queued messages for the next start. `systemd-analyze security meshcore-home-gateway` rates the
   unit's exposure at 1.6 (lower is better).
+* **The daily update check:** `meshcore-home-gateway-update-check.timer` starts
+  `meshcore-home-gateway-update-check.service` once a day at a random hour, and after a day the
+  container was off. The service runs only while `/var/lib/meshcore-home-gateway/update/check`
+  exists, which the gateway writes at its start while `[updates] check` is on and removes while it
+  is off ([configuration.md](configuration.md#updates)); it runs as the gateway's user, without
+  the radio, the devices and the configuration, and writes only `update/`. `systemctl
+  list-timers meshcore-home-gateway-update-check.timer` shows the next run, `journalctl -u
+  meshcore-home-gateway-update-check` why a check failed (`update check failed: network`).
 * **Updates of the container:** the container is a Debian system and needs Debian's updates;
   `--update` updates only the gateway. The installer installs `unattended-upgrades`, which
   installs the updates of Debian's security archive and point releases every day, as its

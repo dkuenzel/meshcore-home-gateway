@@ -186,7 +186,14 @@ unit-check: dist ## systemd-analyze: verify the unit, exposure score at most 2.0
 	  sed 's|^ExecStart=/usr/local/bin/meshcore-home-gateway |ExecStart=$(CURDIR)/dist/$(PYZ) |' \
 	    deploy/systemd/$(UNIT) >"$$tmp/$(UNIT)" && \
 	  systemd-analyze verify "$$tmp/$(UNIT)" && \
-	  systemd-analyze security --offline=true --threshold=20 "$$tmp/$(UNIT)" | tail -n 1
+	  systemd-analyze security --offline=true --threshold=20 "$$tmp/$(UNIT)" | tail -n 1 && \
+	  $(BIN)/python -c 'import pathlib, sys; from meshcore_home_gateway import units; \
+	    [pathlib.Path(sys.argv[1], n).write_text(t.replace("/usr/local/bin/meshcore-home-gateway ", \
+	    sys.argv[2] + " ")) for n, t in units.CHECK_UNITS.items()]' "$$tmp" "$(CURDIR)/dist/$(PYZ)" && \
+	  systemd-analyze verify "$$tmp/meshcore-home-gateway-update-check.service" \
+	    "$$tmp/meshcore-home-gateway-update-check.timer" && \
+	  systemd-analyze security --offline=true --threshold=20 \
+	    "$$tmp/meshcore-home-gateway-update-check.service" | tail -n 1
 
 # Installs into the system: only on a machine to throw away, as root, after `make dist`
 unit-run: ## The zipapp and the unit under this host's systemd, as installed (CI; as root)

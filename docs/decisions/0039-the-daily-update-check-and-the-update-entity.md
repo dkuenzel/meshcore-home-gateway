@@ -205,3 +205,13 @@ The service reads `update/` at its start and each hour, and publishes on
 The maintainer accepted this record on 2026-12-03, with its one open point as recommended: the
 entity's summary names it when the radio's firmware is not among the release's
 `firmware_tested`, as #185 proposed (*The update entity*, above).
+
+### Amendments
+
+* Amended on 2026-12-03 (#185): the check's unit keeps the groups the user database gives its
+  user, `dialout` among them: systemd starts a unit with `User=` in them, and no setting takes
+  one away. What *without the `dialout` group* was for holds through `PrivateDevices=yes`, which
+  hides every serial device from the check. The program carries the two units, and
+  `install switch` installs them, reloads systemd and starts the timer. The privacy note has a
+  box of its own right before the installer's last screen, whose worst case fills its 24 rows; it
+  is shown while the started service has written that the check is on.

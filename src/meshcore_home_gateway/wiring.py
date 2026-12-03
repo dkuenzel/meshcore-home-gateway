@@ -52,10 +52,12 @@ The radio's events go through one queue, which the bridge hands out (bridge.py).
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from collections.abc import Callable
 from pathlib import Path
 
+from meshcore_home_gateway import units
 from meshcore_home_gateway.advertiser import Advertiser
 from meshcore_home_gateway.announcer import Announcer, ha_device_topics
 from meshcore_home_gateway.bridge import Bridge
@@ -110,6 +112,8 @@ from meshcore_home_gateway.status import Status
 from meshcore_home_gateway.systemd import notify, under_systemd
 from meshcore_home_gateway.telemetry_poller import TelemetryPoller
 
+log = logging.getLogger(__name__)
+
 
 def event_expiries(config: Config) -> tuple[int, int]:
     """With MQTT 5, how long the broker keeps a `delivery` or `received` event, and a `command`
@@ -137,6 +141,10 @@ async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> int:
         command_expiry_s=commands,
     )
     store = JsonStateFile(state_dir / "state.json")
+    try:  # the update check's unit runs only while the marker is there (ADR 0039)
+        units.mark(state_dir, check=config.updates.check)
+    except OSError as exc:
+        log.warning("update check: the marker in %s cannot be set: %s", state_dir, exc)
     history = None
     if config.history.enabled:
         days = config.history

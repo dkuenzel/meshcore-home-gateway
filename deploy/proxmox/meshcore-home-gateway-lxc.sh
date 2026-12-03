@@ -30,6 +30,7 @@ OWN_PROGRAM=0  # 1: the program to configure is this checkout's own (not on --re
 TITLE="meshcore-home-gateway"
 BROKER_LOGIN=""   # check_broker's result for the final message: accepted, unchecked, failed
 SELF_TEST=""      # self_test's result for the final message: passed, problems, unchecked, skipped
+UPDATE_CHECK=0    # 1: the started service switched the daily update check on (ADR 0039)
 SELF_TEST_TRIES=8   # the gateway reports its radio some seconds after the start: about a minute
 SELF_TEST_WAIT_S=${MESHCORE_HOME_GATEWAY_SELF_TEST_WAIT_S:-5}   # tests shorten it
 SERIAL_DIR=${MESHCORE_HOME_GATEWAY_SERIAL_DIR:-/dev/serial/by-id}   # tests point this elsewhere
@@ -59,7 +60,7 @@ ct.gateway ct.template_storage radio.choice targets.channels targets.contacts re
 # --- language packs: written by `make translations` from deploy/proxmox/locale/*.po; do not edit
 L10N_ORDER=(en de)
 declare -A L10N_NAME=([en]=English [de]=Deutsch)
-declare -A L10N_SHA256=([de]=c7abb98fb01796a74c12b8c37d0eb40cd7b215c660ca897e6582eea1fef95b11)
+declare -A L10N_SHA256=([de]=ceea06af1b3a6bd7b2bc37e8032b2804c4c998b59ec3ec44c79e27342401af3c)
 # --- end of language packs
 L10N_MENU=()   # code, name, code, name, ...: the items of the language menus
 for code in "${L10N_ORDER[@]}"; do L10N_MENU+=("$code" "${L10N_NAME[$code]}"); done
@@ -1542,7 +1543,11 @@ start_service() {  # Type=notify: "active" means the service has reported readin
     || die 'the service did not start; see: {command}' \
       command "pct exec $ctid -- journalctl -u meshcore-home-gateway"
   for (( attempt = 0; attempt < 15; attempt++ )); do
-    if in_ct "$ctid" systemctl is-active --quiet meshcore-home-gateway; then return 0; fi
+    if in_ct "$ctid" systemctl is-active --quiet meshcore-home-gateway; then
+      # written at the service's start while [updates] check is on; before 2.3 there is none
+      if in_ct "$ctid" test -f "$STATE_DIR/update/check"; then UPDATE_CHECK=1; fi
+      return 0
+    fi
     sleep 1
   done
   die 'the service did not start; see: {command}' \
@@ -1550,11 +1555,24 @@ start_service() {  # Type=notify: "active" means the service has reported readin
 }
 
 summary() {  # summary CTID: the final message, in the log and in a box
+  # the note on the update check has a box of its own: the summary's worst case fills its box
+  if (( UPDATE_CHECK )); then log "$(update_note _fill)"; fi
   log "$(summary_text _fill "$1")"
   # 24 rows hold it with the wrapped commands; with --scrolltext, Enter would not close the box
   if (( INTERACTIVE )); then
+    if (( UPDATE_CHECK )); then
+      whiptail --title "$TITLE" --msgbox -- "$(update_note t)" 12 78 >&2 || true
+    fi
     whiptail --title "$TITLE" --msgbox -- "$(summary_text t "$1")" 24 78 >&2 || true
   fi
+}
+
+update_note() {  # update_note SAY: what the daily update check shows GitHub (ADR 0039), while
+  # the started service has switched it on
+  local say=$1
+  # Translators: what leaves the container (ADR 0039): translate all of it, add nothing.
+  $say 'Once a day the container asks GitHub for a new version, which Home Assistant shows; GitHub sees its public address. Off: [updates] check = false in {config}.' \
+    config "$CONFIG"
 }
 
 summary_text() {  # summary_text SAY CTID: the final message, in English (SAY _fill, the log) or
