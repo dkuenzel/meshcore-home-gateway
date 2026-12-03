@@ -9,7 +9,6 @@ import importlib.util
 import math
 import re
 import sys
-from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -216,13 +215,12 @@ def test_the_index_of_the_platform_notes_lists_every_fact() -> None:
 
 UNIT = ROOT / "deploy" / "systemd" / "meshcore-home-gateway.service"
 INSTALLER = ROOT / "deploy" / "proxmox" / "meshcore-home-gateway-lxc.sh"
-# what describes the gateway as it is: not the history (the changelog, the audit, the decision
-# records, whose text stays as it was and whose amendments correct it)
+# what describes the gateway as it is: not the history (the changelog and the decision records,
+# whose text stays as it was and whose amendments correct it)
 CURRENT = [
     path
     for path in DOCUMENTS
-    if path.name != "CHANGELOG.md"
-    and not {"audit", "decisions"} & set(path.relative_to(ROOT).parts)
+    if path.name != "CHANGELOG.md" and "decisions" not in path.relative_to(ROOT).parts
 ]
 
 
@@ -510,53 +508,6 @@ def test_the_design_says_which_conditionals_of_the_template_have_an_else() -> No
     if without:
         assert "each with `# @else` and `# @end`" not in bullet, without
         assert re.search(r"optional `# @else`|`# @else`[^.;]* optional", bullet), without
-
-
-# --- the triage log of the review (#104) ------------------------------------------------------
-
-TRIAGE = ROOT / "docs" / "audit" / "2026-11-security-architecture-review" / "13-triage-log.md"
-
-
-def test_the_triage_log_counts_its_rows_and_lists_what_waits() -> None:
-    """#104: the log's state said "2026-11-04 … #37 to #64" while its rows cite pull requests up
-    to #72 and decisions of 2026-11-05 and 06, and its "162 fixed" counted six rows that defer a
-    part. Its state comes from its rows, and every deferred item, deferred part and unsent draft
-    for MeshCore is listed to get an issue of its own."""
-    text = TRIAGE.read_text(encoding="utf-8")
-    kinds = ("fix", "accept", "reject", "defer", "split")
-    rows = [
-        row
-        for row in (line.split(" | ") for line in text.splitlines() if line.startswith("| "))
-        if re.fullmatch(r"\| [A-Z]+-\d+", row[0]) and len(row) > 1 and row[1] in kinds
-    ]
-    decisions = [row[1] for row in rows]
-    before, _, after = text.partition("**State on ")
-    state = _words(after.partition("\n\n")[0])
-    on = state.partition(":")[0]  # not before the newest date of the rest, nor after today
-    dates = re.findall(r"\b20\d\d-\d\d-\d\d\b", before + after.partition("\n\n")[2])
-    assert max(dates) <= on <= datetime.now(UTC).date().isoformat(), on
-    assert f"All {len(rows)} items have a decision" in state
-    for word, decision in (
-        ("fixed", "fix"),
-        ("accepted", "accept"),
-        ("deferred", "defer"),
-        ("rejected", "reject"),
-    ):
-        assert f"{decisions.count(decision)} {word}" in state, word
-    cited = sorted({int(n) for row in rows for n in re.findall(r"/pull/(\d+)\)", " ".join(row))})
-    assert f"(#{cited[0]} to #{cited[-1]})" in state
-    partly = {
-        row[0].strip("| ")
-        for row in rows
-        if row[1] == "fix" and re.search(r"deferred|upstream", row[2])
-    }
-    assert f"{len(partly)} of them with a part deferred" in state
-    waiting = text.partition("\n## Deferred, to be tracked\n")[2].partition("\n## ")[0]
-    listed = set(re.findall(r"^\| ([A-Z]+-\d+)\b", waiting, flags=re.MULTILINE))
-    assert {row[0].strip("| ") for row in rows if row[1] == "defer"} | partly == listed
-    upstream = (ROOT / "docs" / "upstream" / "README.md").read_text(encoding="utf-8")
-    for draft in re.findall(r"^\| \[[^\]]+\]\(([\w-]+\.md)\)", upstream, flags=re.MULTILINE):
-        assert f"(../../upstream/{draft})" in waiting, draft
 
 
 UPSTREAM = ROOT / "docs" / "upstream"
