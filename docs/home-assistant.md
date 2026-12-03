@@ -999,10 +999,15 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   shows no empty frame.
 * *Map*: the contacts with a position and their traces of the last 24 hours
   ([Traces on the map](#traces-on-the-map)), and below it *Where everyone is*, in words. A
-  contact whose position is not current has no marker there, as on Home Assistant's own Map
+  companion not heard from shows where it was last, in blue-grey with a clock (its *Last known
+  position*), for `[telemetry] last_known_days`, while the history is on at most its
+  `positions_days`; the map's help says for how many days. Otherwise, and at 0 days, a contact
+  whose position is not current has no marker there, as on Home Assistant's own Map
   panel, but keeps its trace, which ends in a dot where it was last, until that is more than 24
   hours ago; the map's help says so, a marker for where a device is now and a dot for each
-  position of its line.
+  position of its line. *Where everyone is* says where each contact is and since when; "position
+  from 10:31" when no new position came for two rounds of asking; "last known 3 h ago", with the
+  zone it lies in, for a last known position; and "no position", with the reasons in its fold.
 * *Gateway*: *Health*, each part of the gateway with its state, those that need a look named
   first, the messages on their way and those waiting over a minute, counted as the first line of
   *Overview* counts them, and the airtime left of the hour's budget; *Radio*, its name, model,

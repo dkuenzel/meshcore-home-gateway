@@ -505,12 +505,24 @@ views:
               {%- else -%}{{ m(v) }}
               {%- endif -%}
               {%- endmacro -%}
+              {%- macro ago(v) -%}
+              {%- set t = v | as_datetime(default=none) -%}
+              {%- set gone = ((now() - t).total_seconds() if t is not none else 0) | int -%}{%- set minutes = [gone // 60, 1] | max | int -%}{%- set hours = (gone // 3600) | int -%}{%- set days = (gone // 86400) | int -%}
+              {#- Translators: how long ago a device last reported the position the map shows in blue-grey with a clock (its last known position): minutes, hours or days, a whole number -#}
+              {%- if hours < 1 -%}_("last known {minutes} min ago"){%- elif days < 1 -%}_("last known {hours} h ago"){%- elif days < 2 -%}_("last known a day ago"){%- else -%}_("last known {days} days ago"){%- endif -%}
+              {%- endmacro -%}
               {#- now(): the card renders again each minute, as the registry it reads tells no listener -#}
               {%- set clock = now() -%}
               {%- set gw = device_id('binary_sensor.@gw@_radio') -%}
               {%- set ns = namespace(rows=[]) -%}
               {%- for t in integration_entities('mqtt') | select('match', 'device_tracker\\.') if gw is not none and device_attr(t, 'via_device_id') == gw -%}
-              {%- set ns.rows = ns.rows + [dict(name=device_attr(t, 'name_by_user') or device_attr(t, 'name') or t, place=states(t), home=0 if is_state(t, 'home') else 1, since=(states[t].last_changed | string) if states[t] is not none else '')] -%}
+              {#- the contact's Last known position (ADR 0035): its time while the position is ageing or last known, its coordinates while last known; none from a gateway before 2.3 -#}
+              {%- set s = (device_entities(device_id(t)) | select('match', 'sensor\\.\\w+_last_position(_\\d+)?$') | list + [''])[0] -%}
+              {%- set lat = state_attr(s, 'latitude') if s else none -%}{%- set lon = state_attr(s, 'longitude') if s else none -%}
+              {%- set z = namespace(area='') -%}
+              {#- the smallest zone it lies in: 111195 m to a degree, near enough over a zone -#}
+              {%- for y in (states.zone | sort(attribute='attributes.radius') | list if lat is number and lon is number else []) if not z.area and not y.attributes.passive and ((lat - y.attributes.latitude | float(0)) * 111195) ** 2 + ((lon - y.attributes.longitude | float(0)) * 111195 * cos(lat * pi / 180)) ** 2 <= (y.attributes.radius | float(0)) ** 2 -%}{%- set z.area = 'home' if y.entity_id == 'zone.home' else y.name -%}{%- endfor -%}
+              {%- set ns.rows = ns.rows + [dict(name=device_attr(t, 'name_by_user') or device_attr(t, 'name') or t, place=states(t), home=0 if is_state(t, 'home') else 1, since=(states[t].last_changed | string) if states[t] is not none else '', last=states(s) if s else '', lat=lat, lon=lon, area=z.area, aged=s != '')] -%}
               {%- endfor -%}
               {%- set telemetry = state_attr('sensor.@gw@_configuration', 'telemetry') -%}
               {%- if states['binary_sensor.@gw@_radio'] is none -%}
@@ -520,11 +532,11 @@ views:
               {%- elif not ns.rows -%}
               <div>_("Nobody shares a position yet. Turn on Ask for position and battery for a person who agrees (Contacts).")</div>
               {%- else -%}
-              {#- Translators: since is a time, such as 10:31 or yesterday 10:31 -#}
-              <ul>{%- for r in ns.rows | sort(attribute='since', reverse=true) | sort(attribute='home') -%}{%- set zone = m(r.place) -%}{%- set since = when(r.since) -%}<li><b><bdi>{{ m(r.name) }}</bdi></b> · {% if r.place in ['home', 'not_home', 'unavailable', 'unknown'] %}{{ place(r.place) }}{% else %}_("at {zone}"){% endif %} · <small>_("since {since}")</small></li>{%- endfor -%}</ul>
+              {#- Translators: since and reported are times, such as 10:31 or yesterday 10:31; zone and area are names of zones of Home Assistant -#}
+              <ul>{%- for r in ns.rows | sort(attribute='since', reverse=true) | sort(attribute='home') -%}{%- set zone = m(r.place) -%}{%- set since = when(r.since) -%}{%- set reported = when(r.last) -%}{%- set area = m(r.area) -%}<li><b><bdi>{{ m(r.name) }}</bdi></b> · {% if r.place not in ['unavailable', 'unknown'] %}{% if r.place in ['home', 'not_home'] %}{{ place(r.place) }}{% else %}_("at {zone}"){% endif %} · {% if r.last | as_datetime(default=none) is not none %}<small>_("position from {reported}")</small>{% else %}<small>_("since {since}")</small>{% endif %}{% elif r.lat is number and r.lon is number %}<small>{{ ago(r.last) }}{% if r.area == 'home' %} · {{ place('home') }}{% elif r.area %} · _("at {area}"){% endif %}</small>{% elif r.aged %}_("no position"){% else %}{{ place(r.place) }} · <small>_("since {since}")</small>{% endif %}</li>{%- endfor -%}</ul>
               {%- endif %}
               <div><a href="./map">_("Open the map")</a></div>
-              <details><summary>_("Why someone is missing or not current")</summary><ul><li><b>_("no position yet")</b>: _("GPS off, location not allowed in the app, out of range, or asking is off (Contacts).")</li><li><b>_("position not current")</b>: _("A position counts for an hour after the last answer.")</li><li><b>_("at home")</b>, <b>_("away")</b>: _("Where the device was at its last answer; a place's name when it was in another zone of Home Assistant.")</li><li>_("Positions come from the person's device when the gateway asks it (Ask for position and battery), or from its adverts.")</li></ul></details>
+              <details><summary>_("Why someone is missing or not current")</summary><ul><li><b>_("at home")</b>, <b>_("away")</b>: _("Where the device was at its last answer; a place's name when it was in another zone of Home Assistant.")</li><li><b>_("position from")</b>: _("No new position for two rounds of asking: the time is that of the last one.")</li><li><b>_("last known")</b>: _("No report from the device for a while: where it was at its last report, and how long ago. The map shows it there, in blue-grey with a clock.")</li><li><b>_("no position")</b>: _("GPS off, location not allowed in the app, sharing switched off, asking off (Contacts), or the last position is older than this home keeps one.")</li><li><b>_("no position yet")</b>: _("GPS off, location not allowed in the app, out of range, or asking is off (Contacts).")</li><li><b>_("position not current")</b>: _("A position counts for an hour after the last answer.")</li><li>_("Positions come from the person's device when the gateway asks it (Ask for position and battery), or from its adverts.")</li></ul></details>
           - type: markdown
             text_only: true
             content: |-
@@ -1590,7 +1602,7 @@ views:
         cards:
 # @if trackers
           - type: map
-            entities: ["@trackers@"]
+            entities: ["@map@"]
             hours_to_show: 24
             theme_mode: auto
             grid_options:
@@ -1599,7 +1611,12 @@ views:
           - type: markdown
             text_only: true
             content: |-
-              <details><summary>_("How to read the map")</summary><ul><li>_("Each marker with the first letters of a name is where a device is now; the line behind it, with a dot for each position, shows where it went in the last 24 hours.")</li><li>_("A device whose position is not current has no marker, only its line, whose last dot is where it was last, until that is more than 24 hours ago.")</li><li>_("Tap a marker or a dot for its name. Where everyone is, below, says it in words.")</li></ul></details>
+              {#- how long a last known position shows (ADR 0035): [telemetry] last_known_days, while the history is on at most its positions_days; none before 2.3 -#}
+              {%- set telemetry = state_attr('sensor.@gw@_configuration', 'telemetry') -%}{%- set history = state_attr('sensor.@gw@_configuration', 'history') -%}
+              {%- set days = (telemetry.get('last_known_days') if telemetry is mapping else 0) | int(0) -%}
+              {%- set days = ([days, history.get('positions_days')] | min if history is mapping and history.get('enabled') == true and history.get('positions_days') is number else days) | int(0) -%}
+              {#- Translators: days is the number of days, 2 or more, that a device not heard from stays on the map at its last position -#}
+              <details><summary>_("How to read the map")</summary><ul><li>_("Each marker with the first letters of a name is where a device is now; the line behind it, with a dot for each position, shows where it went in the last 24 hours.")</li>{% if days > 1 %}<li>_("A device not heard from shows where it was last, in blue-grey with a clock, for {days} days.")</li>{% elif days == 1 %}<li>_("A device not heard from shows where it was last, in blue-grey with a clock, for a day.")</li>{% else %}<li>_("A device whose position is not current has no marker, only its line, whose last dot is where it was last, until that is more than 24 hours ago.")</li>{% endif %}<li>_("Tap a marker or a dot for its name. Where everyone is, below, says it in words.")</li></ul></details>
 # @else
           - type: markdown
             text_only: true
@@ -1684,12 +1701,24 @@ views:
               {%- else -%}{{ m(v) }}
               {%- endif -%}
               {%- endmacro -%}
+              {%- macro ago(v) -%}
+              {%- set t = v | as_datetime(default=none) -%}
+              {%- set gone = ((now() - t).total_seconds() if t is not none else 0) | int -%}{%- set minutes = [gone // 60, 1] | max | int -%}{%- set hours = (gone // 3600) | int -%}{%- set days = (gone // 86400) | int -%}
+              {#- Translators: how long ago a device last reported the position the map shows in blue-grey with a clock (its last known position): minutes, hours or days, a whole number -#}
+              {%- if hours < 1 -%}_("last known {minutes} min ago"){%- elif days < 1 -%}_("last known {hours} h ago"){%- elif days < 2 -%}_("last known a day ago"){%- else -%}_("last known {days} days ago"){%- endif -%}
+              {%- endmacro -%}
               {#- now(): the card renders again each minute, as the registry it reads tells no listener -#}
               {%- set clock = now() -%}
               {%- set gw = device_id('binary_sensor.@gw@_radio') -%}
               {%- set ns = namespace(rows=[]) -%}
               {%- for t in integration_entities('mqtt') | select('match', 'device_tracker\\.') if gw is not none and device_attr(t, 'via_device_id') == gw -%}
-              {%- set ns.rows = ns.rows + [dict(name=device_attr(t, 'name_by_user') or device_attr(t, 'name') or t, place=states(t), home=0 if is_state(t, 'home') else 1, since=(states[t].last_changed | string) if states[t] is not none else '')] -%}
+              {#- the contact's Last known position (ADR 0035): its time while the position is ageing or last known, its coordinates while last known; none from a gateway before 2.3 -#}
+              {%- set s = (device_entities(device_id(t)) | select('match', 'sensor\\.\\w+_last_position(_\\d+)?$') | list + [''])[0] -%}
+              {%- set lat = state_attr(s, 'latitude') if s else none -%}{%- set lon = state_attr(s, 'longitude') if s else none -%}
+              {%- set z = namespace(area='') -%}
+              {#- the smallest zone it lies in: 111195 m to a degree, near enough over a zone -#}
+              {%- for y in (states.zone | sort(attribute='attributes.radius') | list if lat is number and lon is number else []) if not z.area and not y.attributes.passive and ((lat - y.attributes.latitude | float(0)) * 111195) ** 2 + ((lon - y.attributes.longitude | float(0)) * 111195 * cos(lat * pi / 180)) ** 2 <= (y.attributes.radius | float(0)) ** 2 -%}{%- set z.area = 'home' if y.entity_id == 'zone.home' else y.name -%}{%- endfor -%}
+              {%- set ns.rows = ns.rows + [dict(name=device_attr(t, 'name_by_user') or device_attr(t, 'name') or t, place=states(t), home=0 if is_state(t, 'home') else 1, since=(states[t].last_changed | string) if states[t] is not none else '', last=states(s) if s else '', lat=lat, lon=lon, area=z.area, aged=s != '')] -%}
               {%- endfor -%}
               {%- set telemetry = state_attr('sensor.@gw@_configuration', 'telemetry') -%}
               {%- if states['binary_sensor.@gw@_radio'] is none -%}
@@ -1699,10 +1728,10 @@ views:
               {%- elif not ns.rows -%}
               <div>_("Nobody shares a position yet. Turn on Ask for position and battery for a person who agrees (Contacts).")</div>
               {%- else -%}
-              {#- Translators: since is a time, such as 10:31 or yesterday 10:31 -#}
-              <ul>{%- for r in ns.rows | sort(attribute='since', reverse=true) | sort(attribute='home') -%}{%- set zone = m(r.place) -%}{%- set since = when(r.since) -%}<li><b><bdi>{{ m(r.name) }}</bdi></b> · {% if r.place in ['home', 'not_home', 'unavailable', 'unknown'] %}{{ place(r.place) }}{% else %}_("at {zone}"){% endif %} · <small>_("since {since}")</small></li>{%- endfor -%}</ul>
+              {#- Translators: since and reported are times, such as 10:31 or yesterday 10:31; zone and area are names of zones of Home Assistant -#}
+              <ul>{%- for r in ns.rows | sort(attribute='since', reverse=true) | sort(attribute='home') -%}{%- set zone = m(r.place) -%}{%- set since = when(r.since) -%}{%- set reported = when(r.last) -%}{%- set area = m(r.area) -%}<li><b><bdi>{{ m(r.name) }}</bdi></b> · {% if r.place not in ['unavailable', 'unknown'] %}{% if r.place in ['home', 'not_home'] %}{{ place(r.place) }}{% else %}_("at {zone}"){% endif %} · {% if r.last | as_datetime(default=none) is not none %}<small>_("position from {reported}")</small>{% else %}<small>_("since {since}")</small>{% endif %}{% elif r.lat is number and r.lon is number %}<small>{{ ago(r.last) }}{% if r.area == 'home' %} · {{ place('home') }}{% elif r.area %} · _("at {area}"){% endif %}</small>{% elif r.aged %}_("no position"){% else %}{{ place(r.place) }} · <small>_("since {since}")</small>{% endif %}</li>{%- endfor -%}</ul>
               {%- endif %}
-              <details><summary>_("Why someone is missing or not current")</summary><ul><li><b>_("no position yet")</b>: _("GPS off, location not allowed in the app, out of range, or asking is off (Contacts).")</li><li><b>_("position not current")</b>: _("A position counts for an hour after the last answer.")</li><li><b>_("at home")</b>, <b>_("away")</b>: _("Where the device was at its last answer; a place's name when it was in another zone of Home Assistant.")</li><li>_("Positions come from the person's device when the gateway asks it (Ask for position and battery), or from its adverts.")</li></ul></details>
+              <details><summary>_("Why someone is missing or not current")</summary><ul><li><b>_("at home")</b>, <b>_("away")</b>: _("Where the device was at its last answer; a place's name when it was in another zone of Home Assistant.")</li><li><b>_("position from")</b>: _("No new position for two rounds of asking: the time is that of the last one.")</li><li><b>_("last known")</b>: _("No report from the device for a while: where it was at its last report, and how long ago. The map shows it there, in blue-grey with a clock.")</li><li><b>_("no position")</b>: _("GPS off, location not allowed in the app, sharing switched off, asking off (Contacts), or the last position is older than this home keeps one.")</li><li><b>_("no position yet")</b>: _("GPS off, location not allowed in the app, out of range, or asking is off (Contacts).")</li><li><b>_("position not current")</b>: _("A position counts for an hour after the last answer.")</li><li>_("Positions come from the person's device when the gateway asks it (Ask for position and battery), or from its adverts.")</li></ul></details>
           - type: markdown
             text_only: true
             content: |-

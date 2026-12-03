@@ -63,6 +63,12 @@ def _state(directory: Path, *located: str) -> Path:
     return directory
 
 
+# the companion's Last known position on the map, after the trackers (ADR 0035)
+BOBS_LAST = (
+    '{"entity": "sensor.mesh_bob_last_position", "color": "blue-grey", "label_mode": "icon"}'
+)
+
+
 def test_the_dashboard_goes_to_standard_output(
     config: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -74,7 +80,9 @@ def test_the_dashboard_goes_to_standard_output(
     assert printed.out == expected
     assert printed.out.startswith("# meshcore-home-gateway dashboard for node radio-1, ")
     assert "binary_sensor.meshcore_home_gateway_radio_1_radio" in printed.out
-    assert 'entities: ["device_tracker.mesh_alice", "device_tracker.mesh_bob"]' in printed.out
+    assert (
+        'entities: ["device_tracker.mesh_alice", "device_tracker.mesh_bob", ' + BOBS_LAST + "]"
+    ) in printed.out
     assert printed.err == (
         "The map lists 2 contacts.\nChat pages: 0 for channels, 1 for people.\n"
         + read_at(state)
@@ -93,7 +101,9 @@ def test_the_state_directory_is_the_services_by_default(
     assert main(["dashboard", "--config", str(config)]) == EX_OK
     printed = capsys.readouterr()
     trackers = (
-        '["device_tracker.mesh_alice", "device_tracker.mesh_bob", "device_tracker.mesh_hilltop"]'
+        '["device_tracker.mesh_alice", "device_tracker.mesh_bob", "device_tracker.mesh_hilltop", '
+        + BOBS_LAST
+        + "]"
     )
     assert f"entities: {trackers}" in printed.out
     assert printed.err == (

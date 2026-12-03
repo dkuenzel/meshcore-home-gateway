@@ -748,23 +748,91 @@ async def test_where_everyone_is_lists_the_contacts_with_a_position(
         '<div><a href="./map">Open the map</a></div>',
     ]
     loaded, _ = await household_of(hass, hass_ws_client, config, tmp_path, ALICE_NODE, HILL_NODE)
+    last = "sensor.mesh_alice_last_position"
+    assert hass.states.get(last) is not None  # a companion's, not the repeater's
 
     def rows() -> list[tuple[str, str]]:
         where = render(hass, card(cards(loaded, "overview"), WHERE))
-        return re.findall(r"<li><b><bdi>(.*?)</bdi></b> · (.*?) · <small>", where)
+        found = re.findall(r"<li><b><bdi>(.*?)</bdi></b> · (.*?)</li>", where)
+        return [(name, re.sub(r"\d\d:\d\d", "10:31", said)) for name, said in found]
 
+    def reported(ago_s: float, **attributes: Any) -> None:  # Alice's Last known position
+        hass.states.async_set(last, iso(time.time() - ago_s), attributes)
+
+    hass.states.async_set(last, "unknown")  # current
     hass.states.async_set("device_tracker.mesh_hilltop", "not_home")
     hass.states.async_set("device_tracker.mesh_alice", "Work")  # another zone: its name
-    assert rows() == [("Alice", "at Work"), ("Hilltop", "away")]  # the latest change first
+    assert rows() == [  # the latest change first
+        ("Alice", "at Work · <small>since 10:31</small>"),
+        ("Hilltop", "away · <small>since 10:31</small>"),
+    ]
     hass.states.async_set("device_tracker.mesh_hilltop", "home")
-    assert rows() == [("Hilltop", "at home"), ("Alice", "at Work")]  # at home first
-    hass.states.async_set("device_tracker.mesh_alice", "unavailable")
-    assert rows()[1] == ("Alice", "position not current")
+    assert [name for name, _ in rows()] == ["Hilltop", "Alice"]  # at home first
+    reported(3 * 3600)  # ageing: the place, then when it was reported
+    assert rows()[1] == ("Alice", "at Work · <small>position from 10:31</small>")
+    hass.states.async_set("device_tracker.mesh_alice", "unavailable")  # last known
+    reported(3 * 3600 + 60, latitude=48.0, longitude=11.0)
+    assert rows()[1] == ("Alice", "<small>last known 3 h ago</small>")
+    for ago_s, words in [(600, "10 min"), (86400 + 60, "a day"), (3 * 86400 + 60, "3 days")]:
+        reported(ago_s, latitude=48.0, longitude=11.0)
+        assert rows()[1] == ("Alice", f"<small>last known {words} ago</small>")
+    # with the name of the smallest zone it lies in, about 55 m from the centres; a smaller zone
+    # 167 m away and a passive one do not count
+    zone = {"latitude": 48.0005, "longitude": 11.0, "passive": False}
+    hass.states.async_set("zone.town", "0", zone | {"radius": 5000, "friendly_name": "Town"})
+    hass.states.async_set("zone.garden", "0", zone | {"radius": 100, "friendly_name": "Garden"})
+    far = zone | {"latitude": 48.0015, "radius": 80, "friendly_name": "Shed"}
+    hass.states.async_set("zone.shed", "0", far)
+    hass.states.async_set("zone.quiet", "0", zone | {"radius": 70, "passive": True})
+    reported(600, latitude=48.0, longitude=11.0)
+    assert rows()[1] == ("Alice", "<small>last known 10 min ago · at Garden</small>")
+    home = hass.states.get("zone.home")
+    assert home is not None
+    reported(600, latitude=home.attributes["latitude"], longitude=home.attributes["longitude"])
+    assert rows()[1] == ("Alice", "<small>last known 10 min ago · at home</small>")
+    hass.states.async_set(last, "unknown")  # no position: the reason is in the fold
+    assert rows()[1] == ("Alice", "no position")
     hass.states.async_set("device_tracker.mesh_alice", "unknown")
-    assert rows()[1] == ("Alice", "no position yet")
-    assert re.search(
-        r"<small>since \d\d:\d\d</small>", render(hass, card(cards(loaded, "overview"), WHERE))
-    )
+    assert rows()[1] == ("Alice", "no position")
+    # a contact without the sensor, as from a gateway before 2.3
+    hass.states.async_set("device_tracker.mesh_hilltop", "unavailable")
+    assert ("Hilltop", "position not current · <small>since 10:31</small>") in rows()
+    hass.states.async_set("device_tracker.mesh_hilltop", "unknown")
+    assert ("Hilltop", "no position yet · <small>since 10:31</small>") in rows()
+    assert problems(caplog) == []
+
+
+async def test_the_map_says_how_long_a_last_known_position_shows(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The help of the map says the horizon in effect: `last_known_days`, while the history is
+    on at most its `positions_days`; at 0, and from a gateway before 2.3, the sentence of 2.2."""
+    config = make_config()
+    loaded, _ = await household_of(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
+    old = "A device whose position is not current has no marker, only its line"
+
+    def horizon(telemetry: dict[str, Any], **history: Any) -> str:
+        hass.states.async_set(
+            CONFIGURATION, iso(time.time()), {"telemetry": telemetry, "history": history}
+        )
+        shown = render(hass, card(cards(loaded, "map"), "How to read the map"))
+        new = re.search(r"in blue-grey with a clock, for (.*?)\.</li>", shown)
+        return new.group(1) if new else ("old" if old in shown else shown)
+
+    assert horizon({"enabled": True, "last_known_days": 7}, enabled=False) == "7 days"
+    assert horizon({"last_known_days": 7}, enabled=True, positions_days=3) == "3 days"
+    assert horizon({"last_known_days": 7}, enabled=True, positions_days=30) == "7 days"
+    assert horizon({"last_known_days": 1}) == "a day"
+    assert horizon({"last_known_days": 7}, enabled=True, positions_days=1) == "a day"
+    assert horizon({"last_known_days": 0}) == "old"
+    assert horizon({"enabled": True}) == "old"  # a gateway before 2.3
+    hass.states.async_remove(CONFIGURATION)
+    assert old in render(hass, card(cards(loaded, "map"), "How to read the map"))
     assert problems(caplog) == []
 
 

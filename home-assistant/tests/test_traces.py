@@ -47,7 +47,8 @@ Point = tuple[float, float, str]  # latitude, longitude, position_source
 
 
 async def subscribe(hass: HomeAssistant, hass_ws_client: Any, card: dict[str, Any]) -> Any:
-    """The subscription a map card opens for its entities and `hours_to_show`."""
+    """The subscription a map card opens for its entities and `hours_to_show`: an entity is its ID
+    or an object with its ID, as the frontend reads them."""
     await async_wait_recording_done(hass)
     client = await hass_ws_client(hass)
     start = dt_util.utcnow() - timedelta(hours=card["hours_to_show"])
@@ -55,7 +56,7 @@ async def subscribe(hass: HomeAssistant, hass_ws_client: Any, card: dict[str, An
         {
             "id": 1,
             "type": "history/stream",
-            "entity_ids": card["entities"],
+            "entity_ids": [e if isinstance(e, str) else e["entity"] for e in card["entities"]],
             "start_time": start.isoformat(),
             **MAP_CARD,
         }
@@ -208,7 +209,8 @@ async def test_the_dashboards_map_keeps_the_trail_of_an_expired_tracker(
     Her tracker is `unavailable` without a position, so the card has no place for her now
     (ha-map draws an entity only with a location), and her trail of the last 24 hours stays,
     ending where she was last. The fold under the map says so, in the word the page uses for
-    the points: a dot."""
+    the points: a dot. Her *Last known position* stands in the card after her tracker, in
+    blue-grey with its icon (ADR 0035)."""
     assert await async_setup_component(hass, "history", {})
     mesh, _devices, _broker = await with_alice(
         hass, tmp_path, BATTERY_4_12, gps(home(hass, 300)), MCU
@@ -224,7 +226,8 @@ async def test_the_dashboards_map_keeps_the_trail_of_an_expired_tracker(
     assert "latitude" not in expired.attributes
     shown = cards(await made(hass, hass_ws_client, CONFIG, tmp_path), "map")
     (map_card,) = [c for c in shown if c["type"] == "map"]
-    assert (map_card["entities"], map_card["hours_to_show"]) == ([TRACKER], 24)
+    last = {"entity": "sensor.mesh_alice_last_position", "color": "blue-grey", "label_mode": "icon"}
+    assert (map_card["entities"], map_card["hours_to_show"]) == ([TRACKER, last], 24)
     found = (await rows(await subscribe(hass, hass_ws_client, map_card)))[TRACKER]
     assert points(found) == expected  # the trail, ending where she was last
     assert found[-1]["s"] == "unavailable"
@@ -232,9 +235,11 @@ async def test_the_dashboards_map_keeps_the_trail_of_an_expired_tracker(
     assert (  # a marker where a device is now, a dot for each position of its line
         "<li>Each marker with the first letters of a name is where a device is now; the line "
         "behind it, with a dot for each position, shows where it went in the last 24 hours.</li>"
-        "<li>A device whose position is not current has no marker, only its line, whose last dot "
-        "is where it was last, until that is more than 24 hours ago.</li>"
-        "<li>Tap a marker or a dot for its name."
+    ) in fold
+    assert (  # without last known positions (0 days, a gateway before 2.3): the dot
+        "{% else %}<li>A device whose position is not current has no marker, only its line, "
+        "whose last dot is where it was last, until that is more than 24 hours ago.</li>"
+        "{% endif %}<li>Tap a marker or a dot for its name."
     ) in fold
     assert problems(caplog) == []
 

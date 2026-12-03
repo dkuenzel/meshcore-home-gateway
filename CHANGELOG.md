@@ -42,6 +42,12 @@ format, the command line and Home Assistant discovery are public interfaces
   [ADR 0035](docs/decisions/0035-the-companion-state-model.md)). The update into 2.3 asks before
   it shows last known positions; an unattended update writes `last_known_days = 0`, which shows
   none, as up to 2.2.
+- The dashboard shows positions that age. The map shows each companion's *Last known position*
+  beside its tracker, in blue-grey with a clock, and its help says for how many days. *Where
+  everyone is* says "position from 10:31" for a position without a newer one for two rounds of
+  asking, "last known 3 h ago" with the zone it lies in for a last known one, and "no position",
+  with the reasons in its fold. Make the dashboard again after the update (#184,
+  [ADR 0035](docs/decisions/0035-the-companion-state-model.md)).
 
 ### Changed
 

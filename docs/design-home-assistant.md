@@ -217,8 +217,10 @@ their way, a draft and its *Send* for each chat and the configuration
   the companion was heard within the last day, `quiet` included, as 2.2.1 decided. The row reads
   the contact's `recent`, and the *Overview* problem the gateway's `recent` attribute, which
   counts the same output of `core/companion.py`. *Where everyone is* says "since 10:31" for a
-  current position, grey "position from 10:31" for an ageing one, a grey clock and "last known 3
-  hours ago" for a last known one, and "no position" with the reason in the fold. The map lists each
+  current position, "position from 10:31" in small print for an ageing one, "last known 3 h ago"
+  in small print for a last known one, with the zone it lies in, and "no position" with the
+  reason in the fold; a contact without *Last known position* (a gateway before 2.3, a repeater)
+  keeps the words of 2.2. The map lists each
   companion's *Last known position* beside its tracker, with `color: blue-grey` and
   `label_mode: icon`. Every icon has a word beside it. The marks on every card, and the *now* and
   *trips* maps, come with the redesign in 2.4.
@@ -235,7 +237,9 @@ their way, a draft and its *Send* for each chat and the configuration
   filled in as text, without a YAML parser (ADR 0005): `@gw@`, `@node@`, `@version@`,
   `@major@` and `@minor@` (its first two numbers), `@guide@` (the address of the guide of this
   version), `@decimal@` (the decimal mark of the dashboard's language, which each card's `num()`
-  writes in place of a number's point), `["@trackers@"]` (the map's trackers), `["@chats@"]` (the chat pages, JSON objects
+  writes in place of a number's point), `["@trackers@"]` (the map's trackers), `["@map@"]` (the map
+  card's entities: the trackers, then each companion's *Last known position* in blue-grey with its
+  icon, ADR 0035), `["@chats@"]` (the chat pages, JSON objects
   that Jinja reads) and `["@models@"]` (each model of a contact's device with its node type).
   2.0 also filled in how the contacts' entity IDs begin; the cards of 2.1 find the contacts by
   their devices, and the lists' items carry the IDs. Since 2.1, comment lines repeat lines for each item

@@ -363,7 +363,8 @@ def test_an_english_text_the_guard_refuses_is_an_error_of_the_template() -> None
 def test_the_map_lists_the_contacts_announced_with_a_position(tmp_path: Path) -> None:
     """From the service's state: a contact deleted in Home Assistant (hidden) or no longer on the
     radio has no tracker there. A companion has one from the start (ADR 0035), Bob too, so the
-    map shows him once he has a position without a new dashboard."""
+    map shows him once he has a position without a new dashboard; after the trackers, each
+    companion's Last known position, in blue-grey with its icon (ADR 0035)."""
     contacts, _ = devices(tmp_path, clock=Clock())
     nodes = [
         node(HILL, "Zed hill", NodeType.REPEATER, position=HERE),
@@ -385,9 +386,14 @@ def test_the_map_lists_the_contacts_announced_with_a_position(tmp_path: Path) ->
         "device_tracker.mesh_zed_hill",
     ]
     assert dashboard.trackers(records) == trackers
+    last = ["sensor.mesh_alice_last_position", "sensor.mesh_bob_last_position"]  # no repeater's
+    assert dashboard.last_positions(records) == last
     text, count = dashboard.dashboard(config(), tmp_path)
     assert count == 3
-    assert f"entities: {json.dumps(trackers)}" in text
+    assert f"entities: {json.dumps(trackers)}" not in text  # the hint's list stays in Jinja
+    shown = [*trackers, *({"entity": e, "color": "blue-grey", "label_mode": "icon"} for e in last)]
+    assert f"entities: {json.dumps(shown)}" in text
+    assert f"set listed = {json.dumps(trackers)} -%}}" in text
 
 
 def test_the_trackers_are_sorted_and_only_valid_entity_ids(tmp_path: Path) -> None:
@@ -401,13 +407,22 @@ def test_the_trackers_are_sorted_and_only_valid_entity_ids(tmp_path: Path) -> No
         "k4": record('x"]\n- y', position="device_tracker"),  # never a slug the gateway gives
         "k5": record("Upper", position="device_tracker"),
         "k6": record("carol", position="sensor"),
+        "k7": record("dave", position="device_tracker", last_position="sensor"),
+        "k8": record('x"]\n- y', last_position="sensor"),
+        "k9": record("erin", last_position="binary_sensor"),
     }
     state = tmp_path / "state.json"
     state.write_text(json.dumps({"ha_contact_devices": {"announced": announced}}), encoding="utf-8")
     records = ContactDeviceRecords(JsonStateFile(state, read_only=True))
-    assert dashboard.trackers(records) == ["device_tracker.mesh_alice", "device_tracker.mesh_zed"]
+    assert dashboard.trackers(records) == [
+        "device_tracker.mesh_alice",
+        "device_tracker.mesh_dave",
+        "device_tracker.mesh_zed",
+    ]
+    assert dashboard.last_positions(records) == ["sensor.mesh_dave_last_position"]
     # ARC-015: a second gateway's contacts begin otherwise, on the map and in the contacts card
     assert dashboard.trackers(records, "mesh_2")[0] == "device_tracker.mesh_2_alice"
+    assert dashboard.last_positions(records, "mesh_2") == ["sensor.mesh_2_dave_last_position"]
 
 
 def test_the_switches_and_remove_buttons_are_guarded_rows_of_the_state(tmp_path: Path) -> None:
@@ -864,6 +879,7 @@ _PLACEHOLDERS = {
     "@major@",
     "@minor@",
     "@trackers@",
+    "@map@",
     "@chats@",
     "@models@",
     "@reasons@",
@@ -948,7 +964,7 @@ def rule_findings(template: str) -> list[str]:  # noqa: PLR0912 - one rule after
             for placeholder in re.findall(r"@[\w.]+@", line)
             if placeholder not in _PLACEHOLDERS and not _of_item(placeholder, each.get(number))
         ]
-        for listed in ("@trackers@", "@chats@", "@models@", "@reasons@"):
+        for listed in ("@trackers@", "@map@", "@chats@", "@models@", "@reasons@"):
             if listed in line and f'["{listed}"]' not in line:
                 found.append(f"{number}: {listed} is a whole list")
         tags = [match.span() for match in _TAG.finditer(line)]
