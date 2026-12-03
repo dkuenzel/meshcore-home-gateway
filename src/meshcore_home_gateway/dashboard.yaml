@@ -736,6 +736,7 @@ views:
               {%- elif v == 'no_radio' -%}_("no radio")
               {%- elif v == 'airtime_budget' -%}_("airtime used up")
               {%- elif v == 'exceeds_airtime_burst' -%}_("needs more airtime than one burst")
+              {%- elif v == 'contact_forgotten' -%}_("the contact was removed and its data deleted")
               {%- elif v == 'internal_error' -%}_("internal error: see the log")
               {%- else -%}<code>{{ m(v) }}</code>
               {%- endif -%}
@@ -1261,6 +1262,7 @@ views:
               {%- elif v == 'included' -%}_("asked for position and battery")
               {%- elif v == 'position_in_advert' -%}_("broadcasts its position to everyone in range")
               {%- elif v == 'position_cleared' -%}_("old position cleared from the radio")
+              {%- elif v == 'forgotten' -%}_("its data deleted from the gateway")
               {%- else -%}{{ m(v) }}
               {%- endif -%}
               {%- endmacro -%}
@@ -2060,6 +2062,7 @@ views:
               {%- elif v == 'included' -%}_("asked for position and battery")
               {%- elif v == 'position_in_advert' -%}_("broadcasts its position to everyone in range")
               {%- elif v == 'position_cleared' -%}_("old position cleared from the radio")
+              {%- elif v == 'forgotten' -%}_("its data deleted from the gateway")
               {%- else -%}{{ m(v) }}
               {%- endif -%}
               {%- endmacro -%}
@@ -2354,7 +2357,7 @@ views:
           - type: markdown
             text_only: true
             content: |-
-              <details><summary>_("Why a message was not sent")</summary><ul><li><b>_("no acknowledgement")</b>: _("The person's radio did not confirm it: out of range, switched off, or the way through the mesh changed.")</li><li><b>_("not a contact on the radio")</b>, <b>_("not a companion")</b>: _("The radio cannot send to this person now; your administrator checks the contact.")</li><li><b>_("no such target")</b>, <b>_("channel not set up on the radio")</b>: _("The chat does not exist on the gateway or on the radio; your administrator checks the configuration.")</li><li><b>_("another contact has the same key prefix")</b>: _("Two contacts start alike, so the radio cannot tell them apart; your administrator removes one.")</li><li><b>_("text too long")</b>, <b>_("request too large")</b>: _("Write a shorter text.")</li><li><b>_("text not UTF-8")</b>, <b>_("published with the retain flag")</b>: _("An automation sent it in a wrong form; your administrator fixes it.")</li><li><b>_("empty text")</b>: _("There was nothing to send.")</li><li><b>_("queue full")</b>, <b>_("waited too long")</b>, <b>_("airtime used up")</b>, <b>_("needs more airtime than one burst")</b>: _("The radio may send only so much per hour, and many messages were waiting. Send it again later, or shorter.")</li><li><b>_("no radio")</b>: _("The gateway had no connection to its radio.")</li><li><b>_("the gateway was stopping")</b>: _("The gateway was shutting down or restarting. Send it again once it is back.")</li><li><b>_("internal error: see the log")</b>: _("The gateway hit an error; tell your administrator the time.")</li></ul></details>
+              <details><summary>_("Why a message was not sent")</summary><ul><li><b>_("no acknowledgement")</b>: _("The person's radio did not confirm it: out of range, switched off, or the way through the mesh changed.")</li><li><b>_("not a contact on the radio")</b>, <b>_("not a companion")</b>: _("The radio cannot send to this person now; your administrator checks the contact.")</li><li><b>_("no such target")</b>, <b>_("channel not set up on the radio")</b>: _("The chat does not exist on the gateway or on the radio; your administrator checks the configuration.")</li><li><b>_("another contact has the same key prefix")</b>: _("Two contacts start alike, so the radio cannot tell them apart; your administrator removes one.")</li><li><b>_("text too long")</b>, <b>_("request too large")</b>: _("Write a shorter text.")</li><li><b>_("text not UTF-8")</b>, <b>_("published with the retain flag")</b>: _("An automation sent it in a wrong form; your administrator fixes it.")</li><li><b>_("empty text")</b>: _("There was nothing to send.")</li><li><b>_("queue full")</b>, <b>_("waited too long")</b>, <b>_("airtime used up")</b>, <b>_("needs more airtime than one burst")</b>: _("The radio may send only so much per hour, and many messages were waiting. Send it again later, or shorter.")</li><li><b>_("no radio")</b>: _("The gateway had no connection to its radio.")</li><li><b>_("the contact was removed and its data deleted")</b>: _("Someone here removed the person and deleted the chat. To write to them again, add them again.")</li><li><b>_("the gateway was stopping")</b>: _("The gateway was shutting down or restarting. Send it again once it is back.")</li><li><b>_("internal error: see the log")</b>: _("The gateway hit an error; tell your administrator the time.")</li></ul></details>
           - type: markdown
             text_only: true
             content: |-
@@ -2362,7 +2365,7 @@ views:
           - type: markdown
             text_only: true
             content: |-
-              <details><summary>_("What happened to a contact")</summary><ul><li><b>_("added to the radio")</b>, <b>_("removed from the radio")</b>: _("The radio's contact list changed: by a request here, in the MeshCore app, or by the radio itself.")</li><li><b>_("hidden: its device was deleted in Home Assistant")</b>, <b>_("shown again")</b>: _("Someone deleted the contact's device in Home Assistant, or tapped Show again.")</li><li><b>_("request refused")</b>, <b>_("request failed")</b>: _("Adding or removing did not work; the reason in brackets says why.")</li><li><b>_("no longer asked for position and battery")</b>, <b>_("asked for position and battery")</b>: _("Someone turned Ask for position and battery off or on for this person.")</li><li><b>_("broadcasts its position to everyone in range")</b>: _("That person's device tells everyone nearby where it is; Overview says what to do.")</li><li><b>_("old position cleared from the radio")</b>: _("That person's device no longer tells everyone where it is, and the gateway deleted the position this home's radio still remembered for it.")</li></ul></details>
+              <details><summary>_("What happened to a contact")</summary><ul><li><b>_("added to the radio")</b>, <b>_("removed from the radio")</b>: _("The radio's contact list changed: by a request here, in the MeshCore app, or by the radio itself.")</li><li><b>_("hidden: its device was deleted in Home Assistant")</b>, <b>_("shown again")</b>: _("Someone deleted the contact's device in Home Assistant, or tapped Show again.")</li><li><b>_("request refused")</b>, <b>_("request failed")</b>: _("Adding or removing did not work; the reason in brackets says why.")</li><li><b>_("no longer asked for position and battery")</b>, <b>_("asked for position and battery")</b>: _("Someone turned Ask for position and battery off or on for this person.")</li><li><b>_("broadcasts its position to everyone in range")</b>: _("That person's device tells everyone nearby where it is; Overview says what to do.")</li><li><b>_("old position cleared from the radio")</b>: _("That person's device no longer tells everyone where it is, and the gateway deleted the position this home's radio still remembered for it.")</li><li><b>_("its data deleted from the gateway")</b>: _("Someone here asked the gateway to forget a person who was no longer a contact: it deleted the chat, the positions and the readings it kept of them.")</li></ul></details>
           - type: markdown
             text_only: true
             content: |-
@@ -2493,6 +2496,7 @@ views:
               {%- elif v == 'no_radio' -%}_("no radio")
               {%- elif v == 'airtime_budget' -%}_("airtime used up")
               {%- elif v == 'exceeds_airtime_burst' -%}_("needs more airtime than one burst")
+              {%- elif v == 'contact_forgotten' -%}_("the contact was removed and its data deleted")
               {%- elif v == 'internal_error' -%}_("internal error: see the log")
               {%- else -%}<code>{{ m(v) }}</code>
               {%- endif -%}
@@ -2642,6 +2646,7 @@ views:
               {%- elif v == 'no_radio' -%}_("no radio")
               {%- elif v == 'airtime_budget' -%}_("airtime used up")
               {%- elif v == 'exceeds_airtime_burst' -%}_("needs more airtime than one burst")
+              {%- elif v == 'contact_forgotten' -%}_("the contact was removed and its data deleted")
               {%- elif v == 'internal_error' -%}_("internal error: see the log")
               {%- else -%}<code>{{ m(v) }}</code>
               {%- endif -%}
