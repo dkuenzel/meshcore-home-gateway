@@ -1435,6 +1435,23 @@ def test_channel_limit_accounts_for_the_radio_name(tmp_path: Path) -> None:
     scenario(main)
 
 
+def test_channel_limit_counts_the_bytes_the_radio_holds_of_its_name(tmp_path: Path) -> None:
+    """Another app set a name of more than 31 bytes, and the radio kept 31, the last inside the
+    sun's three: the gateway's name leaves that byte out, the firmware puts all 31 before a channel
+    text and cuts the text to the rest (BaseChatMesh.cpp:523-527). The gateway counts the 31, so a
+    text that fills the room arrives whole: 160 - 31 - 2 = 127 bytes, not 128."""
+    stored = "Gartenhaus für Alice und Bob ☀".encode()[:31]
+    radio = EmulatedRadio(name="Gartenhaus für Alice und Bob ", stored_name=stored)
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (_, bus, _notes):
+            bus.send("alerts", "a" * 125 + " ü")  # 128 bytes
+            await bus.wait_for("/delivery", lambda d: d["event_type"] == "sent")
+            assert len(radio.channel_texts[0][1].encode()) == 160 - 31 - 2
+
+    scenario(main)
+
+
 @pytest.mark.parametrize(
     ("truncate", "text", "sent"),
     [

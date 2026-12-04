@@ -923,7 +923,8 @@ command is judged, its sender's name and the name a channel message claims (the 
 refusals the state file kept; a removal's result. The codec stays faithful, except that a name
 cut inside a UTF-8 sequence loses that sequence instead of ending in U+FFFD, and that the radio's
 own name, a contact's, an advert's and the sender a channel text claims are cut to the 31 bytes
-the radio keeps of a name (#199).
+the radio keeps of a name (#199). The room of a channel text counts the bytes the radio holds of
+its own name, a sequence cut at the end included: the firmware puts all of them before the text.
 
 Who sent a text decides what it may do, never how it is escaped:
 

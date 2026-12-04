@@ -507,3 +507,11 @@ Amendments:
   table's test keeps it, so an entry edited since fails, as *Confirmation* asks of the skeleton
   table. A contact's device name in Home Assistant changes once where its name now reads as
   another's: it gains its 8 key digits.
+* Amended on 2026-12-04 (#199): companion-v1.18.0 cuts its own name at a whole character in an
+  advert only (`src/helpers/AdvertDataHelpers.cpp:21`). `CMD_SET_ADVERT_NAME` keeps 31 bytes of a
+  name another app set, without a UTF-8 check (`examples/companion_radio/MyMesh.cpp:1259-1263`),
+  `SELF_INFO` sends all of them (`:1114`), and a channel text gets them all before it
+  (`:1192`; `src/helpers/BaseChatMesh.cpp:523-527`). The radio's own name still leaves a
+  sequence cut at the end out, but the room of a channel text counts the bytes the radio holds,
+  not those of that name: one byte too many in the room let the firmware cut the end of a full
+  text inside a character.

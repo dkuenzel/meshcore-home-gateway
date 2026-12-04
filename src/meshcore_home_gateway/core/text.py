@@ -107,13 +107,13 @@ def prepare_text(text: str, policy: TextPolicy, *, prefix: str = "", suffix: str
     return f"{prefix}{cut_utf8(cleaned, room - len(ELLIPSIS)).rstrip()}{ELLIPSIS}{suffix}"
 
 
-def text_limit(max_bytes: int, *, channel: bool, radio_name: str | None, nonce: bool) -> int:
+def text_limit(max_bytes: int, *, channel: bool, name_bytes: int | None, nonce: bool) -> int:
     """The bytes a text may take of the radio's `max_bytes`: a channel text leaves room for the
-    radio's name and ": ", which the firmware puts before it (without the name, the room of the
-    shortest one: such a text is limited again when it is sent); a direct text, with `nonce`, for
-    the random suffix of `confirm_nonce` (SEC-001)."""
+    radio's name, `name_bytes` as the radio holds it, and ": ", which the firmware puts before it
+    (without the name, the room of the shortest one: such a text is limited again when it is
+    sent); a direct text, with `nonce`, for the random suffix of `confirm_nonce` (SEC-001)."""
     if channel:
-        return max_bytes - len((radio_name or "").encode("utf-8")) - CHANNEL_NAME_SEPARATOR_BYTES
+        return max_bytes - (name_bytes or 0) - CHANNEL_NAME_SEPARATOR_BYTES
     return max_bytes - CONFIRM_NONCE_BYTES if nonce else max_bytes
 
 

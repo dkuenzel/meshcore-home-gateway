@@ -19,6 +19,12 @@ format, the command line and Home Assistant discovery are public interfaces
   prototype is ASCII letters and digits. Some device names in Home Assistant change once: a
   contact whose name now reads like another's gains its 8 key digits, unless someone renamed the
   device ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #179).
+- A channel text that filled its room could lose its last byte or two on the radio, cut inside
+  a character, while the gateway reported it `sent`, when another app had given the radio a name
+  of more than 31 bytes: the radio keeps 31 bytes, the last possibly inside a character, and
+  puts all of them before the text, while the room left out the part of a character that the
+  radio's name drops since 2.3.0a1. The room now counts the bytes the radio holds, so the gateway
+  cuts such a text itself, as `[messages] truncate` says, or refuses it (#199).
 
 ## [2.3.0a3] - 2026-12-03
 
