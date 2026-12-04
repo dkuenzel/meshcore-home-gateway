@@ -558,6 +558,25 @@ def test_a_release_is_tagged_by_ci_or_by_release_due_while_releases_wait() -> No
     assert 'ask run list --workflow ci.yml --commit "$SHA" --event push --status success' in due
 
 
+def test_the_guides_say_that_a_release_waits_a_day_while_it_does() -> None:
+    """After 2026-12-01, with COOLDOWN_S a day again, CONTRIBUTING.md's list of what stands between
+    the agent and a signed release still said that a release is tagged at once, and the comment of
+    CI's release job that there is no cooldown: a reader was told that the day to stop a release
+    did not exist. What each says follows COOLDOWN_S."""
+    plan = (ROOT / "tools" / "release_plan.py").read_text(encoding="utf-8")
+    cooldown = re.search(r"^COOLDOWN_S = (.+)$", plan, flags=re.MULTILINE)
+    assert cooldown is not None
+    stated = {
+        "CONTRIBUTING.md": "A release is tagged a day after its version reached `main`",
+        ".github/workflows/ci.yml": (
+            "While a release waits a day (SUP-001; COOLDOWN_S in tools/release_plan.py)"
+        ),
+    }
+    for path, statement in stated.items():
+        text = " ".join((ROOT / path).read_text(encoding="utf-8").replace("# ", "").split())
+        assert (statement in text) is (cooldown[1] != "0"), path
+
+
 def step_condition(workflow: str, job: str, name: str) -> str:
     """The `if:` of the step called `name` in a job of a workflow, folded to one line."""
     for step in re.split(r"\n(?=      - )", workflow_jobs(workflow)[job]):
@@ -997,10 +1016,10 @@ REACH = ("ci.yml", "firmware", "Whether the change reaches the firmware tests")
 def test_a_pull_request_runs_the_firmware_tests_where_it_reaches_them(
     tmp_path: Path, changed: list[str], reached: bool
 ) -> None:
-    """The firmware tests take 20 of a pull request's Actions minutes, which the private
-    repository pays for: a change of only the docs, the dashboard, the translations, Home
-    Assistant's tests, the installer or the unit tests leaves them to main, which runs them on
-    every push. Any other change runs them, as does every push and every run by hand."""
+    """The firmware tests take 20 minutes of a pull request's run: a change of only the docs, the
+    dashboard, the translations, Home Assistant's tests, the installer or the unit tests leaves
+    them to main, which runs them on every push. Any other change runs them, as does every push
+    and every run by hand."""
     script = step_script(*REACH)
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env |= {
