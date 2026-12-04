@@ -484,59 +484,13 @@ pct stop 105 && pct destroy 105
   Then make the dashboard again with 2.2's `meshcore-home-gateway dashboard` and paste it
   ([home-assistant.md](home-assistant.md#dashboard)): the dashboard of 2.3 names entities that
   2.2 does not announce. A later update to 2.3 installs the check again.
-* **Roll back to 2.1** from 2.2 leaves the retained topic `refused_commands` on the broker, which
-  2.1 neither publishes nor clears. Once 2.1 runs, clear it with an empty retained message, as
-  the changelog of 2.2 gives it; for node `radio1`, with the broker's address and a user that may
-  write it (`-h`, `-u`, `-P`):
-
-  ```sh
-  mosquitto_pub -r -n -t meshcore/radio1/refused_commands
-  ```
-
-  Then make the dashboard again with 2.1's `meshcore-home-gateway dashboard` and paste it
-  ([home-assistant.md](home-assistant.md#dashboard)): the dashboard of 2.2 reads the refusals
-  from *Refused commands*, which 2.1 removes from Home Assistant as it removes every entity its
-  discovery no longer has. The refusals stay in the state file, where 2.2 finds them again. The
-  history database keeps working; 2.1 leaves the column `nonce` empty in the rows it adds, and
-  the dashboard of 2.2 shows those as it shows a message of 2.1: it cuts their delivery code by
-  the setting of `confirm_nonce` of the time it shows them.
-* **Roll back to 2.0** from 2.1 leaves three kinds of retained topics on the broker that 2.0
-  neither publishes nor clears: `pending`, `config` and the drafts of Home Assistant's chats,
-  `homeassistant/draft/<kind>/<chat>`, which the stop of 2.1 empties but leaves retained. Once 2.0
-  runs (2.1 would publish them again), clear them with an empty retained message on each, as the
-  changelog of 2.1 gives them; for node `radio1`, with the broker's address and a user that may
-  write them (`-h`, `-u`, `-P`):
-
-  ```sh
-  mosquitto_pub -r -n -t meshcore/radio1/pending
-  mosquitto_pub -r -n -t meshcore/radio1/config
-  mosquitto_sub -t 'meshcore/radio1/homeassistant/draft/#' --retained-only --remove-retained -W 2
-  ```
-
-  Then make the dashboard again with 2.0's `meshcore-home-gateway dashboard` and paste it
-  ([home-assistant.md](home-assistant.md#dashboard)): the dashboard of 2.1 names entities that
-  2.0 does not announce, and its version card asks to update the gateway. An entity of 2.1 that
-  Home Assistant keeps afterwards can be deleted under *Settings → Entities*. The history
-  database keeps working; 2.0 leaves the columns 2.1 added empty.
-* **Roll back to 1.x** from 2.0 or later keeps the state directory, which 1.x reads in its own
-  way (#95). 1.x knows no inclusions (`[telemetry] ask` is 2.0's): it asks every companion that
-  is not excluded, other people's too. And the first exclusion made under 1.x writes
-  `telemetry-excluded.json` without the household's inclusions, so that 2.0, back again, asks
-  none of the household's companions (*Telemetry* off on each). Before the roll back, keep a
-  copy of the file and switch telemetry off for 1.x (`enabled = false` in `[telemetry]`, removed
-  again after the return; 1.0.0 refuses the table, and has no telemetry):
-
-  ```sh
-  pct exec 105 -- cp -p /var/lib/meshcore-home-gateway/telemetry-excluded.json /root/
-  ```
-
-  Back on 2.0 or later, with the service stopped, put the copy back (`cp -p
-  /root/telemetry-excluded.json /var/lib/meshcore-home-gateway/`) if 1.x changed the file; an
-  exclusion made under 1.x is gone then, and a companion the household did not include is not
-  asked anyway.
-  Messages that the stop kept for the next start (`outbox` in `state.json`, with their texts)
-  stay there while 1.x runs, which ignores them; the next start of 2.0 or later ends those whose
-  `queue_ttl_s` has passed, `expired` or `failed`, as their final delivery event.
+* **Roll back further**, to 2.1, 2.0 or 1.x: do what the roll back to 2.2 says (the configuration
+  put back, the three topics cleared), then the steps that
+  [the guide of 2.2.1](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.2.1/docs/deployment.md#update-reconfigure-remove)
+  gives for each version on the way back: 2.1 leaves `refused_commands` to clear, 2.0 also
+  `pending`, `config` and the drafts of Home Assistant's chats, and before a roll back to 1.x keep
+  a copy of `telemetry-excluded.json` and switch telemetry off. Make the dashboard again with the
+  version that runs then.
 
 ## 3 Other Linux systems
 
