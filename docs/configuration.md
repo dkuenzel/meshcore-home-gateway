@@ -550,7 +550,7 @@ last check's error ([mqtt-api.md](mqtt-api.md#findings-findings)).
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `check` | `true` | check once a day; `false`: no request leaves the container for it. Since 2.3.0; an update from 2.2 asks before it turns the check on |
+| `check` | `true` | check once a day; `false`: no request leaves the container for it from the gateway's next start (`systemctl restart meshcore-home-gateway`). Since 2.3.0; an update from 2.2 asks before it turns the check on |
 
 ## `[settings]`
 
@@ -608,7 +608,11 @@ default applies, except one that grants or widens, whose old value is written (a
 that already had the new default, it stays); `review=recommended` takes only the items that grant,
 widen and delete nothing; the log names each item left open. `--list` and `--plan DECISIONS` print
 the Proxmox installer's dialogs and its final screen, in the language of `[homeassistant]
-language`. It exits with 0 when done, 2 on a usage error and 78 for a file it cannot review.
+language`. `--notes` prints what to do after the update from `--from-version`, the broker lines
+Home Assistant's user needs with a topic ACL and the dashboard to make again: `log` lines in
+English, which the installer logs after every update, and `box` lines in the command line's
+language, at most 13, which it shows in the update's last box in a terminal with whiptail. It
+exits with 0 when done, 2 on a usage error and 78 for a file it cannot review.
 
 ## Installer answers
 
@@ -640,6 +644,9 @@ reads it first.
 `run` and the service's log stay English, so the journal reads the same everywhere; so do the
 outputs that programs read (`probe --list`, `--json`, `listen`, `send --wait`, the results of
 `contacts add`, `remove` and `telemetry` with `--wait`, `contacts list`, `contacts link`,
-`config answers`, `--version`), the names of commands, options and settings, and the texts the
-system or the broker gives (a file's error, the broker's reason). The names sent to Home Assistant
-follow [`[homeassistant] language`](#homeassistant), never the environment.
+`config answers`, `config review --notes`, `--version`), the names of commands, options and
+settings, and the texts the system or the broker gives (a file's error, the broker's reason). Two
+of those outputs carry texts for the installer's boxes, which follow the language as the other
+texts for people do: the `plan box` lines of `probe --list profile` and the `box` lines of
+`config review --notes`. The names sent to Home Assistant follow
+[`[homeassistant] language`](#homeassistant), never the environment.

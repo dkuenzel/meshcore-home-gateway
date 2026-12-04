@@ -50,8 +50,6 @@ BLOCK = re.search(r"^# --- messages .*?^# --- end of messages\n", TEXT, re.MULTI
 CHECK = re.search(r"\nCHECK_SETTINGS_PY='(.*?)'\n", TEXT, re.DOTALL)
 GERMANIC = "nplurals=2; plural=(n != 1);"
 SPAN = re.compile(r"‹[^‹›]*›")
-# a line of the profile plan without words: a setting, its value and the one wanted (a format)
-SETTING_LINE = re.compile(r"  [\w.]+: .+ -> .+")
 
 
 def _load_tool() -> ModuleType:
@@ -252,6 +250,7 @@ def test_a_pack_that_does_not_match_is_refused_whole(tmp_path: Path, case: str) 
 # --- the rules for the script ------------------------------------------------------------------
 
 BUDGET = 98_304  # bytes: 96 KiB, 75 % of the 131,071 that Linux takes in one argument
+RESERVE = 4_096  # bytes of the budget kept for the fixes of a release (ADR 0036, The budget)
 
 
 def published(version: str) -> bytes:
@@ -281,6 +280,13 @@ def test_the_script_fits_one_argument() -> None:
     with pytest.raises(UnicodeDecodeError):
         fits(b"\xff")
     assert BUDGET <= 131_071 * 3 // 4 + 1
+
+
+def test_the_script_leaves_room_for_the_fixes_of_a_release() -> None:
+    """ADR 0036: the installer takes texts from the program. An installer that would leave less
+    than RESERVE of its budget moves its next own texts into the program first, the final
+    summary's, so that a fix never has to wait for room."""
+    assert len(published(__version__)) <= BUDGET - RESERVE, BUDGET - len(published(__version__))
 
 
 def test_message_calls_use_literals() -> None:
@@ -472,6 +478,8 @@ def pseudo_program(tmp_path: Path) -> Path:
     return source
 
 
+# the plan of a program before its texts (2.3.0a3 and older): every kind of line, which the
+# installer logs as it is, without a box
 PLAN_ALL = (
     "name\\tGateway\\ntested\\tyes\\nwrites\\tyes\\n"
     "change\\tmanual_add\\tfalse\\ttrue\\tset\\n"
@@ -565,14 +573,15 @@ class Scenario(NamedTuple):
 
 
 SCENARIOS = {
-    # a login refused, then the broker typed again: the user name it was; the plan; the summary
+    # a login refused, then the broker typed again: the user name it was; the program's plan in
+    # its box; the summary
     "refused, typed again": Scenario(
         lambda h: default(
             h,
             ["broker.example.org", "bridge", "wrong"],
             ("yes", "broker.example.org", "no", "1883", "bridge", "right"),
         ),
-        {"BROKER_ANSWERS": "1 0", "PROBE_PLAN": PLAN_ALL},
+        {"BROKER_ANSWERS": "1 0"},
         (
             "Login:    ‹user 'bridge' with a password›",
             "Broker:       ‹login accepted›",
@@ -751,8 +760,8 @@ def test_every_dialog_text_is_translated(
     host: Host, tmp_path: Path, pseudo_program: Path, name: str
 ) -> None:
     """The pseudo-language chosen in the first menu: every dialog, box and menu item after it
-    shows its translation (values and the plan's setting lines aside), with the pack's button
-    labels; the program's messages in the boxes are in it too."""
+    shows its translation (values aside), with the pack's button labels; the program's messages
+    and the plan's texts in the boxes are in it too."""
     scenario = SCENARIOS[name]
     result = scenario_run(host, tmp_path, pseudo_program, scenario)
     assert result.returncode == scenario.status, result.stderr
@@ -763,9 +772,7 @@ def test_every_dialog_text_is_translated(
     assert all(call[1:9] == BUTTONS for call in calls)
     texts = shown(host)
     for text in texts:
-        assert all(
-            not line.strip() or SETTING_LINE.fullmatch(line) for line in bare(text).split("\n")
-        ), text
+        assert not bare(text).strip(), text
     for nested in scenario.nested:
         assert any(nested in text for text in texts), nested
 

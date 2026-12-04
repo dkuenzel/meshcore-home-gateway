@@ -46,8 +46,8 @@ Four facts of today's code shape the answer:
   following the default" (`config.py:1038-1045`, `tests/test_config.py:639-640`). A pinned
   preference looks like the administrator's choice to any later comparison.
 * **The installer has little room left.** It must fit one argument of `bash -c "$(wget …)"`:
-  96 KiB (`BUDGET = 98_304`, `tests/test_installer_language.py:254`). It has 77,781 bytes at 2.2.0
-  (20,523 left) and 81,647 bytes on `fix-2.2.1` at `96e5ee0` (16,657 left), measured with `wc -c`.
+  96 KiB (`BUDGET = 98_304` in `tests/test_installer_language.py`). It has 77,781 bytes at 2.2.0
+  (20,523 left) and 81,647 bytes at 2.2.1 (16,657 left), measured with `wc -c`.
 * **whiptail cuts text without a mark.** A menu of 20x78 shows 10 lines of text above a list of 3,
   one of 24x78 shows 14, and a yes/no box of height 22 shows 16. 2.2.1 writes menu items without
   tags (`--notags`), at most 75 columns in a box of 78. `tests/test_dialog_texts.py` models the
@@ -348,12 +348,16 @@ meshcore-home-gateway config review [--config FILE] [--from-version X.Y.Z] [--st
   kind, the preselected answer, the text), `choice` (key, word, label), the menu before many
   items (`bulk`, its choices `bulk_choice`). New line kinds stay compatible. The texts arrive
   finished, translated, numbered ("1 of 3") and wrapped to 74 cells, for `printf %b`.
-* `--plan DECISIONS`: the final screen's part on the settings and the notes for after the update
-  (at most 4 lines). The installer adds the first line and the line on the kept file in its own
-  language. It writes nothing.
+* `--plan DECISIONS`: the final screen's part on the settings. The installer adds the first line
+  and the line on the kept file in its own language. It writes nothing.
+* `--notes`: the notes for after the update from `--from-version` (below), as tab-separated lines:
+  `log` with all of them in English, `box` with them in the command line's language, the installer's
+  through `LANGUAGE`, at most 13 lines for the update's last box. Nothing when the version is not
+  newer. A version before `--notes` refuses it as a usage error (exit 2), which the installer takes
+  for no notes; another failure it shows in its log, and the update ends without notes.
 * `--apply DECISIONS --output FILE`: writes the new file through the same `config answers` and
-  `render_config` round trip as `--reconfigure` (mode 0640, `--group`), and prints the notes in
-  full, for the log. DECISIONS is `-` or a file of `review.KEY=recommended|keep|later` lines
+  `render_config` round trip as `--reconfigure` (mode 0640, `--group`). DECISIONS is `-` or a
+  file of `review.KEY=recommended|keep|later` lines
   (`review.` may be left out). Only keys that are open items of this review are accepted; any
   other key or word is a usage error and writes nothing. Answers that change nothing write no
   file.
@@ -492,7 +496,7 @@ final answer.
 | 4 | host | **ask** (below), only with a terminal and something to show |
 | 5 | container | `--plan`, the final screen, then `--apply` into `config.toml.new` and `check-config` of it with the staged program. A `config.toml.new` that an earlier run left behind goes first, so that answers which change nothing never put it in place |
 | 6 | container | **switch**, by the staged program: `install switch` (below). If step 5 wrote a file, the old one is kept first as `config.toml.<old version>` (0640, the same owner and group); then the program, then the new file; the units last |
-| 7 | container | restart, self-test, the final log: what was taken, kept and left for later, and the notes |
+| 7 | container | restart, self-test, the final log: what was taken, kept and left for later; then the notes, from the new program's `config review --notes`, in the log and, in a terminal with whiptail, in the update's last box with the self-test's result. Every update has this step, whether or not steps 3–5 asked anything; one whose installed version cannot be read has no review and no notes |
 
 * **The program switches before the file.** The other order could leave the old program with a
   `[settings]` table it refuses at its next start. The units, systemd's reload and the check's
@@ -513,12 +517,14 @@ final answer.
   any case: rule 3 writes keys that 2.2 refuses (`telemetry.last_known_days` is an unknown setting
   there), so the roll back of `docs/deployment.md` puts `config.toml.<old version>` back before
   the restart.
-* **Notes for after the update** come from the new version: a broker ACL line Home Assistant's
-  user needs, from one table of Home Assistant's topics with the version each appeared
-  (`meshcore-home-gateway broker acl` prints it; `docs/mqtt-api.md`'s example comes from the same
-  table), "not needed with Home Assistant's Mosquitto app"; and "make the dashboard again" until
-  the strategy of #169. `config review --plan` gives them for the final screen and `--apply` for
-  the log.
+* **Notes for after the update** come from the new version: with a topic ACL on the broker, the
+  lines Home Assistant's user needs, from one table of Home Assistant's topics with the version
+  each appeared (`meshcore-home-gateway broker acl` prints it; `docs/mqtt-api.md`'s example
+  comes from the same table); and "make the dashboard again" until the strategy of #169. Every
+  update ends with them, also one whose review asked nothing: after the self-test the installer
+  runs `config review --notes` with the new program and logs them, and in a terminal shows a last
+  box with the version that runs, the self-test's result and the notes (below). An update to a
+  version before them has no notes, and its box the first two lines alone.
 * **`--review CTID`** (new): the same loop against the *installed* version, without packages,
   staging or switch. When an answer writes, the old file is kept as
   `config.toml.<version>.review` and the service restarts. *Settings* points to it for "decide
@@ -622,10 +628,6 @@ each, so `--plan` has 9; `test_the_review_screens_fit` checks it.
 │ Your answers:                                                                │
 │   [contacts] heard_nodes        "keys"   kept, not asked again               │
 │   [diagnostics] log_level       "info"   taken                               │
-│ After the update:                                                            │
-│   Home Assistant's broker user needs one more line (not with the             │
-│   Mosquitto app): topic write meshcore/radio1/situation/set                  │
-│   Make the dashboard again: docs/home-assistant.md#dashboard                 │
 │ If anything changes, the configuration before is kept as config.toml.2.2.0.  │
 │                                                                              │
 │          Update now                                                          │
@@ -637,6 +639,30 @@ each, so `--plan` has 9; `test_the_review_screens_fit` checks it.
 
 A longer list ends in "and 3 more (in the log)". *Go through the changes one by one* is offered
 only while neutral changed defaults were not asked.
+
+**The update's last box** (a message box of 24x78, 18 lines), in a terminal with whiptail after
+the restart and the self-test, also when nothing was asked, in the file's language too: the
+installer keeps the language the review's header line named and loads its pack, only for a box it
+can show, before it runs `--notes`, whose `box` lines follow `LANGUAGE`. A review that asks nothing
+loads none, so a `--reconfigure` stays in the language its menu chose. The installer's first line
+and the self-test's take up to two lines each, so `--notes` has 13. The dashboard's note, which
+every household needs, is always the last; broker lines that do not fit above it end in "and 3
+more (in the log)"; `tests/test_dialog_texts.py` lays out its worst case, every broker line new
+under a long base topic, in every language.
+
+```text
+┌──────────────────────── meshcore-home-gateway 2.3.0 ────────────────────────┐
+│ meshcore-home-gateway 2.3.0 runs in container 105.                           │
+│ Self-test: passed                                                            │
+│                                                                              │
+│ After the update:                                                            │
+│   With a topic ACL on the broker, Home Assistant's user needs this line:     │
+│     topic write meshcore/radio1/advert/send                                  │
+│   Make the dashboard again: docs/home-assistant.md#dashboard                 │
+│                                                                              │
+│                                    <Ok>                                      │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
 
 **Plain prompts**, without whiptail, show the same texts:
 
@@ -707,16 +733,27 @@ renames its own file: zipimport reads a module by its path.
   without the installer.
 * **What stays in the shell:** packages, the journal limit, the user, staging (the download, the
   digests, the build of a source checkout), `check-config` and the dialogs.
-* **Bytes.** The installer keeps its five switch lines (`lxc.sh:866-870`) for a staged version
-  before 2.3. `--release X.Y.Z` installs any release, and the installer's options only grow within
-  a major ([ADR 0023](0023-public-interfaces-kept-by-a-snapshot.md)). So the move saves no bytes
-  in 2.x. It keeps what the switch gains (the configuration, more units, a roll back) out of the
-  installer. Until 3.0 there are two switch paths, the shell's for releases before 2.3 and the
-  program's, and both are kept and tested. The old lines go in 3.0.
-* **The budget.** About 16.6 KB remain after 2.2.1. The review's loop (whiptail and plain, the
-  bulk menu, `--review`, the answers keys) is the largest bidder of 2.3. Its texts come from the
-  program, so the installer's catalog grows by a few button labels only. The size test guards the
-  rest.
+* **Bytes.** The move saves no installer bytes in 2.x: the installer keeps its five switch lines
+  (`lxc.sh:866-870` at 2.2.0) for a staged version before 2.3, since `--release X.Y.Z` installs
+  any release and the installer's options only grow within a major
+  ([ADR 0023](0023-public-interfaces-kept-by-a-snapshot.md)). It keeps what the switch gains (the
+  configuration, more units, a roll back) out of the installer. Until 3.0 there are two switch
+  paths, the shell's for releases before 2.3 and the program's, and both are kept and tested.
+  The old lines go in 3.0. Texts save the bytes instead (below).
+* **The budget.** The installer keeps 4 KiB of its 96 KiB for the fixes of a release: the size
+  test (`RESERVE` in `tests/test_installer_language.py`) fails on a change that takes them, so
+  that a fix never waits for room. Measured with `wc -c`, it had 81,647 bytes at 2.2.1, 93,410 at
+  2.3.0a3, with the review's loop (whiptail and plain, the bulk menu, `--review`, the answers
+  keys) and ADR 0039's dialogs, and 94,998 after the review of 2.3.0a3, 3.3 KB left. So the
+  installer takes texts from the program, finished, translated and fitted to their box, which the
+  program's tests lay out in every language: the review's items and final screen (`config
+  review --list`, `--plan`), the radio's plan (the `plan` lines of `probe --list profile`, which
+  replaced about 4.4 KB of the shell's own) and the notes after an update (`config review
+  --notes`). A version before them, which `--release` or `--reconfigure` can reach, gives none:
+  the installer logs the plan's lines as that version prints them and shows no plan box, and an
+  update to it shows no notes. The installer keeps the texts before the program is in the
+  container, the button labels and the final summary: 92,811 bytes, 5.5 KB left. The summary's
+  texts move next, when a change would take the reserve.
 
 ### Home Assistant: what the household sees
 
@@ -820,9 +857,10 @@ terminal behave as today, plus log lines and the rules above.
   do today. The log names each; the release's changelog decided it.
 * Bad, because an administrator who keeps a security recommendation keeps the weaker setting. It is
   recorded and shown on *Settings* as kept on purpose.
-* Bad, because the installer grows by the review's loop, within the 16.6 KB left. The legacy
-  switch lines stay for older releases until 3.0, so two switch paths are kept and tested until
-  then.
+* Bad, because the installer grows by the review's loop and the update's last box, and has 5.5 KB of
+  its 96 KiB left once the review's texts, the radio's plan and the notes moved into it, 4 KiB of
+  them kept for fixes. The legacy switch lines stay for older releases until 3.0, so two switch
+  paths are kept and tested until then.
 * Bad, because a new key whose default shows or sends more than before asks existing
   installations, and an unattended update keeps the old behaviour. In 2.3 that is
   `last_known_days` and the update check: an unattended update shows no last known positions and
@@ -847,8 +885,8 @@ terminal behave as today, plus log lines and the rules above.
 * **B4 and B5, Home Assistant and its users.** The `review` section adds allowlisted keys and codes
   to a document every user reads, and nothing they could change. Home Assistant controls nothing
   new (ADR 0031).
-* **B3, the broker.** No new topic or subscription. A new ACL line is named in the final screen,
-  never written.
+* **B3, the broker.** No new topic or subscription. A new ACL line is named in the update's last
+  box and its log, never written.
 * **B1 and B2, the air and the radio.** The review never talks to the radio. The derived burst
   changes only the gateway's own short-term peaks.
 
@@ -890,8 +928,12 @@ recommendation keeps the weaker setting.
   table; an answers file with a word the review does not take stopping before anything is
   written; a staged version without the command behaving as today; the switch order and a switch
   that stops part way; `config.toml.<old>` with its mode and group, and no copy when nothing was
-  written; `--reconfigure` putting both files back; the dialogs in `xx`; the size test;
-  `shellcheck`.
+  written; `--reconfigure` putting both files back; the radio's plan and the notes after an
+  update as the program prints them, a version without them (raw lines logged, no box), an
+  update whose review asked nothing ending with its notes after the self-test; the dialogs in
+  `xx`; the size test with its reserve; `shellcheck`. `tests/test_dialog_texts.py` lays out the
+  plan's box and the update's last box at their worst in every language, from the program's own
+  functions.
 * **Pinning**: the answers a new installation sends hold none of the three preferences unless
   answered; `--reconfigure` of a file without them leaves them out, of one that sets them keeps
   them, and writes one whose shown dialog got another answer.
@@ -961,7 +1003,8 @@ The draft of #185 (`zerotouch.md` §6.1).
 Rewritten in place on 2026-12-04, while proposed, after the review of 2.3.0a3 (#186): the
 amendments of 2026-12-01, 2026-12-03 and 2026-12-04 folded into the text, the answer *Export
 first* removed, the preselected answer the one that leaves the value in effect, the parts not
-built named, and the registry's missing guards left to #255.
+built named, and the registry's missing guards left to #255; then the radio's plan and the notes
+after every update given by the program, and the installer's budget with a reserve for fixes.
 
 ### Amended records
 
@@ -1078,8 +1121,8 @@ depends on neither.
   `messages.ascii_only`: the hint that a pinned value is the default of the version that wrote
   it, so that the review can tell a pin of an earlier installer from a choice;
 * something reads `--json`: its notes and kept marks;
-* the installer has less than 4 KB left: move `plan_text` and the summary's texts into the
-  program;
+* a change would take the installer's 4 KiB reserve (the size test): move the summary's texts
+  into the program, as the radio's plan moved;
 * whiptail changes its layout (the platform note's check);
 * a release changes a default that deletes stored data at its first start: whether *Keep* stays
   preselected while an unattended run applies it as released, and whether the count and the way

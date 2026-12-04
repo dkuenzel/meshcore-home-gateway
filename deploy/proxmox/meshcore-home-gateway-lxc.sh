@@ -30,7 +30,7 @@ OWN_PROGRAM=0  # 1: the program to configure is this checkout's own (not on --re
 TITLE="meshcore-home-gateway"
 BROKER_LOGIN=""   # check_broker's result for the final message: accepted, unchecked, failed
 SELF_TEST=""      # self_test's result for the final message: passed, problems, unchecked, skipped
-UPDATE_CHECK=0    # 1: the started service switched the daily update check on (ADR 0039)
+UPDATE_CHECK=0    # 1: a new installation's service switched the daily update check on (ADR 0039)
 SELF_TEST_TRIES=8   # the gateway reports its radio some seconds after the start: about a minute
 SELF_TEST_WAIT_S=${MESHCORE_HOME_GATEWAY_SELF_TEST_WAIT_S:-5}   # tests shorten it
 SERIAL_DIR=${MESHCORE_HOME_GATEWAY_SERIAL_DIR:-/dev/serial/by-id}   # tests point this elsewhere
@@ -60,7 +60,7 @@ ct.gateway ct.template_storage radio.choice targets.channels targets.contacts re
 # --- language packs: written by `make translations` from deploy/proxmox/locale/*.po; do not edit
 L10N_ORDER=(en de)
 declare -A L10N_NAME=([en]=English [de]=Deutsch)
-declare -A L10N_SHA256=([de]=326a5160340e9cfa4e26c79fa4fcabe738ed3a9513502ffd1f5767ed1dd16370)
+declare -A L10N_SHA256=([de]=c90a556daf7ec800b59432a35e84f410ee03269919200f73a64f3da6ea265f2c)
 # --- end of language packs
 L10N_MENU=()   # code, name, code, name, ...: the items of the language menus
 for code in "${L10N_ORDER[@]}"; do L10N_MENU+=("$code" "${L10N_NAME[$code]}"); done
@@ -86,6 +86,7 @@ WORK=""                 # an empty directory on the host: marks errors already r
 # escapes. Without a pack, every text is English.
 declare -A L10N=()      # msgid, or CONTEXT<EOT>msgid -> translation, from the loaded pack
 L10N_LANG=en            # the dialogs' language; never exported (host tools keep the caller's)
+FILE_LANG=en            # the configuration's [homeassistant] language, as its review names it
 declare -a BUTTONS=()   # whiptail's button labels, only while a pack is loaded
 
 load_messages() {  # load_messages TEXT SHA256: check the digest, then read "msg<TAB>KEY<TAB>TEXT"
@@ -391,6 +392,15 @@ use_language() {  # use_language LANG: the dialogs in LANG from here on
     log "the language pack $lang was not loaded: the dialogs stay in English"
     whiptail --title "$TITLE" --msgbox -- "${L10N_NAME[$lang]}: the language pack could not be \
 loaded; the installer continues in English." 12 72 >&2 || true
+    unset "L10N_NAME[$lang]"   # not tried again (file_language)
+  fi
+}
+
+file_language() {  # in a terminal, English dialogs in the configuration's language from here
+  # on (ADR 0036): for a review that asks, and for the update's last box
+  if (( INTERACTIVE )) && [[ -t 0 && $L10N_LANG == en && $FILE_LANG =~ ^[a-z]{2}$ ]] \
+    && [[ -v "L10N_NAME[$FILE_LANG]" ]]; then
+    use_language "$FILE_LANG"
   fi
 }
 
@@ -904,9 +914,7 @@ install_service() {  # packages, user, zipapp and unit; the version switches onl
     }
   VERSION=$version TITLE="meshcore-home-gateway $version"
   if [[ -n $FROM ]]; then
-    review "$ctid" "$NEW" "$FROM" "$CONFIG.$FROM" \
-      "$(t 'Update container {ctid} from {old} to {new}.' ctid "$ctid" old "$FROM" new "$version")" \
-      "$(t 'Update now')"
+    review "$ctid" "$NEW" "$FROM" "$CONFIG.$FROM" update
   fi
   # the program's switch needs root, as pct exec runs it; a version before 2.3 has none (ADR 0036)
   in_ct "$ctid" bash -c "set -e
@@ -1336,7 +1344,7 @@ choose_targets() {  # read channels and contacts from the radio and ask which to
 }
 
 choose_profile() {  # the radio's name, and what the managed profile changes (ADR 0020)
-  local ctid=$1 lines kind setting current="" name prompt plan status=0
+  local ctid=$1 lines kind setting text current="" name prompt plan="" box="" found="" status=0
   prompt=$(t "Name of the radio in the mesh (1-31 bytes; empty: keep the radio's)")
   probe_args
   lines=$(in_ct "$ctid" meshcore-home-gateway probe "${PROBE[@]}" --list profile) || status=$?
@@ -1364,114 +1372,32 @@ choose_profile() {  # the radio's name, and what the managed profile changes (AD
   else
     unset 'OUT[radio.profile.name]'
   fi
-  # the service's own plan: the answers as its configuration, with what it stored for the radio
+  # the service's own plan: the answers as its configuration, with what it stored for the radio;
+  # the program writes its texts, the log's in English and the box's in the dialogs' language
   lines=$(profile_plan "$ctid") || die "cannot read the radio's settings"
-  plan=$(plan_text _fill "$lines")
-  if [[ -z $plan ]]; then
-    log "the radio already has the managed profile"
-    return
-  fi
-  # each line of the plan ends in a line break, which $(...) dropped
-  log "${plan//$'\n'/$'\n'  }"$'\n  '
-  if (( INTERACTIVE )); then
-    # whiptail cuts what its box does not hold without a mark, and with --scrolltext Enter does
-    # not close the box and nothing marks the text below: the box counts the contacts and names
-    # the radio's name without its values, which the log above shows, so its text has a bound,
-    # which a box of 24 rows (18 lines of 74 columns) holds in every language
-    # (tests/test_dialog_texts.py)
-    whiptail --title "$TITLE" --msgbox -- "$(plan_text t "$lines" count)"$'\n' 24 78 >&2 || true
-  fi
-}
-
-plan_text() {  # plan_text SAY LINES [count]: what `probe --list profile` LINES plan, or nothing
-  # to do; in English (SAY _fill, the log) or in the dialogs' language (SAY t, the box): one set
-  # of texts. The log lists each contact (in English, as all the log); count: the box counts
-  # them by what the service does, says that the log lists them, and names the radio's name
-  # without its values
-  local say=$1 kind setting live wanted action contact named sets="" reported="" left="" plan=""
-  local -A counted=()
-  while IFS=$'\t' read -r kind setting live wanted action; do
-    if [[ $kind == change && $setting == name && ${3-} == count ]]; then
-      # the box names the radio's name without its values, which the log shows: the radio holds
-      # any name of up to 31 bytes, which probe prints in up to 188 columns, and whiptail turns
-      # the two characters \n into a line break
-      # Translators: the radio's name in the plan's box, in each of its sections; the
-      # installer's output before the box shows the radio's name and the one the service wants.
-      named="  $($say "{setting}: differs (the installer's output above shows the names)" \
-        setting "$setting")"$'\n'
-      case $action in
-        set) sets+=$named ;;
-        reported) reported+=$named ;;
-        kept|given_up|unsupported|disabled) left+=$named ;;
-      esac
-      continue
-    fi
-    case $kind/$action in
-      change/set) sets+="  $setting: $live -> $wanted"$'\n' ;;
-      change/reported) reported+="  $setting: $live -> $wanted"$'\n' ;;
-      change/kept)
-        # Translators: a setting of the radio and its value, as the radio names them.
-        left+="  $($say '{setting}: {live} (changed on the radio; kept)' \
-          setting "$setting" live "$live")"$'\n' ;;
-      change/given_up)
-        # Translators: a setting of the radio, its value and the one the service had set.
-        left+="  $($say '{setting}: {live}, not {wanted} (did not take effect; no longer set)' \
-          setting "$setting" live "$live" wanted "$wanted")"$'\n' ;;
-      change/unsupported)
-        left+="  $($say '{setting}: {live}, not {wanted} (the firmware does not support it)' \
-          setting "$setting" live "$live" wanted "$wanted")"$'\n' ;;
-      change/disabled)  # IMP-050
-        left+="  $($say "{setting}: {live}, not {wanted} (compiled out of the radio's firmware)" \
-          setting "$setting" live "$live" wanted "$wanted")"$'\n' ;;
-      contact/*)  # contact KEY ACTION NAME: a contact target or command sender
-        case $live in add|favourite|missing|not_favourite) ;; *) continue ;; esac
-        if [[ ${3-} == count ]]; then
-          counted[$live]=$(( ${counted[$live]:-0} + 1 ))
-          continue
-        fi
-        # the log's own lines, in English as all of it: the start of its key, and its name
-        contact="  contact ${setting:0:12}${wanted:+ $wanted}"
-        case $live in
-          add) sets+="$contact: added as a favourite"$'\n' ;;
-          favourite) sets+="$contact: made a favourite"$'\n' ;;
-          missing) reported+="$contact: not on the radio"$'\n' ;;
-          not_favourite) reported+="$contact: no favourite"$'\n' ;;
-        esac ;;
+  while IFS=$'\t' read -r kind setting text; do
+    case $kind/$setting in
+      plan/log) plan+=$'\n'$text ;;
+      plan/box) box+=$text$'\n' ;;
+      change/*|contact/*) found+=$'\n'"$kind $setting ${text//$'\t'/ }" ;;
     esac
-  done <<<"$2"
-  if [[ -v 'counted[add]' ]]; then
-    # Translators: {count} is a number of contacts; the installer's output above the box lists
-    # each of them.
-    sets+="  $($say 'Contacts added as favourites: {count}' count "${counted[add]}")"$'\n'
+  done <<<"$lines"
+  if [[ -z $plan$found ]]; then
+    log "the radio already has the managed profile"
+  elif [[ -z $plan ]]; then  # a version before the plan's texts (--release, --reconfigure)
+    log "meshcore-home-gateway in container $ctid plans for the radio:${found//$'\n'/$'\n'  }"
+  else
+    plan=${plan#$'\n'}
+    log "${plan//$'\n'/$'\n'  }"
   fi
-  if [[ -v 'counted[favourite]' ]]; then
-    sets+="  $($say 'Contacts made favourites: {count}' count "${counted[favourite]}")"$'\n'
+  if [[ -n $box ]] && (( INTERACTIVE )); then
+    # whiptail cuts what its box does not hold without a mark, and with --scrolltext Enter does
+    # not close the box and nothing marks the text below: the program's text counts the
+    # contacts and names the radio's name without its values, which the log above shows, so it
+    # has a bound, which a box of 24 rows (18 lines of 74 columns) holds in every language
+    # (tests/test_dialog_texts.py)
+    whiptail --title "$TITLE" --msgbox -- "$box" 24 78 >&2 || true
   fi
-  if [[ -v 'counted[missing]' ]]; then
-    reported+="  $($say 'Contacts not on the radio: {count}' count "${counted[missing]}")"$'\n'
-  fi
-  if [[ -v 'counted[not_favourite]' ]]; then
-    reported+="  $($say 'Contacts that are no favourites: {count}' \
-      count "${counted[not_favourite]}")"$'\n'
-  fi
-  if [[ -n $sets ]]; then
-    plan+="$($say 'At its next connect the service sets the radio:')"$'\n'$sets
-  fi
-  if [[ -n $reported && ${OUT[radio.profile.manage]:-auto} == observe ]]; then
-    plan+="$($say 'With radio.profile.manage = observe the service only reports what differs:')"
-    plan+=$'\n'$reported
-  elif [[ -n $reported ]]; then
-    plan+="$($say "The radio's firmware is not tested: the service only reports what differs
-(radio.profile.manage = always sets it anyway):")"$'\n'$reported
-  fi
-  if [[ -n $left ]]; then plan+="$($say 'The service leaves alone:')"$'\n'$left; fi
-  if (( ${#counted[@]} )); then
-    # Translators: the last line of the plan's box, below the counts of contacts: the
-    # installer's output before the box lists each contact with the start of its key and its
-    # name.
-    plan+="$($say "The installer's output above lists every contact.")"$'\n'
-  fi
-  printf '%s' "$plan"
 }
 
 profile_plan() {  # profile_plan CTID: `probe --list profile` with the answers as configuration
@@ -1556,11 +1482,7 @@ start_service() {  # Type=notify: "active" means the service has reported readin
     || die 'the service did not start; see: {command}' \
       command "pct exec $ctid -- journalctl -u meshcore-home-gateway"
   for (( attempt = 0; attempt < 15; attempt++ )); do
-    if in_ct "$ctid" systemctl is-active --quiet meshcore-home-gateway; then
-      # written at the service's start while [updates] check is on; before 2.3 there is none
-      if in_ct "$ctid" test -f /run/meshcore-home-gateway/update-check; then UPDATE_CHECK=1; fi
-      return 0
-    fi
+    if in_ct "$ctid" systemctl is-active --quiet meshcore-home-gateway; then return 0; fi
     sleep 1
   done
   die 'the service did not start; see: {command}' \
@@ -1580,26 +1502,31 @@ summary() {  # summary CTID: the final message, in the log and in a box
   fi
 }
 
-update_note() {  # update_note SAY: what the daily update check shows GitHub (ADR 0039), while
-  # the started service has switched it on
+update_note() {  # update_note SAY: what the daily update check shows GitHub (ADR 0039), at a
+  # new installation whose service has switched it on
   local say=$1
   # Translators: what leaves the container (ADR 0039): translate all of it, add nothing.
-  $say 'Once a day the container asks GitHub for a new version, which Home Assistant shows; GitHub sees its public address. Off: [updates] check = false in {config}.' \
+  $say 'Once a day the container asks GitHub for a new version, which Home Assistant shows; GitHub sees its public address. Off: [updates] check = false in {config}, then restart the service.' \
     config "$CONFIG"
+}
+
+selftest_text() {  # selftest_text SAY CTID: self_test's result, for summary_text and update_notes
+  local say=$1 ctid=$2
+  case $SELF_TEST in
+    passed) $say 'passed' ;;
+    problems)
+      $say 'problems found (see above): {command}' \
+        command "pct exec $ctid -- /usr/local/bin/meshcore-home-gateway doctor" ;;
+    unchecked) $say 'not run (version {version} has no doctor command)' version "$VERSION" ;;
+    *) $say 'not run (the broker login failed)' ;;
+  esac
 }
 
 summary_text() {  # summary_text SAY CTID: the final message, in English (SAY _fill, the log) or
   # in the dialogs' language (SAY t, the box): one set of texts. Commands for the user: pct exec
   # takes the host's PATH, which may lack /usr/local/bin
   local say=$1 ctid=$2 login posture selftest update head radio rows user=${OUT[mqtt.username]-}
-  case $SELF_TEST in  # self_test's result
-    passed) selftest=$($say 'passed') ;;
-    problems)
-      selftest=$($say 'problems found (see above): {command}' \
-        command "pct exec $ctid -- /usr/local/bin/meshcore-home-gateway doctor") ;;
-    unchecked) selftest=$($say 'not run (version {version} has no doctor command)' version "$VERSION") ;;
-    *) selftest=$($say 'not run (the broker login failed)') ;;
-  esac
+  selftest=$(selftest_text "$say" "$ctid")
   case $BROKER_LOGIN in  # check_broker's result
     accepted) login=$($say 'login accepted') ;;
     unchecked)
@@ -1702,12 +1629,13 @@ review_item() {  # review_item KEY: one item's menu (from review's tables), its 
   review_menu 20 "$(printf '%b' "${text[$1]}")" "${pre[$1]}" "${menu[@]}"
 }
 
-# review CTID PROGRAM FROM KEEP HEADER NOW: what PROGRAM's version recommends or changed since
-# FROM, asked in a terminal, else decided by the answers' review lines. A new configuration goes
-# to $CONFIG.new, checked with PROGRAM, and KEEP becomes where the old one goes. The texts come
-# from the program, in the file's language; HEADER and NOW (the label of going on) from here.
+# review CTID PROGRAM FROM KEEP MODE: what PROGRAM's version recommends or changed since FROM,
+# asked in a terminal, else decided by the answers' review lines. A new configuration goes to
+# $CONFIG.new, checked with PROGRAM, and KEEP becomes where the old one goes. The texts come from
+# the program, in the file's language; the final screen's first line and label of going on, for
+# MODE update or apply, from here in the same language.
 review() {
-  local ctid=$1 program=$2 from=$3 keep=$4 header=$5 now=$6 lines tag a b c d e f plan
+  local ctid=$1 program=$2 from=$3 keep=$4 mode=$5 header now lines tag a b c d e f plan
   local language=en bulk="" decisions="" answer key err=$WORK/review
   local -a keys=() asked=() bulk_menu=() options=() menu=() rest=()
   local -A effect=() pre=() text=() labels=() decided=()
@@ -1730,10 +1658,16 @@ review() {
       bulk_choice) bulk_menu+=("$a" "$(printf '%b' "$b")") ;;
     esac
   done <<<"$lines"
+  FILE_LANG=$language   # also for the update's last box (update_notes)
   (( ${#keys[@]} )) || return 0
   if (( INTERACTIVE )) && [[ -t 0 ]]; then
-    if [[ $L10N_LANG == en && $language =~ ^[a-z]{2}$ && -v "L10N_NAME[$language]" ]]; then
-      use_language "$language"
+    file_language
+    if [[ $mode == update ]]; then
+      header=$(t 'Update container {ctid} from {old} to {new}.' ctid "$ctid" old "$from" \
+        new "$VERSION") now=$(t 'Update now')
+    else
+      header=$(t 'Settings of container {ctid}, meshcore-home-gateway {version}.' ctid "$ctid" \
+        version "$from") now=$(t 'Apply now')
     fi
     if [[ -n $bulk ]]; then
       answer=$(review_menu 20 "$(printf '%b' "$bulk")" recommended "${bulk_menu[@]}")
@@ -1813,6 +1747,8 @@ install() {
   configure "${CT[id]}"
   start_service "${CT[id]}"
   CREATED=""
+  # written at the service's start while [updates] check is on; before 2.3 there is none
+  if in_ct "${CT[id]}" test -f /run/meshcore-home-gateway/update-check; then UPDATE_CHECK=1; fi
   self_test "${CT[id]}"
   summary "${CT[id]}"
 }
@@ -1846,6 +1782,42 @@ update() {
         "pct exec $ctid -- cp -p $KEEP $CONFIG"
     fi
   fi
+  update_notes "$ctid"
+}
+
+update_notes() {  # update_notes CTID: the new version's notes for after the update (ADR 0036),
+  # in the log and, in a terminal with whiptail, in the update's last box with the self-test's
+  # result
+  local ctid=$1 lines="" form text notes="" box="" shown=""
+  if (( INTERACTIVE )) && [[ -t 0 ]] && type -P whiptail >/dev/null; then
+    shown=1
+    file_language   # before the program writes the box's notes, through LANGUAGE
+  fi
+  if [[ -n $FROM ]]; then   # a version before the notes has none: a usage error (2)
+    lines=$(in_ct "$ctid" meshcore-home-gateway config review --config "$CONFIG" \
+      --from-version "$FROM" --notes 2>"$WORK/notes") || {
+      if (( $? != 2 )); then
+        cat -- "$WORK/notes" >&2
+        log "the notes for after the update could not be read (see above)"
+      fi
+      lines=""
+    }
+  fi
+  while IFS=$'\t' read -r form text; do
+    case $form in
+      log) notes+=$'\n'$text ;;
+      box) box+=$'\n'$text ;;
+    esac
+  done <<<"$lines"
+  notes=${notes#$'\n'}
+  if [[ -n $notes ]]; then log "${notes//$'\n'/$'\n'  }"; fi
+  if [[ -n $shown ]]; then
+    # the program fits its notes to the lines below the first two (cli/review.py NOTES)
+    whiptail --title "$TITLE" --msgbox -- "$(t 'meshcore-home-gateway {version} runs in container {ctid}.' \
+      version "$VERSION" ctid "$ctid")
+$(t 'Self-test: {selftest}' selftest "$(selftest_text t "$ctid")")
+$box" 24 78 >&2 || true
+  fi
 }
 
 review_installed() {  # --review CTID: the settings review against the version installed there
@@ -1868,9 +1840,7 @@ review_switch() {  # review_switch CTID VERSION: the review with the installed p
   # configuration it wrote put in place, the old one kept as config.toml.VERSION.review
   local ctid=$1 version=$2
   STAGED=$ctid   # die removes a configuration the review wrote
-  review "$ctid" "$LIB/current.pyz" "$version" "$CONFIG.$version.review" \
-    "$(t 'Settings of container {ctid}, meshcore-home-gateway {version}.' ctid "$ctid" \
-      version "$version")" "$(t 'Apply now')"
+  review "$ctid" "$LIB/current.pyz" "$version" "$CONFIG.$version.review" apply
   if [[ -n $KEEP ]]; then
     in_ct "$ctid" /usr/bin/python3 -I "$LIB/current.pyz" install switch \
       --config-new "$CONFIG.new" --keep "$KEEP" >&2 \

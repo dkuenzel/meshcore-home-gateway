@@ -360,3 +360,8 @@ entity's summary names it when the radio's firmware is not among the release's
   for 72 hours. A side effect the record did not
   name: GitHub's public download count of `release.json` counts the checks of the installations
   on a release, in sum and without who made them ([privacy](../privacy.md)).
+* Amended on 2026-12-04, the privacy note: it is shown at a new installation only, as *The
+  setting* says. The amendment of 2026-12-03 showed it whenever the started service had written
+  that the check is on, so a reconfigure, which never asks about the check, showed it again. It
+  ends with *then restart the service*: the service writes the file that lets the check run at
+  its start and never removes it, so `check = false` takes effect at the next start.

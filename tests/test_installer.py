@@ -11,6 +11,7 @@ container's file system.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import functools
 import grp
@@ -34,10 +35,13 @@ import zipfile
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from meshcore_home_gateway import __version__
+from meshcore_home_gateway import __version__, i18n
+from meshcore_home_gateway.cli import common as cli_common
+from meshcore_home_gateway.cli import probe as cli_probe
 from meshcore_home_gateway.cli.common import _json_text
 from meshcore_home_gateway.config import Config, parse_config, render_config
 from tests import dialog_texts
@@ -87,6 +91,14 @@ STUBS = {
               printf 'meshcore-home-gateway: '
               if [[ $language == xx ]]; then printf '‹%s›\n' "$1"; else printf '%s\n' "$1"; fi
             }
+            plan() {  # the plan's texts of `probe --list profile`: the log's, the box's in the
+              local line  # pseudo-language when LANGUAGE names it
+              for line; do printf 'plan\tlog\t%s\n' "$line"; done
+              for line; do
+                if [[ $language == xx ]]; then line="‹$line›"; fi
+                printf 'plan\tbox\t%s\n' "$line"
+              done
+            }
             if [[ -p /dev/stdin ]]; then  # files sent into the container through the input
               mkdir -p "$STUB/pushed"
               cat >"$STUB/input"
@@ -130,6 +142,9 @@ STUBS = {
                 echo "${STUB_VERSION:-0.0.0}" ;;
               *"config review"*"--list"*) printf '%b' "${REVIEW_LIST-}" ;;
               *"config review"*"--plan"*) printf '%b' "${REVIEW_PLAN-}" ;;
+              *"config review"*"--notes")
+                [[ -z ${NOTES_STATUS-} ]] || { say 'bad file' >&2; exit "$NOTES_STATUS"; }
+                printf '%b' "${REVIEW_NOTES-}" ;;
               *"config review"*"--apply"*)  # the answers in $STUB/input
                 [[ -z ${REVIEW_REFUSES-} ]] || exit 2
                 [[ -z ${REVIEW_WRITES-} ]] || : >"$STUB/config-new" ;;
@@ -162,9 +177,12 @@ STUBS = {
                 esac
                 printf 'name\t%s\ntested\t%s\n' "$current" "$tested"
                 printf 'change\tmanual_add\tfalse\ttrue\t%s\n' "$action"
+                lines=("the plan ($action):" "  manual_add: false -> true")
                 if [[ -n $name && $name != "$current" ]]; then
                   printf 'change\tname\t"%s"\t"%s"\t%s\n' "$current" "$name" "$action"
-                fi ;;
+                  lines+=("  name: \"$current\" -> \"$name\"")
+                fi
+                plan "${lines[@]}" ;;
               *"--list profile"*)  # a version before the managed profile: no such list
                 [[ -z ${PROBE_NO_PROFILE-} ]] || exit 2
                 [[ -z ${PROBE_PROFILE_FAILS-} ]] || exit 1  # the radio did not answer
@@ -356,20 +374,28 @@ LANGUAGE_PACKS = re.compile(
 ENGLISH_ONLY = "L10N_ORDER=(en)\ndeclare -A L10N_NAME=([en]=English)\ndeclare -A L10N_SHA256=()\n"
 
 
+def own_checkout(root: Path, text: str) -> Path:
+    """The installer `text` in a checkout of its own, with the checkout's src, tools and unit
+    linked and no language packs next to it: it would download main's."""
+    (root / "deploy" / "proxmox").mkdir(parents=True)
+    for part in ("src", "tools", "deploy/systemd"):
+        (root / part).symlink_to(ROOT / part)
+    script = root / SCRIPT.relative_to(ROOT)
+    script.write_text(text, encoding="utf-8")
+    return script
+
+
 @pytest.fixture(scope="session")
 def english_only(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """The installer as it runs while it offers English only, whatever languages this version
     ships: these tests answer its English dialogs, test_installer_language.py the language menu.
-    In a checkout of its own, with the checkout's src, tools and unit linked."""
-    root = tmp_path_factory.mktemp("english-only")
-    (root / "deploy" / "proxmox").mkdir(parents=True)
-    for part in ("src", "tools", "deploy/systemd"):
-        (root / part).symlink_to(ROOT / part)
+    In a checkout of its own."""
     text = SCRIPT.read_text(encoding="utf-8")
     (block,) = LANGUAGE_PACKS.finditer(text)
-    script = root / SCRIPT.relative_to(ROOT)
-    script.write_text(text[: block.start(1)] + ENGLISH_ONLY + text[block.end(1) :], "utf-8")
-    return script
+    return own_checkout(
+        tmp_path_factory.mktemp("english-only"),
+        text[: block.start(1)] + ENGLISH_ONLY + text[block.end(1) :],
+    )
 
 
 @pytest.fixture
@@ -731,19 +757,34 @@ def test_the_summary_names_how_the_broker_connection_is_secured(
     assert "After re-plugging the radio: pct reboot 105" in result.stderr
 
 
+UPDATE_CHECK_NOTE = (
+    "Once a day the container asks GitHub for a new version, which Home Assistant shows; "
+    f"GitHub sees its public address. Off: [updates] check = false in {CONFIG}, then restart "
+    "the service."
+)
+
+
 @pytest.mark.parametrize("check", ["1", ""])
 def test_the_summary_says_what_the_daily_update_check_shows_github(host: Host, check: str) -> None:
-    """ADR 0039: while the started service has switched the check on, the last screen says that
-    GitHub sees the container's address once a day, and how to switch it off; a version that
-    has no check, or a configuration with it off, gets no such line."""
+    """ADR 0039: while the started service has switched the check on, the last screen of a new
+    installation says that GitHub sees the container's address once a day, and how to switch it
+    off; a version that has no check, or a configuration with it off, gets no such line."""
     result = run_installer(host, "--answers", str(answers_file(host)), env={"CHECK_MARKER": check})
     assert result.returncode == 0, result.stderr
-    note = (
-        "Once a day the container asks GitHub for a new version, which Home Assistant shows; "
-        f"GitHub sees its public address. Off: [updates] check = false in {CONFIG}."
-    )
-    assert (note in " ".join(result.stderr.split())) is bool(check)
+    assert (UPDATE_CHECK_NOTE in " ".join(result.stderr.split())) is bool(check)
     assert "test -f /run/meshcore-home-gateway/update-check" in host.inside()
+
+
+def test_a_reconfigure_does_not_name_the_update_check_again(host: Host) -> None:
+    """The installation named it; a reconfigure, which never asks for it, does not again."""
+    existing_container(host)
+    answers = answers_file(host, "mqtt.host=new.example.org\n")
+    result = run_installer(
+        host, "--reconfigure", "105", "--answers", str(answers), env={"CHECK_MARKER": "1"}
+    )
+    assert result.returncode == 0, result.stderr
+    assert "Once a day the container asks GitHub" not in result.stderr
+    assert "test -f /run/meshcore-home-gateway/update-check" not in host.inside()
 
 
 def doctor_runs(host: Host) -> int:
@@ -1699,9 +1740,10 @@ def test_update_installs_this_checkout_and_restarts_the_service(
     existing_container(host)
     result = run_installer(host, "--update", "105")
     assert result.returncode == 0, result.stderr
-    assert host.inside()[-2:] == [
+    assert host.inside()[-3:] == [
         "systemctl restart meshcore-home-gateway",
         f"bash -c {host.script(SELF_TEST)}",
+        NOTES_COMMAND,
     ]
     assert not host.pct("create")
 
@@ -1755,7 +1797,7 @@ def test_update_checks_the_gateway_after_the_restart(host: Host) -> None:
     assert result.returncode == 0, result.stderr
     inside = host.inside()
     restart = inside.index("systemctl restart meshcore-home-gateway")
-    after = inside[restart + 1 :]
+    after = inside[restart + 1 : -1]  # then the notes
     assert len(after) == 2
     assert all(c.startswith("bash -c ") and SELF_TEST in c for c in after)
     assert "self-test passed" in result.stderr
@@ -1881,6 +1923,168 @@ REVIEW_LIST = "\\n".join(
     ]
 )
 REVIEW_ENV = {"REVIEW_LIST": REVIEW_LIST, "REVIEW_WRITES": "1", "REVIEW_PLAN": "Your answers:"}
+
+
+# the update's last step: the notes of the version installed, for an update from it (the stub's)
+NOTES_COMMAND = (
+    f"meshcore-home-gateway config review --config {CONFIG} --from-version {__version__} --notes"
+)
+# `config review --notes` as the stub prints it with printf %b: the log's lines, the box's
+REVIEW_NOTES = "\\n".join(
+    [
+        "log\\tAfter the update:",
+        "log\\t  Make the dashboard again: docs/home-assistant.md#dashboard",
+        "box\\tNach dem Update:",
+        "box\\t  Das Dashboard neu erstellen: docs/home-assistant.md#dashboard",
+        "",
+    ]
+)
+
+
+def test_every_update_ends_with_the_notes_of_the_new_version(host: Host) -> None:
+    """ADR 0036: after the restart and the self-test, the new version's notes for after the
+    update, whether or not its review had items (here none): in the log, and no box without a
+    terminal."""
+    existing_container(host)
+    result = run_installer(host, "--update", "105", env={"REVIEW_NOTES": REVIEW_NOTES})
+    assert result.returncode == 0, result.stderr
+    assert host.inside()[-2:] == [
+        f"bash -c {host.script(SELF_TEST)}",
+        NOTES_COMMAND,
+    ]
+    logged = (
+        "meshcore-home-gateway: After the update:\n"
+        "    Make the dashboard again: docs/home-assistant.md#dashboard\n"
+    )
+    assert logged in result.stderr
+    assert result.stderr.index("self-test passed") < result.stderr.index(logged)
+    assert not host.calls("whiptail")
+
+
+@pytest.mark.parametrize("status", ["2", "78"])
+def test_notes_that_fail_are_named_unless_the_version_has_none(host: Host, status: str) -> None:
+    """A version before the notes refuses --notes as a usage error (2): it has none to give. Any
+    other failure of the new version's --notes shows its error and a line in the log, and the
+    update ends as it would without notes."""
+    existing_container(host)
+    result = run_installer(host, "--update", "105", env={"NOTES_STATUS": status})
+    assert result.returncode == 0, result.stderr
+    named = "the notes for after the update could not be read (see above)" in result.stderr
+    assert named is (status != "2")
+    assert ("meshcore-home-gateway: bad file" in result.stderr) is (status != "2")
+
+
+def test_an_update_in_a_terminal_ends_with_a_box(tmp_path: Path) -> None:
+    """In a terminal the update's last box says which version runs, the self-test's result and
+    the notes, in the configuration's language as the review speaks it, also when the review
+    had no item (ADR 0036): the program writes its notes in it through LANGUAGE."""
+    host = install_stubs(tmp_path)  # the script with its languages, its packs next to it
+    existing_container(host)
+    env = {"REVIEW_LIST": "header\\t2.3.0\\t0.0.0\\tde\\t0\\t0\\n", "REVIEW_NOTES": REVIEW_NOTES}
+    assert run_in_a_terminal(host, "--update", "105", env=env) == 0
+    (box,) = [c for c in host.calls("whiptail") if "--msgbox" in c]
+    assert box[-3:] == [
+        (
+            f"meshcore-home-gateway {__version__} läuft in Container 105.\n"
+            "Selbsttest: bestanden\n"
+            "\n"
+            "Nach dem Update:\n"
+            "  Das Dashboard neu erstellen: docs/home-assistant.md#dashboard"
+        ),
+        "24",
+        "78",
+    ]
+    (notes,) = [c for c in host.pct("exec") if "--notes" in c]
+    assert "LANGUAGE=de" in notes[: notes.index("meshcore-home-gateway")]
+
+
+# REVIEW_LIST of a configuration whose names are German
+GERMAN_REVIEW = {**REVIEW_ENV, "REVIEW_LIST": REVIEW_LIST.replace("\\ten\\t", "\\tde\\t", 1)}
+
+
+def test_a_language_pack_that_cannot_be_loaded_is_tried_once(tmp_path: Path) -> None:
+    """The review that asks and the update's last box both take the file's language: a pack that
+    cannot be loaded for the review is named once, and the box stays English without another
+    download of up to 20 seconds."""
+    host = install_stubs(tmp_path)
+    alone = own_checkout(tmp_path / "checkout", SCRIPT.read_text(encoding="utf-8"))
+    host = dataclasses.replace(host, installer=alone)  # it downloads main's pack
+    existing_container(host)
+    (host.root / "dialog").write_text("keep\nnow\n", encoding="utf-8")
+    env = {**GERMAN_REVIEW, "REVIEW_NOTES": REVIEW_NOTES, "WGET_FAILS": "1"}
+    assert run_in_a_terminal(host, "--update", "105", env=env) == 0
+    assert len(host.calls("wget")) == 1
+    boxes = [c[-3] for c in host.calls("whiptail") if "--msgbox" in c]
+    assert [b for b in boxes if "could not be loaded" in b] == [
+        "Deutsch: the language pack could not be loaded; the installer continues in English."
+    ]
+    assert boxes[-1].startswith(f"meshcore-home-gateway {__version__} runs in container 105.\n")
+
+
+@pytest.mark.parametrize(
+    ("mode", "header", "label"),
+    [
+        ("--update", "Container 105 von {v} auf {v} aktualisieren.", "Jetzt aktualisieren"),
+        (
+            "--review",
+            "Einstellungen von Container 105, meshcore-home-gateway {v}.",
+            "Jetzt übernehmen",
+        ),
+    ],
+)
+def test_a_review_that_asks_has_its_first_line_and_label_in_the_files_language(
+    tmp_path: Path, mode: str, header: str, label: str
+) -> None:
+    """--update and --review have no menu: a review that asks speaks the language of
+    [homeassistant] language, its final screen's first line and its label of going on too."""
+    host = install_stubs(tmp_path)  # the script with its languages, its packs next to it
+    existing_container(host)
+    (host.root / "dialog").write_text("keep\nnow\n", encoding="utf-8")
+    assert run_in_a_terminal(host, mode, "105", env=GERMAN_REVIEW) == 0
+    final = [c for c in host.dialogs() if "--menu" in c][-1]
+    assert final[final.index("--") + 1].startswith(header.format(v=__version__) + "\n\n")
+    assert final[final.index("--") + 5 :] == [
+        "now",
+        label,
+        "each",
+        "Die Änderungen einzeln durchgehen",
+        "cancel",
+        "Abbrechen",
+    ]
+
+
+def test_an_update_without_whiptail_loads_no_pack_for_a_box_it_cannot_show(
+    tmp_path: Path,
+) -> None:
+    """In a terminal without whiptail the update shows no last box, so no pack is loaded for it:
+    the notes come in the log, as without a terminal."""
+    host = install_stubs(tmp_path)  # the script with its languages, its packs next to it
+    existing_container(host)
+    env = {
+        "REVIEW_LIST": "header\\t2.3.0\\t0.0.0\\tde\\t0\\t0\\n",
+        "REVIEW_NOTES": REVIEW_NOTES,
+        "PATH": path_without(host, "whiptail"),
+    }
+    assert run_in_a_terminal(host, "--update", "105", env=env) == 0
+    assert [c for c in host.pct("exec") if "--notes" in c]
+    assert not [c for c in host.pct("exec") if "LANGUAGE=de" in c]
+
+
+def test_a_reconfigure_keeps_the_language_chosen_when_the_review_asks_nothing(
+    tmp_path: Path,
+) -> None:
+    """The menu chose English for a configuration whose names are German: a review with no item
+    shows nothing, so the run stays English to its end, the program's messages and the summary
+    included. Only a review that asks, and the update's last box, speak the file's language."""
+    host = install_stubs(tmp_path)  # the script with its languages, its packs next to it
+    existing_container(host)
+    dialog = ["en", "default", "old.example.org", "no", "bridge", "", "1", ALICE, ALICE, "status"]
+    (host.root / "dialog").write_text("\n".join(dialog) + "\n", encoding="utf-8")
+    env = {"REVIEW_LIST": "header\\t2.3.0\\t2.3.0\\tde\\t0\\t0\\n"}
+    assert run_in_a_terminal(host, "--reconfigure", "105", env=env) == 0
+    summary = [c for c in host.calls("whiptail") if "--msgbox" in c][-1][-3]
+    assert "Self-test:    passed" in summary, summary
+    assert not [c for c in host.pct("exec") if "LANGUAGE=de" in c]
 
 
 def review_commands(host: Host, action: str) -> list[str]:
@@ -2753,7 +2957,7 @@ def test_update_from_a_url_downloads_into_the_container(host: Host) -> None:
     result = run_from_url(host, "--update", "105", release="1.2.3")
     assert result.returncode == 0, result.stderr
     assert fetches(host)[0][:3] == ["release", fetches(host)[0][1], "1.2.3"]
-    assert host.inside()[-2] == "systemctl restart meshcore-home-gateway"
+    assert host.inside()[-3] == "systemctl restart meshcore-home-gateway"  # self-test, notes
 
 
 PYZ_PIN, UNIT_PIN = "a1" * 32, "b2" * 32
@@ -3129,8 +3333,9 @@ def test_the_installer_shows_what_the_profile_changes_and_keeps_the_name(host: H
     assert "probe --serial " in plan
     assert "--state-dir /var/lib/meshcore-home-gateway" in plan
     assert plan.endswith("--list profile")
-    assert "At its next connect the service sets the radio:" in result.stderr
-    assert "  manual_add: false -> true" in result.stderr
+    assert "meshcore-home-gateway: the plan (set):\n    manual_add: false -> true\n" in (
+        result.stderr
+    )
     assert host.config().radio.profile.name is None  # as found
 
 
@@ -3148,15 +3353,6 @@ def test_a_name_too_long_for_the_radio_is_refused(host: Host) -> None:
     result = run_installer(host, "--answers", str(answers))
     assert result.returncode != 0
     assert "radio.profile.name: 1 to 31 bytes" in result.stderr
-
-
-def test_untested_firmware_and_older_versions_are_reported(host: Host) -> None:
-    untested = "name\\tGateway\\ntested\\tno\\nchange\\tmanual_add\\tfalse\\ttrue\\n"
-    result = run_installer(
-        host, "--answers", str(answers_file(host)), env={"PROBE_PROFILE": untested}
-    )
-    assert result.returncode == 0, result.stderr
-    assert "firmware is not tested: the service only reports" in result.stderr
 
 
 def test_a_version_without_the_profile_skips_the_step(host: Host) -> None:
@@ -3183,11 +3379,12 @@ def test_the_plan_is_shown_in_a_dialog(host: Host) -> None:
     result = run_installer(host, dialog=dialog)
     assert result.returncode == 0, result.stderr
     boxes = [c for c in host.calls("whiptail") if "--msgbox" in c]
-    assert any("service sets the radio" in " ".join(c) for c in boxes)
+    assert any("the plan (set):" in " ".join(c) for c in boxes)
 
 
 def test_the_plan_is_logged_and_shown_line_by_line(host: Host) -> None:
-    """Every line of the plan ends in a line break, in the log (indented) and in the box."""
+    """The program's texts of the plan (ADR 0036): the log's lines in the log (indented), the
+    box's in the box, each ending in a line break."""
     dialog = [
         "default",
         str(host.serial),
@@ -3202,23 +3399,25 @@ def test_the_plan_is_logged_and_shown_line_by_line(host: Host) -> None:
     ]
     result = run_installer(host, dialog=dialog)
     assert result.returncode == 0, result.stderr
-    plan = "At its next connect the service sets the radio:\n  manual_add: false -> true\n"
-    assert "meshcore-home-gateway: " + plan.replace("\n", "\n  ") + "\n" in result.stderr
-    boxes = [c for c in host.calls("whiptail") if any("sets the radio" in a for a in c)]
+    plan = "the plan (set):\n  manual_add: false -> true\n"
+    assert "meshcore-home-gateway: " + plan.replace("\n  ", "\n    ") in result.stderr
+    boxes = [c for c in host.calls("whiptail") if any("the plan (set)" in a for a in c)]
     assert [box[-3] for box in boxes] == [plan]
     assert boxes[0][-2:] == ["24", "78"]
 
 
-def plan_input(
-    changes: list[dialog_texts.Change], contacts: list[tuple[str, str, str]], *, tested: bool = True
-) -> str:
-    """`probe --list profile` with `changes` and `contacts` (key, action, name), on firmware
-    `tested` or not, as PROBE_PLAN takes it (printf %b)."""
-    found = "yes" if tested else "no"
-    lines = ["name\tRadio", f"tested\t{found}", f"writes\t{found}"]
-    lines += ["\t".join(("change", *change)) for change in changes]
-    lines += [f"contact\t{key}\t{action}\t{name}" for key, action, name in contacts]
-    text = "".join(f"{line}\n" for line in lines)
+def program_plan(profile: dict[str, Any], language: str) -> str:
+    """What the program's `probe --list profile` prints for a radio named Radio whose plan is
+    `profile` (changes, contacts and manage, as `probe --json` names them), in `language`, as
+    PROBE_PLAN takes it (printf %b)."""
+    report = {
+        "name": "Radio",
+        "profile": {"firmware_tested": True, "writes": True, "old_advert_positions": {}, **profile},
+    }
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed), cli_common._speaking(i18n.translator(language)):
+        cli_probe._print_profile_lines(report)
+    text = printed.getvalue()
     return text.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n")
 
 
@@ -3228,111 +3427,70 @@ def plan_dialog(host: Host, language: str) -> list[str]:
     return [*(["de"] if language == "de" else []), *dialog, "", ""]
 
 
-# what the log says of a contact the service adds or makes a favourite (English, as all the log)
-LOGGED = {"add": "added as a favourite", "favourite": "made a favourite"}
-
-
-@pytest.mark.parametrize(
-    ("language", "contacts"), [("en", 0), ("en", 4), ("en", 120), ("de", 4), ("de", 120)]
-)
-def test_the_plan_box_counts_the_contacts_the_log_lists(
-    tmp_path: Path, english_only: Path, language: str, contacts: int
+@pytest.mark.parametrize("language", ["en", "de"])
+@pytest.mark.parametrize("manage", ["auto", "observe"])
+def test_the_installer_shows_the_programs_plan(
+    tmp_path: Path, english_only: Path, language: str, manage: str
 ) -> None:
-    """whiptail cuts what its box does not hold without a mark: the plan's box lists no contact,
-    it counts the contacts the service adds and those it makes favourites, and says that the
-    installer's output above lists them; that output lists each with the start of its key and
-    its name (#190). So the box's text has a bound, which tests/dialog_texts.py checks, and the
-    box shows the model's text in each language."""
+    """ADR 0036: the plan's texts are the program's, the log's in English and the box's in the
+    dialogs' language, which the program gets through LANGUAGE. The installer logs the one and
+    shows the other as the program wrote them, here at the worst case of tests/dialog_texts.py
+    with a radio's name that whiptail would turn into line breaks and 201 contacts: the box
+    holds its text, which names no contact and no part of the names, and the log lists each
+    contact (#190)."""
     host = install_stubs(tmp_path)  # the script with its languages, its packs next to it
     if language == "en":
         host = dataclasses.replace(host, installer=english_only)
-    changes = [dialog_texts.Change("manual_add", "false", "true", "set")]
-    found = [
-        (f"{n:04x}" * 16, "add" if n % 3 == 0 else "favourite", f"Nachbarin Mühlenhöhe {n:03d}")
-        for n in range(contacts)
-    ]
-    plan = plan_input(changes, found)
+    program = i18n.translator(language)
+    changes = dialog_texts.worst_changes(program, "reported")
+    changes["name"] = {
+        "live": dialog_texts.PLAN_HIDDEN_NAMES[0],
+        "profile": dialog_texts.PLAN_HIDDEN_NAMES[1],
+        "action": "reported",
+    }
+    contacts = {
+        f"{n:064x}": {"name": f"Nachbarin Mühlenhöhe {n:03d}", "action": ("missing", "add")[n % 2]}
+        for n in range(201)
+    }
+    profile = {"manage": manage, "changes": changes, "contacts": contacts}
+    plan = program_plan(profile, language)
     result = run_installer(host, dialog=plan_dialog(host, language), env={"PROBE_PLAN": plan})
     assert result.returncode == 0, result.stderr
-    (box,) = [c for c in host.calls("whiptail") if any("manual_add" in a for a in c)]
+    (box,) = [c for c in host.calls("whiptail") if any("duty_cycle_percent" in a for a in c)]
     assert "--scrolltext" not in box
     assert box[-2:] == ["24", "78"]
     text = box[-3]
-    translate = dialog_texts.translator(dialog_texts.catalogs()[language], language)
-    counts = {action: sum(a == action for _, a, _ in found) for action in LOGGED}
-    assert text == dialog_texts.plan_box_text(translate, changes, counts) + "\n"
-    assert not [name for _, _, name in found if name in text]
-    assert not [key for key, _, _ in found if key[:12] in text]
-    listed = translate(dialog_texts.PLAN_LISTED)
-    assert text.endswith(f"\n{listed}\n") is (contacts > 0)
-    for key, action, name in found:  # the log, before the box
-        assert f"  contact {key[:12]} {name}: {LOGGED[action]}\n" in result.stderr
-
-
-@pytest.mark.parametrize("language", ["en", "de"])
-@pytest.mark.parametrize("tested", [True, False])
-def test_the_plan_box_shows_the_worst_case(
-    tmp_path: Path, english_only: Path, language: str, tested: bool
-) -> None:
-    """The installer's box with the worst case of tests/dialog_texts.py, each setting in the form
-    and with the values that take the most lines and a count of three digits for each kind of
-    contact: the model's text, which the box holds (#190). With untested firmware the service
-    only reports, contacts not on the radio and others that are no favourites."""
-    host = install_stubs(tmp_path)
-    if language == "en":
-        host = dataclasses.replace(host, installer=english_only)
-    translate = dialog_texts.translator(dialog_texts.catalogs()[language], language)
-    changes = dialog_texts.worst_changes(translate, "set" if tested else "reported")
-    actions = ("add", "favourite") if tested else ("missing", "not_favourite")
-    found = [(f"{n:064x}", actions[n % 2], f"Neighbour {n:03d}") for n in range(201)]
-    plan = plan_input(changes, found, tested=tested)
-    result = run_installer(host, dialog=plan_dialog(host, language), env={"PROBE_PLAN": plan})
-    assert result.returncode == 0, result.stderr
-    (box,) = [c for c in host.calls("whiptail") if any("duty_cycle_percent" in a for a in c)]
-    text = box[-3]
-    counts = {actions[0]: 101, actions[1]: 100}
-    assert text == dialog_texts.plan_box_text(translate, changes, counts) + "\n"
+    assert text == dialog_texts.plan_box(program, profile)
     assert len(dialog_texts.PLAN_BOX.layout(text)) <= dialog_texts.PLAN_BOX.lines
-
-
-@pytest.mark.parametrize("language", ["en", "de"])
-@pytest.mark.parametrize("action", ["reported", "given_up"])
-@pytest.mark.parametrize("names", [(0, 1), (3, 2), (4, 0)])
-def test_the_plan_box_shows_no_value_of_the_radios_name(
-    tmp_path: Path, english_only: Path, language: str, action: str, names: tuple[int, int]
-) -> None:
-    """A radio's name that probe prints in up to 188 columns or with the two characters \\n,
-    which whiptail turns into a line break (dialog_texts.PLAN_HIDDEN_NAMES), in the box's worst
-    case with untested firmware, reported or left alone: the box shows the model's text, which
-    names the name's setting without its values, holds it and ends with its last line; the log
-    before the box shows the values (#190)."""
-    host = install_stubs(tmp_path)
-    if language == "en":
-        host = dataclasses.replace(host, installer=english_only)
-    translate = dialog_texts.translator(dialog_texts.catalogs()[language], language)
-    found, wants = (_json_text(dialog_texts.PLAN_HIDDEN_NAMES[n]) for n in names)
-    name = dialog_texts.Change("name", found, wants, action)
-    worst = dialog_texts.worst_changes(translate, "reported")
-    changes = [name if change.setting == "name" else change for change in worst]
-    assert name in changes
-    contacts = [
-        (f"{n:064x}", ("missing", "not_favourite")[n % 2], f"Neighbour {n:03d}") for n in range(201)
-    ]
-    plan = plan_input(changes, contacts, tested=False)
-    result = run_installer(host, dialog=plan_dialog(host, language), env={"PROBE_PLAN": plan})
-    assert result.returncode == 0, result.stderr
-    (box,) = [c for c in host.calls("whiptail") if any("duty_cycle_percent" in a for a in c)]
-    text = box[-3]
-    counts = {"missing": 101, "not_favourite": 100}
-    assert text == dialog_texts.plan_box_text(translate, changes, counts) + "\n"
     assert "\\" not in text  # no part of the names, nothing whiptail turns into a line break
-    assert text.endswith(f"\n{translate(dialog_texts.PLAN_LISTED)}\n")
-    assert len(dialog_texts.PLAN_BOX.layout(text)) <= dialog_texts.PLAN_BOX.lines
-    if action == "reported":
-        logged = f"name: {found} -> {wants}"
-    else:
-        logged = f"name: {found}, not {wants} (did not take effect; no longer set)"
-    assert f"  {logged}\n" in result.stderr
+    assert not [contact["name"] for contact in contacts.values() if contact["name"] in text]
+    with cli_common._speaking(i18n.ENGLISH):
+        logged = cli_probe.plan_texts(profile, box=False)
+    assert "meshcore-home-gateway: " + "\n  ".join(logged) + "\n" in result.stderr
+    assert f"  name: {_json_text(dialog_texts.PLAN_HIDDEN_NAMES[0])} -> " in result.stderr
+    for key, contact in contacts.items():
+        assert f"  contact {key[:12]} {contact['name']}: " in result.stderr
+
+
+def test_a_version_without_the_plans_texts_shows_its_lines(host: Host) -> None:
+    """A program before the plan's texts (2.3.0a3 and older, reached through --release or
+    --reconfigure) prints only the plan's facts: the installer logs them as they are and shows
+    no box."""
+    plan = (
+        "name\\tGateway\\ntested\\tyes\\nwrites\\tyes\\n"
+        "change\\tmanual_add\\tfalse\\ttrue\\tset\\n"
+        f"contact\\t{ALICE}\\tfavourite\\tAlice Example\\n"
+    )
+    dialog = plan_dialog(host, "en")
+    result = run_installer(host, dialog=dialog, env={"PROBE_PLAN": plan})
+    assert result.returncode == 0, result.stderr
+    logged = (
+        "meshcore-home-gateway: meshcore-home-gateway in container 105 plans for the radio:\n"
+        "  change manual_add false true set\n"
+        f"  contact {ALICE} favourite Alice Example\n"
+    )
+    assert logged in result.stderr
+    assert not [c for c in host.calls("whiptail") if any("manual_add" in a for a in c)]
 
 
 def test_the_menus_show_their_items_and_shorten_a_long_device_name(host: Host) -> None:
@@ -3437,8 +3595,8 @@ def test_the_plan_names_the_new_name_and_follows_the_mode(host: Host) -> None:
     )
     result = run_installer(host, "--answers", str(answers))
     assert result.returncode == 0, result.stderr
-    assert "With radio.profile.manage = observe the service only reports" in result.stderr
-    assert '  name: "MeshCore-ab12" -> "Gateway"' in result.stderr
+    assert "meshcore-home-gateway: the plan (reported):\n" in result.stderr
+    assert '    name: "MeshCore-ab12" -> "Gateway"\n' in result.stderr
 
 
 def test_always_writes_to_untested_firmware(host: Host) -> None:
@@ -3447,27 +3605,7 @@ def test_always_writes_to_untested_firmware(host: Host) -> None:
     answers.write_text(answers.read_text() + "radio.profile.manage=always\n")
     result = run_installer(host, "--answers", str(answers), env={"PROBE_PROFILE": untested})
     assert result.returncode == 0, result.stderr
-    assert "At its next connect the service sets the radio:" in result.stderr
-    assert "only reports" not in result.stderr
-
-
-def test_the_plan_names_what_the_service_leaves_alone(host: Host) -> None:
-    """The actions of the service's own reconcile, with what it stored for the radio."""
-    plan = (
-        "name\\tGateway\\ntested\\tyes\\nwrites\\tyes\\n"
-        'change\\tname\\t"Renamed"\\t"Gateway"\\tkept\\n'
-        "change\\tautoadd\\t0\\t1\\tgiven_up\\n"
-        "change\\tduty_cycle_percent\\t50\\t10\\tunsupported\\n"
-        "change\\tmanual_add\\tfalse\\ttrue\\tdisabled\\n"  # IMP-050
-    )
-    result = run_installer(host, "--answers", str(answers_file(host)), env={"PROBE_PLAN": plan})
-    assert result.returncode == 0, result.stderr
-    assert "sets the radio" not in result.stderr
-    assert "The service leaves alone:" in result.stderr
-    assert '  name: "Renamed" (changed on the radio; kept)' in result.stderr
-    assert "  autoadd: 0, not 1 (did not take effect; no longer set)" in result.stderr
-    assert "  duty_cycle_percent: 50, not 10 (the firmware does not support it)" in result.stderr
-    assert "  manual_add: false, not true (compiled out of the radio's firmware)" in result.stderr
+    assert "meshcore-home-gateway: the plan (set):\n" in result.stderr
 
 
 def test_a_radio_with_the_profile_needs_no_plan(host: Host) -> None:
@@ -3519,19 +3657,6 @@ def test_a_name_too_long_is_asked_again_in_the_dialog(host: Host) -> None:
     names = [c for c in host.dialogs() if any("Name of the radio" in a for a in c)]
     assert len(names) == 2
     assert names[1][-1] == "x" * 32  # the refused name, to correct
-
-
-def test_the_plan_names_the_protected_contacts(host: Host) -> None:
-    plan = (
-        "name\\tGateway\\ntested\\tyes\\nwrites\\tyes\\n"
-        f"contact\\t{ALICE}\\tfavourite\\tAlice Example\\n"
-        f"contact\\t{RELAY}\\tadd\\t\\n"  # no name: the last field stays empty
-    )
-    result = run_installer(host, "--answers", str(answers_file(host)), env={"PROBE_PLAN": plan})
-    assert result.returncode == 0, result.stderr
-    assert "At its next connect the service sets the radio:" in result.stderr
-    assert f"  contact {ALICE[:12]} Alice Example: made a favourite" in result.stderr
-    assert f"  contact {RELAY[:12]}: added as a favourite" in result.stderr
 
 
 def test_a_radio_that_does_not_answer_stops_the_installation(host: Host) -> None:

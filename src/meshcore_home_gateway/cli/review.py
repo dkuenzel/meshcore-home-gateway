@@ -145,7 +145,7 @@ def _report(items: list[Item]) -> list[str]:
     return lines
 
 
-# --- the installer's dialogs (`--list`, `--plan`): texts fitted to whiptail's boxes ---------------
+# --- the installer's dialogs (`--list`, `--plan`, `--notes`): texts fitted to whiptail's boxes
 
 WIDTH = 74  # the cells of a line in a 78-column box: whiptail's text area is the box less 4
 LABEL = 72  # the cells of a choice in that menu
@@ -153,7 +153,8 @@ ITEM_LINES = {2: 11, 3: 10, 4: 9}  # the lines of text a 20-line menu shows abov
 PLAN_LINES = 9  # of the final screen's 14 above 3 choices: the installer's first line and the
 # line on the kept file take up to two each, and a blank line one (tests/test_dialog_texts.py)
 BULK = 4  # this many items to ask, or more, get a menu first
-NOTES = 4  # the final screen's lines for the notes for after the update, their heading included
+NOTES = 13  # of the update's last box's 18 lines, the notes' with their heading: the installer's
+# first line and the self-test's take up to two each, and a blank line one (test_dialog_texts.py)
 
 
 def _cells(text: str) -> int:
@@ -365,10 +366,10 @@ def _fitted(lines: list[str], limit: int) -> list[str]:
     return lines
 
 
-def plan(items: list[Item], decisions: dict[str, Answer], after: Sequence[str] = ()) -> list[str]:
-    """The final screen's part on the settings: what changes, what was answered, and `after`,
-    the notes for after the update, at most NOTES lines of it. An item without a decision takes
-    the new behaviour if it is a changed default, and stays otherwise."""
+def plan(items: list[Item], decisions: dict[str, Answer]) -> list[str]:
+    """The final screen's part on the settings: what changes and what was answered. An item
+    without a decision takes the new behaviour if it is a changed default, and stays
+    otherwise."""
     changes: list[str] = []
     answers: list[str] = []
     for item in items:
@@ -396,16 +397,11 @@ def plan(items: list[Item], decisions: dict[str, Answer], after: Sequence[str] =
         lines += [tr("Changes with this update:"), *changes]
     if answers:
         lines += [tr("Your answers:"), *answers]
-    notes = [tr("After the update:"), *(f"  {line}" for line in after)] if after else []
-    if len(notes) > NOTES:
-        more = len(notes) - NOTES + 1
-        notes = [*notes[: NOTES - 1], "  " + tr("and {count} more (in the log)", count=more)]
-    room = PLAN_LINES - len(notes)
     lines = [_cut(line, WIDTH) for line in lines]
-    if len(lines) > room:
-        more = len(lines) - room + 1
-        lines = [*lines[: room - 1], tr("and {count} more (in the log)", count=more)]
-    return [*lines, *(_cut(line, WIDTH) for line in notes)]
+    if len(lines) > PLAN_LINES:
+        more = len(lines) - PLAN_LINES + 1
+        lines = [*lines[: PLAN_LINES - 1], tr("and {count} more (in the log)", count=more)]
+    return lines
 
 
 def acl_lines(config: Config, since: str | None = None) -> list[str]:
@@ -426,23 +422,61 @@ def acl_lines(config: Config, since: str | None = None) -> list[str]:
 
 def after_update(config: Config, installed: str | None) -> list[str]:
     """The notes for after an update from `installed` (ADR 0036): the broker lines Home
-    Assistant's user needs since, and the dashboard made again (until #169). An update from a
-    pre-release of the same release has them too."""
+    Assistant's user needs since, where the broker has a topic ACL, and the dashboard made again
+    (until #169). An update from a pre-release of the same release has them too."""
     if installed is None or not settings.newer(_version(), installed):
         return []
     notes: list[str] = []
     new = acl_lines(config, installed)
     if new:
+        # Translators: a note after an update, above the lines of Mosquitto's ACL file; a broker
+        # without a topic ACL needs none
         notes.append(
             trn(
-                "Home Assistant's MQTT user needs this line (not its Mosquitto app):",
-                "Home Assistant's MQTT user needs these lines (not its Mosquitto app):",
+                "With a topic ACL on the broker, Home Assistant's user needs this line:",
+                "With a topic ACL on the broker, Home Assistant's user needs these lines:",
                 len(new),
             )
         )
         notes += [f"  {line}" for line in new]
     notes.append(tr("Make the dashboard again: docs/home-assistant.md#dashboard"))
     return notes
+
+
+def notes_box(notes: Sequence[str]) -> list[str]:
+    """The notes for after the update under their heading, as the update's last box shows them:
+    a note wrapped between words and a broker line cut, each line within WIDTH, at most NOTES
+    lines. The last note, the dashboard that every household makes again, is always shown; a
+    note before it that does not fit is counted with those after it."""
+    if not notes:
+        return []
+    *before, last = (
+        [_cut(f"  {note}", WIDTH)]  # a broker line, which wrapped would not be one
+        if note.startswith(" ")
+        else [_cut(line, WIDTH) for line in _wrapped(note, "  ")]
+        for note in notes
+    )
+    shown = [tr("After the update:")]
+    room = NOTES - len(last)
+    for n, lines in enumerate(before):
+        if len(shown) + len(lines) > room - (n < len(before) - 1):
+            more = tr("and {count} more (in the log)", count=len(before) - n)
+            shown.append(f"  {more}")
+            break
+        shown += lines
+    return [*shown, *last]
+
+
+def _notes(config: Config, installed: str | None) -> None:
+    """`--notes`: the lines the installer reads after an update (ADR 0036), `log` with the notes
+    in English, `box` with them in the command line's language, fitted to its last box."""
+    with _speaking(i18n.ENGLISH):
+        logged = after_update(config, installed)
+        if logged:
+            logged = [tr("After the update:"), *(f"  {note}" for note in logged)]
+    for form, lines in (("log", logged), ("box", notes_box(after_update(config, installed)))):
+        for line in lines:
+            print(f"{form}\t{_safe_text(line)}")
 
 
 def _listed(text: str) -> str:
@@ -594,7 +628,10 @@ def review_command(args: argparse.Namespace) -> int:  # noqa: PLR0911 - one retu
             _list(items, args.from_version, language, deleted)
         return EX_OK
     if args.plan is not None:
-        return _plan(args.plan, items, config, args.from_version)
+        return _plan(args.plan, items, config)
+    if args.notes:
+        _notes(config, args.from_version)
+        return EX_OK
     if args.apply is None:
         for line in _report(items):
             print(_safe_text(line))
@@ -602,7 +639,7 @@ def review_command(args: argparse.Namespace) -> int:  # noqa: PLR0911 - one retu
     return _apply(args, text, config, items)
 
 
-def _plan(path: Path, items: list[Item], config: Config, installed: str | None) -> int:
+def _plan(path: Path, items: list[Item], config: Config) -> int:
     """`--plan DECISIONS`: the final screen's lines on the settings, in the file's language."""
     try:
         decisions = _decisions(_read(path))
@@ -612,7 +649,7 @@ def _plan(path: Path, items: list[Item], config: Config, installed: str | None) 
         print(PREFIX + tr("decisions refused: {detail}", detail=detail), file=sys.stderr)
         return EX_USAGE
     with _speaking(i18n.translator(config.homeassistant.language)):
-        for line in plan(items, decisions, after_update(config, installed)):
+        for line in plan(items, decisions):
             print(_safe_text(line))
     return EX_OK
 
@@ -670,8 +707,6 @@ def _apply(args: argparse.Namespace, text: str, config: Config, items: list[Item
     if args.unattended:
         for line in _open_items(items, decisions, unmarked):
             print(_safe_text(line))
-    for line in after_update(config, args.from_version):  # for the installer's log
-        print(_safe_text(line))
     if not values and kept == list(config.settings.kept):
         print(tr("nothing to write: the configuration stays as it is"))
         return EX_OK
@@ -772,6 +807,11 @@ def add_parser(
         help=tr_help(
             "the final screen for a file of review.KEY=answer lines (- for stdin); writes nothing"
         ),
+    )
+    mode.add_argument(
+        "--notes",
+        action="store_true",
+        help=tr_help("what to do after the update from --from-version, as tab-separated lines"),
     )
     mode.add_argument(
         "--apply",

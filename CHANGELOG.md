@@ -55,6 +55,31 @@ format, the command line and Home Assistant discovery are public interfaces
   gateway heard its newest advert ("advert" and the time), from the attribute `advert_heard_at`
   of the device's *Position in adverts*; with a gateway that does not publish it, the device's
   Last heard, as before. Make the dashboard again to get it.
+- The installer's plan for the radio's settings comes from the program: `probe --list profile`
+  ends with its texts as `plan` lines, `log` ones in English and `box` ones in the command
+  line's language, which the installer logs and shows as they are. The installer's own copy of
+  them is gone, about 4.4 KB of the 96 KiB it may have; with a program before these texts
+  (2.3.0a3 and older), reached through `--release` or `--reconfigure`, it logs the plan's lines
+  as that program prints them and shows no box
+  ([ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)).
+- Every update by the installer ends with what to do after it, also when the settings review asked
+  nothing: the new version's `config review --notes --from-version FROM` prints the notes as
+  tab-separated `log` lines in English and `box` lines in the command line's language, which the
+  installer logs after the self-test and, in a terminal with whiptail, shows in the update's last
+  box below the version and the self-test's result, the dashboard's note always and broker lines
+  that do not fit counted. The notes left the review's final screen and `--apply`'s output, and
+  an update to a version without them, or one without notes, shows the box with the version and
+  the self-test only
+  ([deployment.md](docs/deployment.md#update-reconfigure-remove),
+  [ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)).
+- The note after an update and *Gateway update*'s summary name the broker's new lines for a
+  broker with a topic ACL only: *With a topic ACL on the broker, Home Assistant's user needs
+  these lines:* and *With a topic ACL on the broker, give it the new lines first*; a broker
+  without one needs none.
+- The installer keeps 4 KiB of the 96 KiB it may have free for the fixes of a release: its size
+  test fails on a change that takes them, and the final summary's texts are the next to move into
+  the program. With the plan's texts moved, it has 92,811 bytes, 5.5 KB left
+  ([ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)).
 - The findings `update_waits_for_restart` and `radio_replugged` name the container's system
   (`host`) as where to fix them, not the gateway's settings and the radio: a restart of the
   gateway or of the container fixes them. The dashboard's *Gateway* page says *Where to fix it:*
@@ -356,6 +381,12 @@ format, the command line and Home Assistant discovery are public interfaces
   characters from received names and texts; emoji stay.* (de *Entfernt Steuer-, Richtungs- und
   versteckte Zeichen aus empfangenen Namen und Texten; Emoji bleiben.*). Make the dashboard again
   to get it ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #179).
+- The installer's note on the daily update check said to switch it off with `[updates] check =
+  false` but not that the service reads it at its start; it now ends with *then restart the
+  service*. It is shown at a new installation only: a reconfigure, which never asks about the
+  check, showed it again
+  ([ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments),
+  amended).
 - The dashboard took the radio's clock for off from 5 minutes on, the gateway's finding from a
   minute on: in between, *Gateway* said *on time* in its parts and listed the clock among its
   findings, and *Overview* said nothing, though the gateway sends no advert while the radio's

@@ -174,9 +174,9 @@ def test_the_summary_names_the_broker_lines_and_firmware_the_release_is_not_test
     a radio of a tested code with another patch version is tested (ADR 0039, amended)."""
     found = release(acl_since=("2.2.0", "2.3.0"), dashboard=False)
     assert summary(found, "2.2.0", 13, ENGLISH) == (
-        "The update may ask about 1 new setting. Give the broker its new lines first: "
-        "meshcore-home-gateway broker acl. It is not tested with the radio's firmware: it takes "
-        "no contact requests."
+        "The update may ask about 1 new setting. With a topic ACL on the broker, give it the new "
+        "lines first: meshcore-home-gateway broker acl. It is not tested with the radio's "
+        "firmware: it takes no contact requests."
     )
     plain = release(dashboard=False)  # its broker lines are those of 2.2.0, installed already
     assert summary(plain, "2.2.0", 14, ENGLISH) == "The update may ask about 1 new setting."
@@ -247,7 +247,8 @@ def test_the_longest_summary_fits_home_assistants_limit(language: str) -> None:
         count=64,
     )
     assert count in text
-    assert t.text("Give the broker its new lines first: meshcore-home-gateway broker acl.") in text
+    acl = "With a topic ACL on the broker, give it the new lines first: meshcore-home-gateway "
+    assert t.text(acl + "broker acl.") in text
     assert len(text) <= SUMMARY_LIMIT
     assert not text.endswith("…")
 

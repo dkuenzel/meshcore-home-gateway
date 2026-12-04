@@ -14,10 +14,11 @@ A dialog's text is read from the script with the parser of tools/i18n.py: the ms
 `t` call, and what fills its {name} fields. A field's value is a text where the script gives
 one (a literal, another `t` call, a variable set from texts in the same function); otherwise it
 is the worst case named in FIELD_VALUES, or in EMBEDDED for a value inside a longer word, or in
-DIALOG_VALUES for one dialog's field. The final message and the plan for the radio are put
-together as the script does (COMPOSED). Every combination of the alternatives is a candidate:
-the box must hold the longest. A menu's rows are its tag and item words, or LIST_ROWS for an
-array the script fills.
+DIALOG_VALUES for one dialog's field. The final message is put together as the script does
+(COMPOSED); a variable that holds what the program printed, as the plan for the radio, has the
+program's texts at their worst (PROGRAM_TEXTS). Every combination of the alternatives is a
+candidate: the box must hold the longest. A menu's rows are its tag and item words, or LIST_ROWS
+for an array the script fills.
 """
 
 from __future__ import annotations
@@ -36,6 +37,9 @@ from typing import Any, Final, NamedTuple
 
 from meshcore_home_gateway import i18n
 from meshcore_home_gateway.catalog import read_po
+from meshcore_home_gateway.cli import common as cli_common
+from meshcore_home_gateway.cli import probe as cli_probe
+from meshcore_home_gateway.cli import review as cli_review
 from meshcore_home_gateway.cli.common import _json_text
 from meshcore_home_gateway.config import parse_config
 from meshcore_home_gateway.config_checks import start_warnings
@@ -882,6 +886,8 @@ class Script:
         if match is None:
             return None
         name = match[1]
+        if (context.function, name) in PROGRAM_TEXTS:
+            return PROGRAM_TEXTS[context.function, name]
         assigned = [a for a in self.assignments if a.name == name]
         local = [a for a in assigned if a.function == context.function and not a.append]
         if not local and len(assigned) == 1 and assigned[0].function == "":
@@ -1116,49 +1122,30 @@ def _paired(rows: Expr) -> Expr:
 
 
 def _options(expr: Expr) -> tuple[Expr, ...]:
+    """The texts one of which an expression gives: a function's output (selftest_text) is one of
+    the texts of its calls."""
+    if isinstance(expr, Output):
+        return tuple(Output(option) for option in _options(expr.inner))
     return expr.options if isinstance(expr, Alt) else (expr,)
 
 
-# --- the plan for the radio's settings (choose_profile, plan_text) ----------------------------
+# --- the plan for the radio's settings (choose_profile, `probe --list profile`) ---------------
 
-# the plan's box: it counts the contacts and lists none, so its text has a bound, the worst case
-# of PlanBox, which a box of 24 rows (18 lines) holds in every language (test_dialog_texts.py)
+# the plan's box: the program's text (cli/probe.py plan_texts), which counts the contacts and
+# lists none, so it has a bound, the worst case of worst_plan, which a box of 24 rows (18 lines)
+# holds in every language (test_dialog_texts.py)
 PLAN_BOX: Final = Box("msgbox", 24, 78)
-# the heading of the plan's first section: the service sets the radio (tested firmware, or
-# radio.profile.manage = always), or it only reports (untested firmware, or observe)
-PLAN_SETS: Final = "At its next connect the service sets the radio:"
-PLAN_UNTESTED: Final = (
-    "The radio's firmware is not tested: the service only reports what differs\n"
-    "(radio.profile.manage = always sets it anyway):"
-)
-PLAN_OBSERVED: Final = "With radio.profile.manage = observe the service only reports what differs:"
-PLAN_LEFT: Final = "The service leaves alone:"
-# a setting the service leaves alone, by the action `probe --list profile` names; only a setting
-# the configuration seeds (core.profile.KINDS: the name) is kept as changed on the radio
-PLAN_LEFT_FORMS: Final = {
-    "kept": "{setting}: {live} (changed on the radio; kept)",
-    "given_up": "{setting}: {live}, not {wanted} (did not take effect; no longer set)",
-    "unsupported": "{setting}: {live}, not {wanted} (the firmware does not support it)",
-    "disabled": "{setting}: {live}, not {wanted} (compiled out of the radio's firmware)",
-}
-# the contact targets and command senders the service adds or makes favourites, or only reports,
-# counted by their action: the first two under PLAN_SETS, the others under what is reported
-PLAN_COUNTS: Final = {
-    "add": "Contacts added as favourites: {count}",
-    "favourite": "Contacts made favourites: {count}",
-    "missing": "Contacts not on the radio: {count}",
-    "not_favourite": "Contacts that are no favourites: {count}",
-}
-PLAN_LISTED: Final = "The installer's output above lists every contact."
-# the radio's name, in each section: the box shows none of its values (PLAN_HIDDEN_NAMES)
-PLAN_NAME: Final = "{setting}: differs (the installer's output above shows the names)"
+# the actions of `probe --list profile` that leave a setting alone (cli/probe.py _profile_action);
+# only a setting the configuration seeds (core.profile.KINDS: the name) is kept as changed on
+# the radio
+LEFT_ALONE: Final = ("kept", "given_up", "unsupported", "disabled")
 PLAN_COUNT: Final = 999  # three digits: the radio holds a few hundred contacts at most
 # radio names of 31 bytes, the most the radio stores, that the box would not hold: probe prints
 # a backslash as \\, which whiptail turns into a line break before an n (cleanNewlines(), also
 # after another backslash), a quote as \", a control character as a \u escape of 6 columns, and
 # a format character outside the basic plane, as each tag character of the flag of Wales, as a
-# surrogate pair of 12 columns. The box shows the name's setting without its values (PLAN_NAME),
-# so these stand for any name (test_dialog_texts.py)
+# surrogate pair of 12 columns. The box shows the name's setting without its values, so these
+# stand for any name (test_dialog_texts.py)
 _WALES: Final = (
     "\N{WAVING BLACK FLAG}"
     + "".join(chr(0xE0000 + ord(letter)) for letter in "gbwls")
@@ -1168,81 +1155,27 @@ PLAN_HIDDEN_NAMES: Final = ("\\n" * 15 + "x", "\\" * 31, '"' * 31, _WALES + "Cym
 _SEED: Final = core_profile.Kind.SEED
 
 
-class Change(NamedTuple):
-    """A line `change SETTING LIVE WANTED ACTION` of `probe --list profile`."""
-
-    setting: str
-    live: str
-    wanted: str
-    action: str  # set, reported, or a key of PLAN_LEFT_FORMS
-
-
-def plan_line(translate: Language, change: Change) -> str:
-    """A setting's line in the plan's box, without its indentation: as found and as wanted, or
-    why the service leaves it alone; the radio's name without its values (PLAN_NAME)."""
-    if change.setting == SETTING_NAMES[core_profile.NAME]:
-        return _fill(translate(PLAN_NAME), {"setting": change.setting})
-    if change.action in {"set", "reported"}:
-        return f"{change.setting}: {change.live} -> {change.wanted}"
-    return _fill(translate(PLAN_LEFT_FORMS[change.action]), change._asdict())
-
-
-def plan_box_text(
-    translate: Language,
-    changes: Sequence[Change],
-    counts: Mapping[str, int],
-    *,
-    observe: bool = False,
-) -> str:
-    """What plan_text writes for the box (`plan_text t LINES count`): each section's heading and
-    its settings, the contacts counted by action in their section, and PLAN_LISTED when there
-    are any, without the last line break (as $(...) gives it). `observe`: radio.profile.manage
-    = observe."""
-    sets: list[str] = []
-    reported: list[str] = []
-    left: list[str] = []
-    for change in changes:
-        section = {"set": sets, "reported": reported}.get(change.action, left)
-        section.append(plan_line(translate, change))
-    for action, msgid in PLAN_COUNTS.items():
-        if counts.get(action):
-            line = _fill(translate(msgid), {"count": str(counts[action])})
-            (sets if action in {"add", "favourite"} else reported).append(line)
-    lines = []
-    sections = (
-        (PLAN_SETS, sets),
-        (PLAN_OBSERVED if observe else PLAN_UNTESTED, reported),
-        (PLAN_LEFT, left),
-    )
-    for heading, items in sections:
-        if items:
-            lines += [translate(heading), *(f"  {item}" for item in items)]
-    if any(counts.values()):
-        lines.append(translate(PLAN_LISTED))
-    return "\n".join(lines)
-
-
-def _shapes(values: Iterable[object]) -> list[str]:
-    """Each value as `probe --list profile` prints it, two of each shape at most: whiptail wraps
+def _shapes(values: Iterable[object]) -> list[object]:
+    """Each value, two of each shape at most as `probe --list profile` prints it: whiptail wraps
     two texts of ASCII alike when they differ only in letters and digits, and two values of a
     shape stand for a value that differs from another of the same shape."""
-    shapes: dict[str, list[str]] = {}
+    shapes: dict[str, list[object]] = {}
     for value in values:
         text = _json_text(value)
         same = shapes.setdefault(re.sub(r"\S", "x", text) if text.isascii() else text, [])
-        if len(same) < 2 and text not in same:
-            same.append(text)
-    return [text for same in shapes.values() for text in same]
+        if len(same) < 2 and value not in same:
+            same.append(value)
+    return [value for same in shapes.values() for value in same]
 
 
 @functools.cache
-def plan_values() -> dict[str, tuple[list[str], list[str]]]:
-    """Each setting the managed profile manages, by the name `probe --list profile` gives it: the
-    values the radio can report and those the profile can want, as probe prints them (two of
-    each shape at most, _shapes). The radio reports its auto-add byte and its telemetry modes as
-    they are, the duty cycle from the airtime factor that its firmware clamps to 0 to 9 at boot
-    (100 % to 10 %), which the profile can want too; any name of up to 31 bytes either way, which
-    the box does not show (PLAN_HIDDEN_NAMES)."""
+def plan_values() -> dict[str, tuple[list[object], list[object]]]:
+    """Each setting the managed profile manages, by the name `probe` gives it: the values the
+    radio can report and those the profile can want (two of each shape at most, _shapes). The
+    radio reports its auto-add byte and its telemetry modes as they are, the duty cycle from the
+    airtime factor that its firmware clamps to 0 to 9 at boot (100 % to 10 %), which the profile
+    can want too; any name of up to 31 bytes either way, which the box does not show
+    (PLAN_HIDDEN_NAMES)."""
     want = core_profile.desired(core_profile.TEN_PERCENT_BAND_KHZ[0]).values
     factors = range(core_profile.MAX_AIRTIME_FACTOR_MILLI + 1)
     found: dict[str, tuple[Iterable[object], Iterable[object]]] = {
@@ -1259,65 +1192,89 @@ def plan_values() -> dict[str, tuple[list[str], list[str]]]:
         )
         for key, (lives, wanted) in found.items()
     }
-    names = [_json_text(name) for name in PLAN_HIDDEN_NAMES]
+    names: list[object] = list(PLAN_HIDDEN_NAMES)
     values[SETTING_NAMES[core_profile.NAME]] = (names, names)
     return values
 
 
-def worst_changes(translate: Language, action: str = "set") -> list[Change]:
-    """Each setting of plan_values() at its worst for the box, in a language: the values and the
-    action (`action`, set or reported, or one that leaves it alone) whose line takes the most
-    lines. whiptail wraps each line of a text apart from the others, so the box's worst case is
-    every line at its worst."""
+def worst_changes(program: i18n.Translator, action: str = "set") -> dict[str, dict[str, object]]:
+    """Each setting of plan_values() at its worst for the box, in the program's language, as
+    `probe` reports its changes: the values and the action (`action`, set or reported, or one
+    that leaves it alone) whose line takes the most lines. whiptail wraps each line of a text
+    apart from the others, so the box's worst case is every line at its worst."""
     seeds = {SETTING_NAMES[k] for k, kind in core_profile.KINDS.items() if kind is _SEED}
-    worst = []
-    for setting, (lives, wanted) in plan_values().items():
-        actions = [action, *(a for a in PLAN_LEFT_FORMS if a != "kept" or setting in seeds)]
-        candidates = [
-            Change(setting, live, value, kind)
-            for live, value, kind in itertools.product(lives, wanted, actions)
-            if live != value  # the plan names a setting that differs
-        ]
-        worst.append(
-            max(candidates, key=lambda c: len(PLAN_BOX.layout(f"  {plan_line(translate, c)}")))
-        )
+    worst = {}
+    with cli_common._speaking(program):
+        for setting, (lives, wanted) in plan_values().items():
+            actions = [action, *(a for a in LEFT_ALONE if a != "kept" or setting in seeds)]
+            candidates = [
+                {"live": live, "profile": value, "action": kind}
+                for live, value, kind in itertools.product(lives, wanted, actions)
+                if live != value  # the plan names a setting that differs
+            ]
+            worst[setting] = max(candidates, key=functools.partial(_box_lines, setting))
     return worst
 
 
-@dataclass(frozen=True)
-class PlanBox(Expr):
+def _box_lines(setting: str, change: Mapping[str, object]) -> int:
+    """The lines a setting's line of the plan takes in its box."""
+    return len(PLAN_BOX.layout(f"  {cli_probe.plan_setting(setting, change, box=True)}"))
+
+
+def plan_box(program: i18n.Translator, profile: Mapping[str, Any]) -> str:
+    """The plan's box as the installer passes it to whiptail: each line of `plan box` that
+    `probe --list profile` prints, with a line break after it."""
+    with cli_common._speaking(program):
+        return "".join(f"{line}\n" for line in cli_probe.plan_texts(profile, box=True))
+
+
+def worst_plan(program: i18n.Translator) -> list[str]:
     """choose_profile's box at its worst, in each case of its first section: the service sets the
     radio and adds contacts and makes others favourites; or it only reports, with untested
     firmware or radio.profile.manage = observe, contacts not on the radio and others that are no
     favourites. Each setting at its worst (worst_changes), each count with three digits."""
+    texts = []
+    for action, manage in (("set", "auto"), ("reported", "auto"), ("reported", "observe")):
+        counted = ("add", "favourite") if action == "set" else ("missing", "not_favourite")
+        contacts = {
+            f"{n:064x}": {"name": f"Neighbour {n:03d}", "action": counted[n % 2]}
+            for n in range(2 * PLAN_COUNT)
+        }
+        profile = {
+            "manage": manage,
+            "changes": worst_changes(program, action),
+            "contacts": contacts,
+        }
+        texts.append(plan_box(program, profile))
+    return texts
 
-    def render(self, translate: Language) -> list[str]:
-        texts = []
-        for action, observe in (("set", False), ("reported", False), ("reported", True)):
-            counted = ("add", "favourite") if action == "set" else ("missing", "not_favourite")
-            counts = dict.fromkeys(counted, PLAN_COUNT)
-            changes = worst_changes(translate, action)
-            texts.append(plan_box_text(translate, changes, counts, observe=observe))
-        return texts
 
-    def msgids(self) -> Iterator[str]:
-        yield from (PLAN_SETS, PLAN_UNTESTED, PLAN_OBSERVED, PLAN_LEFT)
-        yield from PLAN_LEFT_FORMS.values()
-        yield from PLAN_COUNTS.values()
-        yield from (PLAN_LISTED, PLAN_NAME)
+# --- the notes after an update (update_notes, `config review --notes`) ------------------------
 
 
-def _plan(script: Script) -> Expr:
-    """plan_text in the plan's box: the model has every text of plan_text, and only those."""
-    box = PlanBox()
-    if set(box.msgids()) != script.messages_in("plan_text"):
-        raise DialogError("plan_text: its texts are not the model's (PlanBox)")
-    return box
+def worst_notes(program: i18n.Translator) -> list[str]:
+    """update_notes' box at its worst: every broker line new, an update from 0.0.1, under a long
+    base topic and node ID, as many lines as the program shows (cli/review.py NOTES); each line
+    of `box` that `config review --notes` prints, with a line break before it."""
+    config = parse_config(
+        '[radio]\ntransport = "serial"\ndevice = "/dev/ttyACM0"\n[mqtt]\nhost = "h"\n'
+        f'node_id = "{"n" * 32}"\nbase_topic = "{"b" * 32}"\n'
+    )
+    with cli_common._speaking(program):
+        lines = cli_review.notes_box(cli_review.after_update(config, "0.0.1"))
+    return ["".join(f"\n{line}" for line in lines)]
+
+
+# A variable that holds what the program printed for a dialog, in the dialogs' language: the
+# function and the variable's name
+PROGRAM_TEXTS: Final[Mapping[tuple[str, str], Expr]] = {
+    ("choose_profile", "box"): Program(worst_plan),
+    ("update_notes", "box"): Program(worst_notes),
+}
 
 
 COMPOSED: Final[Mapping[str, Callable[[Script], Expr]]] = {
     "summary_text": _summary,
-    "plan_text": _plan,
 }
 
 

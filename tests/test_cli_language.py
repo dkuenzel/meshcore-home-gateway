@@ -1329,7 +1329,8 @@ def test_help_texts_are_marked_for_argparse() -> None:
 
 def _machine_outputs(tmp: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[list[Ran], str]:
     """What every output for programs prints, with its exit status; and the texts for people
-    the same commands print on standard error."""
+    the same commands print: on standard error, and the box of the installer's plan, which
+    `probe --list profile` writes in the dialogs' language (ADR 0036)."""
     config = _written(tmp, "config.toml", SUMMARIES["tcp"])
     contacts = _listed("contacts", KEY, NODE)
     documents = _online(contacts=contacts, nodes=_listed("nodes", NODE, OTHER, look_alike=[NODE]))
@@ -1370,8 +1371,11 @@ def _machine_outputs(tmp: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[list[R
     ran.append(_enrolled(tmp, monkeypatch, codes_file))
     ran.append(_main(["--version"]))
     by_id = re.compile(r"cli-[0-9a-f]{8}")  # a new request id each time
-    machine = [Ran(r.status, by_id.sub("cli-<id>", r.out), "") for r in ran]
-    return machine, "".join(r.err for r in ran)
+    box = re.compile(r"^plan\tbox\t.*\n", re.MULTILINE)
+    machine = [Ran(r.status, box.sub("", by_id.sub("cli-<id>", r.out)), "") for r in ran]
+    boxed = "".join(line for r in ran for line in box.findall(r.out))
+    assert boxed  # the plan of REPORTS[0] has a box
+    return machine, "".join(r.err for r in ran) + boxed
 
 
 @pytest.mark.parametrize("language", [*SHIPPED, "xx"])

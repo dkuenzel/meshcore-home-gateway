@@ -1016,11 +1016,74 @@ msgstr "der Text ist kein gültiges UTF-8"
 msgid "  contact {key} {name}  ({action})"
 msgstr "  Kontakt {key} {name}  ({action})"
 
+#. the plan that the installer shows before it starts the service: a heading, then
+#. the settings of the radio below it, each "setting: as found -> as wanted"
+#: src/meshcore_home_gateway/cli/probe.py
+msgid "At its next connect the service sets the radio:"
+msgstr "Beim nächsten Verbinden setzt der Dienst am Funkgerät:"
+
+#. {count} is a number of contacts in the box of the plan that the installer shows;
+#. the installer's output before the box lists each of them
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "Contacts added as favourites: {count}"
+msgstr "Als Favoriten hinzugefügte Kontakte: {count}"
+
+#. {count} is a number of contacts in the box of the plan that the installer shows;
+#. the installer's output before the box lists each of them
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "Contacts made favourites: {count}"
+msgstr "Zu Favoriten gemachte Kontakte: {count}"
+
+#. {count} is a number of contacts in the box of the plan that the installer shows;
+#. the installer's output before the box lists each of them
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "Contacts not on the radio: {count}"
+msgstr "Kontakte, die nicht auf dem Funkgerät sind: {count}"
+
+#. {count} is a number of contacts in the box of the plan that the installer shows;
+#. the installer's output before the box lists each of them
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "Contacts that are no favourites: {count}"
+msgstr "Kontakte, die keine Favoriten sind: {count}"
+
 #. after a contact's name in probe's report: it may use the radio's
 #. command line over the air
 #: src/meshcore_home_gateway/cli/probe.py
 msgid "REMOTE CLI"
 msgstr "FERN-CLI"
+
+#. the last line of the box of the plan that the installer shows, below the counts
+#. of contacts: the installer's output before the box lists each contact with the start of its
+#. key and its name
+#: src/meshcore_home_gateway/cli/probe.py
+msgid "The installer's output above lists every contact."
+msgstr "Die Ausgabe des Installers oben führt jeden Kontakt auf."
+
+#. a heading of the plan that the installer shows, above the settings that the
+#. service only reports; a line break keeps the box's lines within 74 columns
+#: src/meshcore_home_gateway/cli/probe.py
+msgid ""
+"The radio's firmware is not tested: the service only reports what differs\n"
+"(radio.profile.manage = always sets it anyway):"
+msgstr ""
+"Ungetestete Firmware des Funkgeräts: Der Dienst meldet nur, was abweicht\n"
+"(radio.profile.manage = always setzt es trotzdem):"
+
+#. a heading of the plan that the installer shows, above the settings the service
+#. does not change
+#: src/meshcore_home_gateway/cli/probe.py
+msgid "The service leaves alone:"
+msgstr "Der Dienst lässt unverändert:"
+
+#. a heading of the plan that the installer shows, above the settings that the
+#. service only reports; a line break keeps the box's lines within 74 columns
+#: src/meshcore_home_gateway/cli/probe.py
+msgid "With radio.profile.manage = observe the service only reports what differs:"
+msgstr "Mit radio.profile.manage = observe meldet der Dienst nur, was abweicht:"
 
 #. what the gateway does about a contact it keeps on the radio, in brackets after
 #. the contact's line; {reported} says why it only reports it ("only reported: …")
@@ -1257,6 +1320,45 @@ msgstr "Telemetrie  {modes}"
 msgid "the firmware does not support it"
 msgstr "die Firmware unterstützt es nicht"
 
+#. the radio's name in the box of the plan that the installer shows, in each of its
+#. sections; the installer's output before the box shows the radio's name and the one wanted
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "{setting}: differs (the installer's output above shows the names)"
+msgstr "{setting}: weicht ab (die Ausgabe des Installers oben zeigt die Namen)"
+
+#. a setting of the radio that the service leaves alone in the plan that the
+#. installer shows: the setting and its value as the radio names them, the value the service
+#. had set or would set
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "{setting}: {live} (changed on the radio; kept)"
+msgstr "{setting}: {live} (am Funkgerät geändert; beibehalten)"
+
+#. a setting of the radio that the service leaves alone in the plan that the
+#. installer shows: the setting and its value as the radio names them, the value the service
+#. had set or would set
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "{setting}: {live}, not {wanted} (compiled out of the radio's firmware)"
+msgstr "{setting}: {live}, nicht {wanted} (nicht in die Firmware kompiliert)"
+
+#. a setting of the radio that the service leaves alone in the plan that the
+#. installer shows: the setting and its value as the radio names them, the value the service
+#. had set or would set
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "{setting}: {live}, not {wanted} (did not take effect; no longer set)"
+msgstr "{setting}: {live}, nicht {wanted} (ohne Wirkung; nicht mehr gesetzt)"
+
+#. a setting of the radio that the service leaves alone in the plan that the
+#. installer shows: the setting and its value as the radio names them, the value the service
+#. had set or would set
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "{setting}: {live}, not {wanted} (the firmware does not support it)"
+msgstr "{setting}: {live}, nicht {wanted} (die Firmware unterstützt es nicht)"
+
 #: src/meshcore_home_gateway/cli/retire.py
 #, python-brace-format
 msgid "Home Assistant: {count} device to remove"
@@ -1333,12 +1435,6 @@ msgstr "Später entscheiden (beim nächsten Update erneut gefragt)"
 #: src/meshcore_home_gateway/cli/review.py
 msgid "Decide later: ask again at the next update"
 msgstr "Später entscheiden: beim nächsten Update erneut fragen"
-
-#: src/meshcore_home_gateway/cli/review.py
-msgid "Home Assistant's MQTT user needs this line (not its Mosquitto app):"
-msgid_plural "Home Assistant's MQTT user needs these lines (not its Mosquitto app):"
-msgstr[0] "HA-Benutzer am Broker braucht diese Zeile (nicht bei Mosquitto-App):"
-msgstr[1] "HA-Benutzer am Broker braucht diese Zeilen (nicht bei Mosquitto-App):"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
@@ -1418,6 +1514,14 @@ msgstr "Bisher:"
 #, python-brace-format
 msgid "Why: {reason}"
 msgstr "Warum: {reason}"
+
+#. a note after an update, above the lines of Mosquitto's ACL file; a broker
+#. without a topic ACL needs none
+#: src/meshcore_home_gateway/cli/review.py
+msgid "With a topic ACL on the broker, Home Assistant's user needs this line:"
+msgid_plural "With a topic ACL on the broker, Home Assistant's user needs these lines:"
+msgstr[0] "Mit Topic-ACL am Broker braucht Home Assistants Benutzer diese Zeile:"
+msgstr[1] "Mit Topic-ACL am Broker braucht Home Assistants Benutzer diese Zeilen:"
 
 #: src/meshcore_home_gateway/cli/review.py
 msgid "Your answers:"
@@ -1549,6 +1653,11 @@ msgstr "was der Broker für das Gateway braucht"
 #, python-format
 msgid "what this version recommends or changed, against a configuration"
 msgstr "was diese Version empfiehlt oder geändert hat, gegenüber einer Konfiguration"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-format
+msgid "what to do after the update from --from-version, as tab-separated lines"
+msgstr "was nach dem Update von --from-version zu tun ist, als tabulatorgetrennte Zeilen"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
@@ -8362,11 +8471,6 @@ msgstr "der Kontaktlink wiederholt einen Parameter"
 msgid "the text is not valid Unicode"
 msgstr "der Text ist kein gültiges Unicode"
 
-#. the summary of the update entity; the command stays as it is
-#: src/meshcore_home_gateway/update_notice.py
-msgid "Give the broker its new lines first: meshcore-home-gateway broker acl."
-msgstr "Vorher dem Broker die neuen Zeilen geben: meshcore-home-gateway broker acl."
-
 #. security text (docs/translations.md): the summary of the update entity:
 #. a version after the installed one fixed a vulnerability (SECURITY.md)
 #: src/meshcore_home_gateway/update_notice.py
@@ -8403,6 +8507,12 @@ msgid "The update may ask about {count} new setting."
 msgid_plural "The update may ask about {count} new settings."
 msgstr[0] "Das Update fragt vielleicht nach {count} neuen Einstellung."
 msgstr[1] "Das Update fragt vielleicht nach {count} neuen Einstellungen."
+
+#. the summary of the update entity; the command stays as it is. A broker
+#. without a topic ACL needs no new lines
+#: src/meshcore_home_gateway/update_notice.py
+msgid "With a topic ACL on the broker, give it the new lines first: meshcore-home-gateway broker acl."
+msgstr "Bei Topic-ACL am Broker dort zuerst die neuen Zeilen eintragen: meshcore-home-gateway broker acl."
 
 #. Python's argparse: usage, help and errors
 #: tools/argparse_messages.json

@@ -316,8 +316,8 @@ Jinja, HTML, Markdown link or address, no line break); the catalog check applies
 
 **The installer** has its own catalog (`deploy/proxmox/locale/installer.pot`). Its texts go
 through `t 'text' name "$value"` (a dialog's text, `{name}` fields filled in), `tp context 'text'`
-(a label: the buttons), `die 'text' …` for every error, and `$say 'text' …` in the two functions
-that write a block both into the log and into a box (`_fill` for the log, `t` for the box). A text
+(a label: the buttons), `die 'text' …` for every error, and `$say 'text' …` in the functions
+whose text goes both into the log and into a box (`_fill` for the log, `t` for the box). A text
 is a single-quoted literal, or double-quoted without `$`, backtick and backslash; only `die`
 passes a text it was given on (`t "$@"`). No `eval`, `source` or bash's `$"…"`: a pack is data,
 and the extractor and a test refuse them. The functions live between the marker lines
