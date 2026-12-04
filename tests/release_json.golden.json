@@ -1,0 +1,84 @@
+{
+ "acl_since": [
+  "0.1.0",
+  "1.1.0",
+  "2.1.0",
+  "2.2.0"
+ ],
+ "dashboard": true,
+ "firmware_tested": [
+  "1.18.0"
+ ],
+ "home_assistant": "2026.10",
+ "prerelease": false,
+ "published": "2025-12-20",
+ "settings": [
+  {
+   "effect": "grants",
+   "key": "homeassistant.radio_controls",
+   "kind": "default",
+   "since": "2.2.0"
+  },
+  {
+   "effect": "neutral",
+   "key": "messages.clean_received",
+   "kind": "default",
+   "since": "2.3.0"
+  },
+  {
+   "effect": "neutral",
+   "key": "messages.clean_received",
+   "kind": "recommendation",
+   "since": "2.3.0"
+  },
+  {
+   "effect": "neutral",
+   "key": "airtime.burst_s",
+   "kind": "default",
+   "since": "2.3.0"
+  },
+  {
+   "effect": "neutral",
+   "key": "airtime.burst_s",
+   "kind": "recommendation",
+   "since": "2.3.0"
+  },
+  {
+   "effect": "widens",
+   "key": "contacts.heard_nodes",
+   "kind": "default",
+   "since": "2.2.0"
+  },
+  {
+   "effect": "widens",
+   "key": "contacts.heard_nodes",
+   "kind": "recommendation",
+   "since": "2.2.0"
+  },
+  {
+   "effect": "widens",
+   "key": "telemetry.last_known_days",
+   "kind": "default",
+   "since": "2.3.0"
+  },
+  {
+   "effect": "neutral",
+   "key": "telemetry.last_known_days",
+   "kind": "recommendation",
+   "since": "2.3.0"
+  },
+  {
+   "effect": "widens",
+   "key": "updates.check",
+   "kind": "default",
+   "since": "2.3.0"
+  },
+  {
+   "effect": "widens",
+   "key": "updates.check",
+   "kind": "recommendation",
+   "since": "2.3.0"
+  }
+ ],
+ "version": "2.3.0"
+}
