@@ -1030,8 +1030,11 @@ class CountsRecord:
 
 class ForgetJournal:
     """The contacts whose forget has begun and not ended (ADR 0037): `forget` = {key: when it
-    began}, written at once. An entry stays until every step ran, the history's too, so that a
-    start finishes a forget a stop cut short, or one whose history could not be written."""
+    began}, written at once. A remove with forget begins it before the radio's write, so that a
+    lost link or a stop leaves the next table read to decide: the contact gone, it is
+    forgotten; on the radio, the entry is dropped. An entry stays until every step ran, the
+    history's too, so that a start finishes a forget a stop cut short, or one whose history
+    could not be written."""
 
     _KEY = "forget"
 

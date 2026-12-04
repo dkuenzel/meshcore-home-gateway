@@ -226,3 +226,21 @@ Assistant's own history, and that it cannot be undone; *What removing does* says
 words for the event `forgotten` and the delivery reason `contact_forgotten` come with the first
 step. The guide's *Privacy* names the action `recorder.purge_entities` for the contact's own
 entities; the gateway's entities hold the messages of many contacts and go only with their age.
+
+### Amendments
+
+* Amended on 2026-12-04 (#166), the journal: a remove with `forget` writes its entry before the
+  radio's write, not after the radio confirmed the removal, so that a lost link or a stop does
+  not lose the forget, as the driver *No half-forgotten contact* asks. A request that ends
+  `failed` with `outcome_unknown` (or `internal_error`) keeps it, and the next table read
+  decides, in this run or at the next start: the contact gone, it is forgotten, and `removed`
+  carries `forgotten: true` (with `request: null` once the request's own result went out); on
+  the radio with no removal on its way, the entry is dropped with the warning a start gives,
+  and nothing is deleted. A removal known not to have happened (`refused`, the radio's error,
+  `not_confirmed`) drops the entry with its result, and so does a plain remove sent after one
+  with `forget`: the latest request counts. The same rule ends the entry of a forget whose
+  history could not be written (`not_forgotten`) when the contact is added again in the same
+  run, so that a later plain remove and a restart do not forget it. A history off by
+  configuration still leaves the entry, as decided: rows of an earlier period may be in the
+  database file. Confirmed by `tests/test_forget.py`, also with a stop after each step of the
+  forget, as the confirmation asks.

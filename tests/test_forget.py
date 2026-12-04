@@ -25,6 +25,7 @@ from meshcore_home_gateway.core.model import (
 from meshcore_home_gateway.history import History
 from meshcore_home_gateway.observer import Observer
 from meshcore_home_gateway.ports import ContactsRead
+from meshcore_home_gateway.protocol.codes import Command
 from meshcore_home_gateway.state import (
     EXCLUSIONS_FILE,
     AdvertChecks,
@@ -294,7 +295,7 @@ def test_a_contact_on_the_radio_again_is_not_forgotten_at_the_start(
         observer.radio_event(ContactsRead(table(DAVE, BOB), clock.now))
     assert rows(tmp_path / "history.sqlite3", KEY)["message"] == 2
     assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ()
-    assert f"contact {KEY[:12]} is on the radio again" in caplog.text
+    assert f"contact {KEY[:12]} is on the radio:" in caplog.text
 
 
 def test_a_contact_added_again_in_the_same_run_is_recorded_again(tmp_path: Path) -> None:
@@ -306,6 +307,224 @@ def test_a_contact_added_again_in_the_same_run_is_recorded_again(tmp_path: Path)
     observer.radio_event(ContactsRead(table(DAVE, BOB), clock.now))
     talk(observer, clock, KEY, "Dave")
     assert rows(tmp_path / "history.sqlite3", KEY)["message"] == 2
+
+
+def test_a_contact_added_again_ends_its_unfinished_forget(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A forget without a working history keeps its journal entry; the contact added again in
+    the same run drops it, with the warning of a start, so that a later plain remove and a
+    restart do not forget it: that remove keeps `included`, as it promises."""
+    clock = Clock(NOW)
+    observer, bus = gateway_on(tmp_path, clock, history=False)
+    observer.radio_event(ContactsRead(table(DAVE, BOB), clock.now))
+    observer.expect("removed", KEY, "remove", "rm", forget=True)
+    observer.radio_event(ContactsRead(table(BOB), clock.now))
+    assert events(bus)[-1]["reason"] == "not_forgotten"
+    clock.now += 60
+    with caplog.at_level(logging.WARNING):
+        observer.radio_event(ContactsRead(table(DAVE, BOB), clock.now))  # added again
+    assert f"contact {KEY[:12]} is on the radio" in caplog.text
+    assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ()
+    assert observer.exclusions.include(KEY)
+    observer.expect("removed", KEY, "remove", "rm2")
+    observer.radio_event(ContactsRead(table(BOB), clock.now))
+    assert events(bus)[-1]["forgotten"] is False
+    clock.now += 60
+    observer, bus = gateway_on(tmp_path, clock, history=False)
+    observer.radio_event(ContactsRead(table(BOB), clock.now))
+    assert KEY in observer.exclusions.included
+
+
+# --- a removal whose outcome the gateway does not learn: a lost link, a stop ---------------------
+
+
+class TornRemove(EmulatedRadio):
+    """A radio that takes the remove, after which the connection breaks before its answer."""
+
+    torn = False
+
+    async def write(self, data: bytes) -> None:
+        await super().write(data)
+        if len(data) > 3 and data[3] == Command.REMOVE_CONTACT and not self.torn:
+            self.torn = True
+            raise ConnectionResetError("connection reset")
+
+
+def test_a_removal_with_forget_whose_link_broke_is_forgotten_at_the_next_read(
+    tmp_path: Path,
+) -> None:
+    """The radio took the remove, and the link broke before its answer: the request ends
+    `failed` with `outcome_unknown`, and the next session's table read, which shows the contact
+    gone, forgets it and says so."""
+    radio = TornRemove(contacts=[ALICE, BOB, DAVE])
+
+    async def main() -> None:
+        observer = forgetting_observer(tmp_path)
+        async with running(make_config(), radio, tmp_path, observer=observer) as (_, bus, _n):
+            radio.queue_direct_message(DAVE.public_key[:6], "hi there", int(NOW))
+            await bus.wait_for(f"{ROOT}/received", lambda m: m["text"] == "hi there")
+            request(bus, "remove", {"id": "rm", "forget": True}, key=KEY)
+            event = await result(bus, "rm")
+            assert (event["event_type"], event["reason"]) == ("failed", "outcome_unknown")
+            removed = await bus.wait_for(
+                f"{ROOT}/contact", lambda e: e["event_type"] == "removed" and e["key"] == KEY
+            )
+            assert (removed["forgotten"], removed["reason"], removed["id"]) == (True, None, None)
+
+    scenario(main)
+    assert [c.name for c in radio.contacts] == ["Alice", "Bob"]
+    assert rows(tmp_path / "history.sqlite3", KEY) == NONE_LEFT
+    assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ()
+
+
+def test_a_removal_with_forget_cut_short_by_a_stop_is_forgotten_at_the_next_start(
+    tmp_path: Path,
+) -> None:
+    """The intent is journaled before the radio's write: a run that stops (here crashes) before
+    the read-back leaves it, and the next start's first table read, which shows the contact
+    gone, forgets it and says so."""
+    clock = Clock(NOW)
+    observer, _bus = filled(tmp_path, clock)
+    observer.expect("removed", KEY, "remove", "rm", forget=True)  # the write goes out
+    assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ((KEY, clock.now),)
+    assert observer.history is not None
+    observer.history.close()
+    clock.now += 60
+    observer, bus = gateway_on(tmp_path, clock, crash=True)
+    observer.radio_event(ContactsRead(table(BOB), clock.now))
+    event = events(bus)[-1]
+    assert (event["event_type"], event["key"], event["forgotten"], event["reason"]) == (
+        "removed",
+        KEY,
+        True,
+        None,
+    )
+    assert rows(tmp_path / "history.sqlite3", KEY) == NONE_LEFT
+    assert everywhere(tmp_path, KEY) == []
+    assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ()
+
+
+def test_a_removal_with_forget_that_did_not_happen_forgets_nothing(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The outcome was unknown, and the next table read shows the contact still on the radio:
+    the forget is dropped with a warning, and nothing is deleted. A later removal without the
+    gateway (the MeshCore app) is a plain one."""
+    clock = Clock(NOW)
+    observer, bus = filled(tmp_path, clock)
+    before = rows(tmp_path / "history.sqlite3", KEY)
+    observer.expect("removed", KEY, "remove", "rm", forget=True)
+    unknown = {"event_type": "failed", "key": KEY, "id": "rm", "reason": "outcome_unknown"}
+    observer.request_done("removed", KEY, unknown)
+    assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ((KEY, clock.now),)
+    with caplog.at_level(logging.WARNING):
+        observer.radio_event(ContactsRead(table(DAVE, BOB), clock.now))
+    assert f"contact {KEY[:12]} is on the radio" in caplog.text
+    assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ()
+    observer.radio_event(ContactsRead(table(BOB), clock.now))
+    assert (events(bus)[-1]["event_type"], events(bus)[-1]["forgotten"]) == ("removed", False)
+    assert rows(tmp_path / "history.sqlite3", KEY) == before
+
+
+@pytest.mark.parametrize(
+    ("kind", "reason"),
+    [("failed", "not_confirmed"), ("failed", "not_found"), ("refused", "no_radio")],
+)
+def test_a_removal_with_forget_known_not_to_have_happened_drops_the_forget_at_once(
+    tmp_path: Path, kind: str, reason: str
+) -> None:
+    """The table read back still shows the contact, the radio refused the write, or it was not
+    sent: the journal entry goes with the result, and a later plain removal forgets nothing."""
+    clock = Clock(NOW)
+    observer, bus = filled(tmp_path, clock)
+    observer.expect("removed", KEY, "remove", "rm", forget=True)
+    observer.request_done("removed", KEY, {"event_type": kind, "id": "rm", "reason": reason})
+    assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ()
+    observer.radio_event(ContactsRead(table(BOB), clock.now))
+    assert (events(bus)[-1]["event_type"], events(bus)[-1]["forgotten"]) == ("removed", False)
+
+
+def test_a_plain_remove_after_one_with_forget_forgets_nothing(tmp_path: Path) -> None:
+    """The household's latest request counts: a plain remove after a remove with forget whose
+    outcome was unknown drops the forget."""
+    clock = Clock(NOW)
+    observer, bus = filled(tmp_path, clock)
+    observer.expect("removed", KEY, "remove", "rm", forget=True)
+    unknown = {"event_type": "failed", "key": KEY, "id": "rm", "reason": "outcome_unknown"}
+    observer.request_done("removed", KEY, unknown)
+    observer.expect("removed", KEY, "remove", "rm2")
+    assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ()
+    observer.radio_event(ContactsRead(table(BOB), clock.now))
+    assert (events(bus)[-1]["id"], events(bus)[-1]["forgotten"]) == ("rm2", False)
+
+
+class Stop(BaseException):
+    """The process ends here: nothing after it runs, and what was not written is lost."""
+
+
+def _stop_after(owner: Any, name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    original = getattr(owner, name)
+
+    def stopping(*args: Any, **kwargs: Any) -> Any:
+        original(*args, **kwargs)
+        raise Stop
+
+    monkeypatch.setattr(owner, name, stopping)
+
+
+def _stopped(_key: str) -> None:
+    raise Stop
+
+
+def _remove_with_forget(observer: Observer, clock: Clock) -> None:
+    """The request's write goes out (its journal entry first), and the radio removed Dave."""
+    observer.expect("removed", KEY, "remove", "rm", forget=True)
+    observer.radio_event(ContactsRead(table(BOB), clock.now))
+
+
+@pytest.mark.parametrize(
+    "step", ["journal", "listeners", "history", "recent", "heard node", "state", "end"]
+)
+def test_a_stop_after_each_step_ends_as_a_whole_forget(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    """The record's confirmation: the process ends after each step of the forget, before the
+    state file's next write, and the next start ends in the state of a forget that ran
+    through. Bob's stays as it was."""
+    clock = Clock(NOW)
+    observer, _bus = filled(tmp_path, clock)
+    history = tmp_path / "history.sqlite3"
+    kept = rows(history, OTHER)
+    assert observer.history is not None
+    if step == "listeners":
+        observer.on_forget.append(_stopped)
+    else:
+        owner, name = {
+            "journal": (ForgetJournal, "begin"),
+            "history": (observer.history, "forget_contact"),
+            "recent": (Observer, "_forget_recent"),
+            "heard node": (observer.mesh, "forget"),
+            "state": (Observer, "_forget_state"),
+            "end": (ForgetJournal, "done"),
+        }[step]
+        _stop_after(owner, name, monkeypatch)
+    with pytest.raises(Stop):
+        _remove_with_forget(observer, clock)
+    monkeypatch.undo()
+    observer.history.close()
+    clock.now += 60
+    observer, bus = gateway_on(tmp_path, clock, crash=True)
+    observer.radio_event(ContactsRead(table(BOB), clock.now))
+    observer.publish_all()  # what the broker gets
+    assert rows(history, KEY) == NONE_LEFT
+    assert rows(history, OTHER) == kept
+    assert everywhere(tmp_path, KEY) == []
+    assert everywhere(tmp_path, OTHER) == ["state.json", EXCLUSIONS_FILE]
+    assert observer.exclusions.included == {OTHER}
+    assert KEY not in observer.mesh.nodes
+    assert all(m["contact_key"] != KEY for m in last(bus, f"{ROOT}/history")["messages"])
+    assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ()
 
 
 # --- the request, through the bridge -------------------------------------------------------------

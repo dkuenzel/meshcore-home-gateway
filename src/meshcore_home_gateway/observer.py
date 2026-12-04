@@ -131,6 +131,9 @@ NODE_EVENTS_PER_S, NODE_EVENTS_BURST = 0.2, 10.0  # spoofed keys must not flood 
 NODES_DOCUMENT_INTERVAL_S = 30.0
 AGES_SAVE_S = 300.0  # the companions' ages go to the state file this often, and at the stop
 _KEPT = frozenset({DeliveryState.CONFIRMED, DeliveryState.FAILED, DeliveryState.EXPIRED})
+# the reasons of a failed contact request after which the radio may have done what it asked: a
+# removal with forget stays to forget, and the next table read decides (ADR 0037)
+_OUTCOME_UNKNOWN = frozenset({"outcome_unknown", "internal_error"})
 # what the documents show of a contact's presence and position state (ADR 0035)
 Shown = tuple[Presence | None, bool | None, PositionState | None]
 
@@ -173,8 +176,9 @@ class Observer:
     _held_fixes: dict[str, Fix]
     # forgetting a contact (ADR 0037): the journal in the state file; the keys forgotten in this
     # run, whose messages are not recorded until the contact is added again; the keys of remove
-    # requests that forget, until their table read; called with each key forgotten, before its
-    # history goes: the outbox, the poller, the contact manager, the devices, the inbox
+    # requests that forget, until a table read shows them gone (forgotten) or on the radio with
+    # no removal on its way (dropped); called with each key forgotten, before its history goes:
+    # the outbox, the poller, the contact manager, the devices, the inbox
     _journal: ForgetJournal | None
     _forgotten: set[str]
     _to_forget: set[str]
@@ -777,6 +781,7 @@ class Observer:
             change = TableChange(tuple(k for k in change.added if k not in known), gone)
         self._keep_companions(first)
         self._forgotten -= set(change.added)  # added again: its messages are recorded again
+        self._void_forgets(first)
         # before the listeners, the devices and the documents of this read, which show the check
         started = self._check_adverts(before, heard, at)
         # added with a check that carries: heard before the add (ADR 0025)
@@ -803,6 +808,7 @@ class Observer:
         if self._retained is not None:
             self._retained.replace(set(self.mesh.contacts))
         for key, node, request, request_id in forgetting:  # after the state of this read
+            self._to_forget.discard(key)
             done = self.forget(key)
             event = contact_event(
                 "removed",
@@ -815,7 +821,7 @@ class Observer:
             )
             self._event(self._topics.contact_event, event)
         if first:
-            self._finish_forgets()
+            self._finish_forgets({key for key, *_ in forgetting})
 
     def _contacts_changed(self) -> None:
         for listener in self.on_contacts:
@@ -975,7 +981,6 @@ class Observer:
                 )
                 removed = kind == "removed"
                 if removed and key in self._to_forget:
-                    self._to_forget.discard(key)
                     forgetting.append((key, node, request, request_id))
                     continue
                 event = contact_event(
@@ -1138,18 +1143,56 @@ class Observer:
         self, kind: str, key: str, request: str, request_id: str, *, forget: bool = False
     ) -> None:
         """A request's write goes out now: the table read that shows the change (`added`,
-        `removed`) is its result. `forget`: a removal that forgets the contact (ADR 0037)."""
+        `removed`) is its result. `forget`: a removal that forgets the contact (ADR 0037),
+        journaled now, before the write, so that a lost link or a stop does not lose it; a plain
+        removal after one with forget drops that forget: the latest request counts."""
         self._expected[(kind, key)] = (request, request_id)
         if forget:
             self._to_forget.add(key)
+            if self._journal is not None:
+                self._journal.begin(key, self._wall())
         else:
-            self._to_forget.discard(key)
+            self._drop_forget(key)
 
     def request_done(self, kind: str, key: str, result: dict[str, Any]) -> None:
-        """The request's own result, unless a table read already reported it."""
-        if self._expected.pop((kind, key), None) is not None:
+        """The request's own result, unless a table read already reported it. A removal with
+        forget that did not happen drops the forget; one whose outcome is unknown keeps it, and
+        the next table read decides: gone, it is forgotten; on the radio, dropped."""
+        if self._expected.pop((kind, key), None) is None:
+            return
+        if kind == "removed" and result.get("reason") not in _OUTCOME_UNKNOWN:
+            self._drop_forget(key)
+        self.contact_result(result)
+
+    def _drop_forget(self, key: str) -> None:
+        """The forget a remove request asked for goes, with its journal entry; nothing is
+        deleted."""
+        if key not in self._to_forget:
+            return
+        self._to_forget.discard(key)
+        if self._journal is not None:
+            self._journal.done(key)
+
+    def _void_forgets(self, first: bool) -> None:
+        """Before the events of a table read: a forget whose contact is on the radio, with no
+        removal on its way, is dropped with a warning, and nothing is deleted: the contact was
+        added again, or its removal did not happen. At the first read of a run the journal's
+        entries are such forgets too (ADR 0037)."""
+        began = dict(self._journal.entries) if self._journal is not None else {}
+        if first:
+            self._to_forget |= began.keys()
+        for key in sorted(self._to_forget | began.keys()):
+            if key not in self.mesh.contacts or ("removed", key) in self._expected:
+                continue
+            log.warning(
+                "contact %s is on the radio: the forget begun at %s is dropped (added again, or "
+                "its removal did not happen); remove it with forget to forget it",
+                key[:12],
+                iso(began.get(key, self._wall())),
+            )
             self._to_forget.discard(key)
-            self.contact_result(result)
+            if self._journal is not None:
+                self._journal.done(key)
 
     def count(self, name: Counter) -> None:
         """One more of an activity counter (#170), for the inbox's commands; it goes out with
@@ -1250,21 +1293,16 @@ class Observer:
         if self._published.get(topic) != b"":
             self._clear(topic)
 
-    def _finish_forgets(self) -> None:
-        """At the first table read: the forgets an earlier run began and did not end. One whose
-        contact is on the radio again (added while the gateway was stopped) is dropped."""
+    def _finish_forgets(self, handled: set[str]) -> None:
+        """At the first table read, after its events: the forgets an earlier run began and did
+        not end, whose contact the read did not report as removed (`handled`, forgotten with
+        its event). One whose contact is on the radio again was dropped before the events."""
         if self._journal is None:
             return
         for key, began in self._journal.entries:
-            if key in self.mesh.contacts:
-                log.warning(
-                    "contact %s is on the radio again: the forget begun at %s is dropped; "
-                    "remove it with forget to forget it",
-                    key[:12],
-                    iso(began),
-                )
-                self._journal.done(key)
+            if key in handled or key not in self._to_forget or ("removed", key) in self._expected:
                 continue
+            self._to_forget.discard(key)
             log.info("contact %s: the forget begun at %s goes on", key[:12], iso(began))
             self.forget(key)
 

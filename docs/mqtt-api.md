@@ -1045,9 +1045,8 @@ advert. It is subscribed only with Home Assistant's discovery on.
 request may be a JSON object instead (its first character `{`): `{"contact": "…", "id": "…"}` and
 `{"id": "…", "forget": true}`. The `id` (1 to 64 of `A-Z a-z 0-9 . _ : -`) comes back in the request's result;
 without one the gateway makes one of 8 hex digits. `forget` (a remove only, `true` or `false`,
-anything else is `invalid_request`) deletes what the gateway keeps of the contact once the
-radio confirmed the removal ([forgetting a contact](#forgetting-a-contact)). Other keys are
-ignored.
+anything else is `invalid_request`) deletes what the gateway keeps of the contact once a table
+read shows it gone ([forgetting a contact](#forgetting-a-contact)). Other keys are ignored.
 
 A request is checked at once, in this order: size (1 KiB), UTF-8, the JSON envelope, retained,
 the key, text or label, `[contacts] manage`, the gateway's own key, protected (remove), and a free
@@ -1098,7 +1097,7 @@ signature is not checked. A bare key without a name gets its first 12 digits.
 | --- | --- |
 | `table_full`, `not_found`, `illegal_arg`, `unsupported_cmd`, `disabled`, `error_<code>` | the radio refused the write |
 | `not_confirmed` | the radio answered OK, but its table does not show the change |
-| `outcome_unknown` | the connection ended after the write went out; the next table read shows the truth as `added` or `removed` with `request: null` |
+| `outcome_unknown` | the connection ended after the write went out; the next table read shows the truth as `added` or `removed` with `request: null`; a remove with `forget` then forgets the contact, or drops the forget if the contact is still on the radio ([forgetting a contact](#forgetting-a-contact)) |
 | `internal_error` | a bug; see the log |
 
 `refused` events are limited to 20 per second (bursts of 100); the log counts the rest at most
@@ -1138,11 +1137,17 @@ next start, and the copies outside the gateway: backups, the broker's persistenc
 and Home Assistant's recorder ([privacy](privacy.md)). A forget cannot be undone. Should the
 contact advertise again, it is a heard node as any other; added again, it starts afresh.
 
-The forget is journaled in `state.json` (`forget`): a stop in the middle, or a history that
-cannot be written (off, broken, or of a newer version), leaves the entry, and the next start
-finishes it at its first table read; then `removed` or `forgotten` carries the reason
-`not_forgotten`, the other steps having run. An entry whose contact is on the radio again at
-that start is dropped, with a warning: remove it with `forget` again.
+The forget is journaled in `state.json` (`forget`), for a remove before the radio's write. A
+lost link or a stop before the table read-back (`failed` with `outcome_unknown`, or no result)
+leaves the entry, and the next table read that shows the contact gone, in this run or at the
+next start, forgets it: `removed` with `forgotten: true` and `request: null`. A stop in the
+middle, or a history that cannot be written (off, broken, or of a newer version), leaves the
+entry too, and the next start finishes it at its first table read; in the second case
+`removed` or `forgotten` carries the reason `not_forgotten`, the other steps having run. An
+entry whose contact is on the radio at a table read with no removal on its way, added again or
+never removed, is dropped with a warning, and nothing is deleted: remove it with `forget` again.
+A removal known not to have happened (`refused`, the radio's error, `not_confirmed`) drops the
+entry with its result, and so does a plain remove sent after one with `forget`.
 
 ## Excluding a contact from telemetry: `contacts/<key>/telemetry`
 

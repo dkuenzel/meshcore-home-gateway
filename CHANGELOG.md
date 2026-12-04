@@ -8,6 +8,19 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Fixed
+
+- Forgetting a contact (#166, ADR 0037): a remove with `forget` whose link to the radio broke
+  after the write (`failed` with `outcome_unknown`), or that a stop cut short before the table
+  was read back, removed the contact and kept all the gateway had recorded of it. The forget is
+  now journaled before the radio's write, and the next table read that shows the contact gone,
+  in the same run or at the next start, forgets it (`removed` with `forgotten: true`); one that
+  shows it still on the radio drops the forget and deletes nothing.
+- A forget that could not delete the history (`not_forgotten`) of a contact added again in the
+  same run no longer forgets it at the next start: its journal entry goes when the contact is
+  back, with the warning a start gives, so that a later plain remove keeps its `included` mark
+  (#166).
+
 ## [2.3.0a3] - 2026-12-03
 
 The third pre-release of 2.3: the daily update check and findings as codes (#185,
