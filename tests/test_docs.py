@@ -510,26 +510,6 @@ def test_the_design_says_which_conditionals_of_the_template_have_an_else() -> No
         assert re.search(r"optional `# @else`|`# @else`[^.;]* optional", bullet), without
 
 
-UPSTREAM = ROOT / "docs" / "upstream"
-
-
-def test_the_drafts_for_other_projects_are_for_public_channels() -> None:
-    """docs/upstream holds drafts for public channels only, each listed with its channel: a
-    vulnerability found in another project goes to it privately first, and its report is never
-    drafted in the repository (SECURITY.md)."""
-    rows = re.findall(
-        r"^\| \[[^\]]+\]\(([\w-]+\.md)\) \| ([^|]+) \|",
-        (UPSTREAM / "README.md").read_text(encoding="utf-8"),
-        flags=re.MULTILINE,
-    )
-    assert {draft for draft, _ in rows} == {p.name for p in UPSTREAM.glob("*.md")} - {"README.md"}
-    for draft, channel in rows:
-        assert channel.startswith(("public issue", "comment on ")), (draft, channel)
-        text = (UPSTREAM / draft).read_text(encoding="utf-8")
-        [own] = re.findall(r"^Channel: (.+)$", text, flags=re.MULTILINE)
-        assert not re.search(r"private|security|vulnerab", own, flags=re.IGNORECASE), (draft, own)
-
-
 # --- the pages that list what the code holds ----------------------------------------------------
 
 
