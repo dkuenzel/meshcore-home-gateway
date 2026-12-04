@@ -120,11 +120,13 @@ sequenceDiagram
   50 m mean resting again (at rest the reference stays, so slow drift adds up and jitter never
   counts). Since 2.3 one rule, `[telemetry] rest_radius_m` (50 m), decides both the class and the
   published fix ([ADR 0035](decisions/0035-the-companion-state-model.md); detail in
-  [design-observer.md](design-observer.md#the-companion-state)). A fix beyond it is asked again
+  [design-observer.md](design-observer.md#the-companion-state)). Its reference is the telemetry
+  fix the gateway publishes, passed with every answer. A fix beyond it is asked again
   after the moving interval, a probe charged to the lanes like any request. A probe within it
   drops the fix; one beyond it starts a trip at the moving interval. Two answers within the radius
   of each other end the trip, and the interval doubles from the moving one up to the resting one.
-  A new contact counts as resting.
+  A new contact counts as resting; one whose held fix silence settled as its last known position
+  counts as on a trip from it.
 * **Back-off.** An unanswered request is retried after 30 s once (a contact that answered within a
   day, asked directly), then asked at its interval doubling with every failure: at least every
   `max(30 min, its interval)` while it answered within the day, so it is found again that long

@@ -261,21 +261,34 @@ stateDiagram-v2
   long Home Assistant shows a last known position, with or without the history; without the
   history the gateway also loses the position at a restart.
 * `fixed`: the advert position of a repeater, room server or sensor, a site that does not expire.
-* Currency follows the schedule's saved ages, so a restart neither expires nor revives a
-  position; a radio that is away ages it (ADR 0024). The horizon follows the wall clock, as the
-  history's purge does.
+* Two clocks: presence counts only the time the gateway listens; a position's currency counts
+  true time, as the schedule's saved ages do (ADR 0024). A short restart expires nothing, a radio
+  that is away ages a position, and so does a stop longer than the bound, since nobody confirmed
+  the position meanwhile. The horizon follows the wall clock, as the history's purge does.
 
 **Motion** (telemetry fixes only). One rule replaces the observer's 20 m and the scheduler's 50 m
 ([design-telemetry.md](design-telemetry.md#611-telemetry), *Movement*):
 
+* the reference is the telemetry fix the observer publishes, passed to the scheduler with every
+  answer: restored from the history after a restart, none after an advert took its place (the
+  next fix is published), the settled fix after silence (below);
 * at rest, the published position is the fix where the companion came to rest; each answer with
   a fix refreshes its report time, never its coordinates;
-* a fix farther than `[telemetry] rest_radius_m` (50 m; 25 to 500) from it is an excursion; the
-  scheduler asks again after the moving interval;
+* a fix farther than `[telemetry] rest_radius_m` (50 m; 25 to 500) from it is an excursion: the
+  observer holds it in memory, and the scheduler asks again after the moving interval;
 * a second answer within the radius drops the excursion: it is neither published nor written to
   the history;
 * a second answer beyond the radius confirms the move: both fixes are published, then every fix
   of the trip;
+* an answer changes the published fix only when the rule publishes it, so a held fix replaces no
+  position, one from adverts neither;
+* silence settles a held excursion: once the position turns `last_known`, the held fix is the
+  published one, with its own time, and is stored, so the last known position is the newest
+  place the companion reported; the tracker never shows it, and the next answer is published at
+  once. A withdrawal, or an advert whose position took the place of the fix it was measured from,
+  discards it;
+* each hold, drop, confirm and settle writes one debug line with its distance in metres from the
+  published fix, never a coordinate;
 * two answers within the radius of each other end the trip; the interval then doubles back up to
   the resting one;
 * `motion` is `resting` (a probe included) or `moving` (the settling included), with
