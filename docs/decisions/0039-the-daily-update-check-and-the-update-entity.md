@@ -305,8 +305,10 @@ entity's summary names it when the radio's firmware is not among the release's
   the tests build. The gateway's own gate compares the radio's code, so a radio of a tested code
   with another patch version was called untested, and a release that drops a code would not
   have been. The summary compares the radio's code the same way and says what it means: *It is
-  not tested with the radio's firmware: it takes no contact requests.* It names no version, which
-  the radio reports and the dashboard shows.
+  not tested with the radio's firmware: it takes no contact requests.* It says so only where the
+  firmware decides that: with `[contacts] manage` on, and `[radio.profile] manage` not `always`,
+  which takes requests on any firmware. It names no version, which the radio reports and the
+  dashboard shows.
 * Amended on 2026-12-04 (#185), a security fix: `release.json` carries `security_since`, the
   versions up to the release whose changelog section names a GitHub security advisory
   (`GHSA-…`), which [SECURITY.md](../../SECURITY.md#our-own-findings) has the release that ships

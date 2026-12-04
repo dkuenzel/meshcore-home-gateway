@@ -37,8 +37,10 @@ format, the command line and Home Assistant discovery are public interfaces
   longer cut with *…* (#185).
 - *Gateway update*'s summary judges the radio's firmware by its code, as the gateway's own gate
   does, and says what it means: *It is not tested with the radio's firmware: it takes no contact
-  requests.* `release.json` carries `firmware_codes` in place of `firmware_tested`, whose
-  version tags called a radio with a tested code and another patch version untested (#185).
+  requests.* It says so only where the firmware decides it: with `[contacts] manage` on and
+  `[radio.profile] manage` not `always`. `release.json` carries `firmware_codes` in place of
+  `firmware_tested`, whose version tags called a radio with a tested code and another patch
+  version untested (#185).
 - *Gateway update*'s summary opens with *It fixes a security problem.* when a version after the
   installed one fixed one: `release.json` carries `security_since`, the versions whose changelog
   section names a GitHub security advisory, as [SECURITY.md](SECURITY.md#our-own-findings) now

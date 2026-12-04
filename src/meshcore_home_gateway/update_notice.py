@@ -86,11 +86,11 @@ def read_found(state_dir: Path) -> tuple[Release | None, str | None]:
 def summary(release: Release, installed: str, firmware: int | None, t: Translator) -> str:
     """What the update means here, in at most 255 characters: a security problem it fixes, how
     many new settings its review may ask about, the broker's new lines, the radio's firmware
-    code (`firmware`) when the release takes no contact requests from it, and the dashboard,
-    with the Home Assistant it needs when that is newer. New settings only: release.json does
-    not know the household's values, and the review may also ask again about an earlier
-    recommendation that the configuration differs from without a kept mark (ADR 0039,
-    amended)."""
+    code (`firmware`, None where the firmware does not decide if contact requests are taken)
+    when the release takes no contact requests from it, and the dashboard, with the Home
+    Assistant it needs when that is newer. New settings only: release.json does not know the
+    household's values, and the review may also ask again about an earlier recommendation that
+    the configuration differs from without a kept mark (ADR 0039, amended)."""
 
     def tr(msgid: str, /, **values: object) -> str:
         return t.text(msgid, **values)
@@ -177,7 +177,7 @@ def document(
 
 class UpdateNotice:
     """The `update` document as it is now: the files read at the first call and then each
-    hour, the radio's firmware code as the radio last reported it. While `[updates] check` is off
+    hour, the radio's firmware code as `firmware` gives it now. While `[updates] check` is off
     nothing is read and there is no document: discovery announces no entity, and the observer
     clears the topic."""
 

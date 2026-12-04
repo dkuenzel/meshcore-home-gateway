@@ -321,13 +321,30 @@ def test_the_observer_publishes_the_document_retained_when_it_changes(tmp_path: 
     assert [(d["latest_version"], keep) for d, keep in sent] == [("2.2.0", True), ("2.3.0", True)]
 
 
-def test_the_service_shows_what_the_check_found_with_its_radios_firmware(tmp_path: Path) -> None:
+TCP_RADIO = 'transport = "tcp"\ntcp_unauthenticated = true\nhost = "192.0.2.10"'
+
+
+@pytest.mark.parametrize(
+    ("radio", "extra", "named"),
+    [
+        (TCP_RADIO, "", True),
+        # the gateway takes contact requests on any firmware (contact_manager.py)
+        (f'{TCP_RADIO}\n[radio.profile]\nmanage = "always"', "", False),
+        (TCP_RADIO, "[contacts]\nmanage = false", False),  # it takes none on any firmware
+    ],
+    ids=["tested_firmware_only", "profile_always", "contacts_off"],
+)
+def test_the_service_names_its_radios_firmware_only_where_it_gates_contact_requests(
+    tmp_path: Path, radio: str, extra: str, *, named: bool
+) -> None:
     """Through the bridge: the radio's firmware code as it reported itself at the connect, the
-    emulator's 14 of companion 1.18."""
+    emulator's 14 of companion 1.18. The sentence says that the release takes no contact
+    requests, which holds only where the firmware decides it (ADR 0039, amended)."""
     write(tmp_path, release(version="99.0.0", firmware_codes=(13,)), SUCCEEDED)
 
     async def run() -> None:
-        async with running(make_config(), EmulatedRadio(), tmp_path, state_dir=tmp_path) as (
+        config = make_config(extra, radio=radio)
+        async with running(config, EmulatedRadio(), tmp_path, state_dir=tmp_path) as (
             bridge,
             bus,
             _,
@@ -337,6 +354,6 @@ def test_the_service_shows_what_the_check_found_with_its_radios_firmware(tmp_pat
             shown = json.loads(payload)
             assert keep
             assert shown["latest_version"] == "99.0.0"
-            assert "radio's firmware" in shown["release_summary"]
+            assert ("radio's firmware" in shown["release_summary"]) is named
 
     scenario(run)
