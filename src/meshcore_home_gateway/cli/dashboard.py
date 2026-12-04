@@ -14,7 +14,8 @@ from meshcore_home_gateway.config import load_config
 
 
 def _dashboard(args: argparse.Namespace) -> int:
-    from meshcore_home_gateway.dashboard import HOME_ASSISTANT, build  # noqa: PLC0415
+    from meshcore_home_gateway.core.release import HOME_ASSISTANT  # noqa: PLC0415
+    from meshcore_home_gateway.dashboard import build  # noqa: PLC0415
 
     config = load_config(args.config)
     if not config.homeassistant.discovery:

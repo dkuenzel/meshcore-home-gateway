@@ -30,6 +30,11 @@ format, the command line and Home Assistant discovery are public interfaces
   *Install*, which Home Assistant lists only under *Settings → System → Updates*. With
   `[updates] check = false` the gateway no longer announces it and clears its retained `update`
   document; it showed the installed version as the latest, which no check confirmed (#185).
+- *Gateway update*'s summary says when the release's dashboard needs a newer Home Assistant
+  than the installed version's: *Make the dashboard again after it; it needs Home Assistant
+  2026.12 or later.* `release.json` carried that release in `home_assistant`, and nothing read
+  it. A sentence that does not fit in Home Assistant's 255 characters is left out whole, no
+  longer cut with *…* (#185).
 - The update check named the program's version in its `User-Agent`, though ADR 0039 says it
   sends nothing about the installation; it now sends `meshcore-home-gateway` alone, and GitHub
   sees only the container's address and the time (#185).

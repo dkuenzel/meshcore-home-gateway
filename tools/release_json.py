@@ -17,9 +17,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from meshcore_home_gateway.core import settings  # noqa: E402
-from meshcore_home_gateway.core.release import parse_release  # noqa: E402
+from meshcore_home_gateway.core.release import HOME_ASSISTANT, parse_release  # noqa: E402
 from meshcore_home_gateway.core.settings import FIRST, SAME, Effect  # noqa: E402
-from meshcore_home_gateway.dashboard import HOME_ASSISTANT  # noqa: E402
 from meshcore_home_gateway.mqtt.topics import Topics, home_assistant_acl  # noqa: E402
 
 FIRMWARE = ROOT / "tests" / "firmware" / "sources.toml"

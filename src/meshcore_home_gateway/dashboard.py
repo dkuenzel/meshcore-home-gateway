@@ -62,9 +62,6 @@ if TYPE_CHECKING:
     from meshcore_home_gateway.config import Config
 
 TEMPLATE: Final = "dashboard.yaml"
-# the Home Assistant a dashboard of this template needs: its guards are template conditions,
-# which the frontend has since 2026.10; the gateway's own floor stays 2026.8
-HOME_ASSISTANT: Final = "2026.10"
 MARKER: Final = re.compile(r'_\("((?:[^"\\]|\\.)*)"\)')
 VALUE: Final = re.compile(r'^(\s*(?:- )?[A-Za-z_][\w-]*: )_\("((?:[^"\\]|\\.)*)"\)\s*$')
 # what a card would read as code: Jinja, HTML, Markdown links and images, the autolinks of web

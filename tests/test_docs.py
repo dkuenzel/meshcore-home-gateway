@@ -399,7 +399,7 @@ def test_the_guide_quotes_the_home_assistant_the_dashboard_needs() -> None:
     """`meshcore-home-gateway dashboard` ends with the Home Assistant release the dashboard needs,
     newer than the gateway's own floor; the guide's Requirements and its paragraph on making the
     dashboard name the same release, and the line as the command prints it."""
-    from meshcore_home_gateway.dashboard import HOME_ASSISTANT
+    from meshcore_home_gateway.core.release import HOME_ASSISTANT
 
     guide = _words((ROOT / "docs" / "home-assistant.md").read_text(encoding="utf-8"))
     requirements = guide.partition("## Requirements")[2].partition("## ")[0]

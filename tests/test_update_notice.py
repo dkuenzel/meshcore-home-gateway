@@ -189,19 +189,49 @@ def test_the_summary_counts_the_new_settings_only() -> None:
     )
 
 
+def test_the_summary_names_the_home_assistant_the_new_dashboard_needs() -> None:
+    """release.json's `home_assistant` against the installed version's own (ADR 0039,
+    amended): the household learns before the update that the dashboard it makes again after it
+    needs a newer Home Assistant, which it would not render in otherwise."""
+    from meshcore_home_gateway.core import release as release_module
+
+    newer = release(home_assistant="2026.12", settings=())
+    assert summary(newer, "2.2.0", None, ENGLISH) == (
+        "The update asks about no new setting. Make the dashboard again after it; it needs "
+        "Home Assistant 2026.12 or later."
+    )
+    for same in (
+        release(home_assistant=release_module.HOME_ASSISTANT),
+        release(home_assistant="2025.12"),
+        release(home_assistant="2026.12", dashboard=False),  # no dashboard to make again
+    ):
+        assert "Home Assistant" not in summary(same, "2.2.0", None, ENGLISH)
+
+
 @pytest.mark.parametrize("language", sorted(i18n.LANGUAGES))
 def test_the_longest_summary_fits_home_assistants_limit(language: str) -> None:
     """Home Assistant takes at most 255 characters of `release_summary`: the longest summary
-    a valid release.json can give fits in every shipped language, uncut."""
+    a valid release.json can give fits in every shipped language, its first sentences whole;
+    one that does not fit is left out whole, with those after it, never cut (ADR 0039,
+    amended)."""
     keys = [f"key_{chr(97 + n // 26)}{chr(97 + n % 26)}.value" for n in range(64)]
     found = release(
         version="9999.9999.9999",
         settings=tuple((key, "9999.9999.9999", "default", "widens") for key in keys),
         acl_since=("9999.9999.9999",),
+        home_assistant="9999.99",
     )
-    text = summary(found, "2.2.0", "v9999.9999.9999", i18n.translator(language))
-    assert "64" in text
-    assert "9999.9999.9999" in text
+    t = i18n.translator(language)
+    text = summary(found, "2.2.0", "v9999.9999.9999", t)
+    assert text.startswith(
+        t.plural(
+            "The update may ask about {count} new setting.",
+            "The update may ask about {count} new settings.",
+            64,
+            count=64,
+        )
+    )
+    assert t.text("Give the broker its new lines first: meshcore-home-gateway broker acl.") in text
     assert len(text) <= SUMMARY_LIMIT
     assert not text.endswith("…")
 

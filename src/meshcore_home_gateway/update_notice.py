@@ -23,6 +23,7 @@ from meshcore_home_gateway.core.release import (
     Release,
     is_update,
     needs_acl,
+    needs_home_assistant,
     parse_release,
     questions,
 )
@@ -86,9 +87,10 @@ def read_found(state_dir: Path) -> tuple[Release | None, str | None]:
 def summary(release: Release, installed: str, firmware: str | None, t: Translator) -> str:
     """What the update means here, in at most 255 characters: how many new settings its review
     may ask about, the broker's new lines, the radio's firmware when the release is not tested
-    with it, and the dashboard. New settings only: release.json does not know the household's
-    values, and the review may also ask again about an earlier recommendation that the
-    configuration differs from without a kept mark (ADR 0039, amended)."""
+    with it, and the dashboard, with the Home Assistant it needs when that is newer. New
+    settings only: release.json does not know the household's values, and the review may also
+    ask again about an earlier recommendation that the configuration differs from without a
+    kept mark (ADR 0039, amended)."""
 
     def tr(msgid: str, /, **values: object) -> str:
         return t.text(msgid, **values)
@@ -121,11 +123,30 @@ def summary(release: Release, installed: str, firmware: str | None, t: Translato
         sentences.append(
             tr("It is not tested with the radio's firmware {firmware}.", firmware=radio.group(1))
         )
-    if release.dashboard:
+    if needs_home_assistant(release):
+        # Translators: the summary of the update entity: the generated dashboard (ADR 0019);
+        # {version} is a release of Home Assistant, such as 2026.12
+        sentences.append(
+            tr(
+                "Make the dashboard again after it; it needs Home Assistant {version} or later.",
+                version=release.home_assistant,
+            )
+        )
+    elif release.dashboard:
         # Translators: the summary of the update entity: the generated dashboard (ADR 0019)
         sentences.append(tr("Make the dashboard again after it."))
-    text = " ".join(sentences)
-    return text if len(text) <= SUMMARY_LIMIT else text[: SUMMARY_LIMIT - 1] + "…"
+    return _fitting(sentences)
+
+
+def _fitting(sentences: list[str]) -> str:
+    """The sentences in their order, as many as fit in Home Assistant's 255 characters: one
+    that does not fit is left out whole, with those after it; the release's page says all."""
+    text = sentences[0]
+    for sentence in sentences[1:]:
+        if len(text) + 1 + len(sentence) > SUMMARY_LIMIT:
+            break
+        text = f"{text} {sentence}"
+    return text
 
 
 def document(

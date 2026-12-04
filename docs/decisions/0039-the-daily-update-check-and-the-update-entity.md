@@ -291,6 +291,14 @@ entity's summary names it when the radio's firmware is not among the release's
   what it would show, so the gateway announces no entity, which removes the one of an earlier
   run, and clears the retained `update` document once. *While `[updates] check` is `false`,
   `latest_version` equals `installed_version`* no longer holds: there is no document.
+* Amended on 2026-12-04 (#185), the summary and `home_assistant`: the key was validated and
+  required, and no version used it. When the release's dashboard needs a newer Home Assistant
+  than the installed version's (`HOME_ASSISTANT`, now in `core/release.py`, so that the
+  service does not import the dashboard's builder), the dashboard's sentence says so: *Make
+  the dashboard again after it; it needs Home Assistant 2026.12 or later.* Without it the
+  household would make a dashboard its Home Assistant cannot render. The summary keeps its
+  sentences in their order as long as they fit in 255 characters: one that does not fit is left
+  out whole, with those after it, where it was cut with *…*; the release's page says all.
 * Amended on 2026-12-04 (#185), the unit: `TimeoutStartSec=120` bounds the check's time.
   systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, whose run is its start, and
   `systemd-analyze verify` only warned of it, which `make unit-check` now refuses

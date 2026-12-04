@@ -14,6 +14,10 @@ from meshcore_home_gateway.core.settings import ASKS_AGAIN, Effect, prerelease, 
 
 REPOSITORY: Final = "dkuenzel/meshcore-home-gateway"
 ASSET: Final = "release.json"
+# the Home Assistant the dashboard of this version needs: its guards are template conditions,
+# which the frontend has since 2026.10; the gateway's own floor stays 2026.8. Here, for the
+# dashboard, release.json and the service, which compares a release's with it
+HOME_ASSISTANT: Final = "2026.10"
 MAX_ENTRIES: Final = 64
 SETTING: Final = ("key", "since", "kind", "effect")  # an entry's keys; a later one may add more
 # the effects this version knows; one it does not know, as a kind other than "default" and
@@ -174,6 +178,18 @@ def questions(release: Release, installed: str) -> int:
             if _later(since, installed, effect) and _asks(kind, effect)
         }
     )
+
+
+def _series(text: str) -> tuple[int, int]:
+    """A Home Assistant release series, YYYY.M, as the schema allows it."""
+    year, _, month = text.partition(".")
+    return int(year), int(month)
+
+
+def needs_home_assistant(release: Release) -> bool:
+    """Whether the dashboard the release has made again needs a newer Home Assistant than this
+    version's dashboard does."""
+    return release.dashboard and _series(release.home_assistant) > _series(HOME_ASSISTANT)
 
 
 def needs_acl(release: Release, installed: str) -> bool:

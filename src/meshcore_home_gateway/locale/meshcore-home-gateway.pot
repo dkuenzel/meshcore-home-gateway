@@ -8344,6 +8344,13 @@ msgstr ""
 msgid "Make the dashboard again after it."
 msgstr ""
 
+#. the summary of the update entity: the generated dashboard (ADR 0019);
+#. {version} is a release of Home Assistant, such as 2026.12
+#: src/meshcore_home_gateway/update_notice.py
+#, python-brace-format
+msgid "Make the dashboard again after it; it needs Home Assistant {version} or later."
+msgstr ""
+
 #. the summary of the update entity in Home Assistant (ADR 0039)
 #: src/meshcore_home_gateway/update_notice.py
 msgid "The update asks about no new setting."

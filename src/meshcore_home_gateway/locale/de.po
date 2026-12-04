@@ -8346,6 +8346,13 @@ msgstr "Es ist nicht mit der Firmware {firmware} des Funkgeräts getestet."
 msgid "Make the dashboard again after it."
 msgstr "Danach das Dashboard neu erstellen."
 
+#. the summary of the update entity: the generated dashboard (ADR 0019);
+#. {version} is a release of Home Assistant, such as 2026.12
+#: src/meshcore_home_gateway/update_notice.py
+#, python-brace-format
+msgid "Make the dashboard again after it; it needs Home Assistant {version} or later."
+msgstr "Danach das Dashboard neu erstellen; es braucht Home Assistant {version} oder neuer."
+
 #. the summary of the update entity in Home Assistant (ADR 0039)
 #: src/meshcore_home_gateway/update_notice.py
 msgid "The update asks about no new setting."
