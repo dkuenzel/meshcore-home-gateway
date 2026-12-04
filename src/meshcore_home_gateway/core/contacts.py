@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from meshcore_home_gateway.core.confusables import SKELETON
-from meshcore_home_gateway.core.untrusted import INVISIBLE, canonical_name, shown
+from meshcore_home_gateway.core.untrusted import INVISIBLE, SPACES, canonical_name, shown
 from meshcore_home_gateway.texts import TextError
 
 KEY_HEX_DIGITS = 64
@@ -119,12 +119,10 @@ LABEL_TYPES = frozenset({1, 3, 4})  # chat, room server, sensor: the heard nodes
 _LABEL_TYPE = {3: " (room)", 4: " (sensor)"}
 NAME_TAKEN = " (name taken)"  # after a label whose node has a name another has (SEC-007)
 _LABEL = re.compile(r"([0-9a-fA-F]{12})(?:…|\.\.\.)([0-9a-fA-F]{8})(?: |\Z)")
-_UNSAFE = frozenset({"Cc", "Cf", "Zl", "Zp"})  # control, format (direction), line breaks
 # The characters drawn as nothing (INVISIBLE) and those a copy may carry and none holds
 # (COPY_INVISIBLE) are the module's of untrusted text (ADR 0034): names compare without all of
 # them (SEC-007, #89); a copied key, link or card loses COPY_INVISIBLE (protocol.links).
 _NAME_INVISIBLE = str.maketrans(dict.fromkeys(INVISIBLE))
-_BLANKS = frozenset("\u2800")  # the braille pattern blank (So): drawn as a space
 # Cyrillic and Greek letters that look like Latin ones (SEC-007), mapped before case folding: the
 # table of 2.2, kept beside the skeleton for the two it does not fold to Latin (κ, χ)
 _LOOK_ALIKE_LETTERS = str.maketrans(
@@ -139,8 +137,8 @@ def name_key(name: str) -> str:
     says; without the invisible characters (`INVISIBLE` and every format character); the UTS #39
     skeleton (NFD, the look-alikes as what they read as, NFD), before NFKD, so that a Cyrillic or
     Greek letter with marks compares as the Latin letter with the same marks and NFKD turns no
-    look-alike into another letter (the long s, which reads as f, into s); control characters,
-    line breaks and the braille blank as spaces; Cyrillic and Greek look-alikes as the Latin
+    look-alike into another letter (the long s, which reads as f, into s); a space of any kind
+    and the braille blank as a space (`SPACES`); Cyrillic and Greek look-alikes as the Latin
     letters; then the skeleton of the case-folded skeleton, with `i` counted as `l`, so that
     `AIice`, `A1ice` and `ALICE` compare as `Alice`, `B0b` as `Bob`; composed again (NFC); single
     spaces. Empty for a name that is none, as a label shows none: also one drawn as nothing, such
@@ -166,12 +164,12 @@ def shows_a_name(name: str) -> bool:
 
 
 def _compared(ch: str) -> str:
-    """A character of a name as `name_key` compares it: a format character is dropped, a control
-    character, a line break or a blank is a space."""
-    kind = unicodedata.category(ch)
-    if kind == "Cf":
+    """A character of a canonical name as `name_key` compares it: a format character is dropped,
+    a space of any kind and the braille blank are a space (`SPACES`). `canonical_name` has left
+    no control character or line break."""
+    if unicodedata.category(ch) == "Cf":
         return ""
-    return " " if kind in _UNSAFE or ch in _BLANKS else ch
+    return " " if ch in SPACES else ch
 
 
 def node_label(key: str, name: str, node_type: int, *, name_taken: bool = False) -> str:
