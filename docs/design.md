@@ -667,8 +667,8 @@ key. It knows what the parser does not:
 * the current recommendation, if any: a value or *let the gateway decide*, the version since
   which it holds, its concern (security, privacy, reliability, feature), a one-sentence reason
   and the effect of taking it;
-* who may change the key: the installer (which dialog), the file, the gateway (unless the file
-  sets it) or the radio (a seed key of ADR 0020).
+* who may change the key: the installer (which dialog), the file or the gateway (unless the file
+  sets it).
 
 An effect is one of *deletes* (the first start with the value deletes stored data), *grants*
 (someone gains a right), *widens* (more data is published, kept, read or sent off the host,
@@ -679,14 +679,15 @@ resort: what the gateway can derive, it derives (`burst_s`, §6.3).
 
 Tests keep the registry true: its keys are the keys the parser reads and the keys of
 `configuration.md`; each last default equals the parser's; a key whose default changed recommends
-the new one; the changelog names every key whose default or recommendation changes in a version;
-the release plan refuses a changed default without its history entry. `tools/recommendations.py`
-writes the table *Recommended values and changed defaults* of `configuration.md` from it.
+the new one. A test that the changelog names every key whose default or recommendation changes in
+a version, and the release plan's check that refuses a changed default without its history entry,
+follow with #255. `tools/recommendations.py` writes the table *Recommended values and changed
+defaults* of `configuration.md` from it.
 
 **The update review.** The new version reviews the file before it becomes active:
-`config review` (§6.9) lists what changes or deserves a decision, in four kinds: `changes_now` (a
-default changed and the file does not set the key), `deviates` (the file sets another value than
-the recommended), `offered` (the default is not the recommended) and `deprecated`. An item is
+`config review` (§6.9) lists what changes or deserves a decision, in three kinds: `changes_now`
+(a default changed and the file does not set the key), `deviates` (the file sets another value
+than the recommended) and `offered` (the default is not the recommended). An item is
 listed only when taking it changes the value in effect for this installation. A key the gateway
 decides is an item only when the file pins it, or when its default became derived and the
 derived value differs from the old default here (`burst_s` at a slow preset). Identity and trust
