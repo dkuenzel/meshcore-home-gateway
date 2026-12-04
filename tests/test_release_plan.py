@@ -584,6 +584,61 @@ def test_the_whole_push_counts_not_only_its_last_commit(repo: Repo) -> None:
     assert plan.tag(before) == ("v1.0.0rc1", False, False)
 
 
+def _pushed_after_the_version(repo: Repo, version: str, changelog: str) -> tuple[str, str, str]:
+    """A push of the commit that writes `version` and a later one: the commit before the push,
+    the version commit and the push's last commit, the one CI runs on."""
+    before = repo.git("rev-parse", "HEAD").strip()
+    repo.env["GIT_COMMITTER_DATE"] = "@1800000000 +0000"
+    wrote = repo.commit(version, "## [Unreleased]\n\n" + changelog)
+    repo.env["GIT_COMMITTER_DATE"] = "@1800000100 +0000"
+    (repo.path / "docs.md").write_text("A fix of the documentation in the same push.\n")
+    repo.git("add", "-A")
+    repo.git("commit", "-q", "-m", "docs")
+    return before, wrote, repo.git("rev-parse", "HEAD").strip()
+
+
+def test_a_release_is_written_by_the_last_commit_of_its_push(
+    repo: Repo, capsys: pytest.CaptureFixture[str], cooldown: int
+) -> None:
+    """A release is tagged on the commit that wrote its version once CI passed on that commit, and
+    CI runs on the last commit of a push only. Written earlier in a push (past the ruleset), it was
+    never tagged, while CI on main said that release-due.yml would tag it and each hourly run
+    passed. CI's job refuses it, and tags nothing."""
+    released(repo, ("1.0.0rc1", FIRST))
+    before, wrote, last = _pushed_after_the_version(
+        repo, "1.0.0", section("1.0.0", "Tested.") + FIRST
+    )
+    refusal = f"v1.0.0 is written by {wrote}, not by the push's last commit {last}"
+    with pytest.raises(plan.PlanError, match=re.escape(refusal)):
+        plan.tag(before)
+    assert plan.main(["tag", "--base", before]) == 1
+    assert refusal in capsys.readouterr().err
+    assert plan.due(1800000000 + cooldown) == ("v1.0.0", wrote, False, 0)  # the commit it would tag
+
+
+def test_a_pre_release_is_tagged_on_the_last_commit_of_its_push(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A pre-release written earlier in a push is tagged on the push's last commit, which CI ran on
+    and which carries its version, and release.yml admits it there. The hourly release_plan.py due
+    then refused it ("already tags … not …") and failed every hour until the next version: it takes
+    the tag as release.yml does."""
+    released(repo, ("1.0.0rc1", FIRST))
+    changelog = section("1.0.0rc2", "Again.") + FIRST
+    before, wrote, last = _pushed_after_the_version(repo, "1.0.0rc2", changelog)
+    assert plan.tag(before) == ("v1.0.0rc2", False, False)
+    # CI's job tags the commit it ran on
+    repo.git("tag", "-a", "v1.0.0rc2", "-m", "v1.0.0rc2", last)
+    assert plan.admit("v1.0.0rc2", 0, "main") == (last, False)
+    assert plan.due(0) == ("v1.0.0rc2", last, True, 0)
+    assert plan.main(["due"]) == 0
+    assert f"sha={last}\nexists=true\n" in capsys.readouterr().out
+    earlier = repo.git("rev-parse", f"{wrote}^").strip()  # before the version: not its tag
+    repo.git("tag", "-f", "-a", "v1.0.0rc2", "-m", "v1.0.0rc2", earlier)
+    with pytest.raises(plan.PlanError, match=re.escape(f"already tags {earlier}, not {wrote}")):
+        plan.due(0)
+
+
 @pytest.mark.parametrize("base", ["", "0" * 40, "1" * 40])
 def test_an_unknown_base_falls_back_to_the_parent(repo: Repo, base: str) -> None:
     """A new branch (all zeros), a force push (a commit no longer known), no base at all."""

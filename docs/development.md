@@ -578,15 +578,20 @@ it passes. `releases/latest` and the installer's default never pick a pre-releas
    `RELEASE_TAG=vX.Y.Z make release` builds the release files into `dist/release/` as the
    workflow does. A pull request that keeps `__version__` releases nothing.
 3. After the merge of a version, CI on `main` tags the merge commit once every job passed on it,
-   and starts `release.yml` on the tag (job *tag and release*); a push of several commits is
-   tagged on its last one. A run of `release.yml` that failed before it published (a flaky test
-   in its job *check*) needs no new version: *Re-run failed jobs* on that run runs the failed job
-   and the ones after it on the same tag, which stays. A published release cannot be withdrawn;
-   a faulty one is followed by the next version. A re-run, of the failed job or of all jobs, is
-   safe: it finds the tag on the same commit and starts the release only if there is none and
-   none is running. Until a release is tagged, the release plan of every other change refuses
-   ("no tag vX.Y.Z here"): merge other changes before the version change or after the tag, and
-   run it again once the tag is there.
+   and starts `release.yml` on the tag (job *tag and release*). A push of several commits (past
+   the ruleset) runs CI on its last commit only: a pre-release written in it is tagged on that
+   commit, which carries its version. A release is tagged on the commit that wrote its version
+   once CI passed on that commit (below), so it must be written by the last commit of its push,
+   as a squash merge is; CI's job refuses one written earlier and tags nothing. To release it
+   then, push two commits that take the version back and write it again, the second last:
+   `release-due.yml` tags that one. A run of `release.yml` that failed before it published (a
+   flaky test in its job *check*) needs no new version: *Re-run failed jobs* on that run runs the
+   failed job and the ones after it on the same tag, which stays. A published release cannot be
+   withdrawn; a faulty one is followed by the next version. A re-run, of the failed job or of all
+   jobs, is safe: it finds the tag on the same commit and starts the release only if there is
+   none and none is running. Until a release is tagged, the release plan of every other change
+   refuses ("no tag vX.Y.Z here"): merge other changes before the version change or after the
+   tag, and run it again once the tag is there.
 
    A release waits a day after its version commit (SUP-001), time to stop a merged change
    before it is signed and published: `COOLDOWN_S` in `tools/release_plan.py`. While the

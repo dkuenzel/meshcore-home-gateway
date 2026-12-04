@@ -203,6 +203,13 @@ Amended on 2026-12-04, after a review of the release pipeline:
   minutes: ten questions, each followed by half a minute's wait, took its job's five minutes, and
   GitHub stopped the job before the refusal, as if the runner had failed. The wait matters only
   without a cooldown; with one, `release-due.yml` starts a release only once CI passed on it.
+* CI runs on the last commit of a push only, and a release is tagged on the commit that wrote its
+  version once CI passed on that commit. So a release must be written by the last commit of its
+  push, as a squash merge is; CI's job *tag and release* refuses one written earlier (past the
+  ruleset of `main`) and tags nothing, where before the release was never tagged and nothing
+  said so. A pre-release written earlier in a push is tagged on the push's last commit, as the
+  decision says, and `release-due.yml` takes that tag, as *admit* does, where it had failed every
+  hour.
 * `release-due.yml` asks first whether the release of the tag is out, and asks nothing more once
   it is. It asks each question to GitHub's API again after 10, 20 and 40 s while the API fails,
   and fails only when the API failed each time: an HTTP 502 had turned an hourly run red for a
