@@ -1842,7 +1842,8 @@ update() {
   if [[ $SELF_TEST == problems ]]; then
     log "the service keeps running; to go back to the version before: docs/deployment.md, Roll back"
     if [[ -n $KEEP ]]; then
-      log "the version before needs its configuration back: pct exec $ctid -- cp -p $KEEP $CONFIG"
+      log "with that roll back, put the configuration before back first:" \
+        "pct exec $ctid -- cp -p $KEEP $CONFIG"
     fi
   fi
 }
