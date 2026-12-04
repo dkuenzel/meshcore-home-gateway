@@ -15,6 +15,9 @@ format, the command line and Home Assistant discovery are public interfaces
   each, the last one too, and GitHub stopped the job before the refusal, as if the runner had
   failed; it now asks six times, half a minute apart
   ([development.md](docs/development.md#release)).
+- The hourly *Release due* asks first whether the release of `main`'s version is out, and nothing
+  more once it is. Each question to GitHub's API is asked again after 10, 20 and 40 s while the
+  API fails: an HTTP 502 had turned a run red for a version released hours before.
 
 ## [2.3.0a3] - 2026-12-03
 

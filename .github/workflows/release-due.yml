@@ -3,11 +3,13 @@
 # signs and publishes it; releases are immutable. CI's job "tag and release" tags a pre-release, a
 # release candidate too, once every job passed on it. This run tags the version commit of main once
 # it is due and CI passed on it, and starts release.yml on the tag, as that job does, once: a
-# release that failed is followed by the next version. A later run finds the tag and the release,
-# or the run of release.yml, and does nothing. A run whose job admit refused the tag, pushed by
-# hand before its day, does not count; a release is started only once CI passed on it, as admit
-# requires, and a pre-release that has its tag as before. Tags are not moved or deleted (the tag
-# ruleset).
+# release that failed is followed by the next version. A later run finds the tag and asks GitHub
+# whether its release is out, and nothing more once it is; until then it finds the run of
+# release.yml and does nothing. A run whose job admit refused the tag, pushed by hand before its
+# day, does not count; a release is started only once CI passed on it, as admit requires, and a
+# pre-release that has its tag as before. Each question to GitHub's API is asked again for a while
+# when the API fails, as it does at times, so that a run with nothing to do does not fail. Tags
+# are not moved or deleted (the tag ruleset).
 #
 # The hourly schedule is there while releases wait: COOLDOWN_S in tools/release_plan.py is a day
 # (a test holds the two together). Without it, as while the repository was private (2026-12-01),
@@ -43,16 +45,57 @@ jobs:
       - id: plan
         name: The version of main, and whether it is due
         run: python3 -I tools/release_plan.py due >>"$GITHUB_OUTPUT"
+      - id: released
+        name: The tag's release
+        if: steps.plan.outputs.due == 'true' && steps.plan.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # Most runs end here: the release is out, and nothing more is asked. GitHub's API fails
+          # at times (HTTP 502): a failure is no answer, so it asks again after 10, 20 and 40 s,
+          # and fails the run only if the API failed each time. A release not found is an answer.
+          release="repos/$GH_REPO/releases/tags/$TAG"
+          for wait in 10 20 40 0; do
+            if error=$(gh api "$release" --jq .tag_name 2>&1 >/dev/null); then
+              echo "$TAG is released already"
+              echo "released=true" >>"$GITHUB_OUTPUT"
+              exit 0
+            elif [[ $error == *"(HTTP 404)"* ]]; then
+              echo "$TAG is not released yet"
+              exit 0
+            fi
+            echo "$error" >&2
+            if ((wait == 0)); then
+              exit 1
+            fi
+            sleep "$wait"
+          done
       - id: tested
         name: CI passed on the version commit
-        if: steps.plan.outputs.due == 'true'
+        if: steps.plan.outputs.due == 'true' && steps.released.outputs.released != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SHA: ${{ steps.plan.outputs.sha }}
         run: |
           set -euo pipefail
-          passed=$(gh run list --workflow ci.yml --commit "$SHA" --event push --status success \
+          ask() { # gh's answer; asked again after 10, 20 and 40 s while GitHub's API fails
+            local answer wait
+            for wait in 10 20 40 0; do
+              if answer=$(gh "$@"); then # what gh prints of a failure is no answer
+                printf '%s\n' "$answer"
+                return 0
+              fi
+              if ((wait == 0)); then
+                return 1
+              fi
+              sleep "$wait"
+            done
+          }
+          passed=$(ask run list --workflow ci.yml --commit "$SHA" --event push --status success \
             --json databaseId --jq length)
           if [[ $passed != 0 ]]; then
             echo "passed=true" >>"$GITHUB_OUTPUT"
@@ -74,7 +117,8 @@ jobs:
           echo "tagged $SHA as $TAG"
       - name: Start the release on the tag
         if: >-
-          steps.plan.outputs.due == 'true' && (steps.tested.outputs.passed == 'true'
+          steps.plan.outputs.due == 'true' && steps.released.outputs.released != 'true'
+          && (steps.tested.outputs.passed == 'true'
           || (steps.plan.outputs.exists == 'true' && steps.plan.outputs.final != 'true'))
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,21 +126,32 @@ jobs:
           TAG: ${{ steps.plan.outputs.tag }}
         run: |
           set -euo pipefail
+          ask() { # gh's answer; asked again after 10, 20 and 40 s while GitHub's API fails
+            local answer wait
+            for wait in 10 20 40 0; do
+              if answer=$(gh "$@"); then # what gh prints of a failure is no answer
+                printf '%s\n' "$answer"
+                return 0
+              fi
+              if ((wait == 0)); then
+                return 1
+              fi
+              sleep "$wait"
+            done
+          }
           admit="a tag that CI would make" # the name of release.yml's first job
           tried=0 # runs on the tag that admit let through, or has not refused yet
           # an assignment, so that a failing gh stops the step: in a for loop's words it would not
-          runs=$(gh run list --workflow release.yml --branch "$TAG" --json databaseId \
+          runs=$(ask run list --workflow release.yml --branch "$TAG" --json databaseId \
             --jq '.[].databaseId')
           for run in $runs; do
-            refused=$(gh run view "$run" --json jobs \
+            refused=$(ask run view "$run" --json jobs \
               --jq "[.jobs[] | select(.name == \"$admit\" and .conclusion == \"failure\")] | length")
             if [[ $refused == 0 ]]; then
               tried=$((tried + 1))
             fi
           done
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "$TAG is released already"
-          elif [[ $tried != 0 ]]; then
+          if [[ $tried != 0 ]]; then
             echo "release.yml ran on $TAG already"
           else
             gh workflow run release.yml --ref "$TAG"

@@ -594,14 +594,16 @@ it passes. `releases/latest` and the installer's default never pick a pre-releas
    holds the two together. With the day set, CI's job tags only a pre-release, a release
    candidate too, and `release-due.yml` looks every hour and tags the commit that wrote the
    version once it has been on `main` for 24 hours and CI passed on it, then starts the release
-   the same way, once:
-   a release that failed is followed by the next version. Until the tag is made, disabling the
-   workflow stops the release (`gh workflow disable release-due.yml`, or *Disable workflow* in
-   the Actions tab; enable it again for the next version). A revert of the version does not stop
-   it: the release plan refuses it, because the tag of the version it goes back to is on another
-   commit. Everything a release is built from was then on `main` for a day, and its program was
-   tagged as the candidate before; a pre-release reaches only an installation that names it, so
-   a faulty candidate is followed by the next one as soon as CI passed on it.
+   the same way, once: a release that failed is followed by the next version. Once the tag's
+   release is out, an hourly run asks GitHub that alone; it asks each question again after 10,
+   20 and 40 s while GitHub's API fails (an HTTP 502 at times), and fails only when the API failed
+   each time. Until the tag is made, disabling the workflow stops the release
+   (`gh workflow disable release-due.yml`, or *Disable workflow* in the Actions tab; enable it
+   again for the next version). A revert of the version does not stop it: the release plan
+   refuses it, because the tag of the version it goes back to is on another commit. Everything
+   a release is built from was then on `main` for a day, and its program was tagged as the
+   candidate before; a pre-release reaches only an installation that names it, so a faulty
+   candidate is followed by the next one as soon as CI passed on it.
 4. The workflow's first job, *admit*, checks the tag (`tools/release_plan.py admit`): its commit
    must be on `main`. A release must be where `main` tags it, which `admit` asks the same way
    (`release_plan.py due` on `main`): on the commit that wrote the version `main` has, once it is

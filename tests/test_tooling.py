@@ -555,7 +555,7 @@ def test_a_release_is_tagged_by_ci_or_by_release_due_while_releases_wait() -> No
     assert "  workflow_dispatch:" in triggers  # a workflow needs a trigger; by hand it is harmless
     assert "python3 -I tools/release_plan.py due" in due
     assert "SHA: ${{ steps.plan.outputs.sha }}" in due
-    assert 'gh run list --workflow ci.yml --commit "$SHA" --event push --status success' in due
+    assert 'ask run list --workflow ci.yml --commit "$SHA" --event push --status success' in due
 
 
 def step_condition(workflow: str, job: str, name: str) -> str:
@@ -573,12 +573,13 @@ def test_release_due_starts_a_release_only_once_ci_passed_on_it() -> None:
     hand it would start release.yml every hour, now that a run admit refused does not count, and
     admit would refuse each while CI had not passed on the commit. It asks CI before it starts a
     release too; a pre-release that has its tag is started as before, as CI's job would."""
-    tested = "steps.plan.outputs.due == 'true'"
+    tested = "steps.plan.outputs.due == 'true' && steps.released.outputs.released != 'true'"
     assert step_condition("release-due.yml", "due", "CI passed on the version commit") == tested
     tagged = "steps.tested.outputs.passed == 'true' && steps.plan.outputs.exists != 'true'"
     assert step_condition("release-due.yml", "due", "Annotated tag on the version commit") == tagged
     started = (
-        "steps.plan.outputs.due == 'true' && (steps.tested.outputs.passed == 'true'"
+        "steps.plan.outputs.due == 'true' && steps.released.outputs.released != 'true'"
+        " && (steps.tested.outputs.passed == 'true'"
         " || (steps.plan.outputs.exists == 'true' && steps.plan.outputs.final != 'true'))"
     )
     assert step_condition("release-due.yml", "due", "Start the release on the tag") == started
@@ -688,6 +689,7 @@ def run_step(
 
 SHA = "1" * 40
 CI_PASSED = f"run list --workflow ci.yml --commit {SHA} --event push --status success"
+SERVER_ERROR = ("Server Error (HTTP 502)", 1)  # GitHub's API at times
 
 
 def test_release_yml_refuses_a_release_without_ci_passed_on_main(tmp_path: Path) -> None:
@@ -786,30 +788,126 @@ def test_release_due_starts_a_release_that_admit_refused_before(
     assert ADMIT_JOB is not None
     assert ADMIT_JOB[1] == "a tag that CI would make"  # the name REFUSED selects
     script = step_script("release-due.yml", "due", "Start the release on the tag")
-    answers = {"release view v2.0.1": ("", 1), RUNS: (runs, 0), "workflow run": ("", 0)}
+    answers: dict[str, Reply | list[Reply]] = {RUNS: (runs, 0), "workflow run": ("", 0)}
     answers |= {f"run view {run} {REFUSED}": (count, 0) for run, count in refused.items()}
     env = {"TAG": "v2.0.1", "GH_REPO": "owner/repo", "GH_TOKEN": "token"}
     ran = run_step(tmp_path, script, answers, **env)
     assert ran.status == 0, ran.output
     assert ("workflow run release.yml --ref v2.0.1" in ran.calls) is started, ran.calls
     assert ("release.yml ran on v2.0.1 already" in ran.output) is not started
-    answers["release view v2.0.1"] = ("", 0)
-    released = run_step(tmp_path, script, answers, **env)
-    assert "v2.0.1 is released already" in released.output
-    assert not any(call.startswith("workflow run") for call in released.calls)
 
 
 def test_release_due_starts_no_release_while_it_cannot_list_the_runs(tmp_path: Path) -> None:
     """#84 review: the runs on the tag were listed in a `for` loop's word list, where a failing gh
     does not stop the step (bash checks the loop's body, not its words). An API error counted as
     no run and started a release that had failed already, or a second run of one still running.
-    The step stops instead, as it did before #84, and the next hour asks again."""
+    The step stops instead, as it did before #84, once it asked again in vain, and the next hour
+    asks again."""
     script = step_script("release-due.yml", "due", "Start the release on the tag")
-    answers = {"release view v2.0.1": ("", 1), RUNS: ("", 1), "workflow run": ("", 0)}
+    answers: dict[str, Reply | list[Reply]] = {RUNS: SERVER_ERROR, "workflow run": ("", 0)}
     env = {"TAG": "v2.0.1", "GH_REPO": "owner/repo", "GH_TOKEN": "token"}
     ran = run_step(tmp_path, script, answers, **env)
     assert ran.status != 0, ran.output
     assert not any(call.startswith("workflow run") for call in ran.calls), ran.calls
+    assert ran.naps == ["10", "20", "40"]
+
+
+RELEASED = ("release-due.yml", "due", "The tag's release")
+RELEASE = "api repos/owner/repo/releases/tags/v2.0.1 --jq .tag_name"
+NOT_FOUND = ("Not Found (HTTP 404)", 1)
+DUE_ENV = {"TAG": "v2.0.1", "SHA": SHA, "GH_REPO": "owner/repo", "GH_TOKEN": "token"}
+
+
+def test_release_due_asks_only_whether_the_release_is_out_once_it_is(tmp_path: Path) -> None:
+    """An hourly run for a version that was released asked whether CI had passed, listed the runs
+    of release.yml and asked for each, and only then whether the release was out: an HTTP 502 of
+    GitHub's API to any of these turned a run red that had nothing to do. It asks first whether
+    the tag's release is out, and then asks nothing more."""
+    job = workflow_jobs(RELEASED[0])["due"]
+    steps = re.findall(r"^      - (?:id: \w+\n        )?name: (.+)$", job, flags=re.MULTILINE)
+    assert steps.index(RELEASED[2]) == steps.index("CI passed on the version commit") - 1
+    exists = "steps.plan.outputs.due == 'true' && steps.plan.outputs.exists == 'true'"
+    assert step_condition(*RELEASED) == exists
+    output = tmp_path / "output"
+    env = DUE_ENV | {"GITHUB_OUTPUT": str(output)}
+    ran = run_step(tmp_path, step_script(*RELEASED), {RELEASE: ("v2.0.1", 0)}, **env)
+    assert ran.status == 0, ran.output
+    assert (ran.calls, ran.naps) == ([RELEASE], [])
+    assert "v2.0.1 is released already" in ran.output
+    assert output.read_text(encoding="utf-8") == "released=true\n"
+    skipped = "steps.released.outputs.released != 'true'"
+    for later in ("CI passed on the version commit", "Start the release on the tag"):
+        assert skipped in step_condition(RELEASED[0], "due", later)
+
+
+@pytest.mark.parametrize(
+    ("replies", "released", "naps"),
+    [
+        ([NOT_FOUND], False, []),  # not released yet: an answer, not a failure
+        ([SERVER_ERROR, SERVER_ERROR, ("v2.0.1", 0)], True, ["10", "20"]),
+        ([SERVER_ERROR, NOT_FOUND], False, ["10"]),
+    ],
+)
+def test_release_due_asks_again_while_githubs_api_fails(
+    tmp_path: Path, replies: list[Reply], released: bool, naps: list[str]
+) -> None:
+    """GitHub's API answers with an HTTP 5xx at times. A failure is no answer: the step asks again
+    after 10, 20 and 40 s. A release not found is an answer: the release is not out yet."""
+    output = tmp_path / "output"
+    env = DUE_ENV | {"GITHUB_OUTPUT": str(output)}
+    ran = run_step(tmp_path, step_script(*RELEASED), {RELEASE: replies}, **env)
+    assert ran.status == 0, ran.output
+    assert (len(ran.calls), ran.naps) == (len(replies), naps)
+    assert output.exists() is released
+
+
+def test_release_due_stops_when_githubs_api_fails_each_time(tmp_path: Path) -> None:
+    """A failure that lasts is not taken for an answer: the run fails, and nothing is tagged or
+    started (the steps after it ask for themselves, and fail as well)."""
+    output = tmp_path / "output"
+    env = DUE_ENV | {"GITHUB_OUTPUT": str(output)}
+    ran = run_step(tmp_path, step_script(*RELEASED), {RELEASE: SERVER_ERROR}, **env)
+    assert ran.status != 0
+    assert (len(ran.calls), ran.naps) == (4, ["10", "20", "40"])
+    assert "gh: Server Error (HTTP 502)" in ran.output
+    assert not output.exists()
+
+
+def test_release_due_asks_its_other_questions_again_while_githubs_api_fails(
+    tmp_path: Path,
+) -> None:
+    """While a release is not out, the run asks more: whether CI passed, the runs of release.yml
+    and each run's job admit. Each is asked again while the API fails, and what gh prints of a
+    failure (the error's document) is no answer, such as a run."""
+    output = tmp_path / "output"
+    env = DUE_ENV | {"GITHUB_OUTPUT": str(output)}
+    tested = step_script("release-due.yml", "due", "CI passed on the version commit")
+    flaky: dict[str, Reply | list[Reply]] = {CI_PASSED: [SERVER_ERROR, ("1", 0)]}
+    ran = run_step(tmp_path, tested, flaky, **env)
+    assert ran.status == 0, ran.output
+    assert (output.read_text(encoding="utf-8"), ran.naps) == ("passed=true\n", ["10"])
+    output.unlink()
+    failing = run_step(tmp_path, tested, {CI_PASSED: SERVER_ERROR}, **env)
+    assert failing.status != 0
+    assert failing.naps == ["10", "20", "40"]
+    assert not output.exists()
+    started = step_script("release-due.yml", "due", "Start the release on the tag")
+    flaky = {
+        RUNS: [SERVER_ERROR, ("7\n", 0)],
+        f"run view 7 {REFUSED}": [SERVER_ERROR, SERVER_ERROR, ("0", 0)],
+        "workflow run": ("", 0),
+    }
+    ran = run_step(tmp_path, started, flaky, **env)
+    assert ran.status == 0, ran.output
+    assert "release.yml ran on v2.0.1 already" in ran.output
+    assert ran.naps == ["10", "10", "20"]
+    assert not any(call.startswith("workflow run") for call in ran.calls), ran.calls
+    asks = set()
+    for script in (tested, started):
+        found = re.search(r"^ask\(\) \{.*?^\}$", script, re.MULTILINE | re.DOTALL)
+        assert found is not None
+        asks.add(found[0])
+    assert len(asks) == 1  # the same function in both steps
 
 
 VISIBILITY = "api repos/owner/repo --jq .visibility"

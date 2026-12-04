@@ -203,3 +203,7 @@ Amended on 2026-12-04, after a review of the release pipeline:
   minutes: ten questions, each followed by half a minute's wait, took its job's five minutes, and
   GitHub stopped the job before the refusal, as if the runner had failed. The wait matters only
   without a cooldown; with one, `release-due.yml` starts a release only once CI passed on it.
+* `release-due.yml` asks first whether the release of the tag is out, and asks nothing more once
+  it is. It asks each question to GitHub's API again after 10, 20 and 40 s while the API fails,
+  and fails only when the API failed each time: an HTTP 502 had turned an hourly run red for a
+  version released hours before. A release not found is an answer, not a failure.
