@@ -1800,6 +1800,18 @@ def test_a_failed_switch_does_not_say_that_nothing_was_installed(host: Host) -> 
     assert "systemctl restart meshcore-home-gateway" not in host.inside()
 
 
+def test_a_failed_switch_of_a_new_container_says_that_it_was_not_installed(host: Host) -> None:
+    """A new container has no configuration yet, which --update refuses: its failed switch says
+    that the version was not installed, next to how to remove the container."""
+    result = run_installer(host, "--answers", str(answers_file(host)), env={"SWITCH_FAILS": "1"})
+    assert result.returncode == 1
+    assert (
+        f"error: meshcore-home-gateway {__version__} was not installed in container 105 (see above)"
+    ) in result.stderr
+    assert "run --update again" not in result.stderr
+    assert "container 105 was created but is not finished" in result.stderr
+
+
 def test_the_journal_keeps_at_most_100_mb(host: Host, container: Container) -> None:
     """OPS-009: the journal shares the container's 2 GB with the history and the state file;
     Debian's default lets it take a tenth. An update sets the limit on an older installation."""

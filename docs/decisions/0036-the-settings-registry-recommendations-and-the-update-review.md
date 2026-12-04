@@ -976,8 +976,10 @@ Refinements of this record, for the review of this pull request:
   program and its links, then the new file, and installs the units, reloads systemd and enables
   the timer last. A failed kept copy switches nothing; a failure after it leaves program and
   file matching but for the two renames between them. The program still switches first, for
-  the reason above. The installer's message for a failed switch says that it stopped part way
-  and to run `--update` again, not that the version was not installed.
+  the reason above. The installer's message for a failed switch of an update says that it
+  stopped part way and to run `--update` again, not that the version was not installed; that of
+  a new installation still says that it was not installed, next to how to remove the container,
+  since `--update` refuses a container without a configuration.
 * Amended on 2026-12-04 (#186): `--reconfigure` writes the configuration and the password
   file before its review, while the service is stopped. *Nothing is written before the final
   answer* did not hold there: a refused answer or *Cancel* started the service with the new

@@ -22,8 +22,8 @@ format, the command line and Home Assistant discovery are public interfaces
   failed, such as a full disk or `systemctl`, could leave the new version installed with the old
   configuration, which would have taken at its next start what the review had kept off; and the
   installer then said that the version was not installed. Now the program and its
-  configuration match wherever the switch stops, and the installer says that the switch stopped
-  part way and to run `--update` again (#186).
+  configuration match wherever the switch stops, and for an update the installer says that the
+  switch stopped part way and to run `--update` again (#186).
 - The roll back by hand in [deployment.md](docs/deployment.md#update-reconfigure-remove) puts
   back the configuration an update kept, `config.toml.<old version>`, before the restart: a
   version before 2.3 refuses the file the review wrote, and its service stayed stopped. An
