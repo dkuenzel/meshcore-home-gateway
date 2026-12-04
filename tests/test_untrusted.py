@@ -362,6 +362,19 @@ def test_a_name_that_reorders_is_marked() -> None:
     assert not any(untrusted.reorders(canonical_name(t)) for t in HOSTILE)
 
 
+def test_each_entry_of_the_skeleton_table_reads_as_its_prototype() -> None:
+    """ADR 0034: `name_key` compares every look-alike of the shipped table as what it reads as,
+    between two letters, so that a mark has its base and no edge drops it. The digest below keeps
+    the table as the tool wrote it; this keeps `name_key` to the table: a step before it that
+    turns a look-alike into another letter (NFKC turned the long s into s) fails here."""
+    differ = [
+        f"U+{ord(source):04X}"
+        for source, prototype in confusables.SKELETON.items()
+        if name_key(f"a{source}a") != name_key(f"a{prototype}a")
+    ]
+    assert differ == []
+
+
 # what tools/confusables.py printed when it wrote the table from confusables.txt 15.1.0, checked
 # by its SHA-256: the digest of its entries, kept here so that an edited entry fails
 SKELETON_DIGEST = "ded6e3bf9e9a7629f5762b9655045dd26b110da579ae77f780a64c2cae755e83"
