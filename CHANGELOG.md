@@ -398,6 +398,8 @@ format, the command line and Home Assistant discovery are public interfaces
 - The manual installation of the README and of deployment.md's *What the script does* linked the
   program and installed the unit by hand, without the daily update check's units, so
   `update_check_failing` (`not_run`) followed after three days; they use `install switch` now.
+  The manual update of other Linux systems reviews the settings and switches with the reviewed
+  configuration ([deployment.md](docs/deployment.md#3-other-linux-systems)).
 
 ## [2.3.0a3] - 2026-12-03
 

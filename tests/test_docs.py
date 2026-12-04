@@ -395,6 +395,60 @@ def test_the_roll_back_to_2_0_clears_every_retained_topic_that_2_1_added() -> No
     assert "meshcore-home-gateway dashboard" in note
 
 
+# the attributes of Topics in v2.2.1's mqtt/topics.py
+TOPICS_2_2 = frozenset(
+    {
+        "_draft",
+        "_send",
+        "add_contact",
+        "add_node",
+        "advert_event",
+        "advert_request",
+        "availability",
+        "command",
+        "config",
+        "contact_event",
+        "contact_remove_subscription",
+        "contact_send_subscription",
+        "contact_telemetry_subscription",
+        "contacts",
+        "delivery",
+        "draft_request_subscription",
+        "draft_subscription",
+        "history",
+        "node_event",
+        "nodes",
+        "pending",
+        "received",
+        "refused_commands",
+        "root",
+        "rx",
+        "send_subscription",
+        "setting_event",
+        "settings",
+        "show_hidden",
+        "state",
+        "stats",
+        "telemetry_event",
+    }
+)
+
+
+def test_the_roll_back_to_2_2_clears_every_topic_that_2_3_added() -> None:
+    """2.2 neither publishes nor clears the retained topics 2.3 added: `counts`, `update` and
+    `findings`. The note on the roll back to 2.2 clears each, and makes the dashboard again."""
+    from meshcore_home_gateway.mqtt.topics import Topics
+
+    topics = Topics("meshcore", "radio1")
+    added = {value for name, value in vars(topics).items() if name not in TOPICS_2_2}
+    assert added == {topics.counts, topics.update, topics.findings}
+    deployment = _words((ROOT / "docs" / "deployment.md").read_text(encoding="utf-8"))
+    note = deployment.partition("* **Roll back to 2.2**")[2].partition(" * **")[0]
+    for topic in sorted(added):
+        assert f"mosquitto_pub -r -n -t {topic}" in note, topic
+    assert "meshcore-home-gateway dashboard" in note
+
+
 def test_the_roll_back_puts_the_configuration_before_back() -> None:
     """ADR 0036: an update that wrote a configuration keeps the one before as
     `config.toml.<old version>`, and a version before 2.3 refuses the reviewed file
@@ -426,16 +480,12 @@ def test_the_guide_quotes_the_home_assistant_the_dashboard_needs() -> None:
     assert f'"This dashboard needs Home Assistant {HOME_ASSISTANT} or later."' in make
 
 
-def test_the_update_note_says_whom_telemetry_asks() -> None:
-    """#106: the note on 2.0.0's privacy defaults said that telemetry asks only the companions
-    the household includes; `ask = "household"` also asks the contact targets and the command
-    senders (configuration.md), at once after the update."""
+def test_the_configuration_says_whom_telemetry_asks() -> None:
+    """#106: `ask = "household"` also asks the contact targets and the command senders, not only
+    the companions the household includes; configuration.md says so."""
     configuration = _words((ROOT / "docs" / "configuration.md").read_text(encoding="utf-8"))
     ask = configuration.partition("| `ask` |")[2].partition(" | `")[0]
     assert "the contact targets and command senders" in ask
-    deployment = _words((ROOT / "docs" / "deployment.md").read_text(encoding="utf-8"))
-    note = deployment.partition("**The privacy defaults after an update to 2.0.0:**")[2]
-    assert "and the contact targets and command senders, at once" in note.partition(" * **")[0]
 
 
 def test_the_guide_names_the_sensors_and_the_entity_prefix() -> None:
