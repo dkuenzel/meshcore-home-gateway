@@ -62,6 +62,12 @@ format, the command line and Home Assistant discovery are public interfaces
   installer's answers file does not take: `--update` ignored such a line as a setting, and its
   rules then decided the item. The report now prints `review.KEY=WORD`, the answers file's
   line, and `config review --apply` and `--plan` take it too (#186).
+- The dashboard's *Settings* counted a recommendation for the last known positions
+  (`[telemetry] last_known_days`) or the daily update check (`[updates] check`) in its top line
+  but showed neither setting, so no row said what was recommended. *Privacy* now shows *Where a
+  silent device was last*, for how many days the map shows it (as on *Map*, at most the history's
+  `positions_days`) or not shown, and *Versions* the *Daily check for a new version*, each with
+  its recommendation. Make the dashboard again after the update (#186).
 
 ## [2.3.0a3] - 2026-12-03
 

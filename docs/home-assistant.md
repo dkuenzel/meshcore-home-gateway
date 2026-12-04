@@ -1054,21 +1054,23 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   codes. While
   the gateway is offline, these cards say so instead of values: Home Assistant keeps no
   attributes of an unavailable entity, so they would read as never reported.
-* *Settings*: what your administrator set, read only, from the gateway's *Configuration*:
-  chats and messages, privacy, contacts and Home Assistant, the radio and airtime, each setting
-  with its section and key of the configuration file, such as `[messages]` `truncate`, among them
-  *Advert button in Home Assistant* (off with `radio_controls` or `controls` off); and the
-  versions of the dashboard, the gateway and the
-  radio. A gateway before 2.1 reports no settings, and the page says so and shows only what it
+* *Settings*: what your administrator set, read only, from the gateway's *Configuration*: chats
+  and messages, privacy, contacts and Home Assistant, the radio and airtime, each setting with its
+  section and key of the configuration file, such as `[messages]` `truncate`, among them *Advert
+  button in Home Assistant* (off with `radio_controls` or `controls` off) and *Where a silent
+  device was last* (how many days the map shows it, as on *Map*); and the versions of the
+  dashboard, the gateway and the radio, with the *Daily check for a new version* (`[updates]`
+  `check`). A gateway before 2.1 reports no settings, and the page says so and shows only what it
   can tell; offline, it says that instead. From 2.3, while a setting differs from what the
-  gateway's version recommends ([configuration.md](configuration.md#recommended-values-and-changed-defaults)),
-  a line at the top says how many, and that nothing is wrong and nothing changes until the
-  administrator decides; under such a setting it says what is recommended since which version
-  and why, and that the administrator decides at the next update or with the installer's
-  `--review`. A value the administrator kept on purpose says so, and a line counts the
-  recommendations for settings the page does not show. Home Assistant applies nothing. Under
-  the airtime budget, *Settings* says when the gateway fits the bursts to the radio's settings
-  (`burst_source` `derived`, #181).
+  gateway's version recommends
+  ([configuration.md](configuration.md#recommended-values-and-changed-defaults)), a line at the top
+  says how many, and that nothing is wrong and nothing changes until the administrator decides;
+  under such a setting it says what is recommended since which version and why, for one that would
+  keep, show or send more than now also that, and that the administrator decides at the next update
+  or with the installer's `--review`. A value the administrator kept on purpose says so, and a line
+  counts the recommendations for settings the page does not show. Home Assistant applies nothing.
+  Under the airtime budget, *Settings* says when the gateway fits the bursts to the radio's
+  settings (`burst_source` `derived`, #181).
 * *Help*: what the gateway does, the pages, every button and switch, the kinds of messages (with a
   link to [Commands from a companion](#commands-from-a-companion)), what the dashboard cannot do,
   what each word of the cards means, who sees what, and what the administrator does.

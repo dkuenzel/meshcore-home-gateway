@@ -21,7 +21,7 @@ import pytest
 from meshcore_home_gateway import __version__, config_view, dashboard, i18n, outbox
 from meshcore_home_gateway.catalog import Entry, read_po
 from meshcore_home_gateway.config import Config, load_config, parse_config
-from meshcore_home_gateway.core import telemetry
+from meshcore_home_gateway.core import settings, telemetry
 from meshcore_home_gateway.core import text as text_module
 from meshcore_home_gateway.core.commands import Rejection
 from meshcore_home_gateway.core.mesh import NODE_TYPES
@@ -3523,3 +3523,17 @@ def test_help_names_every_page_and_every_control() -> None:
     for label in ("Return, then Send", "Hidden contacts", "Radio battery"):
         broken = shipped().replace(f'<b>_("{label}")</b>', "<b>x</b>")
         assert f"rule 8: Help does not list {label!r}" in rules.findings(broken), label
+
+
+def test_every_recommendation_the_config_document_shows_has_a_marked_row() -> None:
+    """ADR 0036: the `config` document's review lists the open and kept recommendations of the
+    settings it shows, and the top of *Settings* counts the open ones: each has a row there that
+    marks it (`reviewed('KEY')`), so the count never names a setting the page does not mark."""
+    shown = {
+        f"{section}.{name}"
+        for section, names in config_view.shown_settings(config()).items()
+        for name in names
+    }
+    recommended = {key.key for key in settings.REGISTRY if key.recommended is not None}
+    rows = set(re.findall(r"\{\{ reviewed\('([a-z_.]+)'\) \}\}", shipped()))
+    assert rows == recommended & shown
