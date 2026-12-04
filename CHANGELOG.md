@@ -411,6 +411,9 @@ format, the command line and Home Assistant discovery are public interfaces
   `update_check_failing` (`not_run`) followed after three days; they use `install switch` now.
   The manual update of other Linux systems reviews the settings and switches with the reviewed
   configuration ([deployment.md](docs/deployment.md#3-other-linux-systems)).
+- privacy.md said that a sender's newest accepted command time is kept while it is a sender; it
+  is kept without end, also after a forget. configuration.md did not name exit 1 of
+  `config review`.
 
 ## [2.3.0a3] - 2026-12-03
 

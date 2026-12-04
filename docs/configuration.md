@@ -20,7 +20,7 @@ A complete example: [`deploy/config.example.toml`](../deploy/config.example.toml
 | `port` | `5000` | TCP port; only with `tcp` |
 | `tcp_unauthenticated` | `false` | required as `true` with `tcp`, an error with `serial`: says that you know what the TCP interface exposes (below) |
 | `set_clock` | `true` | keep the radio clock on the host's: move it forward when it is behind, at connect and every minute, when the host's clock is plausible (`set_clock_max_days`); restart the radio when it is 1 minute to 1 hour ahead, or ahead by whole jumps of MeshCore's clock on nRF52 boards without a clock chip (100,663 s every 48.5 days of uptime), which sets it back to its newest contact time once the contact times the clock stamped ahead are written back (at most once a day, when no message is being delivered, and only when the next connect may move it forward from there by `set_clock_max_days`) |
-| `set_clock_max_days` | `30` | the largest step, in days, by which `set_clock` moves a radio clock that was set, 0–3650; a host clock further ahead, before the gateway's release or more than ten years after it is not written (a warning says why). A radio without a clock chip restarts at the newest time it wrote to a contact, so a radio that lay unused needs a larger step once. `0`: no limit (the behaviour of earlier versions) |
+| `set_clock_max_days` | `30` | the largest step, in days, by which `set_clock` moves a radio clock that was set, 0–3650; a host clock further ahead, before the gateway's release or more than ten years after it is not written (a warning says why). A radio without a clock chip restarts at the newest time it wrote to a contact, so a radio that lay unused needs a larger step once. `0`: no limit |
 
 The serial port always runs at 115200 baud with DTR asserted; 1200 baud is refused because it
 would put nRF52 radios into their bootloader.
@@ -162,7 +162,7 @@ suffix of a direct message too, and duplicates are judged on the text without it
 | `flood_after` | `2` | unacknowledged attempts after which the stored path is reset, so the next attempt floods; 1 to `max_attempts` (equal to it: never floods) |
 | `ignore_channels` | `[]` | channel indices (0–255) whose messages are not published (busy public channels); they do not hold telemetry back |
 | `publish_channels` | `targets` | `targets`: only the messages of channels that are a [target](#targetsalias) are published and kept in the history, the others are dropped like those of `ignore_channels` (the *Public* channel's key is in the firmware: there, most messages are strangers'); at every start the gateway deletes from the history, for good, the messages received on the other channels that an earlier version or `all` kept, and those of the ignored ones; its own messages stay, and a mistyped `channel_index` of a target deletes the received messages of the channel it was meant to name ([privacy](privacy.md#other-people)); `all`: every channel's, and the start deletes nothing. The update review recommends `targets` to a file with `all` and says how many messages the next start would delete; for a copy of them, answer *Decide later*, run `meshcore-home-gateway history export --table messages > messages.jsonl` in the container, then take it with the installer's `--review CTID` |
-| `clean_received` | `true` | make received texts canonical before they are published and kept in the history, as outgoing ones always are, and so the name a channel message claims; since 2.2 also the names of contacts and heard nodes, on one line, wherever the gateway publishes or keeps them (documents, events, the history, Home Assistant's device names and labels, Homie); the radio's table keeps them as they came. Canonical ([text from the mesh](development.md#text-from-the-mesh-and-the-bus)): without control, escape and direction characters (escape sequences, the right-to-left override), without Unicode tags outside the three subdivision flags, with at most 30 marks on a letter and a character that draws as nothing (a zero-width space, a joiner) only alone between two visible ones; emoji and every script stay. Since 2.3 the `history` document also shows the messages received before canonical; the history's rows stay as they came. Off, texts and names are data and stay as they came ([mqtt-api.md](mqtt-api.md#received-messages-received)). The default since 2.3 (before: `false`); the update into 2.3 asks about it ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)). With `heard_nodes = "full"`, the default since 2.2, strangers' names reach Home Assistant, and off, a right-to-left override in a contact's name can make its device name read as another contact's ([names and texts from the mesh](home-assistant.md#names-and-texts-from-the-mesh)) |
+| `clean_received` | `true` | make received texts canonical before they are published and kept in the history, as outgoing ones always are, and so the name a channel message claims; also the names of contacts and heard nodes, on one line, wherever the gateway publishes or keeps them (documents, events, the history, Home Assistant's device names and labels, Homie); the radio's table keeps them as they came. Canonical ([text from the mesh](development.md#text-from-the-mesh-and-the-bus)): without control, escape and direction characters (escape sequences, the right-to-left override), without Unicode tags outside the three subdivision flags, with at most 30 marks on a letter and a character that draws as nothing (a zero-width space, a joiner) only alone between two visible ones; emoji and every script stay. The `history` document also shows the messages received before canonical; the history's rows stay as they came. Off, texts and names are data and stay as they came ([mqtt-api.md](mqtt-api.md#received-messages-received)). An update asks about it where the file keeps `false` ([changed defaults](#recommended-values-and-changed-defaults), [ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)). With `heard_nodes = "full"`, the default, strangers' names reach Home Assistant, and off, a right-to-left override in a contact's name can make its device name read as another contact's ([names and texts from the mesh](home-assistant.md#names-and-texts-from-the-mesh)) |
 | `confirm_nonce` | `false` | end every direct message with a random suffix, ` #` and 8 hex digits, the same on each attempt, which the recipient sees: the acknowledgement is a hash of the text, so then only a radio that received the message can send it, not one that guesses a fixed text such as an alarm's ([mqtt-api.md](mqtt-api.md#what-confirmed-proves)). A direct text is then limited to 150 bytes. The suffix is the only secret of the acknowledgement, so the gateway publishes it only once the delivery ended: in the final delivery event and the history, which carry the text as sent; `queued`, `sent` and `pending` show the text without it. Since 2.2 each entry of the history says whether its message got the suffix (`nonce`, [mqtt-api.md](mqtt-api.md#history-history)): the dashboard cuts it there and nowhere else, so switching the setting leaves the messages sent before as they were sent (a message of 2.1 goes by the setting of now). Duplicates are judged without the suffix |
 | `alert_targets` | `[]` | [targets](#targetsalias) whose messages leave before the others: an alert overtakes the waiting messages, also one taken out of the queue that waits for the radio or for airtime before its first attempt, and goes between two attempts of one in flight, which continues after it. A request chooses by its target, so a second target for the same recipient gives a client both ([design §6.2](design.md#62-outbound-path)) |
 
@@ -171,7 +171,7 @@ suffix of a direct message too, and duplicates are judged on the text without it
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `budget_s_per_hour` | `36` | seconds of transmission per hour for the gateway's messages (1 % of the hour), 0.001–3600; telemetry has its own lanes (`[telemetry]`) |
-| `burst_s` | derived | seconds that may be spent at once, 5–3600. Unset, the default since 2.3, the gateway derives it at each connect from the radio's settings: an advert with a 31-byte name and a long flooded message beside it, rounded up, at least 10 and at most `budget_s_per_hour` (10 if that is less): 10 at EU/UK Narrow and every faster preset, more at slower ones ([Radio presets](#radio-presets)). Before the radio connects, a start takes the burst of the last run, else 10. Set, it stays exact. Until 2.3 the default was `10`; the update into 2.3 asks about it only where the derived burst differs ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md#the-derived-burst-181)). `state` publishes the burst in effect and whether it was set or derived ([mqtt-api.md](mqtt-api.md#state-state)) |
+| `burst_s` | derived | seconds that may be spent at once, 5–3600. Unset, the default, the gateway derives it at each connect from the radio's settings: an advert with a 31-byte name and a long flooded message beside it, rounded up, at least 10 and at most `budget_s_per_hour` (10 if that is less): 10 at EU/UK Narrow and every faster preset, more at slower ones ([Radio presets](#radio-presets)). Before the radio connects, a start takes the burst of the last run, else 10. Set, it stays exact. Until 2.3 the default was `10`; the update into 2.3 asks about it only where the derived burst differs ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md#the-derived-burst-181)). `state` publishes the burst in effect and whether it was set or derived ([mqtt-api.md](mqtt-api.md#state-state)) |
 
 The airtime the gateway counts over any interval *T* stays below
 `burst_s + budget_s_per_hour × T / 3600`. The count is exact for direct sends and for flooded
@@ -413,17 +413,14 @@ The file holds message texts, positions and readings of the household's people: 
 only by the service user. To delete one companion's readings and its positions from telemetry,
 exclude it with `--forget` ([`[telemetry]`](#telemetry)); its advert positions and when it was last
 heard stay. If the file cannot be opened or written, the gateway logs it and runs without a
-history; a file that is not a database is moved aside to `history.sqlite3.corrupt`. The readings
-are a table that versions before 1.1.0a2 do not know: after a downgrade their history keeps
-working, and the readings wait there, neither written nor purged, until a later version runs
-again.
+history; a file that is not a database is moved aside to `history.sqlite3.corrupt`.
 
 ## `[contacts]`
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `manage` | `true` | add and remove contacts on request: from Home Assistant ([home-assistant.md](home-assistant.md#adding-and-removing-contacts)), the command line (`meshcore-home-gateway contacts`) and MQTT ([mqtt-api.md](mqtt-api.md#managing-contacts-add_contact-and-contactskeyremove)). A contact grants no rights; contact targets and command senders are never removed. With `false` the controls in Home Assistant are `unavailable` |
-| `heard_nodes` | `"full"` | what the gateway publishes and keeps of the nodes it heard but did not add, other people's radios ([privacy.md](privacy.md)): `"full"` key, type, the name its owner chose, when each was first and last heard, how, and its hops, SNR and RSSI, since 2.3 also how many of its adverts were heard on the last 7 days and whether its newest carries a position, never a position (the default since 2.2, [ADR 0032](decisions/0032-heard-nodes-kept-with-name-signal-and-time-by-default.md); 2.0 and 2.1 had `"keys"`); `"keys"` key and type only, also in the labels of *Add heard node*, and the history keeps besides them when each was first and last heard, how, and the time its last advert carried, never its name or signal; after a restart a heard node then has no name until its next advert, so until then a node named like a contact or the gateway is not flagged (`name_taken`), and an add from *Add heard node* writes the first 12 digits of its key as the contact's name; `"off"` nothing: no `nodes` entries, no `node` events, no history rows, nothing to add from the select, only the keys of look-alikes of contacts and protected keys, and of heard nodes whose name a contact, the gateway or another heard node has (`name_taken`) ([mqtt-api.md](mqtt-api.md#nodes-heard-nodes)). Rows of an earlier setting lose name and signal at the start with `"keys"`, and go with the next hourly purge with `"off"` |
+| `heard_nodes` | `"full"` | what the gateway publishes and keeps of the nodes it heard but did not add, other people's radios ([privacy.md](privacy.md)): `"full"` key, type, the name its owner chose, when each was first and last heard, how, and its hops, SNR and RSSI, also how many of its adverts were heard on the last 7 days and whether its newest carries a position, never a position (the default, [ADR 0032](decisions/0032-heard-nodes-kept-with-name-signal-and-time-by-default.md); 2.0 and 2.1 had `"keys"`); `"keys"` key and type only, also in the labels of *Add heard node*, and the history keeps besides them when each was first and last heard, how, and the time its last advert carried, never its name or signal; after a restart a heard node then has no name until its next advert, so until then a node named like a contact or the gateway is not flagged (`name_taken`), and an add from *Add heard node* writes the first 12 digits of its key as the contact's name; `"off"` nothing: no `nodes` entries, no `node` events, no history rows, nothing to add from the select, only the keys of look-alikes of contacts and protected keys, and of heard nodes whose name a contact, the gateway or another heard node has (`name_taken`) ([mqtt-api.md](mqtt-api.md#nodes-heard-nodes)). Rows of an earlier setting lose name and signal at the start with `"keys"`, and go with the next hourly purge with `"off"` |
 
 Who may send the requests is the broker's ACL to decide ([mqtt-api.md](mqtt-api.md#securing-the-broker)).
 Contacts are written only on tested firmware, like the managed profile; `radio.profile.manage =
@@ -445,7 +442,7 @@ A companion answers only contacts it allows: set the household's companions up
 | `enabled` | `true` | ask the companions (chat contacts) of the radio's table that `ask` names, one at a time, after the messages; battery, readings and positions go to `contacts/<key>` and the contact's device in Home Assistant |
 | `ask` | `"household"` | whom: `"household"` only the companions the household included (the switch *Telemetry*, `contacts telemetry KEY on`, `on` on `contacts/<key>/telemetry`) and the contact targets and command senders, unless excluded; `"all"` every companion not excluded |
 | `ask_types` | `["chat"]` | which contacts are asked, by type: `"chat"` the companions, `"sensor"` also the sensors (MeshCore's sensor firmware), as companions are: excluded, included, `ask`, switch and state alike. A sensor answers only a radio in its access list ([companions.md](companions.md#sensors)). Repeaters and room servers are never asked |
-| `last_known_days` | `7` | how many days a companion's position that nobody confirms any more (its answers stopped, its advert is over an hour old) stays *last known*: Home Assistant's *Last known position* shows it, with its age, to every user, and the map beside the tracker; `0` to `30`, `0` shows none, as up to 2.2. With the history on, never longer than its `positions_days`. A withdrawn position (an advert without one, answers without one for an hour, an exclusion, telemetry off) shows no last known one ([mqtt-api.md](mqtt-api.md#positions)) |
+| `last_known_days` | `7` | how many days a companion's position that nobody confirms any more (its answers stopped, its advert is over an hour old) stays *last known*: Home Assistant's *Last known position* shows it, with its age, to every user, and the map beside the tracker; `0` to `30`, `0` shows none. With the history on, never longer than its `positions_days`. A withdrawn position (an advert without one, answers without one for an hour, an exclusion, telemetry off) shows no last known one ([mqtt-api.md](mqtt-api.md#positions)) |
 | `rest_radius_m` | `50` | the rest radius R of the movement rule, in metres, `25` to `500`: at rest a companion's published position stays while its fixes lie within R of it, and each answer refreshes only its time; a fix beyond R is asked again after the moving interval and published only when that answer is beyond R too (the move confirmed), then every fix of the trip; two answers within R of each other end the trip ([ADR 0035](decisions/0035-the-companion-state-model.md)). Larger: fewer points from a device whose fixes scatter; smaller: shorter moves draw a line |
 
 **Household.** With `ask = "household"` a contact the radio adds is not asked until somebody
@@ -467,12 +464,12 @@ radio, while telemetry is off, and across restarts. With `enabled = false` it as
 the switches and the exclusions still work, so a household can exclude before it switches
 telemetry on.
 
-**The first-start hour.** With `ask = "all"`, the first time telemetry runs on a state directory
-(an update from 1.0.0, from 1.1.0a1 with telemetry off, or a new installation), the gateway asks
-nobody for an hour after the radio first connects: `state.telemetry` is `paused` with the reason
-`first_start`, and one warning in the log names the number of companions it will ask. Exclude the
-strangers in that hour; then the log says "telemetry resumed". What is left of the hour is saved,
-so a restart neither skips nor extends it. An installation that already ran telemetry has no hold.
+**The first-start hour.** With `ask = "all"`, the first time telemetry runs on a state directory (a
+new installation, or one whose telemetry was always off), the gateway asks nobody for an hour after
+the radio first connects: `state.telemetry` is `paused` with the reason `first_start`, and one
+warning in the log names the number of companions it will ask. Exclude the strangers in that hour;
+then the log says "telemetry resumed". What is left of the hour is saved, so a restart neither skips
+nor extends it. An installation that already ran telemetry has no hold.
 
 **Expiry** ([ADR 0024](decisions/0024-telemetry-values-in-home-assistant-expire.md)). A
 companion's answers are current while at most one request in a row went unanswered and its last
@@ -550,7 +547,7 @@ last check's error ([mqtt-api.md](mqtt-api.md#findings-findings)).
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `check` | `true` | check once a day; `false`: no request leaves the container for it from the gateway's next start (`systemctl restart meshcore-home-gateway`). Since 2.3.0; an update from 2.2 asks before it turns the check on |
+| `check` | `true` | check once a day; `false`: no request leaves the container for it from the gateway's next start (`systemctl restart meshcore-home-gateway`). An update asks before it turns the check on, and one without a person keeps it off |
 
 ## `[settings]`
 
@@ -591,28 +588,29 @@ registry (`core/settings.py`).
 `meshcore-home-gateway config review [--config FILE] [--from-version X.Y.Z] [--state-dir DIR]`
 reports each such key where the file differs, with the line that settles it, such as
 `review.messages.clean_received=recommended`: the line the installer's answers file takes
-([deployment.md](deployment.md#unattended-installation)) and `--apply` too. It never connects to
-the radio or the broker. `--from-version` names the installed version, so that the defaults changed
-since then are reported too; a pre-release counts as its release, but as the release before it for
-a default that grants or widens, so that such a change is asked about again. `--state-dir` (read
-only) adds how many stored messages taking `publish_channels = "targets"` deletes at the next
-start. `--json` prints the items for other tools. `--apply DECISIONS --output FILE` writes the
-answers of `review.KEY=recommended|keep|later` lines (`review.` may be left out; `-` reads them
-from the standard input) through the same round trip as `config answers` and `config render`:
-*keep* records the key in `[settings] kept`, and for a changed default also writes its old value;
-taking a value equal to the default removes the line. Only keys of the review's open items are
-taken; anything else writes nothing, and answers that change nothing write no file. With
-`--unattended`, DECISIONS holds an answers file's `review=recommended|keep|later` and
-`review.KEY=…` lines, and the rules of an update without a person decide the rest: a changed
-default applies, except one that grants or widens, whose old value is written (after a pre-release
-that already had the new default, it stays); `review=recommended` takes only the items that grant,
-widen and delete nothing; the log names each item left open. `--list` and `--plan DECISIONS` print
-the Proxmox installer's dialogs and its final screen, in the language of `[homeassistant]
-language`. `--notes` prints what to do after the update from `--from-version`, the broker lines
-Home Assistant's user needs with a topic ACL and the dashboard to make again: `log` lines in
-English, which the installer logs after every update, and `box` lines in the command line's
-language, at most 13, which it shows in the update's last box in a terminal with whiptail. It
-exits with 0 when done, 2 on a usage error and 78 for a file it cannot review.
+([deployment.md](deployment.md#unattended-installation)) and `--apply` too. It never connects to the
+radio or the broker. `--from-version` names the installed version, so that the defaults changed
+since then are reported too; a pre-release counts as its release, but as the release before it for a
+default that grants or widens, so that such a change is asked about again. `--state-dir` (read only)
+adds how many stored messages taking `publish_channels = "targets"` deletes at the next start.
+`--json` prints the items for other tools. `--apply DECISIONS --output FILE` writes the answers of
+`review.KEY=recommended|keep|later` lines (`review.` may be left out; `-` reads them from the
+standard input) through the same round trip as `config answers` and `config render`: *keep* records
+the key in `[settings] kept`, and for a changed default also writes its old value; taking a value
+equal to the default removes the line. Only keys of the review's open items are taken; anything else
+writes nothing, and answers that change nothing write no file. With `--unattended`, DECISIONS holds
+an answers file's `review=recommended|keep|later` and `review.KEY=…` lines, and the rules of an
+update without a person decide the rest: a changed default applies, except one that grants or
+widens, whose old value is written (after a pre-release that already had the new default, it stays);
+`review=recommended` takes only the items that grant, widen and delete nothing; the log names each
+item left open. `--list` and `--plan DECISIONS` print the Proxmox installer's dialogs and its final
+screen, in the language of `[homeassistant] language`. `--notes` prints what to do after the update
+from `--from-version`, the broker lines Home Assistant's user needs with a topic ACL and the
+dashboard to make again: `log` lines in English, which the installer logs after every update, and
+`box` lines in the command line's language, at most 13, which it shows in the update's last box in a
+terminal with whiptail. It exits with 0 when done, 2 on a usage error or refused answers, 1 when
+`--apply` cannot write its output (an unknown `--group`, a path it cannot write) and 78 for a file
+it cannot review.
 
 ## Installer answers
 
