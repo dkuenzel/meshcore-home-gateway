@@ -685,7 +685,7 @@ a difference that `git diff` then shows is drift, settled in the settings and ex
 gh api repos/dkuenzel/meshcore-home-gateway/rulesets --jq '.[] | "\(.id) \(.name)"'
 gh api repos/dkuenzel/meshcore-home-gateway/rulesets/<id> \
   --jq '{name, target, source_type, source, enforcement, conditions, rules, bypass_actors}' \
-  | python3 -m json.tool --indent 2 >.github/rulesets/<name>.json
+  | python3 -m json.tool --indent 2 --sort-keys >.github/rulesets/<name>.json
 ```
 
 A manual run of the workflow ("Run workflow" in the Actions tab) is a dry run on a branch: it

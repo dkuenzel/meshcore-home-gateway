@@ -581,12 +581,13 @@ def test_development_md_says_how_to_export_a_ruleset_again() -> None:
     """The tests read the export of the rulesets, not the settings, which SECURITY.md calls the
     authority: an export edited by hand passes them while the settings differ. development.md says
     how to export a ruleset again from GitHub's API, and each export has the fields that command
-    keeps."""
+    keeps, in the form it writes: gh's --jq sorts the keys of an object, so an export in the API's
+    order showed every key moved, as if it were drift, the first time it was exported again."""
     guide = (ROOT / "docs" / "development.md").read_text(encoding="utf-8")
     command = re.search(
         r"^gh api repos/dkuenzel/meshcore-home-gateway/rulesets/<id> \\\n"
         r"  --jq '\{([\w, ]+)\}' \\\n"
-        r"  \| python3 -m json\.tool --indent 2 >\.github/rulesets/<name>\.json$",
+        r"  \| python3 -m json\.tool --indent 2 --sort-keys >\.github/rulesets/<name>\.json$",
         guide,
         flags=re.MULTILINE,
     )
@@ -595,6 +596,8 @@ def test_development_md_says_how_to_export_a_ruleset_again() -> None:
     for name in ("main", "v-star"):
         assert set(ruleset(name)) == kept, name
         assert ruleset(name)["name"] == name
+        text = (ROOT / ".github" / "rulesets" / f"{name}.json").read_text(encoding="utf-8")
+        assert text == json.dumps(ruleset(name), indent=2, sort_keys=True) + "\n", name
 
 
 def step_condition(workflow: str, job: str, name: str) -> str:

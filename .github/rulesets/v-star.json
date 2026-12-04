@@ -1,9 +1,11 @@
 {
-  "name": "v-star",
-  "target": "tag",
-  "source_type": "Repository",
-  "source": "dkuenzel/meshcore-home-gateway",
-  "enforcement": "active",
+  "bypass_actors": [
+    {
+      "actor_id": 2,
+      "actor_type": "RepositoryRole",
+      "bypass_mode": "always"
+    }
+  ],
   "conditions": {
     "ref_name": {
       "exclude": [],
@@ -12,6 +14,8 @@
       ]
     }
   },
+  "enforcement": "active",
+  "name": "v-star",
   "rules": [
     {
       "type": "deletion"
@@ -23,11 +27,7 @@
       "type": "update"
     }
   ],
-  "bypass_actors": [
-    {
-      "actor_id": 2,
-      "actor_type": "RepositoryRole",
-      "bypass_mode": "always"
-    }
-  ]
+  "source": "dkuenzel/meshcore-home-gateway",
+  "source_type": "Repository",
+  "target": "tag"
 }
