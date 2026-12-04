@@ -2377,7 +2377,7 @@ views:
           - type: markdown
             content: |-
               {%- macro m(x) -%}{{ (x or '') | string | regex_replace('[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]', '') | regex_replace('[\t\r\n\u2028\u2029]', ' ') | e }}{%- endmacro -%}
-              {%- set radio = 'binary_sensor.@gw@_radio' -%}
+              {%- set radio = 'binary_sensor.@gw@_radio' -%}{%- set newer = 'update.@gw@_update' -%}
               {%- set c = 'sensor.@gw@_configuration' -%}{%- set u = state_attr(c, 'updates') -%}
               {#- the mark of the settings review (ADR 0036) on the daily update check (ADR 0039) -#}
               {%- set review = state_attr(c, 'review') -%}{%- set reasons = dict(["@reasons@"]) -%}
@@ -2388,10 +2388,10 @@ views:
               <div>_("The gateway is offline: this shows again when it is back.")</div>
               <ul><li>_("This dashboard"): @version@</li></ul>
               {%- else -%}
-              {#- Translators: the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one -#}
-              <ul><li>_("This dashboard"): @version@</li><li>_("Gateway"): {{ m(state_attr(radio, 'bridge_version') or '–') }}</li>{% if u is mapping %}<li>_("Daily check for a new version"): {% if u.get('check') == true %}_("on"){% else %}_("off"){% endif %}{{ reviewed('updates.check') }}</li>{% endif %}<li>_("Radio firmware"): {{ m(state_attr(radio, 'firmware') or '–') }}</li><li>_("Radio model"): {{ m(state_attr(radio, 'model') or '–') }}</li></ul>
+              {#- Translators: the versions of this dashboard, of the gateway and of the radio, a newer version of the gateway that its daily check found, and whether the gateway checks daily for a new one -#}
+              <ul><li>_("This dashboard"): @version@</li><li>_("Gateway"): {{ m(state_attr(radio, 'bridge_version') or '–') }}</li>{% if is_state(newer, 'on') %}<li>_("Newer version"): {{ m(state_attr(newer, 'latest_version')) }}</li>{% endif %}{% if u is mapping %}<li>_("Daily check for a new version"): {% if u.get('check') == true %}_("on"){% else %}_("off"){% endif %}{{ reviewed('updates.check') }}</li>{% endif %}<li>_("Radio firmware"): {{ m(state_attr(radio, 'firmware') or '–') }}</li><li>_("Radio model"): {{ m(state_attr(radio, 'model') or '–') }}</li></ul>
               {%- endif %}
-              <details><summary>_("Why versions matter")</summary><ul><li>_("Your administrator makes this dashboard again after every update of the gateway; until then, Overview says that the versions differ.")</li><li>_("Tell your administrator these versions when you report a problem.")</li></ul></details>
+              <details><summary>_("Why versions matter")</summary><ul><li>_("Your administrator makes this dashboard again after every update of the gateway; until then, Overview says that the versions differ.")</li><li>_("Tell your administrator these versions when you report a problem.")</li><li>_("For your administrator: Home Assistant lists a newer version under Settings › System › Updates, with what it brings.")</li></ul></details>
           - type: markdown
             text_only: true
             content: |-

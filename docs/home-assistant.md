@@ -1067,7 +1067,8 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   button in Home Assistant* (off with `radio_controls` or `controls` off) and *Where a silent
   device was last* (how many days the map shows it, as on *Map*); and the versions of the
   dashboard, the gateway and the radio, with the *Daily check for a new version* (`[updates]`
-  `check`). A gateway before 2.1 reports no settings, and the page says so and shows only what it
+  `check`) and, while the check found one (*Gateway update* is on), the *Newer version*; its fold
+  tells the administrator where Home Assistant lists it with what it brings. A gateway before 2.1 reports no settings, and the page says so and shows only what it
   can tell; offline, it says that instead. From 2.3, while a setting differs from what the
   gateway's version recommends
   ([configuration.md](configuration.md#recommended-values-and-changed-defaults)), a line at the top

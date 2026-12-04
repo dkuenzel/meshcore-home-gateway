@@ -22,6 +22,11 @@ format, the command line and Home Assistant discovery are public interfaces
   installed one fixed one: `release.json` carries `security_since`, the versions whose changelog
   section links one of this repository's GitHub security advisories, as
   [SECURITY.md](SECURITY.md#our-own-findings) now has the release that ships a fix do (#185).
+- The versions on the dashboard's *Settings* name the *Newer version* while the gateway's daily
+  check found one (its *Gateway update* is on), in one line after the gateway's own; the fold
+  tells the administrator that Home Assistant lists it under *Settings → System → Updates* with
+  what it brings. Make the dashboard again after the update
+  ([ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md)).
 
 ### Changed
 

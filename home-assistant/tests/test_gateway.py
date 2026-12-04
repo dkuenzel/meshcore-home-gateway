@@ -24,15 +24,17 @@ from test_contract import RADIO, fire, make_config, problems, state_document
 from test_overview import health
 from visibility import household_viewer
 
-from meshcore_home_gateway import dashboard
+from meshcore_home_gateway import dashboard, i18n
 from meshcore_home_gateway.config_view import review_section, shown_settings, target_settings
 from meshcore_home_gateway.core.commands import REFUSALS_KEPT, Refusal
 from meshcore_home_gateway.core.contacts import Contact
 from meshcore_home_gateway.core.mesh import Node
 from meshcore_home_gateway.core.model import InboundMessage, MessageKind, Position
+from meshcore_home_gateway.core.release import Release
 from meshcore_home_gateway.findings import CLOCK_OFF_S, CODES
 from meshcore_home_gateway.findings_board import FindingsBoard
 from meshcore_home_gateway.mqtt.payloads import received_payload
+from meshcore_home_gateway.update_notice import document as update_document
 from meshcore_home_gateway.views import config_document, contact_event, iso, refused_document
 from test_contact_devices import ALICE, ALICE_NODE, COMPANION, Broker
 from test_dashboard import (
@@ -903,6 +905,39 @@ async def test_settings_without_the_configuration_say_what_is_missing(
     assert row(versions, "This dashboard") == dashboard.__version__
     assert "<li>Gateway: " not in versions
     assert [await viewer.shown(settings, s) for s in sections] == [False] * 4
+    assert problems(caplog) == []
+
+
+async def test_versions_name_a_newer_version_while_the_daily_check_found_one(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """ADR 0039: while the gateway's update entity is on, *Versions* names the newer version in
+    one line after the gateway's own; its fold tells the administrator where Home Assistant
+    lists it, a menu only for the administrator (rule 17). No line while none is found."""
+    config = make_config()
+    loaded = await made(hass, hass_ws_client, config, tmp_path)
+    topics = await gateway(hass, config)
+    versions = card(cards(loaded, "settings"), "Why versions matter")
+    running = state_document(known=True)["version"]
+    assert "Newer version" not in render(hass, versions)  # no check reported yet
+    found = Release("9.0.0", False, "2027-01-10", (), (), True, "2026.10", (14,), ())
+    checked = "2027-01-11T04:12:09+00:00"
+    newer = update_document(running, (found, checked), None, i18n.ENGLISH)
+    await fire(hass, topics.update, newer, retain=True)
+    said = render(hass, versions)
+    assert f"<li>Gateway: {running}</li><li>Newer version: 9.0.0</li>" in said
+    where = (
+        "For your administrator: Home Assistant lists a newer version under "
+        "Settings › System › Updates, with what it brings."
+    )
+    assert f"<li>{where}</li>" in said
+    await fire(hass, topics.update, update_document(running, (None, None), None, i18n.ENGLISH))
+    assert "Newer version" not in render(hass, versions)
     assert problems(caplog) == []
 
 
