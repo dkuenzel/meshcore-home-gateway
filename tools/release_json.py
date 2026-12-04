@@ -1,7 +1,7 @@
 """`release.json`, an asset of each release (ADR 0039): what the update to this version will ask,
 for the update check of the versions before it. Codes and numbers only, from the settings
 registry, the broker ACL table, the dashboard's Home Assistant, the firmware codes the gateway
-takes contact requests from and the changelog's security advisories.
+takes contact requests from and the changelog's links to this repository's security advisories.
 `python3 tools/release_json.py X.Y.Z` prints it; `make release` writes it before SHA256SUMS."""
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from meshcore_home_gateway.core import settings  # noqa: E402
 from meshcore_home_gateway.core.profile import TESTED_FIRMWARE  # noqa: E402
 from meshcore_home_gateway.core.release import (  # noqa: E402
     HOME_ASSISTANT,
+    REPOSITORY,
     parse_release,
     version_key,
 )
@@ -49,12 +50,18 @@ def _settings() -> list[dict[str, str]]:
 
 CHANGELOG = ROOT / "CHANGELOG.md"
 SECTION = re.compile(r"^## \[([^\]]+)\]", re.MULTILINE)  # ## [2.2.1] - 2026-12-01
-ADVISORY = re.compile(r"\bGHSA(?:-[23456789cfghjmpqrvwx]{4}){3}\b")  # GitHub's advisory ID
+# the link of one of this repository's advisories, never another project's, which a section may
+# cite: https://github.com/OWNER/REPO/security/advisories/GHSA-xxxx-xxxx-xxxx
+ADVISORY = re.compile(
+    rf"https://github\.com/{re.escape(REPOSITORY)}/security/advisories/"
+    r"GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}\b"
+)
 
 
 def security_since(changelog: str, version: str) -> list[str]:
-    """The versions up to `version` whose changelog section names a GitHub security advisory,
-    as SECURITY.md has the release that ships a fix do; *Unreleased* is no version."""
+    """The versions up to `version` whose changelog section links a security advisory of this
+    repository, as SECURITY.md has the release that ships a fix do; *Unreleased* is no
+    version."""
     parts = SECTION.split(changelog)[1:]  # name, section, name, section, …
     up_to = version_key(version)
     found = [

@@ -43,8 +43,8 @@ format, the command line and Home Assistant discovery are public interfaces
   version untested (#185).
 - *Gateway update*'s summary opens with *It fixes a security problem.* when a version after the
   installed one fixed one: `release.json` carries `security_since`, the versions whose changelog
-  section names a GitHub security advisory, as [SECURITY.md](SECURITY.md#our-own-findings) now
-  has the release that ships a fix do (#185).
+  section links one of this repository's GitHub security advisories, as
+  [SECURITY.md](SECURITY.md#our-own-findings) now has the release that ships a fix do (#185).
 - `meshcore-home-gateway update check` run as root refuses and names `systemctl start
   meshcore-home-gateway-update-check`: as root it wrote files in `update/` that the gateway's
   user cannot read. A check that succeeded names the newest release and the installed version;

@@ -44,39 +44,43 @@ def test_release_json_says_what_the_update_asks_in_codes_and_numbers() -> None:
     assert parse_release(tool().release("2.4.0rc1", 0.0)).prerelease  # type: ignore[union-attr]
 
 
-CHANGELOG = """# Changelog
+OURS = "https://github.com/dkuenzel/meshcore-home-gateway/security/advisories"
+CHANGELOG = f"""# Changelog
 
 ## [Unreleased]
 
 ### Security
 
-- A fix not released yet (GHSA-2222-3333-4444).
+- A fix not released yet ([GHSA-2222-3333-4444]({OURS}/GHSA-2222-3333-4444)).
 
 ## [2.4.0] - 2027-02-01
 
 ### Security
 
-- A fix after the release (GHSA-cfgh-jmpq-rvwx).
+- A fix after the release ([GHSA-cfgh-jmpq-rvwx]({OURS}/GHSA-cfgh-jmpq-rvwx)).
 
 ## [2.3.0] - 2027-01-01
 
 ### Fixed
 
 - No advisory; the word GHSA alone, or GHSA-abcd-efgh-ijkl, is none.
+- The firmware it is tested with fixed another project's advisory, GHSA-3456-789c-fghj
+  ([link](https://github.com/example/firmware/security/advisories/GHSA-3456-789c-fghj)).
 
 ## [2.2.1] - 2026-12-01
 
 ### Security
 
-- A fix ([GHSA-2345-6789-cfgh](https://github.com/o/r/security/advisories/GHSA-2345-6789-cfgh)).
+- A fix ([GHSA-2345-6789-cfgh]({OURS}/GHSA-2345-6789-cfgh)).
 
 ## [2.2.0] - 2026-11-16
 """
 
 
-def test_security_since_lists_the_versions_whose_section_names_an_advisory() -> None:
-    """SECURITY.md: the release that ships a fix names its GitHub advisory in its changelog
-    section; release.json lists each such version up to its own (ADR 0039, amended)."""
+def test_security_since_lists_the_versions_whose_section_links_an_advisory_of_ours() -> None:
+    """SECURITY.md: the release that ships a fix links its GitHub advisory in its changelog
+    section; release.json lists each such version up to its own (ADR 0039, amended). Another
+    project's advisory, which a section may cite, fixed nothing of ours."""
     assert tool().security_since(CHANGELOG, "2.3.0") == ["2.2.1"]
     assert tool().security_since(CHANGELOG, "2.4.0") == ["2.2.1", "2.4.0"]
     assert tool().security_since(CHANGELOG, "2.2.0") == []
