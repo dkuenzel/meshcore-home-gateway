@@ -136,19 +136,27 @@ _SKELETON = str.maketrans(SKELETON)
 
 def name_key(name: str) -> str:
     """A name as compared with others (SEC-007, ADR 0034): canonical, whatever `clean_received`
-    says; NFKC; without the invisible characters (`INVISIBLE` and every format character);
-    control characters, line breaks and the braille blank as spaces; Cyrillic and Greek
-    look-alikes as the Latin letters; then the UTS #39 skeleton of the case-folded skeleton, with
-    `i` counted as `l`, so that `AIice`, `A1ice` and `ALICE` compare as `Alice`, `B0b` as `Bob`;
-    single spaces. Empty for a name that is none, as a label shows none: also one drawn as
-    nothing, such as a Hangul filler or a braille blank alone, which canonical text drops (#89)."""
-    canonical = canonical_name(name)
-    # dropped before NFKC, which maps nothing into the table: a grapheme joiner would keep a
-    # mark from composing with its letter
-    folded = unicodedata.normalize("NFKC", canonical.translate(_NAME_INVISIBLE))
+    says; without the invisible characters (`INVISIBLE` and every format character); the UTS #39
+    skeleton (NFD, the look-alikes as what they read as, NFD), before NFKD, so that a Cyrillic or
+    Greek letter with marks compares as the Latin letter with the same marks and NFKD turns no
+    look-alike into another letter (the long s, which reads as f, into s); control characters,
+    line breaks and the braille blank as spaces; Cyrillic and Greek look-alikes as the Latin
+    letters; then the skeleton of the case-folded skeleton, with `i` counted as `l`, so that
+    `AIice`, `A1ice` and `ALICE` compare as `Alice`, `B0b` as `Bob`; composed again (NFC); single
+    spaces. Empty for a name that is none, as a label shows none: also one drawn as nothing, such
+    as a Hangul filler or a braille blank alone, which canonical text drops (#89)."""
+    # dropped first: a grapheme joiner would keep a mark from its letter
+    canonical = canonical_name(name).translate(_NAME_INVISIBLE)
+    folded = unicodedata.normalize("NFKD", _skeleton(canonical))
     plain = "".join(_compared(ch) for ch in folded).translate(_LOOK_ALIKE_LETTERS)
-    skeleton = plain.translate(_SKELETON).casefold().translate(_SKELETON).replace("i", "l")
-    return " ".join(skeleton.split())
+    skeleton = _skeleton(_skeleton(plain).casefold()).replace("i", "l")
+    return " ".join(unicodedata.normalize("NFC", skeleton).split())
+
+
+def _skeleton(text: str) -> str:
+    """UTS #39's skeleton with the table of `core.confusables`: NFD, each look-alike as what it
+    reads as, NFD again."""
+    return unicodedata.normalize("NFD", unicodedata.normalize("NFD", text).translate(_SKELETON))
 
 
 def shows_a_name(name: str) -> bool:

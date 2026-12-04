@@ -8,6 +8,18 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Fixed
+
+- Names that read alike through a Cyrillic or Greek letter with marks, such as a Cyrillic o with a
+  diaeresis for `ö` or a Cyrillic e with an acute for `é`, through the Greek lunate sigma for `C`
+  or `c`, or through the long s for `f`, now compare equal: such a heard node is `name_taken` and
+  marked in *Add heard node*, and such a contact's device gets its 8 key digits. Names compare by
+  Unicode's skeleton (UTS #39) as the standard defines it, on the decomposed name and before
+  compatibility normalisation, with all 1,454 entries of `confusables.txt` 15.1.0 whose
+  prototype is ASCII letters and digits. Some device names in Home Assistant change once: a
+  contact whose name now reads like another's gains its 8 key digits, unless someone renamed the
+  device ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #179).
+
 ## [2.3.0a3] - 2026-12-03
 
 The third pre-release of 2.3: the daily update check and findings as codes (#185,

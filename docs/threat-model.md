@@ -133,7 +133,7 @@ subdivision flags, and with a character that draws as nothing only alone between
 ones (`core.untrusted`, [ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md)); names from
 the radio are cut to 31 bytes at decode; names that read alike, digits for letters included,
 compare equal by the UTS #39 skeleton (`AIice`, `A1ice` and `B0b` are marked like `Alice` and
-`Bob`), and a name that holds a direction override counts as taken whatever the setting says. The
+`Bob`, and a Cyrillic or Greek letter with the marks of a Latin one like that letter), and a name that holds a direction override counts as taken whatever the setting says. The
 update into 2.3 asks about the new default, and `false` keeps texts as they came
 ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)).
 

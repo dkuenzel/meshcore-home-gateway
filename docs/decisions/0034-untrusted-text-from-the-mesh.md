@@ -492,3 +492,18 @@ Amendments:
   neither. Every element of the 1700 cards per language and series comes from the template's raw
   HTML, and every URL is the template's own. The 2026.11 contract tests themselves had not run in
   CI before (#115).
+* Amended on 2026-12-04 (#179): `name_key` takes the skeleton as UTS #39 defines it, NFD, the
+  table, NFD, and only then NFKD, instead of the table after NFKC. NFKC composed a Cyrillic or
+  Greek letter with its mark into a code point the table lacks (U+043E, a Cyrillic o, with
+  U+0308 into U+04E7, not `ö`), and turned the long s, which reads as `f`, into `s` and the lunate sigma,
+  which reads as `C`, into a sigma before the table could map them: a name with a diacritic, a
+  `C`, a `c` or an `f` could be imitated without a mark. The reason *Smaller choices* gives for
+  "after NFKC" does not hold for these. The table holds all 1,454 entries of `confusables.txt`
+  15.1.0 whose prototype is made of ASCII letters and digits, not the 480 that NFKC leaves as
+  they are; *Names that identify*, *Smaller choices* and the amendment of 2026-12-01 (#89) read
+  so. The steps after the skeleton stay: NFKD, control characters as spaces, today's table of
+  Cyrillic and Greek letters, the skeleton of the case-folded skeleton with `i` as `l`; the key is
+  composed again (NFC). `tools/confusables.py` prints the digest of the entries it writes, and the
+  table's test keeps it, so an entry edited since fails, as *Confirmation* asks of the skeleton
+  table. A contact's device name in Home Assistant changes once where its name now reads as
+  another's: it gains its 8 key digits.

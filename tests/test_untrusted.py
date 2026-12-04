@@ -266,13 +266,44 @@ def test_a_name_compares_as_canonical_text_shows_it(name: str) -> None:
 
 @pytest.mark.parametrize(
     ("one", "other"),
-    [("Alice", "AIice"), ("Alice", "A1ice"), ("Alice", "ALICE"), ("Bob", "B0b"), ("Home", "Horne")],
+    [
+        ("Alice", "AIice"),
+        ("Alice", "A1ice"),
+        ("Alice", "ALICE"),
+        ("Bob", "B0b"),
+        ("Home", "Horne"),
+        ("J\u00f6rg", "J\u04e7rg"),  # Cyrillic o with diaeresis, composed
+        ("J\u00f6rg", "J\u043e\u0308rg"),  # Cyrillic o, then the diaeresis
+        ("Ren\u00e9", "Ren\u0435\u0301"),  # Cyrillic e, then the acute
+        ("Ren\u00e9", "Rene\u0301"),  # Latin e, then the acute
+        ("K\u00e4the", "K\u04d3the"),  # Cyrillic a with diaeresis
+        ("J\u00fcrgen", "J\u03cbrgen"),  # Greek upsilon with dialytika
+        ("Christian", "\u03f9hristian"),  # Greek capital lunate sigma
+        ("Lucas", "Lu\u03f2as"),  # Greek lunate sigma
+        ("Rolf", "Rol\u017f"),  # long s
+        ("Alice", "\uff21\uff4c\uff49\uff43\uff45"),  # fullwidth
+        ("Alice", "\U0001d400\U0001d425\U0001d422\U0001d41c\U0001d41e"),  # mathematical bold
+    ],
 )
 def test_names_that_read_alike_compare_equal(one: str, other: str) -> None:
+    """ADR 0034: Unicode's skeleton (UTS #39) as it defines it, on the decomposed name, so that a
+    letter with its marks compares as the Latin letter with the same marks, and before NFKC can
+    turn a look-alike into another letter (the lunate sigma, the long s)."""
     assert name_key(one) == name_key(other)
 
 
-@pytest.mark.parametrize(("one", "other"), [("Alice", "Alicia"), ("Bob", "Rob"), ("Ana", "Anna")])
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        ("Alice", "Alicia"),
+        ("Bob", "Rob"),
+        ("Ana", "Anna"),
+        ("Bob", "Bob\u0301"),  # a mark that shows
+        ("J\u00f6rg", "Jorg"),
+        ("Oarl", "\u03f9arl"),  # the lunate sigma reads as C, not as o
+        ("Alice 2", "Alice"),
+    ],
+)
 def test_names_that_differ_stay_apart(one: str, other: str) -> None:
     assert name_key(one) != name_key(other)
 
@@ -288,16 +319,17 @@ def test_a_name_that_reorders_is_marked() -> None:
 
 # what tools/confusables.py printed when it wrote the table from confusables.txt 15.1.0, checked
 # by its SHA-256: the digest of its entries, kept here so that an edited entry fails
-SKELETON_DIGEST = "f72d43e92401e29c0bad338d0355c54c64db9364d8b47ac6a378c99fcd4fb74a"
+SKELETON_DIGEST = "ded6e3bf9e9a7629f5762b9655045dd26b110da579ae77f780a64c2cae755e83"
 
 
 def test_the_skeleton_table_is_the_one_the_tool_makes() -> None:
-    """tools/confusables.py wrote it from confusables.txt 15.1.0, checked by its SHA-256: the
-    entries whose prototype is ASCII letters and digits and whose source NFKC keeps. Their digest
-    is the one the tool printed, so an entry edited since fails, not only a malformed table."""
+    """tools/confusables.py wrote it from confusables.txt 15.1.0, checked by its SHA-256: every
+    entry whose prototype is ASCII letters and digits, also one whose source NFKC changes. Their
+    digest is the one the tool printed, so an entry edited since fails, not only a malformed
+    table."""
     assert confusables.UNICODE_VERSION == tool.VERSION == "15.1.0"
     assert confusables.SOURCE_SHA256 == tool.SHA256
-    assert len(confusables.SKELETON) == 480
+    assert len(confusables.SKELETON) == 1454
     assert tool.digest(confusables.SKELETON) == SKELETON_DIGEST
     for source, prototype in confusables.SKELETON.items():
         assert prototype.isascii(), source
@@ -306,6 +338,11 @@ def test_the_skeleton_table_is_the_one_the_tool_makes() -> None:
     assert confusables.SKELETON["I"] == confusables.SKELETON["1"] == "l"
     assert confusables.SKELETON["0"] == "O"
     assert confusables.SKELETON["m"] == "rn"
-    sample = "0041 ;\t0391 ;\tMA\t# not a row of this direction\n0049 ;\t006C ;\tMA\t# I to l\n"
-    assert tool.table(sample) == {"I": "l"}
+    assert confusables.SKELETON["\u017f"] == "f"  # the long s, which NFKC makes an s
+    assert confusables.SKELETON["\u03f9"] == "C"  # the lunate sigma, which NFKC makes a sigma
+    sample = (
+        "0041 ;\t0391 ;\tMA\t# not a row of this direction\n0049 ;\t006C ;\tMA\t# I to l\n"
+        "017F ;\t0066 ;\tMA\t# long s to f\n00BD ;\t0031 2044 0032 ;\tMA\t# not letters\n"
+    )
+    assert tool.table(sample) == {"I": "l", "\u017f": "f"}
     assert tool.module(confusables.SKELETON) == Path(confusables.__file__).read_text("utf-8")
