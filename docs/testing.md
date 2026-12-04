@@ -465,9 +465,13 @@ reports and in the form whose line takes the most lines, and each count of conta
 digits. `tests/test_installer.py` checks that the installer's box shows the program's text in
 English and German at that worst case, with a name of the radio that probe prints with the two
 characters `\n`, which whiptail turns into a line break; the names of the radio of up to 188 columns
-are in `PLAN_HIDDEN_NAMES`. It also lays out the rows of every menu as whiptail does in a terminal
-of 80 columns, the rows the script fills into an array with their worst cases (`LIST_ROWS`), and
-fails when a tag or an item is shortened or runs over the box's border. A box with `--scrolltext` is
+are in `PLAN_HIDDEN_NAMES`. The update's last box holds the notes of `config review --notes`, which
+the program fits to the lines below the version and the self-test's result:
+`test_the_update_box_holds_the_notes_at_their_worst` lays it out in every language with each
+self-test result and the notes at their worst, every broker line new under a long base topic.
+`tests/test_dialog_texts.py` also lays out the rows of every menu as whiptail does in a terminal of
+80 columns, the rows the script fills into an array with their worst cases (`LIST_ROWS`), and fails
+when a tag or an item is shortened or runs over the box's border. A box with `--scrolltext` is
 exempt, as its text scrolls; the installer has none. A dialog the test cannot read, or a value
 without a worst case, fails it too.
 
