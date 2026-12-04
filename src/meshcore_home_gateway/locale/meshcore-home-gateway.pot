@@ -4179,7 +4179,7 @@ msgstr ""
 #. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "On Contacts: takes a contact off the radio; its chat and the gateway's history of it stay. It asks first."
+msgid "On Contacts: takes a contact off the radio and deletes the chat and the messages, positions and readings the gateway kept of it. It asks first."
 msgstr ""
 
 #. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there

@@ -4183,8 +4183,8 @@ msgstr "Unter Kontakte: Füge einen Schlüssel oder Kontaktlink aus der MeshCore
 #. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "On Contacts: takes a contact off the radio; its chat and the gateway's history of it stay. It asks first."
-msgstr "Unter Kontakte: nimmt einen Kontakt vom Funkgerät; sein Chat und der Verlauf des Gateways von ihm bleiben. Vorher kommt eine Rückfrage."
+msgid "On Contacts: takes a contact off the radio and deletes the chat and the messages, positions and readings the gateway kept of it. It asks first."
+msgstr "Unter Kontakte: nimmt einen Kontakt vom Funkgerät und löscht den Chat sowie die Nachrichten, Positionen und Messwerte, die das Gateway von ihm gespeichert hat. Vorher kommt eine Rückfrage."
 
 #. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
