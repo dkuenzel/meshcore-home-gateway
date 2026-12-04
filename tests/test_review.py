@@ -443,8 +443,8 @@ def test_export_first_says_that_nothing_is_exported(
     argv = ["config", "review", "--config", str(path), "--from-version", "2.2.1"]
     assert main([*argv, "--apply", str(decisions), "--output", str(output)]) == EX_OK
     assert (
-        "review: [messages] publish_channels taken; nothing was exported. For a copy, run "
-        "meshcore-home-gateway history export before the service starts again"
+        "review: [messages] publish_channels taken; nothing was exported. For a copy, export "
+        "the history before the run that takes it (meshcore-home-gateway history export)"
     ) in capsys.readouterr().out
     assert parse_config(read_text(output)).messages.publish_channels == "targets"
 

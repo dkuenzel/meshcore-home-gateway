@@ -671,8 +671,8 @@ def _apply(args: argparse.Namespace, text: str, config: Config, items: list[Item
     for item in items:  # *Export first* exports nothing (ADR 0036, amended 2026-12-04)
         if decisions.get(item.key.key) is Answer.EXPORT:
             print(
-                f"review: {item.key.written} taken; nothing was exported. For a copy, run "
-                "meshcore-home-gateway history export before the service starts again"
+                f"review: {item.key.written} taken; nothing was exported. For a copy, export "
+                "the history before the run that takes it (meshcore-home-gateway history export)"
             )
     for line in after_update(config, args.from_version):  # for the installer's log
         print(_safe_text(line))
