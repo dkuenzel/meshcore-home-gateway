@@ -255,6 +255,13 @@ entity's summary names it when the radio's firmware is not among the release's
   for JSON nested deeper than Python reads and for a `kind` or `effect` that is no text, and
   assets that are no list give `no_asset`: the check records the code in `checked.json` instead
   of ending with a traceback.
+* Amended on 2026-12-04 (#185), the schema of `release.json`: within a major version a release
+  only adds keys and codes to it. The installed version passes over a key it does not know, and
+  keeps a `kind` or `effect` it does not know, a code of lower-case letters, as one that asks,
+  also again from an installed pre-release of its version. Only a key missing, or a value of
+  another form, is `invalid`. *`kind` and `effect` are known codes* would have made the first
+  release with ADR 0036's planned kind `deprecated` `invalid` for every version before it, so
+  that the installations that need an update most would never see one.
 * Amended on 2026-12-04 (#185), the unit: `TimeoutStartSec=120` bounds the check's time.
   systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, whose run is its start, and
   `systemd-analyze verify` only warned of it, which `make unit-check` now refuses

@@ -34,6 +34,10 @@ format, the command line and Home Assistant discovery are public interfaces
 - An answer of GitHub or a `release.json` that the check cannot take (JSON nested too deep, a
   setting's `kind` or `effect` that is no text, assets that are no list) is recorded as `invalid`
   or `no_asset` in `checked.json`; the check ended with a traceback and recorded nothing (#185).
+- The update check takes a `release.json` with a key, a `kind` or an `effect` it does not know,
+  as later releases of 2.x may bring: it passes over the key and counts such a setting as one
+  the update may ask about. Before, the whole file was `invalid`, and the check would show no
+  update from then on (#185).
 - The update check's unit bounds its run to 2 minutes with `TimeoutStartSec=120`: its
   `RuntimeMaxSec=120` bounded nothing, since systemd ignores it for a oneshot unit. `make
   unit-check` now fails on any warning `systemd-analyze verify` gives about the units (#185).

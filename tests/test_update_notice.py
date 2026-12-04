@@ -97,6 +97,21 @@ def test_the_questions_are_counted_as_the_review_asks_them() -> None:
     assert questions(found, "2.3.0") == 0
 
 
+def test_a_code_the_installed_version_does_not_know_counts_as_asking() -> None:
+    """ADR 0036 plans a kind `deprecated`; a release that brings it, or an effect not known
+    yet, must not blind the versions before it, nor be left out of the count: such an entry
+    counts as one that asks, also again from a pre-release of its version (ADR 0039, amended)."""
+    found = release(
+        settings=(
+            ("contacts.heard_nodes", "2.3.0", "deprecated", "neutral"),
+            ("history.messages_days", "2.3.0", "default", "moves"),
+            ("messages.ascii_only", "2.3.0", "default", "neutral"),
+        )
+    )
+    assert questions(found, "2.2.0") == 2
+    assert questions(found, "2.3.0a2") == 1  # an unknown effect asks again, a neutral one not
+
+
 def test_from_a_pre_release_a_default_that_widens_is_asked_again() -> None:
     """#186: an installed pre-release counts as its release, but as the one before it for a
     default that grants or widens."""

@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from meshcore_home_gateway import updates
-from meshcore_home_gateway.core.release import REPOSITORY, Release, parse_release
+from meshcore_home_gateway.core.release import REPOSITORY, Release, as_document, parse_release
 from meshcore_home_gateway.units import CHECK_SERVICE, CHECK_UNITS
 from meshcore_home_gateway.updates import FetchError
 
@@ -64,8 +64,9 @@ def test_release_json_is_taken_only_as_its_schema_says() -> None:
         {**RELEASE, "prerelease": "no"},
         {**RELEASE, "published": "20.12.2026"},
         {**RELEASE, "settings": [{**RELEASE["settings"][0], "key": "Updates.Check"}]},
-        {**RELEASE, "settings": [{**RELEASE["settings"][0], "effect": "installs"}]},
-        {**RELEASE, "settings": [{**RELEASE["settings"][0], "kind": "rewrite"}]},
+        {**RELEASE, "settings": [{**RELEASE["settings"][0], "since": "2.3"}]},
+        {**RELEASE, "settings": [{**RELEASE["settings"][0], "effect": "<b>widens</b>"}]},
+        {**RELEASE, "settings": [{k: v for k, v in RELEASE["settings"][0].items() if k != "kind"}]},
         {**RELEASE, "settings": [RELEASE["settings"][0]] * 65},
         {**RELEASE, "acl_since": ["2.2"]},
         {**RELEASE, "home_assistant": "2026.10.1"},
@@ -76,6 +77,29 @@ def test_release_json_is_taken_only_as_its_schema_says() -> None:
     for document in bad:
         assert parse_release(document) is None, document
     assert parse_release({**RELEASE, "version": "2.3.0rc1", "prerelease": True})
+
+
+def test_a_later_release_json_may_add_keys_and_codes() -> None:
+    """Within a major version, release.json only adds: a key the installed version does not
+    know is passed over, and a kind or effect it does not know is kept, as a code that asks
+    (ADR 0039, amended). Only a missing key or a value of another form is invalid."""
+    later = {
+        **RELEASE,
+        "settings": [
+            {
+                "key": "contacts.heard_nodes",
+                "since": "2.4.0",
+                "kind": "deprecated",
+                "effect": "moves",
+                "replaced_by": "contacts.nodes",
+            },
+        ],
+        "notes": ["new"],
+    }
+    found = parse_release(later)
+    assert found is not None
+    assert found.settings == (("contacts.heard_nodes", "2.4.0", "deprecated", "moves"),)
+    assert parse_release(as_document(found)) == found
 
 
 def test_the_newest_release_is_shown_and_a_pre_release_only_to_who_runs_one() -> None:
