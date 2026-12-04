@@ -36,6 +36,7 @@ COMMAND = Path("/usr/local/bin/meshcore-home-gateway")
 CONFIG = Path("/etc/meshcore-home-gateway/config.toml")
 INSTALLED_UNIT = Path("/etc/systemd/system/meshcore-home-gateway.service")
 STATE = Path("/var/lib/meshcore-home-gateway")
+MARKER = Path("/run/meshcore-home-gateway/update-check")  # the update check may run (ADR 0039)
 ALICE = EmulatedContact(bytes.fromhex("a1" * 32), "Alice")
 
 
@@ -162,11 +163,13 @@ def test_the_unit_runs_the_service_as_an_installation_does(installation: Install
     """Step 2: `systemctl start` returns once the service reported itself ready, sandboxed as the
     unit says; it comes online with the radio connected and passes its own check. Step 16: the
     broker restarts, the service comes back by itself. It keeps the watchdog fed longer than
-    `WatchdogSec`; step 17: stopped (SIGSTOP), it is restarted by the watchdog."""
+    `WatchdogSec`; step 17: stopped (SIGSTOP), it is restarted by the watchdog. The file that
+    lets the update check run is there while the service runs, and gone once it stopped."""
     started = run("systemctl", "start", SERVICE, timeout=120)
     assert started.returncode == 0, started.stderr
     assert show("ActiveState") == "active"
     assert show("User") == SERVICE
+    assert MARKER.is_file()
     with watching(installation.broker) as watcher:
         watcher.wait("meshcore/radio1/availability", lambda p: p == b"online", 30)
         watcher.wait("meshcore/radio1/state", lambda p: json.loads(p)["radio"] == "connected", 30)
@@ -196,3 +199,6 @@ def test_the_unit_runs_the_service_as_an_installation_does(installation: Install
     assert "Watchdog timeout" in journal
     with watching(installation.broker) as watcher:
         watcher.wait("meshcore/radio1/availability", lambda p: p == b"online", 60)
+    assert MARKER.is_file()
+    assert run("systemctl", "stop", SERVICE, timeout=120).returncode == 0
+    assert not MARKER.exists()

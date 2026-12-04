@@ -27,7 +27,7 @@ prints holds what the history holds: treat both as the history itself.
 | `state.json` and `telemetry-excluded.json` beside it | as the history | while the gateway needs them ([what each holds](deployment.md#4-operations)) |
 | Home Assistant's recorder and `.storage/core.restore_state` | Home Assistant's users and backups | the recorder's `purge_keep_days` (10 days by default); the long-term statistics of sensors without end ([Home Assistant](home-assistant.md#privacy)) |
 | The journal of the container | its administrators | journald's limits (the installer allows it 100 MB, the oldest lines go first); message texts only with `log_level = "debug"` |
-| GitHub, once a day while `[updates] check` is on: the container's public address, the time and the program's version, nothing of the mesh or the household | GitHub, which serves the releases ([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md)) | GitHub's own policy; `[updates] check = false` sends nothing ([configuration](configuration.md#updates)) |
+| GitHub, once a day while the gateway runs with `[updates] check` on: the container's public address, the time and, from what the check asks for, whether a pre-release is installed; nothing else of the installation, the mesh or the household; the public download count of the release's `release.json` counts the checks, not who made them | GitHub, which serves the releases ([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md)) | GitHub's own policy; `[updates] check = false` sends nothing ([configuration](configuration.md#updates)) |
 
 ## The household
 
@@ -35,7 +35,7 @@ prints holds what the history holds: treat both as the history itself.
 | --- | --- | --- | --- |
 | Direct messages with contacts and messages on channels: text, the sender's name and key, signal | `received` events (a contact's also on `contacts/<key>/received`), `history` (retained) and Home Assistant's *Message history*, the history | 30 days (`messages_days`) | `[history] enabled = false` keeps no history; Home Assistant's recorder: [exclusions](home-assistant.md#privacy) |
 | Contacts: key, name, type, path, when and how they were last heard, the checks of their adverts | the contacts' documents (retained), with `[homie] enabled` their Homie nodes (retained), `state.json`, the history | while they are contacts; the history's row 7 days after the last time heard | removing a contact clears its documents and its Homie node; removing it with `forget` deletes what the gateway recorded of it, a plain removal nothing else (below) |
-| Whether each contact was heard lately (*Heard*: heard, quiet, long quiet, never; `recent`), from the time since its last report while the radio was connected | the contacts' documents (retained), with `[homie] enabled` their Homie nodes' `presence` (retained), Home Assistant's *Heard* of each companion, which every user of Home Assistant sees; `state.json` keeps each contact's silence and unanswered requests, no time and no position | while they are contacts; Home Assistant's recorder keeps one row per change for its `purge_keep_days` | Home Assistant's recorder: [exclusions](home-assistant.md#privacy) ([ADR 0035](decisions/0035-the-companion-state-model.md)) |
+| Whether each contact was heard lately (*Heard*: heard, quiet, long quiet, never; `recent`), from the time since its last report while the radio was connected | the contacts' documents (retained), with `[homie] enabled` their Homie nodes' `presence` (retained), Home Assistant's *Heard* of each companion, which every user of Home Assistant sees; `state.json` keeps each contact's silence and unanswered requests, and the age of its newest advert heard, no time and no position | while they are contacts; Home Assistant's recorder keeps one row per change for its `purge_keep_days` | Home Assistant's recorder: [exclusions](home-assistant.md#privacy) ([ADR 0035](decisions/0035-the-companion-state-model.md)) |
 | Companions' positions and readings, from telemetry and from adverts | the contacts' documents (retained), with `[homie] enabled` their Homie nodes' `position` and `battery` (retained), `state.json` while current, the history | 30 days (`positions_days`, `readings_days`) | only the companions included are asked (`[telemetry] ask = "household"`, the default); exclude a companion from telemetry; `contacts telemetry --forget KEY off` deletes what the history has of it ([companions](companions.md#privacy)) |
 | A companion's last known position, once nobody confirms it (ADR 0035) | Home Assistant's *Last known position* of the companion and its map, which every user of Home Assistant sees; the recorder keeps its states and attributes for its `purge_keep_days` (10 days by default), longer than the horizon; the retained document keeps the newest position as before 2.3 | `[telemetry] last_known_days` (7 days by default, with the history on at most its `positions_days`); a withdrawn position shows none | `last_known_days = 0` shows none, as up to 2.2; Home Assistant's recorder: [exclusions](home-assistant.md#privacy) |
 | The newest accepted command time of each sender, and the times of its wrong codes within the last hour | `state.json` | while the sender is one; the times of its wrong codes until a later wrong code finds them an hour old | — |
@@ -66,18 +66,28 @@ excluded; its messages and the positions its adverts carried stay until they age
 ([what a removal keeps](home-assistant.md#adding-and-removing-contacts)).
 
 A removal with `forget` (`meshcore-home-gateway contacts remove --forget KEY`, or
-`{"forget": true}` on `contacts/<key>/remove`; also for a contact removed before) deletes what the gateway keeps of it, for good
-([forgetting a contact](mqtt-api.md#forgetting-a-contact),
+`{"forget": true}` on `contacts/<key>/remove`; also for a contact removed before) deletes what
+the gateway keeps of it, for good ([forgetting a contact](mqtt-api.md#forgetting-a-contact),
 [ADR 0037](decisions/0037-forgetting-a-contact.md)): its messages both ways, positions, readings
-and node row in the history, its chat in `history`, its heard node, its state in `state.json`,
-the name its entity IDs came from, its `included` mark, and its key and name in the refused
-commands, which keep the prefix. What stays: its `excluded` mark, the household's "do not ask";
-the look-alike memory of 24 hours, a warning without a message; the newest accepted command time
-of a former command sender; channel messages, which name no key; direct messages the gateway
-could not attribute to a key; and the copies outside the gateway: backups, the broker's
-persistence, the journal and Home Assistant's recorder ([Home Assistant](home-assistant.md#privacy)).
-Should the contact advertise again, it is a heard node as any other. A forget cannot be undone:
-`history export --contact KEY` writes a copy of its rows first.
+and node row in the history, its chat in `history`, its heard node, its state in `state.json`
+but for what stays below, the name its entity IDs came from, its `included` mark, its key and
+name in the refused commands, which keep the prefix, and of a former command sender the time
+step of its newest accepted code and the times of its wrong codes. What stays either protects
+someone, cannot be told apart from other people's, carries the removal out, or is outside the
+gateway's reach. It protects: its `excluded` mark, the household's "do not ask"; the look-alike
+memory of 24 hours, a warning without a message; the newest accepted command time of a former
+command sender, which refuses a replay; and the key prefix of its refused commands, until newer
+ones replace them. It cannot be told apart: channel messages, which name no key, and direct
+messages the gateway could not attribute to a key. It carries the removal out: the forget's
+entry in `state.json` until the forget is done, and a removal of its device that waits there for
+Home Assistant's next start, at most 30 days, which is what takes the device away. Outside the
+gateway: backups, the broker's persistence, the system log (journald), Home Assistant's recorder,
+and Home Assistant's device and entity registries, which keep the IDs of its device and entities
+with the full key, and the name, area and labels given to it, and give them back when the
+contact is added again ([Home Assistant](home-assistant.md#privacy)). Should the contact
+advertise again, it is a heard node as any other. A forget cannot be undone: to keep the
+chat, positions and readings until they age out, remove the contact without `forget` (*Remove
+from radio* on its device page, or `contacts remove` without `--forget`).
 
 A look-alike, a node with the first 6 bytes of a contact's key, is kept even with `heard_nodes =
 "off"`: it is the warning that someone could pass for that contact

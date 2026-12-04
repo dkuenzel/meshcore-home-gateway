@@ -120,11 +120,13 @@ sequenceDiagram
   50 m mean resting again (at rest the reference stays, so slow drift adds up and jitter never
   counts). Since 2.3 one rule, `[telemetry] rest_radius_m` (50 m), decides both the class and the
   published fix ([ADR 0035](decisions/0035-the-companion-state-model.md); detail in
-  [design-observer.md](design-observer.md#the-companion-state)). A fix beyond it is asked again
+  [design-observer.md](design-observer.md#the-companion-state)). Its reference is the telemetry
+  fix the gateway publishes, passed with every answer. A fix beyond it is asked again
   after the moving interval, a probe charged to the lanes like any request. A probe within it
   drops the fix; one beyond it starts a trip at the moving interval. Two answers within the radius
   of each other end the trip, and the interval doubles from the moving one up to the resting one.
-  A new contact counts as resting.
+  A new contact counts as resting; one whose held fix silence settled as its last known position
+  counts as on a trip from it, and so does one saved while a fix was held, after a restart.
 * **Back-off.** An unanswered request is retried after 30 s once (a contact that answered within a
   day, asked directly), then asked at its interval doubling with every failure: at least every
   `max(30 min, its interval)` while it answered within the day, so it is found again that long
@@ -169,7 +171,7 @@ sequenceDiagram
   `exclusions_unreadable`, `auto_add` or `radio_airtime`.
 * **Persistence.** The schedule (per contact the due time, failures, the times of its last answer,
   request and flood, how long its answers count and when one last carried a position, whether it
-  was last moving, the size of its answers, since when it left the candidates; the gateway's
+  was last moving (or had a fix held for its probe), the size of its answers, since when it left the candidates; the gateway's
   floods of the last hour, the lanes' debt and what is left of the first-start hour) is kept under
   `telemetry` in the state file, relative to the time it was saved (a contact of the last run
   keeps its schedule until a table read lacks it, however long the radio was away),

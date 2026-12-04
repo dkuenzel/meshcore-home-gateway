@@ -21,7 +21,7 @@ import pytest
 from meshcore_home_gateway import __version__, config_view, dashboard, i18n, outbox
 from meshcore_home_gateway.catalog import Entry, read_po
 from meshcore_home_gateway.config import Config, load_config, parse_config
-from meshcore_home_gateway.core import telemetry
+from meshcore_home_gateway.core import settings, telemetry
 from meshcore_home_gateway.core import text as text_module
 from meshcore_home_gateway.core.commands import Rejection
 from meshcore_home_gateway.core.mesh import NODE_TYPES
@@ -481,8 +481,8 @@ GOES = (
     "positions and readings it kept of the contact; to talk again, add it again."
 )
 STAYS = (
-    "It keeps only whether the contact may be asked for a position, so adding it again does not "
-    "ask it without your say."
+    "It keeps only a no to asking the contact for its position and battery: added again, it is "
+    "not asked if you had said no."
 )
 RECORDER = (
     "Home Assistant's own history keeps what it recorded of the contact for a few days; your "
@@ -493,10 +493,11 @@ RECORDER = (
 @pytest.mark.parametrize("removable", [True, False])
 def test_removing_says_what_goes_and_what_stays(tmp_path: Path, removable: bool) -> None:
     """#166, ADR 0037: Remove presses Remove and delete: the contact leaves the radio and Home
-    Assistant, and the gateway deletes its chat, messages, positions and readings; whether it may
-    be asked stays, and so does Home Assistant's own history for a while. The question and the
-    fold What removing does say so, with a row to remove and without; the line on Home
-    Assistant's history links the guide's steps."""
+    Assistant, and the gateway deletes its chat, messages, positions and readings; only a no to
+    asking it stays (a yes goes), and so does Home Assistant's own history for a while. The
+    question and the fold What removing does say so, with a row to remove and without; the line
+    on Home Assistant's history links the guide's steps. The question says how to keep the chat
+    until it ages out: Remove from radio, not an export."""
     announced = (
         {ALICE: {"slug": "alice", "cmps": {"remove": "button", "forget": "button"}}}
         if removable
@@ -513,9 +514,10 @@ def test_removing_says_what_goes_and_what_stays(tmp_path: Path, removable: bool)
             (
                 "Alice can then no longer write to this home, and nobody here can write to "
                 "Alice. The gateway deletes the chat with Alice and the positions and readings "
-                "it kept; it keeps only whether Alice may be asked for a position. Home "
-                "Assistant's own history keeps them for a few days. This cannot be undone; you "
-                "can add Alice again later."
+                "it kept; it keeps only a no to asking Alice for a position, if someone here "
+                "said no. Home Assistant's own history keeps them for a few days. This cannot be "
+                "undone; you can add Alice again later. To keep the chat until it ages out, use "
+                "Remove from radio on Alice's device page instead."
             )
         ]
         if removable
@@ -2758,6 +2760,12 @@ def test_a_quoted_label_is_quoted_in_every_catalog() -> None:
     ]
     plain = {"Type, then Send.": ("Send",)}  # the word in its plain sense
     assert rules.quote_findings(bare, {}, [i18n.ENGLISH], plain) == []
+    elsewhere = "Use Send later on the device page."  # a whole value: a control elsewhere
+    value = bare + f'    text: _("{elsewhere}")\n'
+    assert rules.quote_findings(value, {}, [i18n.ENGLISH], plain) == [
+        f"rule 16: {elsewhere!r} names 'Send', not in QUOTES"
+    ]
+    assert rules.quote_findings(value, {}, [i18n.ENGLISH], {**plain, elsewhere: ("Send",)}) == []
     other = bare.replace('_("Send")', '_("Close")').replace("then Send", "then Close")
     assert rules.quote_findings(other, {}, [i18n.ENGLISH]) == []  # Close is not of NAMED
     named = other + '    name: _("Tap \\"Help\\" first")\n'  # a quote in a whole value
@@ -3352,6 +3360,22 @@ def test_settings_name_the_files_keys_and_read_what_the_document_still_has() -> 
 CODE_LETTERS = 21
 
 
+def test_settings_explain_the_cleaning_of_received_text_with_the_reason_it_is_recommended() -> None:
+    """ADR 0034: the row of `[messages] clean_received` explains the setting with the reason the
+    settings registry gives for recommending it, one text in one place of the catalog, so that the
+    two cannot drift apart; it names names as well as texts, and says that emoji stay."""
+    key = settings.KEYS["messages.clean_received"]
+    assert key.recommended is not None
+    assert str(key.recommended.reason) == (
+        "Removes control, direction and hidden characters from received names and texts; emoji "
+        "stay."
+    )
+    (row,) = [t for t in rules.texts(view_of("settings")) if "<code>clean_received</code>" in t]
+    cell = row.partition("<td>Received names and texts cleaned</td>")[2]
+    explanation = cell.partition("<br><small>")[2].partition(" <code>[messages]</code>")[0]
+    assert explanation == "{{ m(reasons.get('messages.clean_received')) }}"
+
+
 def test_settings_name_each_key_by_its_section_and_its_name_so_the_tables_fit_a_phone() -> None:
     """The stage-5 browser check at 360 px: a dotted key such as messages.publish_channels is one
     word, too wide for the last column, and three of the four tables ran past their cards. As
@@ -3480,6 +3504,30 @@ def test_the_status_line_and_its_card_tell_a_silent_companion_alike() -> None:
     assert "_last_heard" not in whole  # the status line reads no device
 
 
+def test_the_card_of_a_position_broadcast_to_everyone_says_how_old_each_advert_is() -> None:
+    """ADR 0035: beside each device whose adverts carry its position, the card shows when the
+    gateway heard its newest advert, from the attribute `advert_heard_at` of the device's
+    Position in adverts; without one (a gateway before 2.3, none heard yet), its Last heard, as
+    before."""
+    (advert,) = [c for c in _cards(shipped()) if c[0] == "{#- problem: advert_position -#}"]
+    block = "\n".join(advert)
+    reading = (
+        "{%- for x in device_entities(d) | select('match', "
+        "'binary_sensor\\\\.\\\\w+_advert_position(_\\\\d+)?$') -%}"
+        "{%- set h.advert = state_attr(x, 'advert_heard_at') or '' -%}{%- endfor -%}"
+    )
+    assert reading in block
+    assert "dict(key=k, at=h.at, advert=h.advert)" in block
+    (line,) = [t for t in advert if t.startswith("<ul>{%- for x in p.heard -%}")]
+    assert (
+        "{% if x.advert | as_datetime(default=none) is not none %} · "
+        '<small>_("advert {time}")</small>'
+        "{% elif x.at | as_datetime(default=none) is not none %} · "
+        '<small>_("heard {heard}")</small>{% endif %}'
+    ) in line
+    assert "{%- set time = when(x.advert) -%}" in line
+
+
 def test_help_names_every_page_and_every_control() -> None:
     """Rule 8: Help names every view and every name and button label of the dashboard:
     Chats, Contacts, Map, Gateway, Settings, Write here, Return, then Send, and the others;
@@ -3523,3 +3571,17 @@ def test_help_names_every_page_and_every_control() -> None:
     for label in ("Return, then Send", "Hidden contacts", "Radio battery"):
         broken = shipped().replace(f'<b>_("{label}")</b>', "<b>x</b>")
         assert f"rule 8: Help does not list {label!r}" in rules.findings(broken), label
+
+
+def test_every_recommendation_the_config_document_shows_has_a_marked_row() -> None:
+    """ADR 0036: the `config` document's review lists the open and kept recommendations of the
+    settings it shows, and the top of *Settings* counts the open ones: each has a row there that
+    marks it (`reviewed('KEY')`), so the count never names a setting the page does not mark."""
+    shown = {
+        f"{section}.{name}"
+        for section, names in config_view.shown_settings(config()).items()
+        for name in names
+    }
+    recommended = {key.key for key in settings.REGISTRY if key.recommended is not None}
+    rows = set(re.findall(r"\{\{ reviewed\('([a-z_.]+)'\) \}\}", shipped()))
+    assert rows == recommended & shown

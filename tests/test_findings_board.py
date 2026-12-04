@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import errno
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +16,7 @@ from meshcore_home_gateway.findings import Finding
 from meshcore_home_gateway.findings_board import MAX_BYTES, MAX_FINDINGS, FindingsBoard
 from meshcore_home_gateway.ports import RadioReplugged
 from meshcore_home_gateway.texts import Text
+from meshcore_home_gateway.views import iso
 from tests.bridge_harness import (
     Unreachable,
     fast_timers,  # noqa: F401 - autouse: reconnects at once
@@ -131,6 +134,39 @@ def test_without_a_state_directory_the_host_is_not_checked() -> None:
     asyncio.run(findings.run())
     assert calls == []
     assert findings_board.HOST_INTERVAL_S == 3600.0
+
+
+def test_an_update_check_without_success_is_found_each_hour_while_the_check_is_on(
+    tmp_path: Path,
+) -> None:
+    """The service reads what the daily check wrote with the host's findings, and counts the
+    72 h from its own start (ADR 0039, amended); with the check off it finds nothing of it."""
+    clock = Clock()
+    (tmp_path / "update").mkdir()
+    checked = {"checked_at": iso(clock.now), "succeeded_at": None, "error": "http_403"}
+    (tmp_path / "update" / "checked.json").write_text(json.dumps(checked), encoding="utf-8")
+    off = dataclasses.replace(PLAIN, updates=dataclasses.replace(PLAIN.updates, check=False))
+
+    def board(config: Any) -> Callable[[float], list[tuple[str, dict[str, Any]]]]:
+        sent: list[dict[str, Any]] = []
+        board = FindingsBoard(
+            config, sent.append, state_dir=tmp_path, wall_clock=clock, host=lambda _: []
+        )
+
+        def after(hours: float) -> list[tuple[str, dict[str, Any]]]:
+            clock.now += hours * 3600
+            asyncio.run(board.hourly())
+            return [(f["code"], f["values"]) for f in sent[-1]["findings"]]
+
+        return after
+
+    service = board(PLAIN)
+    assert service(71) == []
+    assert service(1) == [("update_check_failing", {"error": "http_403"})]
+    checked["succeeded_at"] = iso(clock.now)  # the check succeeded
+    (tmp_path / "update" / "checked.json").write_text(json.dumps(checked), encoding="utf-8")
+    assert service(1) == []
+    assert board(off)(72) == []
 
 
 def test_what_keeps_the_radio_away_lasts_until_it_answers() -> None:

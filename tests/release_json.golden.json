@@ -6,12 +6,13 @@
   "2.2.0"
  ],
  "dashboard": true,
- "firmware_tested": [
-  "1.18.0"
+ "firmware_codes": [
+  14
  ],
  "home_assistant": "2026.10",
  "prerelease": false,
  "published": "2025-12-20",
+ "security_since": [],
  "settings": [
   {
    "effect": "grants",

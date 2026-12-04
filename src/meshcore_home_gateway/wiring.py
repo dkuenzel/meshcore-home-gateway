@@ -63,7 +63,7 @@ from meshcore_home_gateway.announcer import Announcer, ha_device_topics
 from meshcore_home_gateway.bridge import Bridge
 from meshcore_home_gateway.config import Config
 from meshcore_home_gateway.config_checks import protected_keys, protected_names
-from meshcore_home_gateway.contact_manager import ContactManager
+from meshcore_home_gateway.contact_manager import ContactManager, firmware_decides
 from meshcore_home_gateway.core.companion import DAY_S
 from meshcore_home_gateway.core.telemetry import LaneFactory
 from meshcore_home_gateway.drafts import Drafts
@@ -124,11 +124,26 @@ def event_expiries(config: Config) -> tuple[int, int]:
     return ttl, round(config.commands.max_age_s) or ttl
 
 
-async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> int:
+def history_of(config: Config, state_dir: Path) -> tuple[History | None, Path | None]:
+    """The history in `state_dir` while `[history]` is on, None when it cannot be used; while it
+    is off, the path of its file instead, from which a forget still deletes a contact's rows
+    (ADR 0037). A history on gives no path, so that a forget never writes into a file the
+    history refused."""
+    path = state_dir / "history.sqlite3"
+    if not config.history.enabled:
+        return None, path
+    days = config.history
+    retention = Retention(days.messages_days, days.positions_days, readings_days=days.readings_days)
+    return History.open(path, retention), None
+
+
+async def serve(
+    config: Config, state_dir: Path, stop: asyncio.Event, runtime_dir: Path | None = None
+) -> int:
     """The service until `stop` is set: the adapters (the MQTT client, the radio's transport, the
-    state file and the history in `state_dir`) and the bridge with its parts. The exit status:
-    EX_TEMPFAIL when the service stopped for a restart after an update, which only systemd
-    performs (#185)."""
+    state file and the history in `state_dir`) and the bridge with its parts; in `runtime_dir`,
+    systemd's for the unit, whether the update check may run. The exit status: EX_TEMPFAIL when
+    the service stopped for a restart after an update, which only systemd performs (#185)."""
     topics = Topics(config.mqtt.base_topic, config.mqtt.node_id)
     ha = config.homeassistant
     ha_status = ha.status_topic if ha.discovery else None
@@ -143,16 +158,11 @@ async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> int:
     )
     store = JsonStateFile(state_dir / "state.json")
     try:  # the update check's unit runs only while the marker is there (ADR 0039)
-        units.mark(state_dir, check=config.updates.check)
+        if runtime_dir is not None:
+            units.mark(state_dir, runtime_dir, check=config.updates.check)
     except OSError as exc:
-        log.warning("update check: the marker in %s cannot be set: %s", state_dir, exc)
-    history = None
-    if config.history.enabled:
-        days = config.history
-        retention = Retention(
-            days.messages_days, days.positions_days, readings_days=days.readings_days
-        )
-        history = History.open(state_dir / "history.sqlite3", retention)
+        log.warning("update check: the marker in %s cannot be set: %s", runtime_dir, exc)
+    history, history_file = history_of(config, state_dir)
     protected = protected_keys(config)
     exclusions = TelemetryExclusions(  # also while telemetry is off
         state_dir / EXCLUSIONS_FILE,
@@ -163,6 +173,7 @@ async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> int:
         bus,
         topics,
         history=history,
+        history_file=history_file,
         retained=RetainedKeys(store, "contacts"),
         protected=protected,
         exclusions=exclusions,
@@ -325,13 +336,17 @@ def _observer(
     monotonic: Callable[[], float],
 ) -> Observer:
     """The observer, set as the configuration says, before it publishes; with `state_dir`, it
-    publishes what the update check's own unit found (ADR 0039)."""
+    publishes what the update check's own unit found (ADR 0039), with the radio's firmware code
+    only where the firmware decides if contact requests are taken."""
     if state_dir is not None:
+        gated = firmware_decides(config)
         observer.update_notice = UpdateNotice(
             state_dir,
             config.homeassistant.language,
             check=config.updates.check,
-            firmware=lambda: radio.info.device.version if radio.info is not None else None,
+            firmware=lambda: (
+                radio.info.device.firmware_code if gated and radio.info is not None else None
+            ),
             monotonic=monotonic,
         )
     observer.manage, observer.manage_reason, observer.heard_nodes = (

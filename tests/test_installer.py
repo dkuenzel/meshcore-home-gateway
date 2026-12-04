@@ -134,8 +134,12 @@ STUBS = {
                 [[ -z ${REVIEW_REFUSES-} ]] || exit 2
                 [[ -z ${REVIEW_WRITES-} ]] || : >"$STUB/config-new" ;;
               "test -f /etc/meshcore-home-gateway/config.toml.new") [[ -e $STUB/config-new ]] ;;
-              *"daemon-reload"*)  # the installation step
-                [[ -z ${INSTALL_FAILS-} ]] || exit 1
+              "rm -f /etc/meshcore-home-gateway/config.toml.new") rm -f "$STUB/config-new" ;;
+              *"install switch --config-new"*) [[ -z ${SWITCH_FAILS-} ]] || exit 1 ;;
+              *"mv -f /etc/meshcore-home-gateway/config.toml.reconfigure "*)  # put back by die
+                [[ -z ${RESTORE_FAILS-} ]] || exit 1 ;;
+              *"daemon-reload"*)  # the installation step: the switch
+                [[ -z ${SWITCH_FAILS-} ]] || exit 1
                 echo "${STUB_VERSION:-0.0.0}" ;;
               "meshcore-home-gateway --version")
                 echo "meshcore-home-gateway ${STUB_VERSION:-0.0.0}" ;;
@@ -167,7 +171,7 @@ STUBS = {
                 printf '%b' "${PROBE_PROFILE:-$PROBE_DEFAULT}" ;;
               "getent group dialout") printf 'dialout:x:%s:\n' "${CT_DIALOUT_GID:-20}" ;;
               *"config answers"*) cat "$STUB/current" ;;
-              "test -f /var/lib/meshcore-home-gateway/update/check") [[ -n ${CHECK_MARKER-} ]] ;;
+              "test -f /run/meshcore-home-gateway/update-check") [[ -n ${CHECK_MARKER-} ]] ;;
               "test -f "*) [[ -e $STUB/current ]] ;;
             esac ;;
         esac
@@ -603,7 +607,7 @@ def test_unattended_install_creates_and_configures_the_container(host: Host) -> 
     assert inside[-4:] == [
         "systemctl enable --now meshcore-home-gateway",
         "systemctl is-active --quiet meshcore-home-gateway",
-        "test -f /var/lib/meshcore-home-gateway/update/check",  # ADR 0039, for the summary
+        "test -f /run/meshcore-home-gateway/update-check",  # ADR 0039, for the summary
         f"bash -c {host.script(SELF_TEST)}",
     ]
 
@@ -739,7 +743,7 @@ def test_the_summary_says_what_the_daily_update_check_shows_github(host: Host, c
         f"GitHub sees its public address. Off: [updates] check = false in {CONFIG}."
     )
     assert (note in " ".join(result.stderr.split())) is bool(check)
-    assert "test -f /var/lib/meshcore-home-gateway/update/check" in host.inside()
+    assert "test -f /run/meshcore-home-gateway/update-check" in host.inside()
 
 
 def doctor_runs(host: Host) -> int:
@@ -1767,6 +1771,48 @@ def test_update_with_problems_says_how_to_go_back(host: Host) -> None:
     assert "to go back to the version before: docs/deployment.md, Roll back" in result.stderr
 
 
+def test_update_with_problems_names_the_configuration_to_put_back(host: Host) -> None:
+    """After an update that wrote a configuration, the version before may refuse it: the log
+    names the copy to put back with the roll back."""
+    existing_container(host)
+    env = {**REVIEW_ENV, "DOCTOR_ANSWERS": "1"}
+    result = run_installer(host, "--update", "105", env=env)
+    assert result.returncode == 0, result.stderr
+    assert (
+        f"with that roll back, put the configuration before back first: pct exec 105 -- cp -p "
+        f"{CONFIG}.{__version__} {CONFIG}"
+    ) in result.stderr
+    assert "needs its configuration back" not in result.stderr  # no command to run on its own
+    result = run_installer(host, "--update", "105", env={"DOCTOR_ANSWERS": "1"})
+    assert "put the configuration before back" not in result.stderr  # nothing written or kept
+
+
+def test_a_failed_switch_does_not_say_that_nothing_was_installed(host: Host) -> None:
+    """The switch may stop after the program, or after the configuration too (ADR 0036): an
+    update again finishes it before the service restarts into half of it."""
+    existing_container(host)
+    result = run_installer(host, "--update", "105", env={"SWITCH_FAILS": "1"})
+    assert result.returncode == 1
+    assert "was not installed" not in result.stderr
+    assert (
+        f"error: switching container 105 to meshcore-home-gateway {__version__} stopped part "
+        "way (see above); run --update again before the service restarts"
+    ) in result.stderr
+    assert "systemctl restart meshcore-home-gateway" not in host.inside()
+
+
+def test_a_failed_switch_of_a_new_container_says_that_it_was_not_installed(host: Host) -> None:
+    """A new container has no configuration yet, which --update refuses: its failed switch says
+    that the version was not installed, next to how to remove the container."""
+    result = run_installer(host, "--answers", str(answers_file(host)), env={"SWITCH_FAILS": "1"})
+    assert result.returncode == 1
+    assert (
+        f"error: meshcore-home-gateway {__version__} was not installed in container 105 (see above)"
+    ) in result.stderr
+    assert "run --update again" not in result.stderr
+    assert "container 105 was created but is not finished" in result.stderr
+
+
 def test_the_journal_keeps_at_most_100_mb(host: Host, container: Container) -> None:
     """OPS-009: the journal shares the container's 2 GB with the history and the state file;
     Debian's default lets it take a tenth. An update sets the limit on an older installation."""
@@ -1886,16 +1932,44 @@ def test_an_update_without_an_answer_to_write_switches_the_program_only(host: Ho
     )
 
 
+def test_a_reviewed_configuration_left_by_an_earlier_run_is_not_taken(host: Host) -> None:
+    """A run killed between the review and the switch can leave config.toml.new behind (die
+    removes it, a lost container or a kill does not): answers that write nothing must not put
+    that file in place."""
+    existing_container(host)
+    (host.root / "config-new").write_text("", encoding="utf-8")  # the earlier run's
+    result = run_installer(host, "--update", "105", env={**REVIEW_ENV, "REVIEW_WRITES": ""})
+    assert result.returncode == 0, result.stderr
+    (switch,) = [c for c in host.inside() if "install switch" in c]
+    assert switch.endswith(f" - {__version__} ")  # no file to keep
+    (applied,) = review_commands(host, "--apply")
+    assert host.inside().index(f"rm -f {CONFIG}.new") < host.inside().index(applied)
+    assert "the configuration before is kept" not in result.stderr
+
+
 def test_review_answers_are_checked_and_settings_are_not_applied_by_an_update(host: Host) -> None:
     existing_container(host)
     answers = answers_file(host, "review=maybe\n")
     result = run_installer(host, "--answers", str(answers), "--update", "105")
     assert result.returncode == 1
-    assert "answers file: review: expected recommended, keep, later or export" in result.stderr
+    assert "answers file: review: expected recommended, keep or later" in result.stderr
     answers = answers_file(host, "mqtt.host=elsewhere.example.org\n")
     result = run_installer(host, "--answers", str(answers), "--update", "105")
     assert result.returncode == 0, result.stderr
     assert "--update ignores the settings in the answers file; --reconfigure 105" in result.stderr
+
+
+def test_an_answers_file_that_exports_stops_before_anything_is_written(host: Host) -> None:
+    """ADR 0036: no answer exports; `review.KEY=export` stops the run while it reads the
+    answers, before anything runs in the container."""
+    existing_container(host)
+    answers = answers_file(host, "review.messages.publish_channels=export\n")
+    result = run_installer(host, "--answers", str(answers), "--update", "105")
+    assert result.returncode == 1
+    assert (
+        "answers file: review.messages.publish_channels: expected recommended, keep or later"
+    ) in result.stderr
+    assert host.inside() == []
 
 
 def test_answers_the_program_refuses_stop_the_update_before_the_switch(host: Host) -> None:
@@ -2254,6 +2328,99 @@ def test_failed_reconfigure_starts_the_service_again(host: Host) -> None:
     result = run_installer(host, "--reconfigure", "105", "--answers", str(answers), env=env)
     assert result.returncode == 1
     assert host.inside()[-1] == "systemctl start meshcore-home-gateway"
+
+
+RESTORE = f"mv -f {CONFIG}.reconfigure {CONFIG}"  # the script die runs to put it back
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {**REVIEW_ENV, "REVIEW_REFUSES": "1"},  # answers the program refuses
+        {**REVIEW_ENV, "SWITCH_FAILS": "1"},  # the reviewed file not put in place
+    ],
+)
+def test_a_reconfigure_that_fails_after_writing_runs_the_previous_configuration_again(
+    host: Host, env: dict[str, str]
+) -> None:
+    """The configuration and the password file before are kept until the review is done; a
+    refused or cancelled review puts both back before the service starts again, as the log
+    says."""
+    existing_container(host)
+    answers = "mqtt.host=new.example.org\nreview.messages.clean_received=recommended\n"
+    result = run_installer(
+        host, "--reconfigure", "105", "--answers", str(answers_file(host, answers)), env=env
+    )
+    assert result.returncode == 1
+    inside = host.inside()
+    rendered = next(n for n, c in enumerate(inside) if f"--output {CONFIG}" in c)
+    keep = host.script(f"cp -p {CONFIG} {CONFIG}.reconfigure")
+    assert inside.index(f"bash -c {keep}") < rendered
+    assert RESTORE in inside[-2]
+    assert inside[-1] == "systemctl start meshcore-home-gateway"
+    assert "runs again with its previous configuration" in result.stderr
+
+
+def test_a_configuration_not_put_back_is_not_called_the_previous_one(host: Host) -> None:
+    existing_container(host)
+    answers = answers_file(host, "mqtt.host=new.example.org\n")
+    env = {**REVIEW_ENV, "REVIEW_REFUSES": "1", "RESTORE_FAILS": "1"}
+    result = run_installer(host, "--reconfigure", "105", "--answers", str(answers), env=env)
+    assert result.returncode == 1
+    assert host.inside()[-1] == "systemctl start meshcore-home-gateway"
+    assert "runs again with its previous configuration" not in result.stderr
+    assert (
+        "the service in container 105 runs again, but its previous configuration could not be "
+        "put back (see above)"
+    ) in result.stderr
+
+
+def test_a_successful_reconfigure_keeps_no_copy(host: Host) -> None:
+    existing_container(host)
+    answers = answers_file(host, "mqtt.host=new.example.org\n")
+    result = run_installer(host, "--reconfigure", "105", "--answers", str(answers))
+    assert result.returncode == 0, result.stderr
+    inside = host.inside()
+    dropped = inside.index(
+        f"rm -f {CONFIG}.reconfigure /etc/meshcore-home-gateway/mqtt-password.reconfigure"
+    )
+    assert dropped < inside.index("systemctl enable --now meshcore-home-gateway")
+    assert not any(RESTORE in c for c in inside)
+
+
+@pytest.mark.parametrize("password", [True, False])
+def test_the_configuration_and_password_before_are_put_back_as_they_were(
+    host: Host, container: Container, password: bool
+) -> None:
+    """In the container: what `configure` wrote over both files, or the password file it made,
+    goes; the kept copies take their place with their modes."""
+    existing_container(host)
+    answers = answers_file(host, "mqtt.host=new.example.org\n")
+    env = {**REVIEW_ENV, "REVIEW_REFUSES": "1"}
+    assert run_installer(host, "--reconfigure", "105", "--answers", str(answers), env=env).stderr
+    config = container.path(CONFIG)
+    secret = container.path("/etc/meshcore-home-gateway/mqtt-password")
+    config.write_text("old\n", encoding="utf-8")
+    config.chmod(0o640)
+    if password:
+        secret.write_text("old-secret\n", encoding="utf-8")
+        secret.chmod(0o640)
+    keep = container.run(host.script(f"cp -p {CONFIG} {CONFIG}.reconfigure"))
+    assert keep.returncode == 0, keep.stderr
+    config.write_text("new\n", encoding="utf-8")  # what configure writes
+    secret.write_text("new-secret\n", encoding="utf-8")
+    restore = container.run(host.script(RESTORE))
+    assert restore.returncode == 0, restore.stderr
+    assert config.read_text(encoding="utf-8") == "old\n"
+    assert stat.S_IMODE(config.stat().st_mode) == 0o640
+    if password:
+        assert secret.read_text(encoding="utf-8") == "old-secret\n"
+        assert stat.S_IMODE(secret.stat().st_mode) == 0o640
+    else:
+        assert not secret.exists()
+    assert sorted(p.name for p in config.parent.iterdir()) == sorted(
+        ["config.toml", *(["mqtt-password"] if password else [])]
+    )
 
 
 @pytest.mark.parametrize(

@@ -203,30 +203,34 @@ kept in the history; the log counts them at most once a minute. An accepted comm
 published. The radio has acknowledged them all before the gateway sees them, which spends its
 own transmit time ([design §7.4](design.md#74-residual-risks)).
 
-Texts and names are published as they came: control and direction characters included, which a
-terminal, a file or a page must not take for instructions
-([development.md](development.md#text-from-the-mesh-and-the-bus)). `[messages] clean_received`
-makes texts canonical before publishing, and so the name a channel message claims
-([configuration.md](configuration.md#messages)); commands are judged on the text as it came.
-Since 2.2 it also cleans the names of contacts and heard nodes, on one line, where the gateway
-takes them from the radio: in `sender_name`, `command` events, `refused_commands`, `history`,
-`pending`, the contacts' documents, `nodes`, the `node`, `contact` and `telemetry` events, the
-device names in Home Assistant and Homie (#137). Canonical, since 2.3: without control, escape
-and direction characters, without tags outside the three subdivision flags, and with a character
-that draws as nothing only alone between two visible ones; emoji sequences and every script stay
-([design §6.14](design.md#614-untrusted-text)). The `history` document shows the messages the
-history kept before canonical too; the history's rows keep them as they came. Without it, a
-contact's name stays as its adverts gave it; the command line prints such characters escaped in
-JSON and as spaces in lists and CSV, and keeps emoji sequences whole (#114, #179). Turning it on is
-recommended: a right-to-left override in a name can make it read as another, and Home Assistant
-shows device names, attributes and events as they come
-([names and texts from the mesh](home-assistant.md#names-and-texts-from-the-mesh)).
+Texts and names are published canonical by default (`[messages] clean_received`, on by default
+since 2.3): without control, escape and direction characters, without tags outside the three
+subdivision flags, and with a character that draws as nothing only alone between two visible
+ones; emoji sequences and every script stay ([design §6.14](design.md#614-untrusted-text),
+[configuration.md](configuration.md#messages)). That holds for a message's text and the name a
+channel message claims, a command's `args`, and the names of contacts and heard nodes, on one
+line, where the gateway takes them from the radio (#137): in `sender_name`, `command` events,
+`refused_commands`, `history`, `pending`, the contacts' documents, `nodes`, the `node`, `contact`
+and `telemetry` events, the device names in Home Assistant and Homie. The `history` document
+shows the messages the history kept before canonical too; the history's rows keep them as they
+came. Commands are judged on the text as it came. With `clean_received = false`, texts and names
+are published as they came, control and direction characters included, and a contact's name
+stays as its adverts gave it: consumers treat them as data, which a terminal, a file or a page
+must not take for instructions ([development.md](development.md#text-from-the-mesh-and-the-bus)).
+A right-to-left override in a name can then make it read as another, and Home Assistant shows
+device names, attributes and events as they come
+([names and texts from the mesh](home-assistant.md#names-and-texts-from-the-mesh)). Either way the
+command line prints such characters escaped in JSON and as spaces in lists and CSV, and keeps
+emoji sequences whole (#114, #179).
 
 Since 2.3 a name is at most the 31 bytes the radio keeps of one, cut between whole characters
 where the gateway reads it: the radio's own (`radio_name`), a contact's, a heard node's from its
 advert, and the sender a channel text claims (`sender_name`), which the text may give at up to
 32 characters (#199). A name the radio's table never held, such as a claimed sender's, may so
-lose its end.
+lose its end. A claim whose first character alone takes more than 31 bytes, such as a long
+joined emoji, is none: `sender_name` is `null`, and `text` keeps the claim. With
+`clean_received` a claimed name is canonical after its cut, which may leave a character that
+draws as nothing at its end.
 
 ```json
 {"event_type": "contact", "text": "status please", "text_type": "plain",
@@ -273,7 +277,9 @@ is a command, also one meant as chat ("Arm wrestling tonight?" is `arm` with `ar
  "sent_at": "2026-10-18T09:00:00+00:00", "received_at": "2026-10-18T09:00:02+00:00"}
 ```
 
-Treat `args` as untrusted input. Rejected attempts never reach `command`: they appear on
+Treat `args` as untrusted input. With `[messages] clean_received` (the default) `args` is
+canonical, as the text in `received` is; the command is judged on the text as it came. Rejected
+attempts never reach `command`: they appear on
 `received`, with `command.accepted` false and one of these reasons, and the latest of them,
 without their words, in [`refused_commands`](#refused-commands-refused_commands):
 
@@ -482,36 +488,41 @@ Retained; what the daily update check found
 unit of its own and writes `update/` in the state directory; the gateway reads that at its start
 and each hour, and publishes the document at the minute's tick when it changed, and with every
 document after a connect to the broker. The gateway itself fetches nothing. Home Assistant's
-update entity *Gateway update* reads it.
+update entity *Gateway update* reads it. While `[updates] check` is `false` the gateway publishes
+none, and clears the document an earlier run left.
 
 ```json
 {"installed_version": "2.3.0a2", "latest_version": "2.3.0", "title": "meshcore-home-gateway",
  "release_url": "https://github.com/dkuenzel/meshcore-home-gateway/releases/tag/v2.3.0",
- "release_summary": "The update may ask about 1 setting. Make the dashboard again after it.",
+ "release_summary": "The update may ask about 1 new setting. Make the dashboard again after it.",
  "checked_at": "2026-12-21T04:12:09+00:00"}
 ```
 
 | Key | Meaning |
 | --- | --- |
 | `installed_version` | the version that runs |
-| `latest_version` | the newest release the check found, when it comes after the installed version; a pre-release only while a pre-release is installed. Otherwise the installed version: no update. Also while `[updates] check` is `false` and before a first check ([configuration](configuration.md#updates)) |
+| `latest_version` | the newest release the check found, when it comes after the installed version; a pre-release only while a pre-release is installed. Otherwise the installed version: no update. Also before a first check ([configuration](configuration.md#updates)) |
 | `title` | `meshcore-home-gateway` |
 | `release_url` | the release page of `latest_version`, made from the version, never taken from what the check fetched |
-| `release_summary` | `null` without an update; else at most 255 characters in `[homeassistant] language`: how many settings the update's review may ask about (the most it asks: a recommendation the configuration follows or kept is not asked), the broker's new lines when Home Assistant's broker user needs them (`meshcore-home-gateway broker acl`), the radio's firmware when the release is not tested with it, and the dashboard to make again |
-| `checked_at` | when the check last ran, also when it failed; `null` before a first check and while `[updates] check` is `false` |
+| `release_summary` | `null` without an update; else at most 255 characters in `[homeassistant] language`: first, when a version after the installed one fixed a security problem, that it fixes one; how many new settings the update's review may ask about, those the release brings after the installed version (a recommendation the configuration follows or kept is not asked; the review may also ask again about an earlier recommendation the configuration differs from, which the count leaves out), the broker's new lines when Home Assistant's broker user needs them (`meshcore-home-gateway broker acl`), the radio's firmware when the release is not tested with its code and takes no contact requests from it (with `[contacts] manage` on and `[radio.profile] manage` not `always`), and the dashboard to make again, with the Home Assistant it needs when that is newer than the installed version's. A sentence that does not fit is left out whole, with those after it |
+| `checked_at` | when a check last succeeded: when what the document shows was learned; `null` before a first success |
 
 A failed check keeps the release it found last; the check's own journal says why it failed
-(`journalctl -u meshcore-home-gateway-update-check`).
+(`journalctl -u meshcore-home-gateway-update-check`). When no check succeeds for 72 hours of the
+gateway running, the finding `update_check_failing` says so ([findings](#findings-findings)).
 
 ## Findings: `findings`
 
 Retained; what is easily missed, as codes, each saying where it is fixed
 ([ADR 0040](decisions/0040-findings-as-codes-where-the-household-is.md)). The same checks as
 `meshcore-home-gateway doctor`, which prints them in the command line's language; a front end
-words each code in its own. The configuration's findings are found at the start, the host's at
-the start and then hourly, the radio's with each `state` document; the document goes out when it
-changed, and with every document after a connect to the broker. `doctor` alone checks what needs
-a login of its own: whether the broker takes clients without a user name.
+words each code in its own. `doctor` runs the checks itself, except those only the running
+service can make (`radio_replugged`, `radio_download_mode`, `update_waits_for_restart`,
+`update_check_failing`), which it reads from this document. The configuration's findings are
+found at the start, the host's and the update check's at the start and then hourly, the radio's
+with each `state` document; the document goes out when it changed, and with every document after
+a connect to the broker. `doctor` alone checks what needs a login of its own: whether the broker
+takes clients without a user name.
 
 ```json
 {"checked_at": "2026-12-03T09:00:00+00:00", "total": 1, "truncated": false,
@@ -547,6 +558,7 @@ a login of its own: whether the broker takes clients without a user name.
 | `updates_off` | host | `setting` | apt's setting that keeps the security updates from being installed |
 | `updates_unknown` | host | | apt's settings could not be read |
 | `reboot_required` | host | | an update waits for a restart of the container |
+| `update_check_failing` | host | `error` | while `[updates] check` is `true`: no daily update check succeeded within 72 hours of the gateway running, counted from its start or the last success, whichever is later; `error` is the last check's code (`network`, `http_403`, `invalid`, …), or `not_run` when the last check did not fail, as when its timer never fires |
 | `radio_untested_firmware` | radio | `firmware` | firmware the gateway is not tested with: it takes no contact requests |
 | `radio_clock_ahead`, `radio_clock_behind` | radio | `seconds` | the radio's clock more than 60 s off the host's |
 | `radio_link_contested` | radio | | another client took the radio's TCP link in the last hour |
@@ -576,7 +588,7 @@ size; `manage` whether the gateway takes add and remove requests: `[contacts] ma
 once the radio is known, firmware the gateway is tested with or `radio.profile.manage = "always"`.
 `manage_reason` says why a request sent now would be refused, `null` while they are taken:
 `management_off`, `no_radio` (the radio is not connected; `manage` keeps its value meanwhile)
-or `untested_firmware`, the reasons of [the request's result](#managing-contacts-add_contact-and-contactskeyremove);
+or `untested_firmware` (a remove with `forget` of a former contact is taken still), the reasons of [the request's result](#managing-contacts-add_contact-and-contactskeyremove);
 Home Assistant shows it as an attribute of *Contacts*. `remote_cli` lists (up to 16) contacts that may run the radio's command line over the air
 (flag 0x10; the gateway never sets it, remove such contacts), `advert_position` companions whose
 record on the radio holds a position from their adverts. `advert_carries_position` lists (up to
@@ -628,7 +640,7 @@ all ([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)).
 | `position_received_at` | the newest telemetry answer that carried a position (also when it did not move); after a restart from the saved schedule (`null` if the clock went back meanwhile) |
 | `position_state` | whether the gateway still stands behind the position ([positions](#positions)): `current`, `ageing`, `last_known`, `fixed`, or `null` (none, withdrawn, past the horizon); `null` in a document of an earlier version too |
 | `position_reported_at` | when the contact last reported the position, on the gateway's clock: `position_received_at` for one from telemetry, `advert_heard_at` for one from adverts; where that is `null`, `position_at` |
-| `advert_heard_at` | for a position from adverts: the gateway's time of the newest advert it heard from the contact in this run; `null` for another position, and before an advert is heard |
+| `advert_heard_at` | the gateway's time of the newest advert it heard from the contact, for every contact type and whatever the position's source; kept across a restart (saved as its age with the companions' ages); `null` before an advert is heard, and after a restart while the clock is behind the time of the save |
 | `motion`, `motion_since` | while the position is from telemetry: `resting` or `moving`, by the movement rule ([ADR 0035](decisions/0035-the-companion-state-model.md); `[telemetry] rest_radius_m`), and since when; a fix beyond the radius that the next answer has not confirmed yet counts as `resting`, and the minutes after a trip, while the requests slow down again, as `moving`. `null` for a position from adverts or none, before the first fix, and in a document of an earlier version. A later value is a compatible addition |
 | `advert_position` | the radio's record of the contact holds a position from one of its adverts (within ±90° and ±180°: the gateway takes any other pair for none). The radio keeps it after the contact stops sharing, until an advert with another one; an advert that shares 0, 0 (a companion that never had a position) clears it, and a contact just added by the gateway has none until its next advert. Whether the newest advert carries one is `advert_carries_position` |
 | `advert_carries_position` | for a companion: its newest advert carries its position (flag 0x10, also 0, 0 from a companion that never had one), which everyone in range can read, as the gateway checked it ([ADR 0025](decisions/0025-positions-in-adverts-checked-from-the-packet-log.md)). While its newest advert is not checked (before the first check, or an advert the gateway missed: `advert_checked_at` is `null` or older than `last_advert_at`), the last check's flag, or `true` when the radio's record holds a position from an earlier advert: it errs to warn. `null` for repeaters, room servers and sensors, which share theirs by design |
@@ -781,15 +793,16 @@ of its newest one, also not after a restart.
 
 `name_taken` marks a node whose name a contact has, a name the gateway goes by (its device in
 Home Assistant, its radio's name when `[radio.profile] name` sets it) or another heard node, as a
-person reads names: compared after NFKC normalisation and case folding, Cyrillic and Greek letters
-that look Latin taken as those, characters drawn as nothing left out (Unicode's default
-ignorable characters of any category, such as variation selectors and Hangul fillers, and every
-format character), the braille blank as a space. A combining mark that shows, such as an accent,
-makes another name. A name of such characters alone, such as one Hangul filler or a braille
-blank, is a blank name, the same as every other blank name; a name of format characters or
-spaces alone is none. Anyone can name a node anything: a stranger may pass for a member of the
-household. The top-level list names up to 16 of them, `name_taken_total` counts them all, also
-with `heard_nodes = "keys"` or `"off"`.
+person reads names: compared by Unicode's skeleton of look-alikes (UTS #39), with letters of
+other scripts that look Latin taken as those, also with their marks, digits for letters and a
+capital I for an l, then after compatibility normalisation (NFKD) and case folding, characters
+drawn as nothing left out (Unicode's default ignorable characters of any category, such as
+variation selectors and Hangul fillers, and every format character), the braille blank as a
+space. A combining mark that shows, such as an accent, makes another name. A name of characters
+drawn as nothing alone, such as one Hangul filler or a braille blank, is no name, as one of
+format characters or spaces alone is (#89). Anyone can name a node anything: a stranger may pass
+for a member of the household. The top-level list names up to 16 of them, `name_taken_total`
+counts them all, also with `heard_nodes = "keys"` or `"off"`.
 
 `hops`, `snr_db` and `rssi_dbm` come from the radio's packet log of the advert: while its receive
 delay is 0, only from the advert's own log, `null` without it; with a delay above 0, or one the
@@ -1045,9 +1058,8 @@ advert. It is subscribed only with Home Assistant's discovery on.
 request may be a JSON object instead (its first character `{`): `{"contact": "…", "id": "…"}` and
 `{"id": "…", "forget": true}`. The `id` (1 to 64 of `A-Z a-z 0-9 . _ : -`) comes back in the request's result;
 without one the gateway makes one of 8 hex digits. `forget` (a remove only, `true` or `false`,
-anything else is `invalid_request`) deletes what the gateway keeps of the contact once the
-radio confirmed the removal ([forgetting a contact](#forgetting-a-contact)). Other keys are
-ignored.
+anything else is `invalid_request`) deletes what the gateway keeps of the contact once a table
+read shows it gone ([forgetting a contact](#forgetting-a-contact)). Other keys are ignored.
 
 A request is checked at once, in this order: size (1 KiB), UTF-8, the JSON envelope, retained,
 the key, text or label, `[contacts] manage`, the gateway's own key, protected (remove), and a free
@@ -1055,21 +1067,28 @@ place in the queue (8 requests wait at most). Then one at a time: the radio must
 tested firmware (as the managed profile: `radio.profile.manage = "always"` allows any), a token
 of the radio-work budget is taken (10 at once, then 1 a minute: every request that reaches the
 radio reads its table), the table is read again if it changed, and the rules apply to it. A
-request is written at most once and never repeated; then the table is read back.
+remove with `forget` is checked for the firmware after that read, since forgetting a former
+contact writes nothing to the radio. A request is written at most once and never repeated; then
+the table is read back.
 
 **Names.** A node the gateway heard advertising is added with its name, type and advert time as
 the radio checked them (a later replay of an older advert is then dropped by the radio). A link
-or card only claims name and type: they are written as given (on one line, at most 31 bytes),
-the time as 0, and the node's first advert replaces them (`verified` turns `true`). A contact card's
-signature is not checked. A bare key without a name gets its first 12 digits.
+or card only claims name and type: they are written as given, the name as the gateway reads it
+from the link or card (canonical, on one line, at most 31 bytes, whatever `clean_received`
+says), the time as 0, and the node's first advert replaces them (`verified` turns `true`). A
+contact card's signature is not checked. A bare key, or a claimed name drawn as nothing alone,
+gets the key's first 12 digits.
 
-**Results.** A request ends in one `contact` event (for the exceptions see below) that carries `request` (`add`, `remove`),
-`id`, `key` (`null` if the request named no valid key), `prefix`, and `name` and `type` as known:
+**Results.** A request ends in one `contact` event (for the exceptions see below) that carries
+`request` (`add`, `remove`), `id`, `key` (`null` if the request named no valid key), `prefix`, and
+`name` and `type` as known. A name that only the request's link or card claims is given as it is
+read, also when nothing was written. A bare key and a claim drawn as nothing alone have the name
+`null` in every result but `added`, which names the record the table read shows.
 
 | `event_type` | Meaning |
 | --- | --- |
 | `added`, `removed` | the table read shows the change: the request's result. The device, the documents and the recipient exist when it arrives |
-| `forgotten` | a remove with `forget` of a key the table lacks: the gateway forgot that former contact; the radio was not asked |
+| `forgotten` | a remove with `forget` of a key the table lacks: the gateway forgot that former contact, after the events of the table read that found it gone; the radio was not asked, on any firmware |
 | `refused` | a check said no; **nothing was written** |
 | `failed` | the write went to the radio, and the change is not confirmed |
 
@@ -1087,7 +1106,7 @@ signature is not checked. A bare key without a name gets its first 12 digits.
 | `protected` | remove | a contact target or command sender, also with `protect_contacts = false` |
 | `busy` | both | 8 requests are waiting |
 | `no_radio` | both | the radio is not connected, or the connection ended before the write was sent |
-| `untested_firmware` | both | firmware the gateway is not tested with, unless `radio.profile.manage = "always"` |
+| `untested_firmware` | both | firmware the gateway is not tested with, unless `radio.profile.manage = "always"`; not for a remove with `forget` of a former contact, which writes nothing |
 | `rate_limited` | both | the radio-work budget is spent |
 | `already_contact` | add | the key is in the table (adding it would overwrite every field of it) |
 | `look_alike` | add | another key in the table or a protected key has the same first 6 bytes |
@@ -1098,7 +1117,7 @@ signature is not checked. A bare key without a name gets its first 12 digits.
 | --- | --- |
 | `table_full`, `not_found`, `illegal_arg`, `unsupported_cmd`, `disabled`, `error_<code>` | the radio refused the write |
 | `not_confirmed` | the radio answered OK, but its table does not show the change |
-| `outcome_unknown` | the connection ended after the write went out; the next table read shows the truth as `added` or `removed` with `request: null` |
+| `outcome_unknown` | the connection ended after the write went out; the next table read shows the truth as `added` or `removed` with `request: null`; a remove with `forget` then forgets the contact, or drops the forget if the contact is still on the radio ([forgetting a contact](#forgetting-a-contact)) |
 | `internal_error` | a bug; see the log |
 
 `refused` events are limited to 20 per second (bursts of 100); the log counts the rest at most
@@ -1129,20 +1148,37 @@ or at once for a key the table lacks (a former contact, `forgotten`):
 * its telemetry schedule, presence, advert check and kept document in `state.json`, and the
   slug of its device;
 * its `included` mark (its `excluded` mark stays: the household's "do not ask");
-* in `refused_commands`, its key and name: its entries keep the prefix.
+* in `refused_commands`, its key and name: its entries keep the prefix;
+* of a former command sender, the time step of its newest accepted code and the times of its
+  wrong codes in `state.json`.
 
-What stays: the `excluded` mark, the look-alike memory of 24 hours, the newest accepted command
-time of a former command sender, channel messages (they name no key), direct messages the
-gateway could not attribute to a key, a removal of its device that waits for Home Assistant's
-next start, and the copies outside the gateway: backups, the broker's persistence, the journal
-and Home Assistant's recorder ([privacy](privacy.md)). A forget cannot be undone. Should the
-contact advertise again, it is a heard node as any other; added again, it starts afresh.
+What stays protects someone, cannot be told apart from other people's, carries the removal out,
+or is outside the gateway's reach: the `excluded` mark, the look-alike memory of 24 hours, the
+newest accepted command time of a former command sender and the key prefix in
+`refused_commands`; channel messages (they name no key) and direct messages the gateway could not
+attribute to a key; its `forget` entry in `state.json` until the forget is done, and a removal of
+its device that waits for Home Assistant's next start; and the copies outside the gateway:
+backups, the broker's persistence, the system log, Home Assistant's recorder and its device and
+entity registries ([privacy](privacy.md)). A forget cannot be undone. Should the contact
+advertise again, it is a heard node as any other; added again, it starts afresh.
 
-The forget is journaled in `state.json` (`forget`): a stop in the middle, or a history that
-cannot be written (off, broken, or of a newer version), leaves the entry, and the next start
-finishes it at its first table read; then `removed` or `forgotten` carries the reason
-`not_forgotten`, the other steps having run. An entry whose contact is on the radio again at
-that start is dropped, with a warning: remove it with `forget` again.
+The forget is journaled in `state.json` (`forget`), for a remove before the radio's write. A
+lost link or a stop before the table read-back (`failed` with `outcome_unknown`, or no result),
+or a bug after the write (`failed` with `internal_error`), leaves the entry, and the next table
+read that shows the contact gone, in this run or at the next start, forgets it: `removed` with
+`forgotten: true` and `request: null`. A stop in the middle, or a history that cannot be
+written (broken, or of a newer version), leaves the entry too, and the next start finishes it at
+its first table read; in the second case `removed` or `forgotten` carries the reason
+`not_forgotten`, the other steps having run. Until that read, a start shows neither the
+contact's messages in `history` nor its heard node. With `[history] enabled = false` the forget
+deletes the contact's rows from a file an earlier run left, and without one there is nothing to
+delete; only a file left that cannot be used or written (of a newer version, no database,
+read-only) ends it `not_forgotten` with the entry kept. An entry whose contact is on the radio
+at a table read with no removal on its way, added again or never removed, is dropped with a
+warning, and nothing is deleted: remove it with `forget` again. A removal known not to have
+happened (`refused`, the radio's error, `not_confirmed`) drops the entry with its result, and so
+does a request without `forget` for the same contact sent after one with it, a plain remove or
+an add: the latest request counts.
 
 ## Excluding a contact from telemetry: `contacts/<key>/telemetry`
 
@@ -1182,7 +1218,7 @@ has them (`null` for a key not on the radio):
 | --- | --- | --- |
 | `excluded` | `null` | stored (and the history deleted, if asked) |
 | `excluded` | `not_saved` | in effect, but not stored yet: the gateway writes it again every minute until it is (the log says when), so it is lost only if the gateway stops first |
-| `excluded` | `not_forgotten` | in effect, but `forget` found no working history (off, broken, or of a newer version). It comes before `not_saved`: if the exclusion is not stored yet either, the gateway writes it again as for `not_saved` (the log says when) |
+| `excluded` | `not_forgotten` | in effect, but `forget` found no history it could write (broken, or of a newer version; with `[history] enabled = false`, a file left that cannot be used or written). It comes before `not_saved`: if the exclusion is not stored yet either, the gateway writes it again as for `not_saved` (the log says when) |
 | `included` | `null` | stored |
 | `failed` | `state_unwritable` | `on` could not be stored, or the file cannot be read: nothing changed, the contact stays excluded |
 

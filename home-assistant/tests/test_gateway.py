@@ -84,6 +84,11 @@ def row(output: str, label: str) -> str:
     return output.split(f"<li><small>{label}</small><br>", 1)[1].split("</li>", 1)[0]
 
 
+def cell(output: str, label: str) -> str:
+    """The whole cell after a label of a table, with the explanation and the marks under it."""
+    return output.split(f"<td>{label}</td><td>", 1)[1].split("</td>", 1)[0]
+
+
 def queued(seconds: float, step: str = "queued") -> dict[str, Any]:
     """A message on its way, accepted `seconds` ago."""
     return {
@@ -677,12 +682,112 @@ async def test_settings_mark_open_and_kept_recommendations(
         "changes until your administrator decides."
     ) in said
     assert "1 more recommendation concerns a setting this page does not show." in said
-    assert "<br><small>Recommended since 2.3.0: on</small><br><small>Why: Removes control" in said
-    assert "Your administrator decides at the next update, or now with the installer" in said
+    reason = (
+        "Removes control, direction and hidden characters from received names and texts; emoji "
+        "stay."
+    )  # the row's explanation is the reason of the recommendation (ADR 0034): not again as Why
+    assert (
+        f"<td>Received names and texts cleaned</td><td>off<br><small>{reason} "
+        "<code>[messages]</code> <code>clean_received</code></small>"
+        "<br><small>Recommended since 2.3.0: on</small>"
+        "<br><small>Your administrator decides at the next update, or now with the installer"
+    ) in said
+    assert said.count(reason) == 1
     assert (
         "<br><small>This value is kept on purpose by your administrator; another is "
         "recommended since 2.2.0.</small>"
     ) in said
+    assert problems(caplog) == []
+
+
+async def test_settings_say_that_taking_a_widening_recommendation_shares_more(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """ADR 0036: *widens* counts the household's own data too, so the mark of a widening
+    recommendation says that taking it keeps, shows or sends more than now, as the installer's
+    dialog does, not whose data; its reason says what goes where."""
+    config = make_config('[contacts]\nheard_nodes = "keys"\n')
+    loaded = await made(hass, hass_ws_client, config, tmp_path)
+    topics = await gateway(hass, config)
+    settings = {**shown_settings(config), "review": review_section(config)}
+    document = config_document(time.time(), target_settings(config, RADIO), settings)
+    await fire(hass, topics.config, document, retain=True)
+    said = "\n".join(render(hass, c) for c in cards(loaded, "settings") if c["type"] == "markdown")
+    assert "Taking it keeps, shows or sends more than now." in cell(said, "Nodes heard nearby")
+    assert "other people's data" not in said
+    assert problems(caplog) == []
+
+
+@pytest.mark.parametrize(
+    ("more", "shown"),
+    [
+        ("", "shown 7 days"),
+        ("[history]\npositions_days = 3\n", "shown 3 days"),
+        ("[history]\nenabled = false\npositions_days = 3\n", "shown 7 days"),
+        ("[telemetry]\nlast_known_days = 1\n", "shown for a day"),
+        ("[telemetry]\nlast_known_days = 0\n", "not shown"),
+    ],
+)
+async def test_settings_say_how_long_the_map_shows_where_a_silent_device_was_last(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    more: str,
+    shown: str,
+) -> None:
+    """Settings, Privacy: `[telemetry] last_known_days`, while the history is on at most its
+    `positions_days`, as the map shows it (ADR 0035)."""
+    config = make_config(more)
+    loaded = await made(hass, hass_ws_client, config, tmp_path)
+    topics = await gateway(hass, config)
+    document = config_document(time.time(), target_settings(config, RADIO), shown_settings(config))
+    await fire(hass, topics.config, document, retain=True)
+    said = "\n".join(render(hass, c) for c in cards(loaded, "settings") if c["type"] == "markdown")
+    assert row(said, "Where a silent device was last") == shown
+    assert "<code>[telemetry]</code> <code>last_known_days</code>" in said
+    assert problems(caplog) == []
+
+
+async def test_settings_mark_the_last_known_positions_and_the_update_check(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """ADR 0036: an update without a person writes `last_known_days = 0` and `check = false`.
+    Both settings have a row, Privacy's and Versions', which marks the recommendation, and the
+    top line counts the two."""
+    config = make_config("[telemetry]\nlast_known_days = 0\n[updates]\ncheck = false\n")
+    loaded = await made(hass, hass_ws_client, config, tmp_path)
+    topics = await gateway(hass, config)
+    settings = {**shown_settings(config), "review": review_section(config)}
+    assert {o["key"] for o in settings["review"]["open"]} == {
+        "telemetry.last_known_days",
+        "updates.check",
+    }
+    document = config_document(time.time(), target_settings(config, RADIO), settings)
+    await fire(hass, topics.config, document, retain=True)
+    said = "\n".join(render(hass, c) for c in cards(loaded, "settings") if c["type"] == "markdown")
+    assert "2 settings differ from what this version recommends." in said
+    assert said.count("Recommended since") == 2
+    last = cell(said, "Where a silent device was last")
+    assert last.startswith("not shown<br><small>")
+    assert "<br><small>Recommended since 2.3.0: shown 7 days</small>" in last
+    assert "Taking it keeps, shows or sends more than now." in last
+    check = row(said, "Daily check for a new version")
+    assert check.startswith("off<br><small>Recommended since 2.3.0: on</small>")
+    assert "GitHub sees this home&#39;s address once a day." in check  # escaped, as every reason
+    assert "Taking it keeps, shows or sends more than now." in check
     assert problems(caplog) == []
 
 

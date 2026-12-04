@@ -179,7 +179,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/__init__.py
 #, python-format
-msgid "only the rows of this contact (its full key): a copy before it is forgotten"
+msgid "only the rows of this contact (its full key)"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/__init__.py
@@ -777,11 +777,11 @@ msgstr ""
 #. after the lists of `contacts`: why the gateway refuses to add or remove contacts
 #. now (OPS-007); the settings stay as they are
 #: src/meshcore_home_gateway/cli/contacts.py
-msgid "the gateway takes no add or remove requests: it is not tested with the radio's firmware (radio.profile.manage = \"always\" allows them; docs/deployment.md, Troubleshooting)"
+msgid "the gateway takes no add or remove requests: it is not tested with the radio's firmware (radio.profile.manage = \"always\" allows them; docs/deployment.md, Troubleshooting); forgetting a contact removed before still works"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/contacts.py
-msgid "the gateway then deletes its chat, its messages, positions and readings and what else it keeps of it; it keeps an exclusion from telemetry, and copies outside it (backups, Home Assistant's recorder) stay. This cannot be undone: history export --contact KEY writes a copy first"
+msgid "the gateway then deletes its chat, its messages, positions and readings and what else it keeps of it; it keeps an exclusion from telemetry, and copies outside it (backups, Home Assistant's recorder) stay. This cannot be undone: to keep them until they age out, remove it without --forget"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/contacts.py
@@ -1333,10 +1333,6 @@ msgid "Decide later: ask again at the next update"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
-msgid "Export the history first, then take it"
-msgstr ""
-
-#: src/meshcore_home_gateway/cli/review.py
 msgid "Home Assistant's MQTT user needs this line (not its Mosquitto app):"
 msgid_plural "Home Assistant's MQTT user needs these lines (not its Mosquitto app):"
 msgstr[0] ""
@@ -1409,7 +1405,7 @@ msgid "Taking it gives someone a right."
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
-msgid "Taking it publishes or keeps more of other people's data."
+msgid "Taking it keeps, shows or sends more than now."
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1445,7 +1441,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "decisions line {number}: expected KEY=recommended|keep|later|export"
+msgid "decisions line {number}: expected review.KEY=recommended|keep|later"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1455,10 +1451,6 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 msgid "deletes data"
-msgstr ""
-
-#: src/meshcore_home_gateway/cli/review.py
-msgid "exported, then taken"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1492,10 +1484,6 @@ msgid "privacy"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
-msgid "publishes more"
-msgstr ""
-
-#: src/meshcore_home_gateway/cli/review.py
 msgid "reliability"
 msgstr ""
 
@@ -1505,6 +1493,10 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 msgid "set by the gateway"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "shares more"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1518,7 +1510,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
-msgid "the final screen for a file of KEY=answer lines (- for stdin); writes nothing"
+msgid "the final screen for a file of review.KEY=answer lines (- for stdin); writes nothing"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1563,7 +1555,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
-msgid "write the answers of a file of KEY=recommended|keep|later|export lines (- for stdin)"
+msgid "write the answers of a file of review.KEY=recommended|keep|later lines (- for stdin)"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1709,10 +1701,22 @@ msgstr ""
 msgid "the daily check for a new version"
 msgstr ""
 
+#. two versions, such as 2.3.0 and 2.2.1: the newest release offered to the
+#. installed one, which a pre-release is only to a pre-release
+#: src/meshcore_home_gateway/cli/update.py
+#, python-brace-format
+msgid "the newest release is {newest}, the installed version {installed}"
+msgstr ""
+
 #. {code} is a short code such as network or http_404
 #: src/meshcore_home_gateway/cli/update.py
 #, python-brace-format
 msgid "update check failed: {code}"
+msgstr ""
+
+#. the command stays as it is
+#: src/meshcore_home_gateway/cli/update.py
+msgid "update check runs as the gateway's user, not as root: systemctl start meshcore-home-gateway-update-check"
 msgstr ""
 
 #. the rule of node IDs and target aliases, after "use" or "alias must be".
@@ -2148,11 +2152,11 @@ msgid "Publishes every packet the radio hears, strangers' too, to the broker."
 msgstr ""
 
 #: src/meshcore_home_gateway/core/settings.py
-msgid "Removes control, direction and hidden characters from what strangers write; emoji stay."
+msgid "Removes control, direction and hidden characters from received names and texts; emoji stay."
 msgstr ""
 
 #: src/meshcore_home_gateway/core/settings.py
-msgid "Shows a new version in Home Assistant; GitHub sees this home's address once a day."
+msgid "Shows a new version, security fixes among them, in Home Assistant; GitHub sees this home's address once a day."
 msgstr ""
 
 #: src/meshcore_home_gateway/core/settings.py
@@ -2287,7 +2291,7 @@ msgctxt "dashboard"
 msgid "A device not heard from shows where it was last, in blue-grey with a clock, for {days} days."
 msgstr ""
 
-#. a device per item: its name, then its state and a time. heard and since are times, such as 10:31 or yesterday 10:31: when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "A device not listed here: its adverts carry its position"
@@ -2998,6 +3002,12 @@ msgctxt "dashboard"
 msgid "Contacts with a device"
 msgstr ""
 
+#. the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Daily check for a new version"
+msgstr ""
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Dec"
@@ -3287,7 +3297,7 @@ msgctxt "dashboard"
 msgid "GPS off, location not allowed in the app, sharing switched off, asking off (Contacts), or the last position is older than this home keeps one."
 msgstr ""
 
-#. the versions of this dashboard, of the gateway and of the radio
+#. the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Gateway"
@@ -3409,6 +3419,12 @@ msgstr ""
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "How chats work"
+msgstr ""
+
+#. the privacy settings; messages, positions and readings are whole numbers of days
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "How long a device no longer heard stays on the map where it was last, for everyone who uses Home Assistant."
 msgstr ""
 
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
@@ -3545,7 +3561,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "It keeps only whether the contact may be asked for a position, so adding it again does not ask it without your say."
+msgid "It keeps only a no to asking the contact for its position and battery: added again, it is not asked if you had said no."
 msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -4082,12 +4098,6 @@ msgctxt "dashboard"
 msgid "On the radio"
 msgstr ""
 
-#. the privacy settings; messages, positions and readings are whole numbers of days
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
-msgid "On: control and direction characters are removed from received texts."
-msgstr ""
-
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4315,7 +4325,7 @@ msgctxt "dashboard"
 msgid "Radio disconnected."
 msgstr ""
 
-#. the versions of this dashboard, of the gateway and of the radio
+#. the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Radio firmware"
@@ -4327,7 +4337,7 @@ msgctxt "dashboard"
 msgid "Radio link"
 msgstr ""
 
-#. the versions of this dashboard, of the gateway and of the radio
+#. the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Radio model"
@@ -4369,7 +4379,7 @@ msgstr ""
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "Received texts cleaned"
+msgid "Received names and texts cleaned"
 msgstr ""
 
 #. since is a version, such as 2.3.0; reason says why, a sentence
@@ -4615,7 +4625,7 @@ msgstr ""
 #. since is a version, such as 2.3.0; reason says why, a sentence
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "Taking it publishes or keeps more of other people's data."
+msgid "Taking it keeps, shows or sends more than now."
 msgstr ""
 
 #. days is the number of days, 2 or more, that a device not heard from stays on the map at its last position
@@ -4783,6 +4793,13 @@ msgstr ""
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The chats show no new messages until the gateway is restarted. Your administrator checks the disk."
+msgstr ""
+
+#. a finding of the gateway (ADR 0040); error is the update check's code, such as network or not_run
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "The check for a new version has not succeeded for 3 days ({error})."
 msgstr ""
 
 #. a finding of the gateway (ADR 0040); prefix is the first 12 digits of a command sender's key
@@ -5413,7 +5430,7 @@ msgctxt "dashboard"
 msgid "Things easily missed that the gateway found: each says what it is and where it is fixed."
 msgstr ""
 
-#. the versions of this dashboard, of the gateway and of the radio
+#. the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "This dashboard"
@@ -5761,6 +5778,12 @@ msgctxt "dashboard"
 msgid "Where"
 msgstr ""
 
+#. the privacy settings; messages, positions and readings are whole numbers of days
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Where a silent device was last"
+msgstr ""
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Where everyone is"
@@ -6101,6 +6124,13 @@ msgctxt "dashboard"
 msgid "added to the radio"
 msgstr ""
 
+#. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "advert {time}"
+msgstr ""
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "airtime used up"
@@ -6124,7 +6154,7 @@ msgctxt "dashboard"
 msgid "an old command again"
 msgstr ""
 
-#. a device per item: its name, then its state and a time. heard and since are times, such as 10:31 or yesterday 10:31: when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
@@ -6383,7 +6413,7 @@ msgctxt "dashboard"
 msgid "heard for the first time"
 msgstr ""
 
-#. a device per item: its name, then its state and a time. heard and since are times, such as 10:31 or yesterday 10:31: when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
 #. heard is a time, such as 10:31 or yesterday 10:31
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
@@ -6422,13 +6452,13 @@ msgctxt "dashboard"
 msgid "it starts within the hour"
 msgstr ""
 
-#. a device per item: its name, then its state and a time. heard and since are times, such as 10:31 or yesterday 10:31: when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "its adverts carried its position until then"
 msgstr ""
 
-#. a device per item: its name, then its state and a time. heard and since are times, such as 10:31 or yesterday 10:31: when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "its adverts carry its position"
@@ -6681,14 +6711,14 @@ msgctxt "dashboard"
 msgid "not asked: look-alike"
 msgstr ""
 
-#. a device per item: its name, then its state and a time. heard and since are times, such as 10:31 or yesterday 10:31: when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
 #. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "not heard for a day"
 msgstr ""
 
-#. a device per item: its name, then its state and a time. heard and since are times, such as 10:31 or yesterday 10:31: when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
 #. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
@@ -6710,7 +6740,7 @@ msgctxt "dashboard"
 msgid "not heard for {minutes} min"
 msgstr ""
 
-#. a device per item: its name, then its state and a time. heard and since are times, such as 10:31 or yesterday 10:31: when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "not heard yet"
@@ -6754,6 +6784,12 @@ msgctxt "dashboard"
 msgid "not sent again within {window} minutes"
 msgstr ""
 
+#. how long the map shows where a device no longer heard was last; days is a whole number, 2 or more
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "not shown"
+msgstr ""
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "not supported"
@@ -6782,6 +6818,7 @@ msgstr ""
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
 #. the settings of the radio; budget and burst are seconds, such as 36 and 2.5, written with this language's decimal mark
+#. the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "off"
@@ -6816,6 +6853,7 @@ msgstr ""
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
 #. the settings of the radio; budget and burst are seconds, such as 36 and 2.5, written with this language's decimal mark
+#. the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one
 #. whether the gateway asks this person's device for its position and battery
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -7027,7 +7065,20 @@ msgctxt "dashboard"
 msgid "shown again"
 msgstr ""
 
-#. a device per item: its name, then its state and a time. heard and since are times, such as 10:31 or yesterday 10:31: when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#. how long the map shows where a device no longer heard was last; days is a whole number, 2 or more
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "shown for a day"
+msgstr ""
+
+#. how long the map shows where a device no longer heard was last; days is a whole number, 2 or more
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "shown {days} days"
+msgstr ""
+
+#. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
 #. since and reported are times, such as 10:31 or yesterday 10:31; zone and area are names of zones of Home Assistant
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
@@ -7366,7 +7417,7 @@ msgctxt "dashboard"
 msgid "{mins} min"
 msgstr ""
 
-#. a device per item: its name, then its state and a time. heard and since are times, such as 10:31 or yesterday 10:31: when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
@@ -7387,11 +7438,11 @@ msgctxt "dashboard"
 msgid "{names} may control this home's radio over the air."
 msgstr ""
 
-#. name is a contact's name; Home Assistant's own history is its recorder
+#. name is a contact's name; Home Assistant's own history is its recorder; Remove from radio is the name of the button on the contact's device page, as Home Assistant shows it
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
-msgid "{name} can then no longer write to this home, and nobody here can write to {name}. The gateway deletes the chat with {name} and the positions and readings it kept; it keeps only whether {name} may be asked for a position. Home Assistant's own history keeps them for a few days. This cannot be undone; you can add {name} again later."
+msgid "{name} can then no longer write to this home, and nobody here can write to {name}. The gateway deletes the chat with {name} and the positions and readings it kept; it keeps only a no to asking {name} for a position, if someone here said no. Home Assistant's own history keeps them for a few days. This cannot be undone; you can add {name} again later. To keep the chat until it ages out, use Remove from radio on {name}'s device page instead."
 msgstr ""
 
 #. name is a person's name; hidden: someone deleted the contact's device in Home Assistant, which hides the contact
@@ -7584,6 +7635,15 @@ msgid "✗ not sent: waited too long"
 msgstr ""
 
 #: src/meshcore_home_gateway/findings.py
+msgid "an update replaced what the gateway loaded: it restarts once no message is queued or being delivered"
+msgstr ""
+
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "an update replaced {replaced}: the gateway restarts once no message is queued or being delivered"
+msgstr ""
+
+#: src/meshcore_home_gateway/findings.py
 msgid "an update waits for a restart of the container"
 msgstr ""
 
@@ -7623,6 +7683,13 @@ msgstr ""
 msgid "firmware {firmware} is not one the gateway is tested with: it takes no contact requests (docs/companions.md)"
 msgstr ""
 
+#. {error} is the update check's code, such as network or not_run; the command
+#. stays as it is
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "no update check succeeded for 3 days ({error}): journalctl -u meshcore-home-gateway-update-check shows why"
+msgstr ""
+
 #. security text (docs/translations.md): the radio's TCP interface has no
 #. authentication (SEC-003)
 #: src/meshcore_home_gateway/findings.py
@@ -7649,11 +7716,6 @@ msgstr ""
 
 #: src/meshcore_home_gateway/findings.py
 msgid "unattended-upgrades is not installed: security updates wait for someone to install them (docs/deployment.md)"
-msgstr ""
-
-#: src/meshcore_home_gateway/findings_board.py
-#, python-brace-format
-msgid "an update replaced {replaced}: the gateway restarts once no message is queued or being delivered"
 msgstr ""
 
 #. key is the setting mqtt.cert_file; path and key_file are files.
@@ -8315,10 +8377,16 @@ msgstr ""
 msgid "Give the broker its new lines first: meshcore-home-gateway broker acl."
 msgstr ""
 
-#. the summary of the update entity; {firmware} is a version such as 1.13.0
+#. security text (docs/translations.md): the summary of the update entity:
+#. a version after the installed one fixed a vulnerability (SECURITY.md)
 #: src/meshcore_home_gateway/update_notice.py
-#, python-brace-format
-msgid "It is not tested with the radio's firmware {firmware}."
+msgid "It fixes a security problem."
+msgstr ""
+
+#. the summary of the update entity: the new version refuses requests to add
+#. or remove contacts with a firmware it is not tested with (core/profile.py)
+#: src/meshcore_home_gateway/update_notice.py
+msgid "It is not tested with the radio's firmware: it takes no contact requests."
 msgstr ""
 
 #. the summary of the update entity: the generated dashboard (ADR 0019)
@@ -8326,16 +8394,23 @@ msgstr ""
 msgid "Make the dashboard again after it."
 msgstr ""
 
+#. the summary of the update entity: the generated dashboard (ADR 0019);
+#. {version} is a release of Home Assistant, such as 2026.12
+#: src/meshcore_home_gateway/update_notice.py
+#, python-brace-format
+msgid "Make the dashboard again after it; it needs Home Assistant {version} or later."
+msgstr ""
+
 #. the summary of the update entity in Home Assistant (ADR 0039)
 #: src/meshcore_home_gateway/update_notice.py
-msgid "The update asks about no setting."
+msgid "The update asks about no new setting."
 msgstr ""
 
 #. the summary of the update entity in Home Assistant (ADR 0039)
 #: src/meshcore_home_gateway/update_notice.py
 #, python-brace-format
-msgid "The update may ask about {count} setting."
-msgid_plural "The update may ask about {count} settings."
+msgid "The update may ask about {count} new setting."
+msgid_plural "The update may ask about {count} new settings."
 msgstr[0] ""
 msgstr[1] ""
 

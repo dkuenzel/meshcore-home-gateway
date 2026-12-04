@@ -1,8 +1,8 @@
 """`install switch`: the staged program becomes the installed one, then the configuration the
-update review wrote (ADR 0036, amends ADR 0006). The Proxmox installer stages the program in the
-container and runs it as root; the shell keeps the packages, the user, the download and the
-dialogs. Everything this needs is imported before the program renames its own file: zipimport
-reads a module by its path."""
+update review wrote, then the units (ADR 0036, amends ADR 0006). The Proxmox installer stages
+the program in the container and runs it as root; the shell keeps the packages, the user, the
+download and the dialogs. Everything this needs is imported before the program renames its own
+file: zipimport reads a module by its path."""
 
 from __future__ import annotations
 
@@ -49,14 +49,12 @@ def _install_text(name: str, text: bytes) -> None:
     os.replace(fresh.name, UNITS / name)
 
 
-def _switch_config(config: Path, new: Path, kept: Path) -> None:
-    """The old configuration kept under `kept` with its mode, owner and group; then the new one
-    renamed into place, as `config review --apply` wrote it (mode 0640, the service's group)."""
+def _keep_config(config: Path, kept: Path) -> None:
+    """The old configuration kept under `kept` with its mode, owner and group."""
     status = config.stat()
     shutil.copy2(config, kept)
     os.chown(kept, status.st_uid, status.st_gid)
     os.chmod(kept, status.st_mode & 0o777)
-    os.replace(new, config)
 
 
 def switch(
@@ -66,15 +64,22 @@ def switch(
     config: Path,
     config_new: tuple[Path, Path] | None = None,
 ) -> Path:
-    """The switch, step 6 of ADR 0036: the program under its versioned name, `current.pyz` and
-    the command pointing at it, the unit with the update check's units that the program carries
-    (ADR 0039), systemd reloaded and the check's timer enabled; then, with `config_new` (the new
-    file and where the old one is kept), the configuration. Returns where the program now is."""
+    """The switch, step 6 of ADR 0036, in an order that leaves the program and its
+    configuration matching wherever a step fails: with `config_new` (the new file and where the
+    old one is kept) the old file kept first; the program under its versioned name, `current.pyz`
+    and the command pointing at it; the new file renamed into place, as `config review --apply`
+    wrote it (mode 0640, the service's group); only then the unit with the update check's units
+    that the program carries (ADR 0039), systemd reloaded and the check's timer enabled. Returns
+    where the program now is."""
+    if config_new is not None:
+        _keep_config(config, config_new[1])
     target = LIB / f"meshcore-home-gateway-{version}.pyz"
     if program.resolve() != target.resolve():
         os.replace(program, target)
     _replace_link(LIB / "current.pyz", target.name)
     _replace_link(BIN, str(LIB / "current.pyz"))
+    if config_new is not None:
+        os.replace(config_new[0], config)
     if unit is not None:
         _install_unit(unit)
         for name, text in units.CHECK_UNITS.items():
@@ -82,8 +87,6 @@ def switch(
         subprocess.run(["systemctl", "daemon-reload"], check=True)  # noqa: S607 - systemd's own
         timer = ["systemctl", "enable", "--now", units.CHECK_TIMER]
         subprocess.run(timer, check=True)  # noqa: S603 - a fixed command of systemd's
-    if config_new is not None:
-        _switch_config(config, *config_new)
     return target
 
 

@@ -324,9 +324,11 @@ starting with `#` are ignored. There are two kinds of keys:
   with a warning in the log.
 * **Answers to the settings review** of `--update`, `--review` and `--reconfigure`
   ([below](#update-reconfigure-remove)): `review` (`recommended`, `keep` or `later`) for every
-  item, and `review.<key>` (`recommended`, `keep`, `later` or, for an item that deletes stored
-  data, `export`) for one, such as `review.messages.clean_received=recommended`. Another word
-  stops the script; a key that is no item of the review stops it before anything is written.
+  item, and `review.<key>` with the same words for one, such as
+  `review.messages.clean_received=recommended`; `meshcore-home-gateway config review` prints
+  each item's line ([configuration.md](configuration.md#recommended-values-and-changed-defaults)).
+  Another word stops the script before it does anything; a key that is no item of the review
+  stops it before anything is written.
 * **Every other key is a configuration setting** (`radio.host`, `mqtt.host`, `mqtt.password`,
   `airtime.budget_s_per_hour`, `commands.senders`, `commands.words`, …; see configuration.md) and
   goes into the configuration as given. The configuration check refuses unknown settings and
@@ -360,9 +362,12 @@ bash -c "$(wget -qO- $installer)" -- --reconfigure 105
 # an earlier release again (X.Y.Z is its version)
 bash -c "$(wget -qO- $installer)" -- --release X.Y.Z --update 105
 # roll back to an earlier version that is still installed
-pct exec 105 -- ls /usr/local/lib/meshcore-home-gateway/
+pct exec 105 -- ls /usr/local/lib/meshcore-home-gateway/ /etc/meshcore-home-gateway/
 pct exec 105 -- ln -sfn meshcore-home-gateway-<old version>.pyz \
   /usr/local/lib/meshcore-home-gateway/current.pyz
+# only if the update wrote a new configuration: the one before is config.toml.<old version>
+pct exec 105 -- cp -p /etc/meshcore-home-gateway/config.toml.<old version> \
+  /etc/meshcore-home-gateway/config.toml
 pct exec 105 -- systemctl restart meshcore-home-gateway
 # remove: first out of Home Assistant and off the broker, then the container
 pct exec 105 -- systemctl stop meshcore-home-gateway
@@ -390,18 +395,18 @@ pct stop 105 && pct destroy 105
   before the switch, the new version reads the configuration and lists what it changed since the
   installed version and what it recommends otherwise
   ([configuration.md](configuration.md#recommended-values-and-changed-defaults)). In a terminal,
-  each setting whose change gives a right, publishes more or deletes stored data, and each
-  recommendation, gets a menu in the language of `[homeassistant] language`, with *Keep* chosen
-  unless taking it changes none of these; a final screen lists the changes and the answers,
-  with *Update now*, *Go through the changes one by one* and *Cancel*, which leaves the old version
-  running. Without whiptail the same texts come as numbered prompts. Without a terminal, or with
-  `--answers`, a changed default applies unless it gives a right or publishes more (then its old
-  value is written), and only the answers' `review` lines decide the rest; the log names what was
-  left open. A new configuration is checked with the new version and put in place after the
-  program, the old one kept as `config.toml.<old version>`. `--review 105` asks the same with the
-  installed version and keeps the old file as `config.toml.<version>.review`; `--reconfigure` ends
-  with it. Configuration settings in an answers file are ignored by `--update`, with a line in the
-  log.
+  each setting whose change gives a right, shares more or deletes stored data, and each
+  recommendation, gets a menu in the language of `[homeassistant] language`, with the answer chosen
+  that leaves the value in effect, unless taking the recommended one changes none of these; a final
+  screen lists the changes and the answers, with *Update now*, *Go through the changes one by one*
+  and *Cancel*, which leaves the old version running. Without whiptail the same texts come as
+  numbered prompts. Without a terminal, or with `--answers`, a changed default applies unless it
+  gives a right or shares more (then its old value is written), and only the answers' `review`
+  lines decide the rest; the log names what was left open. A new configuration is checked with the
+  new version and put in place after the program, the old one kept as `config.toml.<old version>`.
+  `--review 105` asks the same with the installed version and keeps the old file as
+  `config.toml.<version>.review`; `--reconfigure` ends with it. Configuration settings in an
+  answers file are ignored by `--update`, with a line in the log.
 * **A setting that only the new version knows:** from 1.x to 2.0, a radio over TCP needs
   `tcp_unauthenticated = true` in `[radio]`, and commands over a broker connection without a user
   name, or without TLS to a broker beyond the gateway's host, need `insecure = true` in `[mqtt]`.
@@ -479,21 +484,25 @@ pct stop 105 && pct destroy 105
   offers its values as defaults: an empty password keeps the current one while the user name stays
   the same (with a new user name it means no password, so an answers file that changes
   `mqtt.username` gives `mqtt.password` too; an empty user name removes both), and settings the
-  dialogs do not ask for are kept. The broker login is checked before the service is stopped,
-  with the version installed in the container (one from before the check skips it). Selected targets keep their
-  aliases, all of them when several aliases name the same channel or contact. Targets and command
-  senders that the radio does not offer (a contact that is not a chat contact, a channel slot
-  without a name) are kept as well, and the log names them. Unticking a sender with a code secret
-  leaves the secret in the codes file, where the gateway ignores it: until
-  `meshcore-home-gateway commands revoke <key>` in the container and a restart, the commands of
-  the senders without a secret are refused as `code_missing`, and the self-test's report names
-  them ([configuration.md](configuration.md#commands)). The service is stopped while the script
-  reads the radio and started again afterwards, also when a step fails or the script is interrupted
-  (Ctrl-C, a closed SSH session). Meanwhile the radio keeps up to 16 received messages for the
-  gateway; more are lost, so do not leave the dialogs open for long on a busy mesh. The container and the radio connection stay as installed:
-  answers for them (`radio.choice`, `ct.*`) stop the script. A TCP radio's address changes with
-  the settings `radio.host` and `radio.port` in an answers file; a serial radio under a new name is
-  passed through again by hand (see Troubleshooting).
+  dialogs do not ask for are kept. The broker login is checked before the service is stopped, with
+  the version installed in the container (one from before the check skips it). Selected targets keep
+  their aliases, all of them when several aliases name the same channel or contact. Targets and
+  command senders that the radio does not offer (a contact that is not a chat contact, a channel
+  slot without a name) are kept as well, and the log names them. Unticking a sender with a code
+  secret leaves the secret in the codes file, where the gateway ignores it: until
+  `meshcore-home-gateway commands revoke <key>` in the container and a restart, the commands of the
+  senders without a secret are refused as `code_missing`, and the self-test's report names them
+  ([configuration.md](configuration.md#commands)). The service is stopped while the script reads the
+  radio and started again afterwards, also when a step fails or the script is interrupted (Ctrl-C, a
+  closed SSH session). Until the settings review at its end is done, the configuration and the
+  password file before stay as `config.toml.reconfigure` and `mqtt-password.reconfigure` next to
+  them: a step that fails, *Cancel* on the review's final screen or an interruption puts them back
+  before the service starts again. Meanwhile the radio keeps up to 16 received messages for the
+  gateway; more are lost, so do not leave the dialogs open for long on a busy mesh. The container
+  and the radio connection stay as installed: answers for them (`radio.choice`, `ct.*`) stop the
+  script. A TCP radio's address changes with the settings `radio.host` and `radio.port` in an
+  answers file; a serial radio under a new name is passed through again by hand (see
+  Troubleshooting).
 * **Roll back** works for versions that are still in `/usr/local/lib/meshcore-home-gateway/`.
   An update keeps the files of other versions, but replaces the file of its own version: after an
   update with an unchanged version string (a checkout of `main` between two releases) there is
@@ -502,7 +511,32 @@ pct stop 105 && pct destroy 105
   (`pct exec 105 -- head -2 /etc/systemd/system/meshcore-home-gateway.service`).
   Check the configuration with the old version first (`pct exec 105 -- python3 -I
   /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-<old version>.pyz check-config`):
-  settings added later are refused by older versions.
+  settings added later are refused by older versions, and a refused file keeps the service
+  stopped. Since 2.3 an update that wrote a new configuration kept the one before as
+  `config.toml.<old version>` (the log of the update says so): put it back before the restart,
+  as above, because a version before 2.3 refuses what the review writes (`[settings]`,
+  `[telemetry] last_known_days`, `[updates] check`). Changes made since the update, with
+  `--review` or `--reconfigure`, go with it.
+* **Roll back to 2.2** from 2.3: put back the configuration the update kept, as above; 2.2
+  refuses the settings 2.3 added, such as the table `[updates]`. The daily update check's timer stays
+  and stops checking: its unit runs only while the gateway's runtime directory holds
+  `/run/meshcore-home-gateway/update-check`, which 2.2 never writes and systemd removes when the
+  gateway stops; after `--release 2.2.1 --update`, which installs 2.2's unit before the restart,
+  only once the container restarted, and until then 2.2's program fails the check each day
+  without sending anything. The roll back leaves three retained topics on the broker that 2.2
+  neither publishes nor clears: `counts`, `update` and `findings`. Once 2.2 runs, clear them with
+  an empty retained message on each; for node `radio1`, with the broker's address and a user
+  that may write them (`-h`, `-u`, `-P`):
+
+  ```sh
+  mosquitto_pub -r -n -t meshcore/radio1/counts
+  mosquitto_pub -r -n -t meshcore/radio1/update
+  mosquitto_pub -r -n -t meshcore/radio1/findings
+  ```
+
+  Then make the dashboard again with 2.2's `meshcore-home-gateway dashboard` and paste it
+  ([home-assistant.md](home-assistant.md#dashboard)): the dashboard of 2.3 names entities that
+  2.2 does not announce. A later update to 2.3 installs the check again.
 * **Roll back to 2.1** from 2.2 leaves the retained topic `refused_commands` on the broker, which
   2.1 neither publishes nor clears. Once 2.1 runs, clear it with an empty retained message, as
   the changelog of 2.2 gives it; for node `radio1`, with the broker's address and a user that may
@@ -638,13 +672,14 @@ name as `device` in `[radio]` ([Boards](#boards)).
 | Check everything | `meshcore-home-gateway doctor` (configuration, broker, gateway, this host) |
 | Check the configuration | `meshcore-home-gateway check-config` |
 | Check the broker login | `meshcore-home-gateway check-config --broker` |
+| Check for a new version now | `systemctl start meshcore-home-gateway-update-check; journalctl -u meshcore-home-gateway-update-check -o cat --since -5min` (while `[updates] check` is on; not `update check` as root, whose files the gateway cannot read): the check's line names the newest release and the installed version, or why it failed; Home Assistant shows the result within the hour, when the gateway next reads it |
 | Watch the bus | `meshcore-home-gateway listen` |
 | Send a test message | `meshcore-home-gateway send --wait 60 <alias> "test"` |
 | Inspect the radio | `systemctl stop meshcore-home-gateway && meshcore-home-gateway probe --serial <device>` |
 | Change the radio's settings | stop the service, use MeshCore's command line client, start the service ([below](#changing-the-radios-settings)) |
 | Back up | `meshcore-home-gateway backup /root/gateway-$(date +%F).tar.gz` (below) |
-| Export the history | `meshcore-home-gateway history export --format csv > messages.csv` |
-| Forget a contact | `meshcore-home-gateway history export --contact <key> > contact.jsonl` first if a copy should stay, then `meshcore-home-gateway contacts remove --forget <key>` ([what goes](privacy.md)) |
+| Export the history | `meshcore-home-gateway history export --format csv > messages.csv` for a spreadsheet (Excel may drop the `'` before a text that reads as a formula when it saves the file as CSV and opens it again); programs read the default, `--format jsonl`, which keeps every text exact |
+| Forget a contact | `meshcore-home-gateway contacts remove --forget <key>` ([what goes](privacy.md)); without `--forget` the contact's chat, positions and readings stay until they age out |
 | Before the container goes | `systemctl stop meshcore-home-gateway && meshcore-home-gateway retire --yes` |
 
 `status` exits with 1 while the gateway is offline or its health section degraded, `doctor` when
@@ -652,27 +687,35 @@ a check finds a problem; both suit a monitoring script. `doctor` checks what is 
 the broker login and whether the broker takes clients without one,
 TLS, a radio over TCP, the radio's clock, a contested TCP link, firmware the gateway is not
 tested with, the health section, the free space, automatic security updates and a restart that
-updates wait for.
+updates wait for. From the gateway's findings it also names what only the running gateway
+knows: a radio plugged in again under another device number, a radio in its download mode, the
+gateway's own restart that an update waits for, and a daily update check that has not succeeded
+for three days.
 
 * **Service:** `Type=notify` with a 60 s watchdog; restart after 5 s on failure, not on
   configuration errors (exit code 78). Each further automatic restart waits longer, up to 5
   minutes from the seventh on, and systemd never gives up: a crash loop does not end in the
   `failed` state, and Home Assistant shows the gateway unavailable meanwhile
   ([home-assistant.md](home-assistant.md)). The count begins again only when the service is
-  started by hand (`systemctl restart`, an update); `systemctl show -p NRestarts
-  meshcore-home-gateway` shows it. The service may use 192 MB of memory (`MemoryMax=`): a leak
-  ends with the service restarted, not with another process of the container killed. A stop
-  waits up to a minute for the acknowledgement of a
-  message in flight (`TimeoutStopSec=90`) and keeps the queued messages for the next start. `systemd-analyze security meshcore-home-gateway` rates the
-  unit's exposure at 1.6 (lower is better).
+  started by hand (`systemctl restart`, as the installer's `--update` and `--reconfigure` do, and
+  `--review` when it changed the configuration), when the container restarts, and at
+  `systemctl reset-failed meshcore-home-gateway`, which does not restart it;
+  `systemctl show -p NRestarts meshcore-home-gateway` shows it. The service may use 192 MB of
+  memory (`MemoryMax=`): a leak ends with the service restarted, not with another process of the
+  container killed. A stop waits up to a minute for the acknowledgement of a message in flight
+  (`TimeoutStopSec=90`) and keeps the queued messages for the next start.
+  `systemd-analyze security meshcore-home-gateway` rates the unit's exposure at 1.6 (lower is
+  better).
 * **The daily update check:** `meshcore-home-gateway-update-check.timer` starts
   `meshcore-home-gateway-update-check.service` once a day at a random hour, and after a day the
-  container was off. The service runs only while `/var/lib/meshcore-home-gateway/update/check`
-  exists, which the gateway writes at its start while `[updates] check` is on and removes while it
-  is off ([configuration.md](configuration.md#updates)); it runs as the gateway's user, without
-  the radio, the devices and the configuration, and writes only `update/`. `systemctl
-  list-timers meshcore-home-gateway-update-check.timer` shows the next run, `journalctl -u
-  meshcore-home-gateway-update-check` why a check failed (`update check failed: network`).
+  container was off. The service runs only while `/run/meshcore-home-gateway/update-check`
+  exists, which the gateway writes at its start while `[updates] check` is on, in its runtime
+  directory, which systemd removes when the gateway stops: a stopped gateway checks nothing
+  ([configuration.md](configuration.md#updates)). It runs as the gateway's user, without the
+  radio, the devices and the configuration, and writes only `update/` of the state directory.
+  `systemctl list-timers meshcore-home-gateway-update-check.timer` shows the next run,
+  `journalctl -u meshcore-home-gateway-update-check` why a check failed (`update check failed:
+  network`).
 * **Updates of the container:** the container is a Debian system and needs Debian's updates;
   `--update` updates only the gateway. The installer installs `unattended-upgrades`, which
   installs the updates of Debian's security archive and point releases every day, as its
@@ -683,8 +726,13 @@ updates wait for.
   gone, and a library it loaded, such as OpenSSL, that `/proc/self/maps` marks as deleted. Once
   no message is queued or being delivered it stops as at any stop, keeping what a stop keeps, and
   exits with status 75, which systemd answers with a start (`Restart=on-failure`); the journal
-  says what was replaced (`an update replaced …`). Started by hand, without systemd, it goes on
-  with the old ones. `systemctl list-timers
+  says what was replaced (`an update replaced …`). systemd counts that start as an automatic
+  restart, as after a crash (*Service*, above): the first comes after 5 s, and with each further
+  one since the last start by hand the gateway stays away longer, up to 5 minutes from the
+  seventh on. After several such updates, `systemctl reset-failed meshcore-home-gateway` starts
+  the count again without a restart (`systemctl show -p NRestarts meshcore-home-gateway` shows
+  it). Started by hand,
+  without systemd, it goes on with the old ones. `systemctl list-timers
   apt-daily-upgrade.timer` shows the next run, and `apt-config dump APT::Periodic` must show
   `APT::Periodic::Update-Package-Lists` and `APT::Periodic::Unattended-Upgrade` with `"1"` (the
   package switches itself on when it is installed without dialogs); `doctor` warns when either
@@ -1015,6 +1063,6 @@ was written against meshcore-cli 1.6.10 from its source; the project does not te
 | Blank container console; units fail with `243/CREDENTIALS` or `226/NAMESPACE` | Container without nesting: `pct set <id> --features nesting=1` and restart it |
 | The dashboard has no chat page for a target or a contact | It was made before the target was added, before the contact got a device that takes texts, or before the service wrote its state with that contact: make it again ([home-assistant.md](home-assistant.md#dashboard)). Besides the contact targets, at most 30 contacts get a page; `meshcore-home-gateway dashboard` says on standard error how many contacts have none and which pages it skipped because a name does not fit a page's address, and *Chats* lists the contacts without a page |
 | A chat's message field is empty after a restart | The gateway keeps the drafts in memory only: a stop or restart of the gateway empties every field, as does a draft left unchanged for 15 minutes. Nothing was sent; the thread shows what was. After a restart of the broker or of Home Assistant, the field shows the draft the gateway kept, not what was typed meanwhile ([Writing and sending](home-assistant.md#writing-and-sending)) |
-| Home Assistant's controls to add and remove contacts unavailable after a firmware update of the radio; log: `radio: firmware … is not tested with this version of the gateway` | The gateway writes nothing to firmware it is not tested with ([ADR 0020](decisions/0020-managed-radio-profile-for-the-observer.md)): the radio profile is only observed and add and remove requests are refused. The *Contacts* sensor's attribute `manage_reason` says `untested_firmware`, and so does `meshcore-home-gateway contacts list`. Update the gateway once a version tested with that firmware is out ([testing.md](testing.md#testing-another-firmware-release) says how soon the project aims to test one), or set `manage = "always"` in `[radio.profile]` to write to it anyway, at your own risk |
+| Home Assistant's controls to add and remove contacts unavailable after a firmware update of the radio; log: `radio: firmware … is not tested with this version of the gateway` | The gateway writes nothing to firmware it is not tested with ([ADR 0020](decisions/0020-managed-radio-profile-for-the-observer.md)): the radio profile is only observed and add and remove requests are refused; forgetting a contact removed before still works, as it writes nothing to the radio. The *Contacts* sensor's attribute `manage_reason` says `untested_firmware`, and so does `meshcore-home-gateway contacts list`. Update the gateway once a version tested with that firmware is out ([testing.md](testing.md#testing-another-firmware-release) says how soon the project aims to test one), or set `manage = "always"` in `[radio.profile]` to write to it anyway, at your own risk |
 | Installer: `… is already passed through to another container (ID …)` | Another container of the host has the same radio: take it out there (`pct set <ID> --delete dev0`, or remove its `lxc.mount.entry`), or choose another radio |
 | `systemctl status` shows `activating (auto-restart)`, with longer pauses each time | A crash loop: the service fails at every start, and systemd waits longer each time, up to 5 minutes. `journalctl -u meshcore-home-gateway -p err` shows why; after the fix, `systemctl restart meshcore-home-gateway` starts it at once |

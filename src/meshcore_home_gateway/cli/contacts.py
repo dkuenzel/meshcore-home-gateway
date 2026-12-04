@@ -250,7 +250,7 @@ def _contacts_remove(args: argparse.Namespace) -> int:
                     "the gateway then deletes its chat, its messages, positions and readings and "
                     "what else it keeps of it; it keeps an exclusion from telemetry, and copies "
                     "outside it (backups, Home Assistant's recorder) stay. This cannot be undone: "
-                    "history export --contact KEY writes a copy first"
+                    "to keep them until they age out, remove it without --forget"
                 ),
                 file=sys.stderr,
             )
@@ -360,7 +360,7 @@ _REFUSING = {
     "untested_firmware": N_(
         "the gateway takes no add or remove requests: it is not tested with the radio's "
         'firmware (radio.profile.manage = "always" allows them; docs/deployment.md, '
-        "Troubleshooting)"
+        "Troubleshooting); forgetting a contact removed before still works"
     ),
 }
 

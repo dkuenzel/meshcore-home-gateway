@@ -785,6 +785,65 @@ def test_with_clean_received_a_restored_strangers_name_is_cleaned(tmp_path: Path
 
 
 @pytest.mark.parametrize("clean", [False, True])
+def test_the_history_document_shows_the_messages_kept_before_canonical_both_ways(
+    tmp_path: Path, clean: bool
+) -> None:
+    """ADR 0034: rows a run with `clean_received` off kept hold names and texts as they came, a
+    sent message's too (its contact's name then, a relayed text with tags). With the setting the
+    `history` document shows every one canonical; the rows stay as they are."""
+    path = tmp_path / "history.sqlite3"
+    history = History.open(path)
+    assert history is not None
+    raw_name, key = "Ali\x1b[2J\u202ece", ALICE.public_key.hex()
+    sent = "hi \U000e0049\U000e0047 there"
+    history.add_message(
+        HistoryEntry(NOW - 60, "out", "contact", sent, contact_key=key, name=raw_name)
+    )
+    history.add_message(
+        HistoryEntry(NOW - 50, "in", "contact", "yo\x1b[2J", contact_key=key, name=raw_name)
+    )
+    bus = FakeBus()
+    observer = Observer(bus, TOPICS, history=history, wall_clock=lambda: NOW)
+    observer.clean_names = clean
+    observer.publish_all()
+    shown = [
+        (m["direction"], m["name"], m["text"]) for m in last(bus, f"{ROOT}/history")["messages"]
+    ]
+    if clean:
+        assert shown == [("in", "Ali[2Jce", "yo[2J"), ("out", "Ali[2Jce", "hi there")]
+    else:
+        assert shown == [("in", raw_name, "yo\x1b[2J"), ("out", raw_name, sent)]
+    assert [(e.name, e.text) for e in history.recent_messages(5)] == [
+        (raw_name, "yo\x1b[2J"),
+        (raw_name, sent),
+    ]
+    history.close()
+
+
+@pytest.mark.parametrize("clean", [False, True])
+def test_the_history_keeps_a_claimed_name_canonical_only_when_asked(
+    tmp_path: Path, clean: bool
+) -> None:
+    """ADR 0034: with `clean_received` the history keeps canonical text, and the claimed name of
+    a channel text is canonical after its cut to 31 bytes, without the zero-width space the cut
+    left at its end; off, the name stays as it came, cut."""
+    history = History.open(tmp_path / "history.sqlite3")
+    assert history is not None
+    observer = Observer(FakeBus(), TOPICS, history=history, wall_clock=lambda: NOW)
+    observer.clean_names = clean
+    text = "abcdefghijklmnopqrstuvwxyz12\u200bX: yo"
+    observer.message(
+        InboundMessage(MessageKind.CHANNEL, text, int(NOW), NOW, channel_index=0), None
+    )
+    (entry,) = history.recent_messages(5)
+    assert (entry.name, entry.text) == (
+        "abcdefghijklmnopqrstuvwxyz12" + ("" if clean else "\u200b"),
+        "yo",
+    )
+    history.close()
+
+
+@pytest.mark.parametrize("clean", [False, True])
 def test_a_stranger_named_like_a_contact_with_a_control_character(clean: bool) -> None:
     """SEC-007 with #137 and ADR 0034: `name_key` compares a name as canonical text shows it,
     whatever `clean_received` says, so "Ali<BEL>ce" is Alice's name and the node is flagged;
@@ -1189,6 +1248,7 @@ def test_an_excursion_is_held_until_its_probe_drops_or_confirms_it(tmp_path: Pat
     assert history is not None
     bus = FakeBus()
     observer = Observer(bus, TOPICS, history=history, wall_clock=lambda: NOW)
+    observer.telemetry_state = lambda _key: "answering"  # the poller asks it
     key = ALICE.public_key.hex()
     observer.radio_event(ContactsRead({key: contact_record(ALICE)}, NOW))
     observer.telemetry(key, answer(NOW + 10, move="publish"))
@@ -1219,6 +1279,155 @@ def test_an_excursion_is_held_until_its_probe_drops_or_confirms_it(tmp_path: Pat
     observer.telemetry(key, answer(NOW + 600, gps(501_290), "confirm"))  # nothing held
     assert [row.at for row in history.trace(key, 0)][-1] == NOW + 600
     assert NOW + 500 not in [row.at for row in history.trace(key, 0)]
+    history.close()
+
+
+def test_silence_settles_a_held_excursion_as_the_last_known_position(tmp_path: Path) -> None:
+    """ADR 0035, R4: a companion that leaves range right after one far fix. Its probe goes
+    unanswered, and once silence makes its position last known, the held fix is the published
+    one, with its own time, and stored: the newest place it reported. The tracker never showed
+    it (it is unavailable in `last_known`)."""
+    history = History.open(tmp_path / "history.sqlite3")
+    assert history is not None
+    bus = FakeBus()
+    key = ALICE.public_key.hex()
+    states: dict[str, TelemetryState] = {key: "answering"}
+    observer = Observer(bus, TOPICS, history=history, wall_clock=lambda: NOW + 400)
+    observer.telemetry_state, observer.last_known_s = states.get, 7 * 86_400.0
+    observer.radio_event(ContactsRead({key: contact_record(ALICE)}, NOW))
+    observer.telemetry(key, answer(NOW + 10, move="publish"))
+    observer.telemetry(key, answer(NOW + 100, gps(501_334), "hold"))  # 1.1 km north
+    document = last(bus, f"{ROOT}/contacts/{key}")
+    assert (document["latitude"], document["position_state"]) == (50.12345, "current")
+    states[key] = "away"  # its probe and the retry unanswered
+    observer.telemetry_state_changed(key)
+    document = last(bus, f"{ROOT}/contacts/{key}")
+    assert (document["latitude"], document["position_state"]) == (50.13345, "last_known")
+    assert (document["position_at"], document["position_reported_at"]) == (
+        iso(NOW + 100),
+        iso(NOW + 100),
+    )
+    assert [row.at for row in history.trace(key, 0)] == [NOW + 10, NOW + 100]
+    assert observer.telemetry_fix(key) == Position(50.13345, 8.56775)  # the reference now
+    history.close()
+
+
+def test_a_withdrawal_discards_a_held_excursion(tmp_path: Path) -> None:
+    """ADR 0035, R4: a position withdrawn while an excursion is held (GPS off: answers without a
+    fix for over an hour) ends without a last known one, and the held fix goes with it: later
+    silence shows where it rested, never the unconfirmed fix."""
+    history = History.open(tmp_path / "history.sqlite3")
+    assert history is not None
+    bus = FakeBus()
+    key = ALICE.public_key.hex()
+    states: dict[str, TelemetryState] = {key: "answering"}
+    observer = Observer(bus, TOPICS, history=history, wall_clock=lambda: NOW + 400)
+    observer.telemetry_state, observer.last_known_s = states.get, 7 * 86_400.0
+    observer.radio_event(ContactsRead({key: contact_record(ALICE)}, NOW))
+    observer.telemetry(key, answer(NOW + 10, move="publish"))
+    observer.telemetry(key, answer(NOW + 100, gps(501_334), "hold"))
+    states[key] = "no_position"
+    observer.telemetry_state_changed(key)
+    assert last(bus, f"{ROOT}/contacts/{key}")["position_state"] is None
+    states[key] = "away"
+    observer.telemetry_state_changed(key)
+    document = last(bus, f"{ROOT}/contacts/{key}")
+    assert (document["latitude"], document["position_state"]) == (50.12345, "last_known")
+    assert [row.at for row in history.trace(key, 0)] == [NOW + 10]
+    history.close()
+
+
+def test_an_advert_that_took_the_place_discards_a_held_excursion(tmp_path: Path) -> None:
+    """ADR 0035, R4: the held fix was measured from a telemetry fix that an advert's newer
+    position replaced. Once that one ages to last known, the older held fix does not take its
+    place: it is discarded."""
+    history = History.open(tmp_path / "history.sqlite3")
+    assert history is not None
+    states: dict[str, TelemetryState] = {}
+    observer, bus, air = checking(tmp_path, ALICE, history=history)
+    observer.telemetry_state, observer.last_known_s = states.get, 7 * 86_400.0
+    key = ALICE.public_key.hex()
+    states[key] = "answering"
+    observer.telemetry(key, answer(NOW + 10, move="publish"))
+    observer.telemetry(key, answer(NOW + 100, gps(501_334), "hold"))  # 1.1 km north
+    air.clock.now = NOW + 150
+    air.advert(ALICE, (50_123_480, 8_567_750))  # a position in its advert takes the place
+    air.read()
+    assert checked(bus, key)[2:] == (50.12348, "advert")
+    states[key] = "away"
+    air.clock.now = NOW + 2 * 3600.0  # an advert position is current for an hour
+    observer.tick()
+    document = last(bus, f"{ROOT}/contacts/{key}")
+    assert (document["latitude"], document["position_state"]) == (50.12348, "last_known")
+    assert NOW + 100 not in [row.at for row in history.trace(key, 0)]
+    history.close()
+
+
+def test_each_end_of_a_hold_is_logged_with_its_distance_never_a_place(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """ADR 0035: one debug line for each hold, drop, confirm and settle, with the distance in
+    metres from the published fix, so a log shows what the rule did without a coordinate."""
+    caplog.set_level(logging.DEBUG, logger="meshcore_home_gateway.observer")
+    bus = FakeBus()
+    key = ALICE.public_key.hex()
+    states: dict[str, TelemetryState] = {key: "answering"}
+    observer = Observer(bus, TOPICS, wall_clock=lambda: NOW + 900)
+    observer.telemetry_state, observer.last_known_s = states.get, 7 * 86_400.0
+    observer.radio_event(ContactsRead({key: contact_record(ALICE)}, NOW))
+    observer.telemetry(key, answer(NOW + 10, move="publish"))
+    observer.telemetry(key, answer(NOW + 100, gps(501_244), "hold"))  # 111 m north
+    observer.telemetry(key, answer(NOW + 190, gps(501_236), "drop"))
+    observer.telemetry(key, answer(NOW + 300, gps(501_244), "hold"))
+    observer.telemetry(key, answer(NOW + 390, gps(501_254), "confirm"))
+    observer.telemetry(key, answer(NOW + 500, gps(501_354), "hold"))  # 1.1 km on
+    states[key] = "away"
+    observer.telemetry_state_changed(key)
+    lines = [r.getMessage() for r in caplog.records if "held" in r.getMessage()]
+    assert lines == [
+        f"telemetry {key[:12]}: fix held for its probe, 111 m from the published fix",
+        f"telemetry {key[:12]}: held fix dropped, its probe 22 m from the published fix",
+        f"telemetry {key[:12]}: fix held for its probe, 111 m from the published fix",
+        f"telemetry {key[:12]}: held fix confirmed, its probe 222 m from the published fix",
+        f"telemetry {key[:12]}: fix held for its probe, 1112 m from the published fix",
+        f"telemetry {key[:12]}: held fix settled by silence, 1112 m from the published fix",
+    ]
+    assert not [r for r in caplog.records if "50.1" in r.getMessage() or "8.5" in r.getMessage()]
+
+
+def test_an_excursion_is_held_also_while_the_position_is_from_adverts(tmp_path: Path) -> None:
+    """ADR 0035, *Movement*, #177: a companion that shares its position in adverts and answers
+    telemetry. A held fix is neither published nor stored while the position is from an advert:
+    that one stays, and the dropped fix never shows. The next fix after an advert took the place
+    is published, as the poller then says (R1)."""
+    history = History.open(tmp_path / "history.sqlite3")
+    assert history is not None
+    observer, bus, air = checking(tmp_path, ALICE, history=history)
+    key = ALICE.public_key.hex()
+    air.advert(ALICE, (50_123_450, 8_567_750))  # where it rests, as its answers say
+    air.read()
+    observer.telemetry(key, answer(NOW + 10, move="publish"))  # the rest fix
+    air.clock.now = NOW + 50
+    air.advert(ALICE, (50_123_480, 8_567_750))  # 3 m further: a changed advert position
+    air.read()
+    assert checked(bus, key)[2:] == (50.12348, "advert")
+    sent, rows = len(bus.published), len(history.trace(key, 0))
+    observer.telemetry(key, answer(NOW + 100, gps(501_244), "hold"))  # 111 m north
+    assert checked(bus, key)[2:] == (50.12348, "advert")
+    assert len(history.trace(key, 0)) == rows
+    observer.telemetry(key, answer(NOW + 190, gps(501_235), "publish"))  # 11 m from the rest fix
+    document = last(bus, f"{ROOT}/contacts/{key}")
+    assert (document["latitude"], document["position_source"]) == (50.12355, "telemetry")
+    assert document["position_at"] == iso(NOW + 190)
+    latitudes = {
+        json.loads(payload)["latitude"]
+        for topic, payload, _ in bus.published[sent:]
+        if topic == f"{ROOT}/contacts/{key}"
+    }
+    assert 50.12445 not in latitudes
+    stored = [(row.at, row.position.latitude) for row in history.trace(key, 0)]
+    assert NOW + 100 not in {at for at, _ in stored}
+    assert 50.12445 not in {latitude for _, latitude in stored}
     history.close()
 
 
@@ -1656,7 +1865,8 @@ def test_an_exclusion_forgets_the_values_and_puts_the_advert_position_back(
     observer.on_telemetry_exclusion += [broken, lambda key, excluded: told.append((key, excluded))]
     greenhouse, alice = GREENHOUSE.public_key.hex(), ALICE.public_key.hex()
     observer.radio_event(ContactsRead(table(GREENHOUSE, ALICE), NOW))
-    observer.telemetry(greenhouse, answer(NOW + 10, LPP_BME280))
+    # after an advert's position the poller says publish (ADR 0035, R1)
+    observer.telemetry(greenhouse, answer(NOW + 10, LPP_BME280, "publish"))
     observer.telemetry(alice, answer(NOW + 10, LPP_BME280))
     assert last(bus, f"{ROOT}/contacts/{greenhouse}")["position_source"] == "telemetry"
     observer.exclusions.exclude(greenhouse)
@@ -2251,7 +2461,7 @@ def test_an_advert_without_the_position_turns_the_check_off(
     air.advert(ALICE, SHARED)
     air.advert(GREENHOUSE, (53_560_000, 10_000_000))  # the position its record holds
     air.read()
-    observer.telemetry(greenhouse, answer(NOW + 10))  # and one from telemetry
+    observer.telemetry(greenhouse, answer(NOW + 10, move="publish"))  # and one from telemetry
     stopped = [air.advert(contact) for contact in (ALICE, GREENHOUSE)]
     air.read()
     assert checked(bus, alice) == (False, iso(stopped[0]), None, None)
@@ -2676,7 +2886,7 @@ def test_sharing_again_from_another_place_replaces_a_telemetry_position(tmp_path
     air.read()
     assert checked(bus, key) == (True, iso(moved), 50.124, "advert")
     assert last(bus, f"{ROOT}/contacts/{key}")["position_current"] is None  # does not expire
-    observer.telemetry(key, answer(NOW + 20))
+    observer.telemetry(key, answer(NOW + 20, move="publish"))  # after an advert's (R1)
     air.advert(ALICE)
     air.read()
     again = air.advert(ALICE, MOVED)  # the record's position did not change
@@ -2915,7 +3125,7 @@ def test_a_kept_document_that_loses_its_advert_position_is_stored_at_once(
     air.observer.tick()
     assert CurrentDocuments(run_state(tmp_path)).documents[key]["position_source"] == "advert"
     air.clock.now += 30
-    air.observer.telemetry(key, answer(air.clock.now, data))
+    air.observer.telemetry(key, answer(air.clock.now, data, "publish"))  # after an advert's
     air.advert(ALICE, then)  # she stopped sharing, or shares 0, 0
     air.read()
     assert checked(bus, key)[0] is (then is not None)
@@ -3094,8 +3304,8 @@ def test_after_an_advert_the_gateway_missed_the_value_errs_to_warn(tmp_path: Pat
 def with_checks(
     tmp_path: Path, histories: list[History] | None = None
 ) -> Callable[[FakeBus], Observer]:
-    """The bridge's observer, keeping its checks in the state file; with a history when a list
-    is given to close it."""
+    """The bridge's observer, keeping its checks and the companions' ages in the state file;
+    with a history when a list is given to close it."""
 
     def observer(bus: FakeBus) -> Observer:
         history = None
@@ -3103,8 +3313,15 @@ def with_checks(
             history = History.open(tmp_path / "history.sqlite3")
             assert history is not None
             histories.append(history)
-        checks = AdvertChecks(run_state(tmp_path))
-        return Observer(bus, TOPICS, history=history, advert_checks=checks, wall_clock=lambda: NOW)
+        store = run_state(tmp_path)
+        return Observer(
+            bus,
+            TOPICS,
+            history=history,
+            advert_checks=AdvertChecks(store),
+            companions=CompanionAges(store),
+            wall_clock=lambda: NOW,
+        )
 
     return observer
 
@@ -3603,6 +3820,51 @@ def test_an_advert_position_is_current_for_an_hour_and_a_site_is_fixed() -> None
     observer.tick()
     assert where_of(bus, greenhouse)[0] is None
     assert where_of(bus, carol)[0] == "fixed"
+
+
+def test_a_restart_five_minutes_after_an_advert_keeps_its_position_current(
+    tmp_path: Path,
+) -> None:
+    """ADR 0035: `advert_heard_at` survives a restart, saved as its age with the companions'
+    ages. A companion whose record's advert is two hours old, heard again just before the stop,
+    keeps its advert position current after a restart five minutes later, not last known by the
+    record's older time."""
+    path = tmp_path / "state.json"
+    key = GREENHOUSE.public_key.hex()
+    rested = replace(GREENHOUSE, last_advert=int(NOW) - 7200)
+    store = JsonStateFile(path)
+    observer, bus, clock, _mono = listening(store)
+    observer.last_known_s = WEEK_S
+    observer.radio_event(ContactsRead(table(rested), NOW))
+    observer.radio_event(AdvertHeard(codec.Advert(GREENHOUSE.public_key, False), NOW + 5, 1, 1))
+    clock.now = NOW + 60
+    observer.tick()
+    assert where_of(bus, key)[:2] == ("current", iso(NOW + 5))
+    observer.stopped()
+    assert store.flush()
+    again, bus, _clock, _mono = listening(JsonStateFile(path), wall=NOW + 305)
+    again.last_known_s = WEEK_S
+    again.radio_event(ContactsRead(table(rested), NOW + 305))
+    assert where_of(bus, key)[:2] == ("current", iso(NOW + 5))
+    assert last(bus, f"{ROOT}/contacts/{key}")["advert_heard_at"] == iso(NOW + 5)
+
+
+def test_every_contact_tells_when_its_newest_advert_was_heard() -> None:
+    """ADR 0035: `advert_heard_at` for every contact type and whatever the position's source,
+    so the card of a position broadcast to everyone can say how old the advert is also while
+    the position is from telemetry."""
+    observer, bus, _clock, _mono = listening()
+    alice, carol = ALICE.public_key.hex(), CAROL.public_key.hex()
+    observer.radio_event(ContactsRead(table(ALICE, CAROL), NOW))
+    observer.telemetry(alice, answer(NOW + 10, move="publish"))
+    for contact, at in ((ALICE, NOW + 20), (CAROL, NOW + 30)):
+        observer.radio_event(AdvertHeard(codec.Advert(contact.public_key, False), at, 1, 1))
+    document = last(bus, f"{ROOT}/contacts/{alice}")
+    assert (document["advert_heard_at"], document["position_source"]) == (
+        iso(NOW + 20),
+        "telemetry",
+    )
+    assert last(bus, f"{ROOT}/contacts/{carol}")["advert_heard_at"] == iso(NOW + 30)
 
 
 @pytest.mark.parametrize(

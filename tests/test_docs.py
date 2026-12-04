@@ -395,11 +395,29 @@ def test_the_roll_back_to_2_0_clears_every_retained_topic_that_2_1_added() -> No
     assert "meshcore-home-gateway dashboard" in note
 
 
+def test_the_roll_back_puts_the_configuration_before_back() -> None:
+    """ADR 0036: an update that wrote a configuration keeps the one before as
+    `config.toml.<old version>`, and a version before 2.3 refuses the reviewed file
+    (`[settings]`, `last_known_days`, `[updates]`) and stays stopped (exit 78). The roll back
+    puts the kept file back before the restart, in the commands and in the note."""
+    text = (ROOT / "docs" / "deployment.md").read_text(encoding="utf-8")
+    commands = text.partition("# roll back to an earlier version that is still installed\n")[2]
+    commands = _words(commands.partition("\n# remove:")[0].replace("\\\n", " "))
+    put_back = (
+        "pct exec 105 -- cp -p /etc/meshcore-home-gateway/config.toml.<old version> "
+        "/etc/meshcore-home-gateway/config.toml"
+    )
+    assert put_back in commands
+    assert commands.index(put_back) < commands.index("systemctl restart")
+    note = _words(text).partition("* **Roll back** works")[2].partition(" * **")[0]
+    assert "config.toml.<old version>" in note
+
+
 def test_the_guide_quotes_the_home_assistant_the_dashboard_needs() -> None:
     """`meshcore-home-gateway dashboard` ends with the Home Assistant release the dashboard needs,
     newer than the gateway's own floor; the guide's Requirements and its paragraph on making the
     dashboard name the same release, and the line as the command prints it."""
-    from meshcore_home_gateway.dashboard import HOME_ASSISTANT
+    from meshcore_home_gateway.core.release import HOME_ASSISTANT
 
     guide = _words((ROOT / "docs" / "home-assistant.md").read_text(encoding="utf-8"))
     requirements = guide.partition("## Requirements")[2].partition("## ")[0]

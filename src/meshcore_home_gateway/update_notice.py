@@ -9,7 +9,6 @@ that does (`updates`): it reads two files and words them in `[homeassistant] lan
 from __future__ import annotations
 
 import json
-import re
 import time
 from collections.abc import Callable
 from datetime import datetime
@@ -21,8 +20,10 @@ from meshcore_home_gateway.core.release import (
     ASSET,
     REPOSITORY,
     Release,
+    fixes_security,
     is_update,
     needs_acl,
+    needs_home_assistant,
     parse_release,
     questions,
 )
@@ -34,7 +35,6 @@ SUMMARY_LIMIT: Final = 255  # Home Assistant's `release_summary`
 READ_INTERVAL_S: Final = 3600.0
 FILE_LIMIT: Final = 64 * 1024  # what the check takes of a release.json
 CHECKED: Final = "checked.json"
-_FIRMWARE = re.compile(r"v?(\d{1,4}\.\d{1,4}\.\d{1,4})")  # the radio's own: v1.13.0
 
 
 def release_url(version: str) -> str:
@@ -43,7 +43,8 @@ def release_url(version: str) -> str:
 
 
 def _load(path: Path) -> object:
-    """A JSON file the check wrote; None when it is missing, too large or no JSON."""
+    """A JSON file the check wrote; None when it is missing, too large or no JSON, also JSON
+    nested deeper than Python reads."""
     try:
         with path.open("rb") as file:
             data = file.read(FILE_LIMIT + 1)
@@ -53,7 +54,7 @@ def _load(path: Path) -> object:
         return None
     try:
         return json.loads(data)
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
 
 
@@ -67,18 +68,29 @@ def _instant(value: object) -> str | None:
         return None
 
 
+def read_checked(state_dir: Path) -> tuple[str | None, str | None]:
+    """When a check last succeeded, and the last check's error, from `checked.json`."""
+    checked = _load(state_dir / DIRECTORY / CHECKED)
+    if not isinstance(checked, dict):
+        return None, None
+    error = checked.get("error")
+    return _instant(checked.get("succeeded_at")), error if isinstance(error, str) else None
+
+
 def read_found(state_dir: Path) -> tuple[Release | None, str | None]:
-    """The release the last good check found, and when the check last ran."""
-    directory = state_dir / DIRECTORY
-    checked = _load(directory / CHECKED)
-    at = _instant(checked.get("checked_at")) if isinstance(checked, dict) else None
-    return parse_release(_load(directory / ASSET)), at
+    """The release the last good check found, and when it found it: a check that failed since
+    keeps both."""
+    return parse_release(_load(state_dir / DIRECTORY / ASSET)), read_checked(state_dir)[0]
 
 
-def summary(release: Release, installed: str, firmware: str | None, t: Translator) -> str:
-    """What the update means here, in at most 255 characters: how many settings its review may
-    ask about, the broker's new lines, the radio's firmware when the release is not tested with
-    it, and the dashboard."""
+def summary(release: Release, installed: str, firmware: int | None, t: Translator) -> str:
+    """What the update means here, in at most 255 characters: a security problem it fixes, how
+    many new settings its review may ask about, the broker's new lines, the radio's firmware
+    code (`firmware`, None where the firmware does not decide if contact requests are taken)
+    when the release takes no contact requests from it, and the dashboard, with the Home
+    Assistant it needs when that is newer. New settings only: release.json does not know the
+    household's values, and the review may also ask again about an earlier recommendation that
+    the configuration differs from without a kept mark (ADR 0039, amended)."""
 
     def tr(msgid: str, /, **values: object) -> str:
         return t.text(msgid, **values)
@@ -86,42 +98,65 @@ def summary(release: Release, installed: str, firmware: str | None, t: Translato
     def trn(singular: str, plural: str, n: int, /, **values: object) -> str:
         return t.plural(singular, plural, n, **values)
 
+    sentences = []
+    if fixes_security(release, installed):
+        # Translators: security text (docs/translations.md): the summary of the update entity:
+        # a version after the installed one fixed a vulnerability (SECURITY.md)
+        sentences.append(tr("It fixes a security problem."))
     count = questions(release, installed)
     if count:
         # Translators: the summary of the update entity in Home Assistant (ADR 0039)
-        sentences = [
+        sentences.append(
             trn(
-                "The update may ask about {count} setting.",
-                "The update may ask about {count} settings.",
+                "The update may ask about {count} new setting.",
+                "The update may ask about {count} new settings.",
                 count,
             )
-        ]
+        )
     else:
         # Translators: the summary of the update entity in Home Assistant (ADR 0039)
-        sentences = [tr("The update asks about no setting.")]
+        sentences.append(tr("The update asks about no new setting."))
     if needs_acl(release, installed):
         # Translators: the summary of the update entity; the command stays as it is
         sentences.append(
             tr("Give the broker its new lines first: meshcore-home-gateway broker acl.")
         )
-    radio = _FIRMWARE.match(firmware or "")
-    tested = release.firmware_tested
-    if radio is not None and tested and radio.group(1) not in tested:
-        # Translators: the summary of the update entity; {firmware} is a version such as 1.13.0
+    if firmware is not None and firmware not in release.firmware_codes:
+        # Translators: the summary of the update entity: the new version refuses requests to add
+        # or remove contacts with a firmware it is not tested with (core/profile.py)
         sentences.append(
-            tr("It is not tested with the radio's firmware {firmware}.", firmware=radio.group(1))
+            tr("It is not tested with the radio's firmware: it takes no contact requests.")
         )
-    if release.dashboard:
+    if needs_home_assistant(release):
+        # Translators: the summary of the update entity: the generated dashboard (ADR 0019);
+        # {version} is a release of Home Assistant, such as 2026.12
+        sentences.append(
+            tr(
+                "Make the dashboard again after it; it needs Home Assistant {version} or later.",
+                version=release.home_assistant,
+            )
+        )
+    elif release.dashboard:
         # Translators: the summary of the update entity: the generated dashboard (ADR 0019)
         sentences.append(tr("Make the dashboard again after it."))
-    text = " ".join(sentences)
-    return text if len(text) <= SUMMARY_LIMIT else text[: SUMMARY_LIMIT - 1] + "…"
+    return _fitting(sentences)
+
+
+def _fitting(sentences: list[str]) -> str:
+    """The sentences in their order, as many as fit in Home Assistant's 255 characters: one
+    that does not fit is left out whole, with those after it; the release's page says all."""
+    text = sentences[0]
+    for sentence in sentences[1:]:
+        if len(text) + 1 + len(sentence) > SUMMARY_LIMIT:
+            break
+        text = f"{text} {sentence}"
+    return text
 
 
 def document(
     installed: str,
     found: tuple[Release | None, str | None],
-    firmware: str | None,
+    firmware: int | None,
     t: Translator,
 ) -> dict[str, Any]:
     """The `update` document: the release found when it is an update for the installed
@@ -142,8 +177,9 @@ def document(
 
 class UpdateNotice:
     """The `update` document as it is now: the files read at the first call and then each
-    hour, the radio's firmware as the radio last reported it. While `[updates] check` is off
-    nothing is read, and no update is shown."""
+    hour, the radio's firmware code as `firmware` gives it now. While `[updates] check` is off
+    nothing is read and there is no document: discovery announces no entity, and the observer
+    clears the topic."""
 
     def __init__(
         self,
@@ -151,7 +187,7 @@ class UpdateNotice:
         language: str,
         *,
         check: bool,
-        firmware: Callable[[], str | None],
+        firmware: Callable[[], int | None],
         installed: str = __version__,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -161,8 +197,10 @@ class UpdateNotice:
         self._found: tuple[Release | None, str | None] = (None, None)
         self._read_at: float | None = None
 
-    def __call__(self) -> dict[str, Any]:
+    def __call__(self) -> dict[str, Any] | None:
+        if not self._check:
+            return None
         now = self._mono()
-        if self._check and (self._read_at is None or now - self._read_at >= READ_INTERVAL_S):
+        if self._read_at is None or now - self._read_at >= READ_INTERVAL_S:
             self._found, self._read_at = read_found(self._state_dir), now
         return document(self._installed, self._found, self._firmware(), self._t)

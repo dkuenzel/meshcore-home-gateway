@@ -134,7 +134,7 @@ def text_room(config: Config, target: Target | None, radio: RadioInfo | None) ->
     limit = text_limit(
         MAX_TEXT_BYTES,
         channel=channel,
-        radio_name=radio.name if radio is not None else None,
+        name_bytes=radio.name_bytes if radio is not None else None,
         nonce=messages.confirm_nonce,
     )
     policy = TextPolicy(limit, ascii_only=messages.ascii_only, truncate=messages.truncate)
@@ -294,19 +294,6 @@ def discovery_payload(
             json_attributes_topic=topics.state,
             json_attributes_template=HEALTH_ATTRIBUTES,
             **diagnostic,
-        ),
-        "update": component(
-            "update",
-            "update",
-            # Translators: update entity of the gateway: a newer version of the gateway's own
-            # program, which the daily check found (ADR 0039); nothing is installed from it
-            ha_name("Gateway update"),
-            entity_category="config",
-            state_topic=topics.update,
-            # Home Assistant refuses a key it does not know and a null summary: its keys only
-            value_template=UPDATE_STATE,
-            json_attributes_topic=topics.update,
-            json_attributes_template="{{ {'checked_at': value_json.checked_at} | tojson }}",
         ),
         "findings": component(
             "findings",
@@ -480,6 +467,21 @@ def discovery_payload(
             value_template="{{ value_json.commands[0].at if value_json.commands else None }}",
             json_attributes_topic=topics.refused_commands,
             availability=[{"topic": topics.refused_commands, "value_template": "{{ 'online' }}"}],
+        )
+    if config.updates.check:  # else no check confirms a version: no entity (ADR 0039)
+        components["update"] = component(
+            "update",
+            "update",
+            # Translators: update entity of the gateway: a newer version of the gateway's own
+            # program, which the daily check found (ADR 0039); nothing is installed from it
+            ha_name("Gateway update"),
+            # Home Assistant's own convention for an update entity without Install
+            entity_category="diagnostic",
+            state_topic=topics.update,
+            # Home Assistant refuses a key it does not know and a null summary: its keys only
+            value_template=UPDATE_STATE,
+            json_attributes_topic=topics.update,
+            json_attributes_template="{{ {'checked_at': value_json.checked_at} | tojson }}",
         )
     if config.radio.transport == "tcp":  # USB has no other client
         components["radio_link_contested"] = component(

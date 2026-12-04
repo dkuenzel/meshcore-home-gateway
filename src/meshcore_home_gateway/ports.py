@@ -62,6 +62,13 @@ class RadioInfo:
         return self.self_info.name
 
     @property
+    def name_bytes(self) -> int:
+        """The bytes of the name that the radio puts before a channel text: as it holds them,
+        also a sequence cut at the end that `name` leaves out."""
+        held = self.self_info.name_bytes
+        return len(self.name.encode("utf-8")) if held is None else held
+
+    @property
     def lora(self) -> LoRaParams:
         s = self.self_info
         return meshcore_lora(float(s.bandwidth_hz), s.spreading_factor, s.coding_rate)

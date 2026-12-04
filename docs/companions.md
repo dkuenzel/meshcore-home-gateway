@@ -123,7 +123,9 @@ Telemetry is on by default (`[telemetry] enabled`, [configuration.md](configurat
   position with the GPS off; a companion with the GPS on but without a fix sends its last valid
   position, after a reboot the one it saved, in its answers and its adverts. The gateway shows when
   it received a position (`position_received_at`) and when it last changed (`position_at`), never
-  when the companion took it.
+  when the companion took it. So it cannot tell a saved position from a real one: a companion
+  restarted indoors reports where it saved its settings, often home, until its GPS has a fix,
+  and only a fix after that shows a move.
 * Companions without a GPS (or with it off) send no position; battery and readings still come.
 * Which sensor sent a reading: a companion reports its own readings on channel 1 and the sensors
   it found when it booted on channels 2 and up, in that order. A sensor missing at one boot moves
@@ -164,7 +166,9 @@ Telemetry is on by default (`[telemetry] enabled`, [configuration.md](configurat
 * A position from telemetry is stored in the history (and written by Home Assistant's recorder)
   only when it moved (a fix beyond `[telemetry] rest_radius_m` that the next answer confirms,
   then each fix of the trip): a companion at rest adds nothing per answer, and a single stray
-  fix adds nothing either. Each advert with a
+  fix adds nothing either, unless the companion falls silent before the next answer: that fix,
+  the last it reported, is then its last known position, with its own time, and is stored (the
+  tracker does not show it while the companion is silent). Each advert with a
   changed position is stored, and so is a switch between adverts and telemetry. Beyond 100 000
   positions the history drops the oldest first, never a companion's newest one, which goes only
   when it is older than `[history] positions_days`.

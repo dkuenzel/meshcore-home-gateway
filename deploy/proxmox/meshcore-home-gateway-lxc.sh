@@ -60,7 +60,7 @@ ct.gateway ct.template_storage radio.choice targets.channels targets.contacts re
 # --- language packs: written by `make translations` from deploy/proxmox/locale/*.po; do not edit
 L10N_ORDER=(en de)
 declare -A L10N_NAME=([en]=English [de]=Deutsch)
-declare -A L10N_SHA256=([de]=ceea06af1b3a6bd7b2bc37e8032b2804c4c998b59ec3ec44c79e27342401af3c)
+declare -A L10N_SHA256=([de]=326a5160340e9cfa4e26c79fa4fcabe738ed3a9513502ffd1f5767ed1dd16370)
 # --- end of language packs
 L10N_MENU=()   # code, name, code, name, ...: the items of the language menus
 for code in "${L10N_ORDER[@]}"; do L10N_MENU+=("$code" "${L10N_NAME[$code]}"); done
@@ -75,6 +75,7 @@ ADVANCED=0
 CREATED=""              # container created by this run, named in error messages
 STOPPED=""              # container whose service this run stopped, started again on errors
 STAGED=""               # container with a staged program (and review), removed on errors
+RESTORE=""              # container whose configuration before die puts back (--reconfigure)
 FROM=""                 # --update: the installed version, which the review compares with
 KEEP=""                 # where the configuration before goes when the review wrote a new one
 WORK=""                 # an empty directory on the host: marks errors already reported
@@ -140,16 +141,23 @@ tp() { local key=$1$'\x04'$2; printf '%s' "${L10N[$key]-$2}"; }  # tp CONTEXT MS
 log() { printf '%s\n' "meshcore-home-gateway: $*" >&2 || true; }
 
 die() {  # die MSGID [NAME VALUE]...: the English text in the log, the dialogs' language in a box
-  local english
+  local english before=" with its previous configuration"
   english=$(_fill "$@")
   if [[ -n $WORK ]]; then : >"$WORK/failed"; fi   # a parent shell's ERR trap stays quiet
   log "error: $english"
   if [[ -n $STAGED ]]; then
     in_ct "$STAGED" rm -rf "$STAGE" "$STAGE.tar.gz" "$NEW" "$CONFIG.new" >&2 || true
   fi
+  if [[ -n $RESTORE ]]; then   # the files configure wrote, back as they were
+    in_ct "$RESTORE" bash -c "set -e
+      mv -f $CONFIG.reconfigure $CONFIG
+      if [ -e $PASSWORD_FILE.reconfigure ]; then mv -f $PASSWORD_FILE.reconfigure $PASSWORD_FILE
+      else rm -f $PASSWORD_FILE; fi" >&2 \
+      || before=", but its previous configuration could not be put back (see above)"
+  fi
   if [[ -n $STOPPED ]]; then
     in_ct "$STOPPED" systemctl start meshcore-home-gateway >&2 \
-      && log "the service in container $STOPPED runs again with its previous configuration"
+      && log "the service in container $STOPPED runs again$before"
   fi
   if [[ -n $CREATED ]]; then
     log "container $CREATED was created but is not finished; remove it with" \
@@ -278,8 +286,8 @@ load_answers() {
       setup|ct.*|radio.choice|targets.*)
         [[ $INSTALLER_KEYS == *" $key "* ]] || die 'answers file: unknown answer {key}' key "$key" ;;
       review|review.*)  # the settings review (ADR 0036); config review checks the keys
-        [[ ${line#*=} =~ ^(recommended|keep|later|export)$ ]] \
-          || die 'answers file: {key}: expected recommended, keep, later or export' key "$key" ;;
+        [[ ${line#*=} =~ ^(recommended|keep|later)$ ]] \
+          || die 'answers file: {key}: expected recommended, keep or later' key "$key" ;;
     esac
     ANSWERS[$key]=${line#*=}
   done <"$file"
@@ -916,9 +924,14 @@ install_service() {  # packages, user, zipapp and unit; the version switches onl
     ln -sfn meshcore-home-gateway-\$1.pyz $LIB/current.pyz
     ln -sfn $LIB/current.pyz /usr/local/bin/meshcore-home-gateway
     install -m 0644 \$src/deploy/systemd/meshcore-home-gateway.service /etc/systemd/system/
-    systemctl daemon-reload" - "$version" "$KEEP" >&2 \
-    || die 'meshcore-home-gateway {version} was not installed in container {ctid} (see above)' \
-      version "$version" ctid "$ctid"
+    systemctl daemon-reload" - "$version" "$KEEP" >&2 || {
+      if [[ -n $CREATED ]]; then   # a new container has no configuration for --update yet
+        die 'meshcore-home-gateway {version} was not installed in container {ctid} (see above)' \
+          version "$version" ctid "$ctid"
+      fi
+      die 'switching container {ctid} to meshcore-home-gateway {version} stopped part way (see above); run --update again before the service restarts' \
+        version "$version" ctid "$ctid"
+    }
   STAGED=""
 }
 
@@ -1545,7 +1558,7 @@ start_service() {  # Type=notify: "active" means the service has reported readin
   for (( attempt = 0; attempt < 15; attempt++ )); do
     if in_ct "$ctid" systemctl is-active --quiet meshcore-home-gateway; then
       # written at the service's start while [updates] check is on; before 2.3 there is none
-      if in_ct "$ctid" test -f "$STATE_DIR/update/check"; then UPDATE_CHECK=1; fi
+      if in_ct "$ctid" test -f /run/meshcore-home-gateway/update-check; then UPDATE_CHECK=1; fi
       return 0
     fi
     sleep 1
@@ -1763,6 +1776,8 @@ $(t 'If anything changes, the configuration before is kept as {file}.' file "${k
       if [[ $key == review || $key == review.* ]]; then printf '%s=%s\n' "$key" "${ANSWERS[$key]}"; fi
     done)
   fi
+  # answers that change nothing write no file: none from an earlier run may stand for one
+  in_ct "$ctid" rm -f "$CONFIG.new" >&2
   printf '%s\n' "$decisions" | in_ct_input "$ctid" /usr/bin/python3 -I "$program" config review \
     --config "$CONFIG" --from-version "$from" --state-dir "$STATE_DIR" "${options[@]}" \
     --apply - --output "$CONFIG.new" --group meshcore-home-gateway >&2 \
@@ -1826,6 +1841,10 @@ update() {
   self_test "$ctid"
   if [[ $SELF_TEST == problems ]]; then
     log "the service keeps running; to go back to the version before: docs/deployment.md, Roll back"
+    if [[ -n $KEEP ]]; then
+      log "with that roll back, put the configuration before back first:" \
+        "pct exec $ctid -- cp -p $KEEP $CONFIG"
+    fi
   fi
 }
 
@@ -1889,9 +1908,17 @@ reconfigure() {
   in_ct "$ctid" systemctl stop meshcore-home-gateway >&2   # the radio accepts a single client
   choose_targets "$ctid"
   choose_profile "$ctid"
+  # configure writes both files: die puts them back until the review is done
+  in_ct "$ctid" bash -c "set -e
+    rm -f $CONFIG.reconfigure $PASSWORD_FILE.reconfigure
+    cp -p $CONFIG $CONFIG.reconfigure
+    if [ -e $PASSWORD_FILE ]; then cp -p $PASSWORD_FILE $PASSWORD_FILE.reconfigure; fi" >&2 \
+    || die 'cannot copy the configuration in container {ctid} (see above)' ctid "$ctid"
+  RESTORE=$ctid
   configure "$ctid"
   review_switch "$ctid" "$version"   # the file is written again anyway (ADR 0036)
-  STOPPED=""
+  STOPPED="" RESTORE=""
+  in_ct "$ctid" rm -f "$CONFIG.reconfigure" "$PASSWORD_FILE.reconfigure" >&2 || true
   start_service "$ctid"
   self_test "$ctid"
   summary "$ctid"

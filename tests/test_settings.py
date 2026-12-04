@@ -79,6 +79,18 @@ def test_histories_are_ordered_and_say_what_changed() -> None:
             assert before.value != after.value, key.key
 
 
+def test_the_pre_release_that_brought_a_default_is_one_of_its_release() -> None:
+    """`Default.pre` (#186): only an installed pre-release from it on had the default."""
+    for key in REGISTRY:
+        for entry in key.defaults:
+            if entry.pre is not None:
+                assert settings.prerelease(entry.pre), key.key
+                assert settings.version(entry.pre) == settings.version(entry.since), key.key
+    check = settings.KEYS["updates.check"].defaults[-1]
+    last = settings.KEYS["telemetry.last_known_days"].defaults[-1]
+    assert (last.pre, check.pre) == ("2.3.0a2", "2.3.0a3")  # git show v2.3.0a1:…/settings.py
+
+
 def test_a_key_whose_default_changed_recommends_the_new_default() -> None:
     for key in REGISTRY:
         changed = list(key.defaults[1:]) + (
@@ -142,6 +154,18 @@ def test_the_changes_after_a_version() -> None:
     assert settings.changed_after("2.3.0") == []
 
 
+def test_the_update_check_says_why_it_is_recommended_for_security() -> None:
+    """The review files the check under security (ADR 0036): its reason says so, with what
+    GitHub learns, since the summary names a security fix (ADR 0039, amended)."""
+    recommended = settings.KEYS["updates.check"].recommended
+    assert recommended is not None
+    assert recommended.concern is settings.Concern.SECURITY
+    assert recommended.reason.msgid == (
+        "Shows a new version, security fixes among them, in Home Assistant; GitHub sees this "
+        "home's address once a day."
+    )
+
+
 def test_the_docs_table_of_recommendations_is_current() -> None:
     """`python3 tools/recommendations.py` writes it from the registry."""
     path = ROOT / "tools" / "recommendations.py"
@@ -152,7 +176,11 @@ def test_the_docs_table_of_recommendations_is_current() -> None:
     spec.loader.exec_module(tool)
     text = (ROOT / "docs" / "configuration.md").read_text(encoding="utf-8")
     assert tool.written(text) == text, "run python3 tools/recommendations.py"
-    assert "| `[messages] clean_received` | `true` | `false` (2.0.0), `true` (2.3.0) |" in text
+    # each key's `How`, the registry's field that nothing else reads: who changes it
+    assert "| Key | Default | Changed by | History of the default | Recommended | Why |" in text
+    clean = "| `[messages] clean_received` | `true` | file | `false` (2.0.0), `true` (2.3.0) |"
+    assert clean in text
+    assert "| `[airtime] burst_s` | derived | gateway | `10.0` (2.0.0), derived (2.3.0) |" in text
 
 
 def test_kept_marks() -> None:

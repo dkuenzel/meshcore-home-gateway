@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from meshcore_home_gateway import i18n
-from meshcore_home_gateway.core.untrusted import kept_in_line
+from meshcore_home_gateway.core.untrusted import LINE_UNSAFE, kept_in_line
 
 EX_OK, EX_FAILURE, EX_USAGE, EX_CONFIG = 0, 1, 2, 78
 
@@ -82,13 +82,14 @@ def tr_text(text: object, /) -> str:
 
 
 def _safe_text(text: str) -> str:
-    """For tab-separated lists and dialogs: control characters (tabs, line breaks, terminal
-    escapes), format characters (direction overrides) and Unicode line separators become
+    """For tab-separated lists and dialogs: the characters a terminal may obey
+    (`core.untrusted.LINE_UNSAFE`: control characters such as tabs, line breaks and terminal
+    escapes, format characters such as direction overrides, Unicode line separators) become
     spaces, except a joiner inside an emoji sequence and the tags of a subdivision flag
     (`core.untrusted.kept_in_line`). Spaces stay as they are: a line may align columns."""
     kept = kept_in_line(text)
     return "".join(
-        " " if i not in kept and unicodedata.category(ch) in _UNSAFE else ch
+        " " if i not in kept and unicodedata.category(ch) in LINE_UNSAFE else ch
         for i, ch in enumerate(text)
     )
 
@@ -101,7 +102,9 @@ def _json_text(value: Any, indent: int | None = None) -> str:
     text = json.dumps(value, ensure_ascii=False, indent=indent)
     kept = kept_in_line(text)
     return "".join(
-        _escaped(ch) if ch != "\n" and i not in kept and unicodedata.category(ch) in _UNSAFE else ch
+        _escaped(ch)
+        if ch != "\n" and i not in kept and unicodedata.category(ch) in LINE_UNSAFE
+        else ch
         for i, ch in enumerate(text)
     )
 
@@ -112,6 +115,3 @@ def _escaped(ch: str) -> str:
         return f"\\u{code:04x}"
     code -= 0x10000  # outside the basic plane: a UTF-16 surrogate pair, as JSON requires
     return f"\\u{0xD800 + (code >> 10):04x}\\u{0xDC00 + (code & 0x3FF):04x}"
-
-
-_UNSAFE = frozenset({"Cc", "Cf", "Zl", "Zp"})

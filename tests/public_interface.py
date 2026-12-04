@@ -612,10 +612,15 @@ def _found_update(state_dir: Path) -> None:
         "acl_since": ["99.0.0"],
         "dashboard": True,
         "home_assistant": "2099.1",
-        "firmware_tested": ["99.0.0"],
+        "firmware_codes": [99],
+        "security_since": ["99.0.0"],
     }
     (directory / "release.json").write_text(json.dumps(release), encoding="utf-8")
-    checked = {"checked_at": "2099-01-01T04:00:00+00:00", "error": None}
+    checked = {
+        "checked_at": "2099-01-01T04:00:00+00:00",
+        "succeeded_at": "2099-01-01T04:00:00+00:00",
+        "error": None,
+    }
     (directory / "checked.json").write_text(json.dumps(checked), encoding="utf-8")
 
 
@@ -699,7 +704,7 @@ async def _published(tmp: Path) -> tuple[_Paho, _Paho]:
         tmp,
         config.homeassistant.language,
         check=True,
-        firmware=lambda: "v1.0.0",  # untested: the summary says so
+        firmware=lambda: 1,  # untested: the summary says so
         monotonic=lambda: 0.0,
     )
     observer.tick()  # the activity counters (#170) and the update (ADR 0039) go out with it

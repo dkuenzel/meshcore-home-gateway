@@ -344,7 +344,7 @@ def _operations_parser(
         type=contact_key,
         default=None,
         metavar="KEY",
-        help=tr_help("only the rows of this contact (its full key): a copy before it is forgotten"),
+        help=tr_help("only the rows of this contact (its full key)"),
     )
     export.add_argument("--state-dir", type=Path, default=None, help=state_dir_help)
 

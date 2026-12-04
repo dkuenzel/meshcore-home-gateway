@@ -234,8 +234,16 @@ class CommandLedger:
 
     def forget(self, key: str) -> bool:
         """The contact is forgotten (ADR 0037): its refused commands keep when, why and the
-        prefix, without its key and name. True when one changed; the next flush writes it (the
-        forget's journal flushes at its end)."""
+        prefix, without its key and name; the time step of its newest accepted code and the
+        times of its wrong codes go. Its newest accepted command time stays, the guard against
+        a replay of a whole message. True when a refused command changed; the next flush writes
+        it all (the forget's journal flushes at its end)."""
+        if key in self._steps:
+            self._steps = {k: step for k, step in self._steps.items() if k != key}
+            self._store.put(self._CODES, dict(self._steps))
+        if key in self._failures:
+            self._failures = {k: times for k, times in self._failures.items() if k != key}
+            self._store.put(self._FAILURES, {k: list(t) for k, t in self._failures.items()})
         kept = tuple(
             replace(r, sender_key=None, sender_name=None) if r.sender_key == key else r
             for r in self._refused
@@ -538,9 +546,10 @@ def _advert_check(key: object, entry: object) -> AdvertCheck | None:
 class CompanionAges:
     """Each contact's presence record (ADR 0035): ages, not times, so that a restart neither
     expires nor revives anything: `companions` = {"saved_at": time, "contacts": {key:
-    {"silence_s": seconds or null, "unanswered": int}}}. No position, no name. `stopped_at`: when
-    the last run stopped, as far as the file tells: the newest `saved_at` of its sections
-    (telemetry, airtime, outbox, companions); None without one."""
+    {"silence_s": seconds or null, "unanswered": int, "advert_age_s": seconds}}}, the last one
+    only for a contact whose advert the gateway heard (`advert_heard_at`). No position, no name.
+    `stopped_at`: when the last run stopped, as far as the file tells: the newest `saved_at` of
+    its sections (telemetry, airtime, outbox, companions); None without one."""
 
     _KEY = "companions"
 
@@ -561,25 +570,58 @@ class CompanionAges:
             for key, entry in (entries.items() if isinstance(entries, dict) else ())
             if (record := _companion(key, entry)) is not None
         }
+        saved = raw.get("saved_at") if isinstance(raw, dict) else None
+        self._saved_at = float(saved) if _finite(saved) else None
+        self._advert_ages = {
+            key: float(age)
+            for key, entry in (entries.items() if isinstance(entries, dict) else ())
+            if key in self._records and _age(age := entry.get("advert_age_s"))
+        }
 
     @property
     def records(self) -> dict[str, companion.Record]:
         return {key: replace(record) for key, record in self._records.items()}
 
-    def save(self, records: Mapping[str, companion.Record], wall_now: float) -> None:
+    def adverts(self, wall_now: float) -> dict[str, float]:
+        """When the gateway heard each contact's newest advert, on its clock, from the ages
+        saved: none once the clock went back behind the save, where the times would lie ahead
+        of it and keep a position current longer."""
+        if self._saved_at is None or wall_now < self._saved_at:
+            return {}
+        return {key: self._saved_at - age for key, age in self._advert_ages.items()}
+
+    def save(
+        self,
+        records: Mapping[str, companion.Record],
+        wall_now: float,
+        adverts: Mapping[str, float] | None = None,
+    ) -> None:
         """Hand the ages to the state file, which writes them with its next flush (the bridge's
-        status tick and its stop)."""
+        status tick and its stop). `adverts`: when the gateway heard each contact's newest
+        advert (`advert_heard_at`), saved as its age for the contacts with a record."""
+        heard = adverts or {}
+
+        def entry(key: str, record: companion.Record) -> dict[str, object]:
+            saved: dict[str, object] = {
+                "silence_s": record.silence_s,
+                "unanswered": record.unanswered,
+            }
+            if key in heard:
+                saved["advert_age_s"] = max(0.0, wall_now - heard[key])
+            return saved
+
         self._store.put(
             self._KEY,
             {
                 "saved_at": wall_now,
-                "contacts": {
-                    key: {"silence_s": record.silence_s, "unanswered": record.unanswered}
-                    for key, record in records.items()
-                },
+                "contacts": {key: entry(key, record) for key, record in records.items()},
             },
         )
         self._records = {key: replace(record) for key, record in records.items()}
+        self._saved_at = wall_now
+        self._advert_ages = {
+            key: max(0.0, wall_now - heard[key]) for key in records if key in heard
+        }
 
 
 def _companion(key: object, entry: object) -> companion.Record | None:
@@ -1030,8 +1072,11 @@ class CountsRecord:
 
 class ForgetJournal:
     """The contacts whose forget has begun and not ended (ADR 0037): `forget` = {key: when it
-    began}, written at once. An entry stays until every step ran, the history's too, so that a
-    start finishes a forget a stop cut short, or one whose history could not be written."""
+    began}, written at once. A remove with forget begins it before the radio's write, so that a
+    lost link or a stop leaves the next table read to decide: the contact gone, it is
+    forgotten; on the radio, the entry is dropped. An entry stays until every step ran, the
+    history's too, so that a start finishes a forget a stop cut short, or one whose history
+    could not be written."""
 
     _KEY = "forget"
 

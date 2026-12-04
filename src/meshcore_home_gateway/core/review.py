@@ -22,7 +22,6 @@ class Answer(StrEnum):
     RECOMMENDED = "recommended"  # take the recommended value, or the new behaviour
     KEEP = "keep"  # keep mine (marked kept), or the old behaviour (written)
     LATER = "later"  # ask again at the next review
-    EXPORT = "export"  # export the data first, then take it (an item that deletes)
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,22 +38,16 @@ class Item:
     @property
     def answers(self) -> tuple[Answer, ...]:
         """The answers this item takes, in the order they are offered."""
-        words: tuple[Answer, ...]
         if self.kind is Kind.CHANGES_NOW:
-            words = (Answer.RECOMMENDED, Answer.KEEP)
-        else:
-            words = (Answer.RECOMMENDED, Answer.KEEP, Answer.LATER)
-        return (*words, Answer.EXPORT) if self.effect is Effect.DELETES else words
+            return (Answer.RECOMMENDED, Answer.KEEP)
+        return (Answer.RECOMMENDED, Answer.KEEP, Answer.LATER)
 
     @property
     def preselected(self) -> Answer:
-        """Rule 1: the recommended value only when taking it is neutral; before a deletion the
-        release decided, *Export first*; otherwise *Keep*."""
-        if self.effect is Effect.NEUTRAL:
-            return Answer.RECOMMENDED
-        if self.effect is Effect.DELETES and self.kind is Kind.CHANGES_NOW:
-            return Answer.EXPORT
-        return Answer.KEEP
+        """Rule 1: the answer that leaves the value in effect, unless taking the recommended
+        value is neutral: so the recommended one for a neutral item, and for a changed default
+        the installed pre-release already had (`early`); otherwise *Keep*."""
+        return Answer.RECOMMENDED if self.effect is Effect.NEUTRAL or self.early else Answer.KEEP
 
 
 def review(
@@ -82,7 +75,7 @@ def review(
             if new is None and key.how is How.GATEWAY:
                 new = (derived or {}).get(key.key, old)  # unknown: no item
             if old != new:
-                had = early and settings.version(entry.since) == settings.version(installed or "")
+                had = early and _had(entry, installed or "")
                 items.append(
                     Item(
                         key,
@@ -120,6 +113,14 @@ def review(
     return sorted(items, key=lambda i: WEIGHT[i.effect])
 
 
+def _had(entry: settings.Default, installed: str) -> bool:
+    """Whether the installed pre-release already had the default `entry`: a pre-release of its
+    release, from the one that brought it on (#186)."""
+    if settings.version(entry.since) != settings.version(installed):
+        return False
+    return entry.pre is None or not settings.newer(entry.pre, installed)
+
+
 def _before(key: Key, entry: settings.Default) -> object:
     """The default before `entry`: the entry before it, or what behaved as the version before
     the key."""
@@ -148,7 +149,7 @@ def decided(
         if answer not in item.answers:
             raise ValueError(f"{key}={answer}")
         others = [m for m in marks if not m.startswith(f"{key}@")]
-        if answer in (Answer.RECOMMENDED, Answer.EXPORT):
+        if answer is Answer.RECOMMENDED:
             # rule 6: taking a value equal to the default removes the line, and its kept mark; a
             # changed default is taken as the file is: the key unset (a derived one, too)
             new = item.kind is Kind.CHANGES_NOW or item.proposed == item.key.default

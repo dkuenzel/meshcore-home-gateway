@@ -321,6 +321,9 @@ class SelfInfo:
     multi_acks: int = 0  # extra acknowledgements the radio sends per direct message
     advert_location: int = 0  # advert location policy: 0 adverts carry no position, 1 they do
     telemetry_modes: int = 0  # bits 0-1 base, 2-3 location, 4-5 environment (TelemetryMode)
+    # the bytes the radio holds of its name, up to the NUL, which it puts all before a channel
+    # text: one more than `name` has where they end inside a character; None: those of `name`
+    name_bytes: int | None = None
 
     @property
     def position(self) -> Position | None:
@@ -668,9 +671,13 @@ def _self_info(p: bytes) -> SelfInfo:
     freq_khz, bw_hz, sf, cr = struct.unpack_from("<IIBB", p, 48)
     if not (5 <= sf <= 12 and 5 <= cr <= 8 and bw_hz > 0):  # the firmware clamps to these
         raise ProtocolError(f"impossible modulation: SF {sf}, CR 4/{cr}, {bw_hz} Hz")
+    # all of them, also a sequence cut at the end, which the name leaves out: the firmware keeps
+    # 31 bytes of a name another app set (MyMesh.cpp:1259-1263) and puts them before a channel
+    # text (:1114, :1192; BaseChatMesh.cpp:523-527)
+    stored = p[58:].split(b"\x00", 1)[0]
     return SelfInfo(
         public_key=p[4:36],
-        name=_name(p[58:]),
+        name=_name(stored),
         tx_power_dbm=tx_power,
         max_tx_power_dbm=max_tx,
         frequency_khz=freq_khz,
@@ -683,6 +690,7 @@ def _self_info(p: bytes) -> SelfInfo:
         multi_acks=p[44],
         advert_location=p[45],
         telemetry_modes=p[46],
+        name_bytes=len(stored),
     )
 
 

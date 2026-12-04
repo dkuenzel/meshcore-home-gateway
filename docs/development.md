@@ -81,9 +81,12 @@ broker. The code keeps them data everywhere they go, and new code follows the sa
   ([ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md)), and new code takes it from there:
   `canonical_text` and `canonical_name`, `shown` for a line, `csv_cell`, `decoded` for bytes
   from the radio, and the classes (`DROPPED`, `BOUNDED`, `INVISIBLE`, `COPY_INVISIBLE` and the
-  rest). New sinks' tests use `tests/hostile_corpus.py`.
-* **Terminals:** the command line prints them through `_safe_text` or `_json_text`, which keep a
-  joiner inside an emoji sequence and a subdivision flag's tags (`core.untrusted.kept_in_line`).
+  rest). New sinks' tests use `tests/hostile_corpus.py`, until a scan of every publication on the
+  emulated radio covers them (#254).
+* **Terminals:** the command line prints them through `_safe_text`, which shows each character
+  of `core.untrusted.LINE_UNSAFE` as a space and keeps column spaces, or `_json_text`, which
+  writes it as a `\u` escape, so the value stays exact; both keep a joiner inside an emoji
+  sequence and a subdivision flag's tags (`core.untrusted.kept_in_line`).
 * **Home Assistant:** Markdown cards print every value through the macro `m()`, a message's
   text through `mt()` (Translations, below). Nothing from the mesh becomes a unique ID or an event
   type; a contact's entity IDs carry a slug of its name as it first appeared (letters, digits and
@@ -91,15 +94,16 @@ broker. The code keeps them data everywhere they go, and new code follows the sa
   names and texts as they are published (MQTT, below), and Home Assistant's own pages show them:
   as text, except that its more-info dialog makes a link of an attribute that starts with `http`
   ([platform notes](platform-notes.md#home-assistant-dashboards)).
-* **MQTT:** JSON only; texts are passed on as received (`docs/mqtt-api.md`: consumers treat them
-  as plain data, never as markup), or with `[messages] clean_received` canonical
-  (`core.untrusted.canonical_text`), as outgoing texts always are; commands are judged on the text
-  as received. With `clean_received`, the names of contacts and heard nodes are canonical where
-  they enter too (`canonical_name`: the observer's records and restored rows, the inbox's sender,
-  the state file's names, a removal's result), and so are the received messages of the `history`
-  document, also those the history kept before, so that every document, event and front end has
-  the same name; without it they stay as the radio gave them, and only the sinks above keep them
-  inert.
+* **MQTT:** JSON only. By default (`[messages] clean_received`, since 2.3) texts are canonical where
+  they enter (`core.untrusted.canonical_text`), as outgoing texts always are, and so are a command's
+  `args`, the names of contacts and heard nodes (`canonical_name`: the observer's records and
+  restored rows, the inbox's sender, the state file's names, a removal's result) and the messages of
+  the `history` document, also those the history kept before, so that every document, event and
+  front end has the same name; commands are judged on the text as received. With `false` texts and
+  names are passed on as received (`docs/mqtt-api.md`: consumers treat them as plain data, never as
+  markup), and only the sinks above keep them inert. A name a contact link or card claims is on its
+  way to the radio: `protocol.links` reads it as an add writes it (`contact_name`), whatever the
+  setting says.
 
 ### Adding a protocol message
 
@@ -364,7 +368,10 @@ line and Home Assistant discovery
 ([ADR 0023](decisions/0023-public-interfaces-kept-by-a-snapshot.md)). Within a major version
 each one only grows: what works with X.0.0 works the same with every X.Y.Z. An incompatible
 change waits for the next major version, and its changelog entry starts with `**Breaking:**` and
-says what users must change. Pre-releases promise nothing beyond the last release.
+says what users must change. Pre-releases promise nothing beyond the last release. The changes
+that wait for 3.0 are listed, each with its record, in
+[#252](https://github.com/dkuenzel/meshcore-home-gateway/issues/252); a record that defers one
+adds it there.
 
 **MQTT API** ([mqtt-api.md](mqtt-api.md))
 
@@ -640,7 +647,9 @@ hand ([ADR 0022](decisions/0022-releases-tagged-by-ci-on-main.md)):
    installer pins) and the AsyncAPI document (`meshcore-home-gateway-X.Y.Z.asyncapi.yaml`,
    refused unless it is the snapshot's for that version) and `release.json`, what the update to
    this version asks, in codes and numbers for the update check of the versions before it
-   (`tools/release_json.py`, refused unless its schema allows it; ADR 0039; its golden file
+   (`tools/release_json.py`, refused unless its schema allows it; ADR 0039; its
+   `security_since` lists the versions whose changelog section links one of this repository's
+   GitHub advisories, as [SECURITY.md](../SECURITY.md#our-own-findings) has it; its golden file
    `tests/release_json.golden.json` changes with the settings registry, the broker ACL table, the
    dashboard's Home Assistant and the firmware tested, and its test names the command that
    writes it again: review its diff like code), and writes

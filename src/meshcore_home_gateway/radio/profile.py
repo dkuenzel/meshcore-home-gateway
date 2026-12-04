@@ -254,7 +254,7 @@ class RadioProfile:
         meets as Home Assistant controls that turned unavailable after a firmware update."""
         if firmware not in policy.TESTED_FIRMWARE and self._mode is not Mode.ALWAYS:
             log.warning(
-                "radio: firmware %s (code %d) is not tested with this version of the gateway: "
+                "radio: firmware %r (code %d) is not tested with this version of the gateway: "
                 "the radio profile is only observed, and contact add and remove requests are "
                 "refused (untested_firmware), until a version tested with it is installed; "
                 "radio.profile.manage = always allows both (docs/deployment.md, "

@@ -179,3 +179,77 @@ def test_the_radio_as_the_gateways_documents_say() -> None:
 def test_a_finding_takes_its_level_and_place_from_its_code() -> None:
     finding = Finding("disk_low", Text("x"))
     assert (finding.level, finding.where) == CODES["disk_low"][:2]
+
+
+HOUR = 3600.0
+START = 1_765_000_000.0
+
+
+@pytest.mark.parametrize(
+    ("succeeded", "error", "hours", "expected"),
+    [
+        (None, None, 71.9, None),  # since the start: 72 h before it says anything
+        (None, None, 72, "not_run"),  # no check ran, or its timer never fires
+        (None, "http_403", 72, "http_403"),  # each check failed: the last one's code
+        (START + 10 * HOUR, "network", 81.9, None),  # a success restarts the 72 h
+        (START + 10 * HOUR, "network", 82, "network"),
+        (START + 10 * HOUR, None, 82, "not_run"),  # it succeeded, then stopped running
+        (START - 100 * HOUR, "network", 71.9, None),  # downtime is not counted: from the start
+    ],
+)
+def test_an_update_check_without_success_for_72_hours_is_found(
+    succeeded: float | None, error: str | None, hours: float, expected: str | None
+) -> None:
+    """One rule for every cause (ADR 0039, amended): no successful check within 72 h of the
+    service running, counted from its start or the last success, whichever is later; the
+    finding names the last failure."""
+    found = findings.update_check(succeeded, error, started=START, now=START + hours * HOUR)
+    assert [f.values["error"] for f in found] == ([expected] if expected else [])
+    assert named_as_declared(found)
+    assert findings.UPDATE_CHECK_LATE_S == 72 * HOUR
+    assert CODES["update_check_failing"] == ("warning", "host", ("error",))
+
+
+def test_what_only_the_service_finds_is_read_from_its_document() -> None:
+    """doctor reads the codes that only the running service can find from its `findings`
+    document (ADR 0040, amended): why the radio cannot be reached, and a restart an update waits
+    for. The rest it checks itself, so it takes nothing else from the document."""
+    document = {
+        "findings": [
+            {"code": "update_waits_for_restart", "values": {}},
+            {"code": "radio_download_mode", "values": {}},
+            {"code": "update_check_failing", "values": {"error": "http_403"}},
+            {"code": "disk_low", "values": {"free_mb": 1}},  # doctor checks the host itself
+            {"code": "no_such_code"},
+            "radio_replugged",
+        ]
+    }
+    found = findings.from_service(document)
+    assert [f.code for f in found] == [
+        "radio_download_mode",
+        "update_waits_for_restart",
+        "update_check_failing",
+    ]
+    assert found[-1].values == {"error": "http_403"}
+    assert named_as_declared(found)
+    assert {f.code for f in findings.from_service({"findings": [{"code": "radio_replugged"}]})} == {
+        "radio_replugged"
+    }
+    assert {
+        "update_waits_for_restart",
+        "radio_replugged",
+        "radio_download_mode",
+        "update_check_failing",
+    } == findings.FROM_SERVICE
+    malformed: list[object] = [
+        None,
+        "online",
+        [],
+        {"findings": None},
+        {"findings": {"code": 1}},
+        {"findings": [{"code": []}, {"code": {"radio_replugged": 1}}]},  # a code that is no text
+        {"findings": [{"code": "update_check_failing", "values": {"error": "\x1b[2J"}}]},
+        {"findings": [{"code": "update_check_failing", "values": None}]},
+    ]
+    for bad in malformed:
+        assert findings.from_service(bad) == []

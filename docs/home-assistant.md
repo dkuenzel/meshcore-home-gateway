@@ -78,7 +78,7 @@ firmware and public key (as serial number). Its entities, with their IDs for nod
 | `sensor.meshcore_home_gateway_radio1_airtime_available` | duration (s), diagnostic | airtime that may be spent now; attribute `budget_s_per_hour` |
 | `sensor.meshcore_home_gateway_radio1_queue` | diagnostic | messages waiting behind the one being sent: 0 while a single message waits for the radio, for airtime or for its acknowledgement; *Messages on their way* counts that one too (#112) |
 | `binary_sensor.meshcore_home_gateway_radio1_degraded` | problem, diagnostic | *Gateway degraded*: on while a part of the gateway is not as it should be (the history broken, the state file unwritable, an exclusion unsaved, a bug caught in the last hour, the host holding it up, the disk nearly full); the `health` section as attributes ([mqtt-api.md](mqtt-api.md#state-state), [what to do](deployment.md#5-troubleshooting)); unknown with a gateway of an earlier version |
-| `update.meshcore_home_gateway_radio1_update` | update, configuration | *Gateway update*: on while the daily check found a newer version ([configuration](configuration.md#updates)), with the release's page and a summary in the gateway's language: how many settings the update may ask about, the broker's new lines, the radio's firmware when the release is not tested with it, and the dashboard; attribute `checked_at`. It offers no *Install*: the update runs as before ([deployment.md](deployment.md#update-reconfigure-remove)). Off while `[updates] check` is `false` |
+| `update.meshcore_home_gateway_radio1_update` | update, diagnostic; only while `[updates] check` is `true` | *Gateway update*: on while the daily check found a newer version ([configuration](configuration.md#updates)), with the release's page and a summary in the gateway's language: whether it fixes a security problem, how many new settings the update may ask about, the broker's new lines, the radio's firmware when the release is not tested with its code and takes no contact requests from it (with `[contacts] manage` on and `[radio.profile] manage` not `always`), and the dashboard, with the Home Assistant it needs when that is newer; attribute `checked_at`, when a check last succeeded. It offers no *Install*: the update runs as before ([deployment.md](deployment.md#update-reconfigure-remove)). So Home Assistant lists it only under *Settings → System → Updates*, not on the Settings page and not in the sidebar's badge, which count installable updates ([platform notes](platform-notes.md#home-assistant-mqtt)). With the check off the gateway removes the entity and clears its document |
 | `sensor.meshcore_home_gateway_radio1_findings` | diagnostic | *Findings*: how many things easily missed the gateway found, such as security updates that are off or a radio whose clock is off; the `findings` document as attributes, each finding with its code, level and where it is fixed (`gateway`, `installer`, `host`, `radio`, `meshcore_app`) ([mqtt-api.md](mqtt-api.md#findings-findings)); `meshcore-home-gateway doctor` shows the same in words |
 | `event.meshcore_home_gateway_radio1_message` | event: `contact`, `channel` | every received message |
 | `event.meshcore_home_gateway_radio1_delivery` | event: `queued` … `rejected` | delivery steps of outgoing messages |
@@ -91,7 +91,7 @@ firmware and public key (as serial number). Its entities, with their IDs for nod
 | `text.meshcore_home_gateway_radio1_write_<alias>` | text, one per target not in `hidden_targets` | *Write to …*: the draft of a message to that target, which the gateway keeps until it is sent ([below](#writing-and-sending)); `max` is the room of a text to the target in bytes |
 | `button.meshcore_home_gateway_radio1_write_<alias>_send` | button, one per target not in `hidden_targets` | *Send what is written to …*: sends that draft |
 | `sensor.meshcore_home_gateway_radio1_rx_rssi`, `..._rx_snr` | signal strength, diagnostic | last received packet (only with `diagnostics.publish_rx_log`; disabled until enabled in Home Assistant) |
-| `sensor.meshcore_home_gateway_radio1_contacts` | count | contacts in the radio's table; attribute `max`, and `manage_reason`: why requests to add or remove contacts are refused now (`management_off`, `no_radio`, `untested_firmware`), `null` while they are taken |
+| `sensor.meshcore_home_gateway_radio1_contacts` | count | contacts in the radio's table; attribute `max`, and `manage_reason`: why requests to add or remove contacts are refused now (`management_off`, `no_radio`, `untested_firmware`; with `untested_firmware` a contact removed before is still forgotten), `null` while they are taken |
 | `sensor.meshcore_home_gateway_radio1_nodes` | count | nodes heard in the last 7 days that are not contacts; since 2.3 the `nodes` document as attributes: `nodes` (each with its key, name, type, times, signal, `adverts_7d` and `shares_position`), `total`, `truncated` and the look-alike and taken-name lists ([mqtt-api.md](mqtt-api.md#nodes-heard-nodes), [privacy](#privacy)) |
 | `event.meshcore_home_gateway_radio1_contact` | event: `added`, `removed`, `forgotten`, `hidden`, `shown`, `refused`, `failed`, `excluded`, `included`, `position_in_advert`, `position_cleared` | a contact added to or removed from the radio, a former contact forgotten, the result of a contact request (`refused`, `failed`, with `request`, `id` and `reason`), a contact excluded from telemetry or included again, a device hidden in Home Assistant and shown again, a household companion whose adverts carry its position ([example](#examples)), or the old advert position of a companion the gateway cleared from its radio's record |
 | `event.meshcore_home_gateway_radio1_node` | event: `new` | a node heard for the first time |
@@ -170,12 +170,12 @@ by another client of the radio, such as a phone app) gets it at once. The entiti
 | `sensor.mesh_alice_hops` | diagnostic | repeaters the last advert or message passed (*unknown*: direct, or not known) |
 | `sensor.mesh_alice_snr` | signal strength (dB), diagnostic | its signal-to-noise ratio, of its last advert or message |
 | `device_tracker.mesh_alice` | GPS, attributes `latitude`, `longitude`, `altitude_m`, `position_at` (when it last changed), `position_source` (`advert`, `telemetry`); `gps_accuracy` 15 for a position from telemetry; `motion` (`resting`, `moving`) and `motion_since` for a position from telemetry, else empty | the contact's position; from the start for every companion (and a sensor with `[telemetry] ask_types`), for another contact once a position is known; available while the position is `current`, `ageing` or `fixed` ([mqtt-api.md](mqtt-api.md#positions)), `unavailable` otherwise: a position from telemetry that is not current, a companion's position from adverts over an hour after its advert, or one a checked advert no longer carries |
-| `sensor.mesh_alice_last_position` | timestamp, icon `mdi:map-clock-outline`; attributes `latitude`, `longitude`, `position_source`, and `gps_accuracy` for telemetry, only while the position is last known | *Last known position*: when the companion last reported its position, while it is `ageing` or `last_known`, else *unknown*; while it is last known, where it was, so the map shows it beside the unavailable tracker, for `[telemetry] last_known_days` ([configuration.md](configuration.md#telemetry)); a `person` never follows it; companions, and sensors with `[telemetry] ask_types` |
+| `sensor.mesh_alice_last_position` | timestamp, icon `mdi:map-clock-outline`; attributes `latitude`, `longitude`, `position_source`, and `gps_accuracy` for telemetry, only while the position is last known | *Last known position*: when the companion last reported its position, while it is `ageing` or `last_known`, else *unknown*; while it is last known, where it was (its last reported fix, also one far from where it rested that it reported right before it fell silent, which no probe confirmed), so the map shows it beside the unavailable tracker, for `[telemetry] last_known_days` ([configuration.md](configuration.md#telemetry)); a `person` never follows it; companions, and sensors with `[telemetry] ask_types` |
 | `button.mesh_alice_remove` | configuration | *Remove from radio* ([below](#adding-and-removing-contacts)); `unavailable` for a contact target or command sender |
 | `button.mesh_alice_forget` | configuration | *Remove and delete*: removes the contact and deletes what the gateway keeps of it ([below](#adding-and-removing-contacts)); `unavailable` as *Remove from radio* |
 | `switch.mesh_alice_telemetry` | switch, configuration | *Telemetry*: on while the gateway may ask the companion for telemetry, off excludes it ([below](#telemetry-of-the-households-companions)); companions, and sensors with `[telemetry] ask_types` |
 | `sensor.mesh_alice_telemetry_state` | enum | *Telemetry state*: whether its answers are current, and why not; companions, and sensors with `[telemetry] ask_types` |
-| `binary_sensor.mesh_alice_advert_position` | problem | *Position in adverts*: on while the companion's newest advert carries its position, which everyone in range can read, as the gateway checked it; while that advert is not checked (before the first check, or one the gateway missed), on while the last check carried one or the radio's record holds a position from an earlier advert; attribute `advert_heard_at`, when the gateway heard the advert; companions only |
+| `binary_sensor.mesh_alice_advert_position` | problem | *Position in adverts*: on while the companion's newest advert carries its position, which everyone in range can read, as the gateway checked it; while that advert is not checked (before the first check, or one the gateway missed), on while the last check carried one or the radio's record holds a position from an earlier advert; attribute `advert_heard_at`, when the gateway heard the companion's newest advert, also across a restart, which the card of a position broadcast to everyone shows beside each device (`advert` and the time; without it, Last heard); companions only |
 | `sensor.mesh_alice_battery` | voltage (V) | its battery, from its telemetry answers |
 | `sensor.mesh_alice_mcu_temperature` | temperature (°C), diagnostic | its processor's temperature |
 | `sensor.mesh_alice_ch2_temperature`, … | the reading's class and unit | each further reading of its answers, such as those of an environment sensor on channel 2 |
@@ -418,9 +418,11 @@ gateway then deletes what it keeps of the contact: the chat in *Message history*
 and *Latest chats*, its messages, positions and readings in the history, the name its entity IDs
 came from, and whether it was included in telemetry; queued messages to it end `failed`
 (`contact_forgotten`). An exclusion from telemetry stays, so adding it again does not ask it.
-Home Assistant keeps what its recorder stored ([Privacy](#privacy)). It cannot be undone:
-`meshcore-home-gateway history export --contact KEY` writes a copy first, and
-`meshcore-home-gateway contacts remove --forget KEY` forgets a contact removed before
+Home Assistant keeps what its recorder stored ([Privacy](#privacy)). Should the link to the
+radio break during it, the gateway forgets the contact once it reads the radio's table again and
+finds it gone, also after a restart. It cannot be undone; *Remove from radio* instead keeps the
+chat until it ages out (below), as the question says. `meshcore-home-gateway contacts remove
+--forget KEY` forgets a contact removed before
 ([privacy.md](privacy.md), [ADR 0037](decisions/0037-forgetting-a-contact.md)).
 
 **What *Remove from radio* keeps.** It takes the contact off the radio and out of Home Assistant;
@@ -1054,21 +1056,23 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   codes. While
   the gateway is offline, these cards say so instead of values: Home Assistant keeps no
   attributes of an unavailable entity, so they would read as never reported.
-* *Settings*: what your administrator set, read only, from the gateway's *Configuration*:
-  chats and messages, privacy, contacts and Home Assistant, the radio and airtime, each setting
-  with its section and key of the configuration file, such as `[messages]` `truncate`, among them
-  *Advert button in Home Assistant* (off with `radio_controls` or `controls` off); and the
-  versions of the dashboard, the gateway and the
-  radio. A gateway before 2.1 reports no settings, and the page says so and shows only what it
+* *Settings*: what your administrator set, read only, from the gateway's *Configuration*: chats
+  and messages, privacy, contacts and Home Assistant, the radio and airtime, each setting with its
+  section and key of the configuration file, such as `[messages]` `truncate`, among them *Advert
+  button in Home Assistant* (off with `radio_controls` or `controls` off) and *Where a silent
+  device was last* (how many days the map shows it, as on *Map*); and the versions of the
+  dashboard, the gateway and the radio, with the *Daily check for a new version* (`[updates]`
+  `check`). A gateway before 2.1 reports no settings, and the page says so and shows only what it
   can tell; offline, it says that instead. From 2.3, while a setting differs from what the
-  gateway's version recommends ([configuration.md](configuration.md#recommended-values-and-changed-defaults)),
-  a line at the top says how many, and that nothing is wrong and nothing changes until the
-  administrator decides; under such a setting it says what is recommended since which version
-  and why, and that the administrator decides at the next update or with the installer's
-  `--review`. A value the administrator kept on purpose says so, and a line counts the
-  recommendations for settings the page does not show. Home Assistant applies nothing. Under
-  the airtime budget, *Settings* says when the gateway fits the bursts to the radio's settings
-  (`burst_source` `derived`, #181).
+  gateway's version recommends
+  ([configuration.md](configuration.md#recommended-values-and-changed-defaults)), a line at the top
+  says how many, and that nothing is wrong and nothing changes until the administrator decides;
+  under such a setting it says what is recommended since which version and why, for one that would
+  keep, show or send more than now also that, and that the administrator decides at the next update
+  or with the installer's `--review`. A value the administrator kept on purpose says so, and a line
+  counts the recommendations for settings the page does not show. Home Assistant applies nothing.
+  Under the airtime budget, *Settings* says when the gateway fits the bursts to the radio's
+  settings (`burst_source` `derived`, #181).
 * *Help*: what the gateway does, the pages, every button and switch, the kinds of messages (with a
   link to [Commands from a companion](#commands-from-a-companion)), what the dashboard cannot do,
   what each word of the cards means, who sees what, and what the administrator does.
@@ -1681,12 +1685,18 @@ text and no command word, but who sent each of the latest refused commands and w
 recorder stores again with every refusal: add `sensor.meshcore_home_gateway_*_refused_commands*`
 to keep it out too.
 
-After *Remove and delete* the gateway keeps nothing of the contact, but Home Assistant's recorder
-keeps what it stored until it is older than `purge_keep_days`: the states of the contact's
-entities, its tracker's positions among them, and its messages in the attributes of *Message
-history* and in the gateway's *Message* and *Delivery* events. An administrator deletes the
-history of the contact's own entities at once with the action `recorder.purge_entities`
-(*Developer tools › Actions*), here for Bob, whose entity IDs begin with `mesh_bob`:
+After *Remove and delete* the gateway keeps of the contact only what [privacy.md](privacy.md)
+lists as staying, such as an exclusion from telemetry and the removal of its device until Home
+Assistant's next start. Home Assistant's device and entity registries keep the IDs of the
+contact's device and entities, which hold its full key, with the name, area and labels you gave
+it; adding the contact again gives them back
+([platform notes](platform-notes.md#home-assistant-mqtt)), and the gateway cannot clear them.
+Home Assistant's recorder keeps what it stored until it is older than
+`purge_keep_days`: the states of the contact's entities, its tracker's positions among them, and
+its messages in the attributes of *Message history* and in the gateway's *Message* and
+*Delivery* events. An administrator deletes the history of the contact's own entities at once
+with the action `recorder.purge_entities` (*Developer tools › Actions*), here for Bob, whose
+entity IDs begin with `mesh_bob`:
 
 ```yaml
 action: recorder.purge_entities

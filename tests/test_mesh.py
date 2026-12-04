@@ -123,6 +123,46 @@ def test_a_telemetry_position_replaces_an_advert_fix_at_any_distance() -> None:
     assert tracked.fix == Fix(five_m, T + 10, "telemetry", 7.0)
 
 
+def test_an_answer_changes_the_fix_only_when_the_movement_rule_publishes_it() -> None:
+    """ADR 0035, R2: the movement rule's reference is the published telemetry fix (R1), so an
+    answer it does not publish (kept, held, dropped) leaves the fix as it is, one from adverts
+    too; only the time of the newest answer with a position moves (#177). Without a fix, the
+    answer's is taken: the rule publishes it at any rate, as it has no reference."""
+    mesh = Mesh()
+    carol = Node("c3" * 32, "Carol", 1)
+    mesh.contacts_read([Node(ALICE.public_key, "Alice", 1, position=HOME), carol], T)
+    alice = mesh.contacts[ALICE.public_key]
+    advert = alice.fix
+    assert advert is not None
+    assert advert.source == "advert"
+    mesh.contact_answered(ALICE.public_key, T + 10, FIELD, 7.0, moved=False)  # held
+    assert alice.fix == advert
+    assert alice.position_received_at == T + 10
+    mesh.contact_answered(ALICE.public_key, T + 20, FIELD, 7.0)  # published
+    assert alice.fix == Fix(FIELD, T + 20, "telemetry", 7.0)
+    mesh.contact_answered(carol.public_key, T + 10, FIELD, 7.0, moved=False)
+    assert mesh.contacts[carol.public_key].fix == Fix(FIELD, T + 10, "telemetry", 7.0)
+
+
+def test_the_time_of_the_newest_advert_comes_back_at_the_first_table_read() -> None:
+    """ADR 0035: `advert_heard_at` restored from the ages saved waits for the contact's first
+    table read and is saved again meanwhile; an advert heard in this run before that read, while
+    it was a heard node, is newer and stays. A contact already read takes it at once unless it
+    heard a newer one."""
+    mesh = Mesh()
+    bob = Node("b2" * 32, "Bob", 1, last_advert=int(T))
+    mesh.restore_advert_heard(ALICE.public_key, T - 300)
+    mesh.restore_advert_heard(bob.public_key, T - 300)
+    mesh.node_heard(bob, Heard(T, "advert"))
+    assert mesh.advert_times() == {ALICE.public_key: T - 300, bob.public_key: T - 300}
+    mesh.contacts_read([ALICE, bob], T + 10)
+    assert mesh.contacts[ALICE.public_key].advert_heard_at == T - 300
+    assert mesh.contacts[bob.public_key].advert_heard_at == T
+    assert mesh.advert_times() == {ALICE.public_key: T - 300, bob.public_key: T}
+    mesh.restore_advert_heard(ALICE.public_key, T - 600)
+    assert mesh.contacts[ALICE.public_key].advert_heard_at == T - 300
+
+
 def test_telemetry_answers_alone_move_last_heard_hourly_and_keep_the_signal() -> None:
     mesh = Mesh()
     mesh.contacts_read([ALICE], T)

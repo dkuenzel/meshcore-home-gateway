@@ -154,6 +154,16 @@ points as recommended:
   `radio_download_mode` from an ESP32's boot line in a session; both are problems and last
   until the radio answers again. The *Gateway* page of the dashboard lists the findings, each
   in words with where it is fixed, a problem in bold; a code it does not know shows as itself.
+* Amended on 2026-12-04 (#185), `doctor`: four codes only the running service can find, why it
+  cannot reach the radio (`radio_replugged`, `radio_download_mode`), a restart an update waits
+  for (`update_waits_for_restart`) and a daily update check that has not succeeded for 72 hours
+  of the service running (`update_check_failing`,
+  [ADR 0039](0039-the-daily-update-check-and-the-update-entity.md#amendments), amended).
+  `doctor` reads them from the service's `findings` document, as it reads `state`, and words
+  them in the command line's language; the other checks it runs itself, as before. Until then
+  it printed only *the radio is not connected*, or nothing for the waiting restart, while the
+  dashboard named the reason. The document does not name what an update replaced, so `doctor`
+  says that it replaced what the gateway loaded.
 * Amended on 2026-12-04 by [ADR 0038](0038-enrolling-a-household-mode-that-ends-by-itself.md): the first code fixed in `meshcore_app`,
   `radio_key_changed` (a warning), suggests *Enrolling* after the radio's key changed, until a
   window opens or 7 days pass.
