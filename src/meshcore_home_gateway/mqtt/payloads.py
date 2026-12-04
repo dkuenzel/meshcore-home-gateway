@@ -17,6 +17,7 @@ from meshcore_home_gateway.core.model import (
     MessageKind,
     split_sender_name,
 )
+from meshcore_home_gateway.core.untrusted import canonical_name
 
 
 def encode(payload: dict[str, Any]) -> bytes:
@@ -32,11 +33,17 @@ def received_payload(
     sender: Contact | None,
     target: str | None,
     decision: CommandDecision | None = None,
+    *,
+    clean: bool = False,
 ) -> dict[str, Any]:
+    """`clean`: with `clean_received`, the name a channel text claims canonical after its cut
+    (ADR 0034); the text and a contact's name come so already."""
     text = message.text
     sender_name = sender.name if sender else None
     if message.kind is MessageKind.CHANNEL:
         sender_name, text = split_sender_name(text)  # claimed, not authenticated
+        if clean and sender_name is not None:
+            sender_name = canonical_name(sender_name)
     command = None
     if decision is not None:
         command = {

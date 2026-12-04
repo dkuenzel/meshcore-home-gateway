@@ -163,6 +163,10 @@ class SentText:
 @dataclass
 class EmulatedRadio:
     name: str = "Bridge"
+    # the name's bytes as the radio holds them, where they are no whole UTF-8: another app's
+    # CMD_SET_ADVERT_NAME keeps 31 bytes without a check (MyMesh.cpp:1259-1263), and SELF_INFO
+    # sends them all (:1114); None: those of `name`
+    stored_name: bytes | None = None
     clock: int = START_TIME
     contacts: list[EmulatedContact] = field(default_factory=list)
     channels: dict[int, str] = field(default_factory=lambda: {0: "Public"})
@@ -573,7 +577,7 @@ class EmulatedRadio:
         elif code == Command.SET_TUNING_PARAMS:
             self.tuning = struct.unpack_from("<II", p, 1)
         elif code == Command.SET_ADVERT_NAME:
-            self.name = p[1:32].decode("utf-8", errors="replace")
+            self.name, self.stored_name = p[1:32].decode("utf-8", errors="replace"), None
 
     def _add_update_contact(self, p: bytes) -> None:
         """Every field of an existing key is overwritten; a new one needs a free slot, or with
@@ -680,7 +684,7 @@ class EmulatedRadio:
             + struct.pack(
                 "<IIBB", self.frequency_khz, 62_500, self.spreading_factor, self.coding_rate
             )
-            + self.name.encode()
+            + (self.name.encode() if self.stored_name is None else self.stored_name)
         )
 
     def _device_info(self) -> bytes:

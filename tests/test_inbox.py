@@ -127,6 +127,27 @@ def test_received_messages_and_commands(tmp_path: Path) -> None:
     assert ledger["command_timestamps"] == {ALICE.public_key.hex(): NOW - 10}
 
 
+@pytest.mark.parametrize("clean", [False, True])
+def test_a_commands_arguments_are_published_as_its_text_is(tmp_path: Path, clean: bool) -> None:
+    """ADR 0034, #176: arguments are untrusted text; with `clean_received` the `command` event
+    carries them canonical, as `received` carries the text, while the command is judged as it
+    came. Off, both stay as they came."""
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+    config = make_config(messages=f"clean_received = {str(clean).lower()}")
+    raw = "\x1b[2J\u202enow\U000e0049\U000e0047"  # escape, override, hidden tags
+    args = "[2Jnow" if clean else raw
+
+    async def main() -> None:
+        async with running(config, radio, tmp_path) as (_, bus, _notes):
+            radio.queue_direct_message(ALICE.public_key[:6], "ARM " + raw, NOW - 10)
+            command = await bus.wait_for("/command", lambda c: True)
+            received = await bus.wait_for("/received", lambda r: True)
+            assert (command["event_type"], command["args"]) == ("arm", args)
+            assert received["text"] == "ARM " + args
+
+    scenario(main)
+
+
 def test_command_time_is_stored_before_the_command_is_published(tmp_path: Path) -> None:
     """A crash right after publishing must not let the same packet command again (ADR 0009)."""
     state = tmp_path / "state.json"
@@ -1078,6 +1099,30 @@ def test_received_texts_are_published_cleaned_only_when_asked(tmp_path: Path) ->
                 assert event["text"] == ("hi[2Jthere" if clean else "hi\x1b[2J\u202ethere")  # noqa: B023
 
         scenario(main)
+
+
+@pytest.mark.parametrize("clean", [False, True])
+def test_a_claimed_name_is_at_most_31_bytes_and_canonical_when_asked(
+    tmp_path: Path, clean: bool
+) -> None:
+    """#199, ADR 0034: the name a channel text claims is cut to 31 bytes, and a claim with no
+    whole character in them is none, the text whole; with `clean_received` the name is canonical
+    after the cut, which can leave a zero-width space at its end, in the event and the history."""
+    family = "\U0001f468\u200d" * 15 + "\U0001f468"  # one character of 109 bytes
+    radio = EmulatedRadio(contacts=[ALICE])
+    config = make_config(messages=f"clean_received = {str(clean).lower()}")
+    cut = "abcdefghijklmnopqrstuvwxyz12" + ("" if clean else "\u200b")
+
+    async def main() -> None:
+        async with running(config, radio, tmp_path) as (_, bus, _notes):
+            radio.queue_channel_message(0, family + ": hi", NOW - 10)
+            radio.queue_channel_message(0, "abcdefghijklmnopqrstuvwxyz12\u200bX: yo", NOW - 9)
+            await bus.wait_for("/history", lambda d: d["total"] >= 2)
+            first, second = bus.payloads("meshcore/radio1/received")[-2:]
+            assert (first["sender_name"], first["text"]) == (None, family + ": hi")
+            assert (second["sender_name"], second["text"]) == (cut, "yo")
+
+    scenario(main)
 
 
 @pytest.mark.parametrize("clean", [False, True])

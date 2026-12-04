@@ -66,18 +66,28 @@ excluded; its messages and the positions its adverts carried stay until they age
 ([what a removal keeps](home-assistant.md#adding-and-removing-contacts)).
 
 A removal with `forget` (`meshcore-home-gateway contacts remove --forget KEY`, or
-`{"forget": true}` on `contacts/<key>/remove`; also for a contact removed before) deletes what the gateway keeps of it, for good
-([forgetting a contact](mqtt-api.md#forgetting-a-contact),
+`{"forget": true}` on `contacts/<key>/remove`; also for a contact removed before) deletes what
+the gateway keeps of it, for good ([forgetting a contact](mqtt-api.md#forgetting-a-contact),
 [ADR 0037](decisions/0037-forgetting-a-contact.md)): its messages both ways, positions, readings
-and node row in the history, its chat in `history`, its heard node, its state in `state.json`,
-the name its entity IDs came from, its `included` mark, and its key and name in the refused
-commands, which keep the prefix. What stays: its `excluded` mark, the household's "do not ask";
-the look-alike memory of 24 hours, a warning without a message; the newest accepted command time
-of a former command sender; channel messages, which name no key; direct messages the gateway
-could not attribute to a key; and the copies outside the gateway: backups, the broker's
-persistence, the journal and Home Assistant's recorder ([Home Assistant](home-assistant.md#privacy)).
-Should the contact advertise again, it is a heard node as any other. A forget cannot be undone:
-`history export --contact KEY` writes a copy of its rows first.
+and node row in the history, its chat in `history`, its heard node, its state in `state.json`
+but for what stays below, the name its entity IDs came from, its `included` mark, its key and
+name in the refused commands, which keep the prefix, and of a former command sender the time
+step of its newest accepted code and the times of its wrong codes. What stays either protects
+someone, cannot be told apart from other people's, carries the removal out, or is outside the
+gateway's reach. It protects: its `excluded` mark, the household's "do not ask"; the look-alike
+memory of 24 hours, a warning without a message; the newest accepted command time of a former
+command sender, which refuses a replay; and the key prefix of its refused commands, until newer
+ones replace them. It cannot be told apart: channel messages, which name no key, and direct
+messages the gateway could not attribute to a key. It carries the removal out: the forget's
+entry in `state.json` until the forget is done, and a removal of its device that waits there for
+Home Assistant's next start, at most 30 days, which is what takes the device away. Outside the
+gateway: backups, the broker's persistence, the system log (journald), Home Assistant's recorder,
+and Home Assistant's device and entity registries, which keep the IDs of its device and entities
+with the full key, and the name, area and labels given to it, and give them back when the
+contact is added again ([Home Assistant](home-assistant.md#privacy)). Should the contact
+advertise again, it is a heard node as any other. A forget cannot be undone: to keep the
+chat, positions and readings until they age out, remove the contact without `forget` (*Remove
+from radio* on its device page, or `contacts remove` without `--forget`).
 
 A look-alike, a node with the first 6 bytes of a contact's key, is kept even with `heard_nodes =
 "off"`: it is the warning that someone could pass for that contact

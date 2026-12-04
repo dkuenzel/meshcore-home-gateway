@@ -303,6 +303,15 @@ PLAIN: dict[str, tuple[str, ...]] = {
     "Asking for position and battery: the words": ("Asking",),
     "The radio's contact list is full. Remove contacts you no longer need.": ("Remove",),
     "Contacts and Home Assistant": ("Contacts",),
+    # Remove from radio: the name of the button on a contact's device page, no dashboard label
+    (
+        "{name} can then no longer write to this home, and nobody here can write to {name}. The "
+        "gateway deletes the chat with {name} and the positions and readings it kept; it keeps "
+        "only a no to asking {name} for a position, if someone here said no. Home Assistant's own "
+        "history keeps them for a few days. This cannot be undone; you can add {name} again "
+        "later. To keep the chat until it ages out, use Remove from radio on {name}'s device page "
+        "instead."
+    ): ("Remove",),
 }
 # rule 16: the keyboard's key is not a label: each text that asks for it says it before ↵ in
 # the word of the name beside the Send button
@@ -1226,7 +1235,7 @@ def quote_findings(
             if label not in labels
         ]
         if help_ in values:  # a name beside a control that names a button's label, bare
-            for label in sorted(buttons - {help_}):
+            for label in sorted(buttons - {help_, *plain.get(help_, ())}):
                 if re.search(rf"(?<!\w){re.escape(label)}(?!\w)", help_):
                     cited.setdefault(label, "names")
         rest = _menus(help_)  # a label's words, the longest first: Send in Return, then Send

@@ -229,8 +229,9 @@ REGISTRY: Final[tuple[Key, ...]] = (
             True,
             "2.3.0",
             Concern.SECURITY,
+            # also the explanation of its row on the dashboard's Settings page
             Text(
-                "Removes control, direction and hidden characters from what strangers write; "
+                "Removes control, direction and hidden characters from received names and texts; "
                 "emoji stay."
             ),
         ),

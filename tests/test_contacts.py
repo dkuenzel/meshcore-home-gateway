@@ -127,8 +127,9 @@ def test_a_label_starts_with_the_key_and_ends_with_the_name() -> None:
     ],
 )
 def test_names_are_compared_as_a_person_reads_them(imitation: str) -> None:
-    """SEC-007, ADR 0034: canonical, NFKC, without the invisible format characters, Cyrillic and
-    Greek look-alikes, and the UTS #39 skeleton of the case-folded skeleton with i as l."""
+    """SEC-007, ADR 0034: canonical, without the invisible format characters, the UTS #39
+    skeleton, NFKD, Cyrillic and Greek look-alikes, and the skeleton of the case-folded skeleton
+    with i as l."""
     assert name_key(imitation) == name_key("Alice") == "allce"
 
 

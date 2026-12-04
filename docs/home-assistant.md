@@ -91,7 +91,7 @@ firmware and public key (as serial number). Its entities, with their IDs for nod
 | `text.meshcore_home_gateway_radio1_write_<alias>` | text, one per target not in `hidden_targets` | *Write to …*: the draft of a message to that target, which the gateway keeps until it is sent ([below](#writing-and-sending)); `max` is the room of a text to the target in bytes |
 | `button.meshcore_home_gateway_radio1_write_<alias>_send` | button, one per target not in `hidden_targets` | *Send what is written to …*: sends that draft |
 | `sensor.meshcore_home_gateway_radio1_rx_rssi`, `..._rx_snr` | signal strength, diagnostic | last received packet (only with `diagnostics.publish_rx_log`; disabled until enabled in Home Assistant) |
-| `sensor.meshcore_home_gateway_radio1_contacts` | count | contacts in the radio's table; attribute `max`, and `manage_reason`: why requests to add or remove contacts are refused now (`management_off`, `no_radio`, `untested_firmware`), `null` while they are taken |
+| `sensor.meshcore_home_gateway_radio1_contacts` | count | contacts in the radio's table; attribute `max`, and `manage_reason`: why requests to add or remove contacts are refused now (`management_off`, `no_radio`, `untested_firmware`; with `untested_firmware` a contact removed before is still forgotten), `null` while they are taken |
 | `sensor.meshcore_home_gateway_radio1_nodes` | count | nodes heard in the last 7 days that are not contacts; since 2.3 the `nodes` document as attributes: `nodes` (each with its key, name, type, times, signal, `adverts_7d` and `shares_position`), `total`, `truncated` and the look-alike and taken-name lists ([mqtt-api.md](mqtt-api.md#nodes-heard-nodes), [privacy](#privacy)) |
 | `event.meshcore_home_gateway_radio1_contact` | event: `added`, `removed`, `forgotten`, `hidden`, `shown`, `refused`, `failed`, `excluded`, `included`, `position_in_advert`, `position_cleared` | a contact added to or removed from the radio, a former contact forgotten, the result of a contact request (`refused`, `failed`, with `request`, `id` and `reason`), a contact excluded from telemetry or included again, a device hidden in Home Assistant and shown again, a household companion whose adverts carry its position ([example](#examples)), or the old advert position of a companion the gateway cleared from its radio's record |
 | `event.meshcore_home_gateway_radio1_node` | event: `new` | a node heard for the first time |
@@ -418,9 +418,11 @@ gateway then deletes what it keeps of the contact: the chat in *Message history*
 and *Latest chats*, its messages, positions and readings in the history, the name its entity IDs
 came from, and whether it was included in telemetry; queued messages to it end `failed`
 (`contact_forgotten`). An exclusion from telemetry stays, so adding it again does not ask it.
-Home Assistant keeps what its recorder stored ([Privacy](#privacy)). It cannot be undone:
-`meshcore-home-gateway history export --contact KEY` writes a copy first, and
-`meshcore-home-gateway contacts remove --forget KEY` forgets a contact removed before
+Home Assistant keeps what its recorder stored ([Privacy](#privacy)). Should the link to the
+radio break during it, the gateway forgets the contact once it reads the radio's table again and
+finds it gone, also after a restart. It cannot be undone; *Remove from radio* instead keeps the
+chat until it ages out (below), as the question says. `meshcore-home-gateway contacts remove
+--forget KEY` forgets a contact removed before
 ([privacy.md](privacy.md), [ADR 0037](decisions/0037-forgetting-a-contact.md)).
 
 **What *Remove from radio* keeps.** It takes the contact off the radio and out of Home Assistant;
@@ -1683,12 +1685,18 @@ text and no command word, but who sent each of the latest refused commands and w
 recorder stores again with every refusal: add `sensor.meshcore_home_gateway_*_refused_commands*`
 to keep it out too.
 
-After *Remove and delete* the gateway keeps nothing of the contact, but Home Assistant's recorder
-keeps what it stored until it is older than `purge_keep_days`: the states of the contact's
-entities, its tracker's positions among them, and its messages in the attributes of *Message
-history* and in the gateway's *Message* and *Delivery* events. An administrator deletes the
-history of the contact's own entities at once with the action `recorder.purge_entities`
-(*Developer tools › Actions*), here for Bob, whose entity IDs begin with `mesh_bob`:
+After *Remove and delete* the gateway keeps of the contact only what [privacy.md](privacy.md)
+lists as staying, such as an exclusion from telemetry and the removal of its device until Home
+Assistant's next start. Home Assistant's device and entity registries keep the IDs of the
+contact's device and entities, which hold its full key, with the name, area and labels you gave
+it; adding the contact again gives them back
+([platform notes](platform-notes.md#home-assistant-mqtt)), and the gateway cannot clear them.
+Home Assistant's recorder keeps what it stored until it is older than
+`purge_keep_days`: the states of the contact's entities, its tracker's positions among them, and
+its messages in the attributes of *Message history* and in the gateway's *Message* and
+*Delivery* events. An administrator deletes the history of the contact's own entities at once
+with the action `recorder.purge_entities` (*Developer tools › Actions*), here for Bob, whose
+entity IDs begin with `mesh_bob`:
 
 ```yaml
 action: recorder.purge_entities

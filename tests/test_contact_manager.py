@@ -10,6 +10,7 @@ import os
 import struct
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import pytest
 
@@ -23,6 +24,7 @@ from meshcore_home_gateway.core import lpp
 from meshcore_home_gateway.core.contacts import HeardNodes
 from meshcore_home_gateway.core.mesh import AdvertCheck, Heard, Node
 from meshcore_home_gateway.core.telemetry import Answer
+from meshcore_home_gateway.core.text import CONTACT_NAME_BYTES, contact_name
 from meshcore_home_gateway.history import History
 from meshcore_home_gateway.mqtt import manage_entities
 from meshcore_home_gateway.mqtt.topics import Topics
@@ -323,6 +325,104 @@ def test_management_off_refuses_and_names_the_key(tmp_path: Path) -> None:
             assert (index["manage"], index["manage_reason"]) == (False, "management_off")
             bob = bus.payloads(f"{ROOT}/contacts/{BOB.public_key.hex()}")[-1]
             assert bob["removable"] is False
+
+    scenario(main)
+
+
+# a stranger's claims: an escape, an override, zero-width spaces, far more than 31 bytes; and one
+# drawn as nothing alone, which an add writes as the key's first digits and a result names null
+CLAIMED = {
+    "hostile": "\x1b[31mEvil\u202eecilA" + "\u200b" * 5 + "X" * 200,
+    "invisible": "\u200b\u3164\u200b",
+}
+
+
+@pytest.mark.parametrize("clean", [True, False])
+@pytest.mark.parametrize("claimed", list(CLAIMED))
+@pytest.mark.parametrize(
+    "cause",
+    [
+        "management_off",
+        "retained",
+        "look_alike",
+        "internal_error",
+        "bug_in_the_write",
+        "table_full",  # the radio refuses the write
+    ],
+)
+def test_a_request_that_ends_unwritten_names_its_claim_as_an_add_writes_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cause: str, claimed: str, clean: bool
+) -> None:
+    """ADR 0034: a link's or card's name is a stranger's claim, made what an add writes where it
+    is parsed (`contact_name`); the `contact` event of a request that wrote nothing carries it so,
+    whatever `clean_received` says, refused at once, by the worker, ended by a bug before or in
+    the write, or failed when the radio refuses the write. A claim drawn as nothing alone is none,
+    also once the add tried to write the key's first 12 digits in its place."""
+    errors: dict[int, int] = {Command.ADD_UPDATE_CONTACT: 3} if cause == "table_full" else {}
+    radio = EmulatedRadio(contacts=[ALICE, BOB], errors=errors)
+    name = CLAIMED[claimed]
+    key = ALICE_TWIN.hex() if cause == "look_alike" else DAVE.public_key.hex()
+    link = f"meshcore://contact/add?name={quote(name)}&public_key={key}&type=1"
+
+    def broken(*_: object, **__: object) -> None:
+        raise RuntimeError("a bug")
+
+    async def broken_write(*_: object, **__: object) -> None:
+        raise RuntimeError("a bug")
+
+    if cause == "internal_error":
+        monkeypatch.setattr(manager_module, "add_refusal", broken)
+    if cause == "bug_in_the_write":
+        monkeypatch.setattr(session_module.CompanionSession, "write_contact", broken_write)
+    settings = "[contacts]\nmanage = false" if cause == "management_off" else ""
+    config = make_config(settings, messages=f"clean_received = {str(clean).lower()}")
+
+    async def main() -> None:
+        async with running(config, radio, tmp_path) as (_, bus, _n):
+            request(bus, "add", {"contact": link, "id": "x"}, retained=cause == "retained")
+            event = await result(bus, "x")
+            reason = "internal_error" if cause == "bug_in_the_write" else cause
+            assert (event["reason"], event["name"]) == (reason, contact_name(name) or None)
+            assert event["name"] is None or len(event["name"].encode()) <= CONTACT_NAME_BYTES
+
+    scenario(main)
+
+
+@pytest.mark.parametrize("via", ["key", "label", "label, ended by a bug"])
+def test_a_heard_nodes_name_is_written_as_an_add_writes_it_whatever_the_setting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, via: str
+) -> None:
+    """ADR 0034: what the gateway writes to the radio follows `contact_name` whatever
+    `clean_received` says. With `false` a heard node keeps the escape and the override of its
+    advert, as heard; added by its key or its label, its record holds the name as an add writes
+    it, and so does the result, also of a label's add ended by a bug before the write."""
+    hostile = EmulatedContact(
+        DAVE.public_key, "\x1b[31mEvil\u202eecilA", last_advert=DAVE.last_advert
+    )
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+    dave = DAVE.public_key.hex()
+    config = make_config('[contacts]\nheard_nodes = "full"', messages="clean_received = false")
+
+    def broken(*_: object, **__: object) -> None:
+        raise RuntimeError("a bug")
+
+    if via == "label, ended by a bug":
+        monkeypatch.setattr(manager_module, "add_refusal", broken)
+
+    async def main() -> None:
+        async with running(config, radio, tmp_path) as (_, bus, _n):
+            await heard(bus, radio, hostile)
+            node = next(n for n in bus.payloads(f"{ROOT}/nodes")[-1]["nodes"] if n["key"] == dave)
+            assert node["name"] == hostile.name  # as heard, with `false`
+            body = dave if via == "key" else label(hostile)
+            request(bus, "add", {"contact": body, "id": "h"}, node_label=via != "key")
+            event = await result(bus, "h")
+            assert event["name"] == contact_name(hostile.name) == "[31mEvilecilA"
+            if via == "label, ended by a bug":
+                assert (event["event_type"], contact_writes(radio)) == ("failed", [])
+                return
+            (frame,) = contact_writes(radio)
+            assert frame[100:132].rstrip(b"\x00").decode() == contact_name(hostile.name)
 
     scenario(main)
 
