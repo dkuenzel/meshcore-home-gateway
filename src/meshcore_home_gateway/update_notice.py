@@ -77,9 +77,11 @@ def read_found(state_dir: Path) -> tuple[Release | None, str | None]:
 
 
 def summary(release: Release, installed: str, firmware: str | None, t: Translator) -> str:
-    """What the update means here, in at most 255 characters: how many settings its review may
-    ask about, the broker's new lines, the radio's firmware when the release is not tested with
-    it, and the dashboard."""
+    """What the update means here, in at most 255 characters: how many new settings its review
+    may ask about, the broker's new lines, the radio's firmware when the release is not tested
+    with it, and the dashboard. New settings only: release.json does not know the household's
+    values, and the review may also ask again about an earlier recommendation that the
+    configuration differs from without a kept mark (ADR 0039, amended)."""
 
     def tr(msgid: str, /, **values: object) -> str:
         return t.text(msgid, **values)
@@ -92,14 +94,14 @@ def summary(release: Release, installed: str, firmware: str | None, t: Translato
         # Translators: the summary of the update entity in Home Assistant (ADR 0039)
         sentences = [
             trn(
-                "The update may ask about {count} setting.",
-                "The update may ask about {count} settings.",
+                "The update may ask about {count} new setting.",
+                "The update may ask about {count} new settings.",
                 count,
             )
         ]
     else:
         # Translators: the summary of the update entity in Home Assistant (ADR 0039)
-        sentences = [tr("The update asks about no setting.")]
+        sentences = [tr("The update asks about no new setting.")]
     if needs_acl(release, installed):
         # Translators: the summary of the update entity; the command stays as it is
         sentences.append(

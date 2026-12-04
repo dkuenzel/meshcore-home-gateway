@@ -8330,16 +8330,16 @@ msgstr "Danach das Dashboard neu erstellen."
 
 #. the summary of the update entity in Home Assistant (ADR 0039)
 #: src/meshcore_home_gateway/update_notice.py
-msgid "The update asks about no setting."
-msgstr "Das Update fragt nach keiner Einstellung."
+msgid "The update asks about no new setting."
+msgstr "Das Update fragt nach keiner neuen Einstellung."
 
 #. the summary of the update entity in Home Assistant (ADR 0039)
 #: src/meshcore_home_gateway/update_notice.py
 #, python-brace-format
-msgid "The update may ask about {count} setting."
-msgid_plural "The update may ask about {count} settings."
-msgstr[0] "Das Update fragt vielleicht nach {count} Einstellung."
-msgstr[1] "Das Update fragt vielleicht nach {count} Einstellungen."
+msgid "The update may ask about {count} new setting."
+msgid_plural "The update may ask about {count} new settings."
+msgstr[0] "Das Update fragt vielleicht nach {count} neuen Einstellung."
+msgstr[1] "Das Update fragt vielleicht nach {count} neuen Einstellungen."
 
 #. Python's argparse: usage, help and errors
 #: tools/argparse_messages.json

@@ -17,6 +17,10 @@ format, the command line and Home Assistant discovery are public interfaces
   newest; the bounds are 256 KiB a release and 1 MiB for the ten (#185,
   [ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments),
   amended).
+- *Gateway update*'s summary counts the new settings the update may ask about (*The update may
+  ask about 2 new settings*), and without one says *The update asks about no new setting*. It
+  said *The update asks about no setting* also where the update's review asks again about an
+  earlier recommendation that the configuration differs from (#185).
 - An answer of GitHub or a `release.json` that the check cannot take (JSON nested too deep, a
   setting's `kind` or `effect` that is no text, assets that are no list) is recorded as `invalid`
   or `no_asset` in `checked.json`; the check ended with a traceback and recorded nothing (#185).

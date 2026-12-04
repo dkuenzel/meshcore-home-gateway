@@ -8328,14 +8328,14 @@ msgstr ""
 
 #. the summary of the update entity in Home Assistant (ADR 0039)
 #: src/meshcore_home_gateway/update_notice.py
-msgid "The update asks about no setting."
+msgid "The update asks about no new setting."
 msgstr ""
 
 #. the summary of the update entity in Home Assistant (ADR 0039)
 #: src/meshcore_home_gateway/update_notice.py
 #, python-brace-format
-msgid "The update may ask about {count} setting."
-msgid_plural "The update may ask about {count} settings."
+msgid "The update may ask about {count} new setting."
+msgid_plural "The update may ask about {count} new settings."
 msgstr[0] ""
 msgstr[1] ""
 

@@ -487,7 +487,7 @@ update entity *Gateway update* reads it.
 ```json
 {"installed_version": "2.3.0a2", "latest_version": "2.3.0", "title": "meshcore-home-gateway",
  "release_url": "https://github.com/dkuenzel/meshcore-home-gateway/releases/tag/v2.3.0",
- "release_summary": "The update may ask about 1 setting. Make the dashboard again after it.",
+ "release_summary": "The update may ask about 1 new setting. Make the dashboard again after it.",
  "checked_at": "2026-12-21T04:12:09+00:00"}
 ```
 
@@ -497,7 +497,7 @@ update entity *Gateway update* reads it.
 | `latest_version` | the newest release the check found, when it comes after the installed version; a pre-release only while a pre-release is installed. Otherwise the installed version: no update. Also while `[updates] check` is `false` and before a first check ([configuration](configuration.md#updates)) |
 | `title` | `meshcore-home-gateway` |
 | `release_url` | the release page of `latest_version`, made from the version, never taken from what the check fetched |
-| `release_summary` | `null` without an update; else at most 255 characters in `[homeassistant] language`: how many settings the update's review may ask about (the most it asks: a recommendation the configuration follows or kept is not asked), the broker's new lines when Home Assistant's broker user needs them (`meshcore-home-gateway broker acl`), the radio's firmware when the release is not tested with it, and the dashboard to make again |
+| `release_summary` | `null` without an update; else at most 255 characters in `[homeassistant] language`: how many new settings the update's review may ask about, those the release brings after the installed version (a recommendation the configuration follows or kept is not asked; the review may also ask again about an earlier recommendation the configuration differs from, which the count leaves out), the broker's new lines when Home Assistant's broker user needs them (`meshcore-home-gateway broker acl`), the radio's firmware when the release is not tested with it, and the dashboard to make again |
 | `checked_at` | when the check last ran, also when it failed; `null` before a first check and while `[updates] check` is `false` |
 
 A failed check keeps the release it found last; the check's own journal says why it failed

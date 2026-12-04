@@ -542,7 +542,7 @@ pre-release is installed for the ten newest releases, and fetches the newest one
 container's public address and the program's version, nothing else; a pre-release is shown only
 while a pre-release is installed. The gateway shows what the check found in the retained
 `update` document ([mqtt-api.md](mqtt-api.md#update-update)) and in Home Assistant's *Gateway
-update* ([home-assistant.md](home-assistant.md)), with how many settings the update may ask
+update* ([home-assistant.md](home-assistant.md)), with how many new settings the update may ask
 about.
 
 | Key | Default | Meaning |

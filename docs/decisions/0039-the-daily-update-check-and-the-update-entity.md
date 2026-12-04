@@ -249,3 +249,9 @@ entity's summary names it when the radio's firmware is not among the release's
   systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, whose run is its start, and
   `systemd-analyze verify` only warned of it, which `make unit-check` now refuses
   ([platform notes](../platform-notes.md#debian-systemd-and-linux)).
+* Amended on 2026-12-04 (#185), the entity: the summary counts the new settings, *The update
+  may ask about 2 new settings*, and without one says *The update asks about no new setting*.
+  The amendment of 2026-12-03 called the count the most the review asks; it is not: the review
+  also asks again about an earlier recommendation that the configuration differs from and that
+  has no kept mark (answered *Decide later*, left by an update without a person, or set by hand),
+  which `release.json` cannot know.

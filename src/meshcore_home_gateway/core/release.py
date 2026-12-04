@@ -145,10 +145,11 @@ def _later(since: str, installed: str, effect: str) -> bool:
 
 
 def questions(release: Release, installed: str) -> int:
-    """How many settings the update's review may ask about (ADR 0036): each key with a changed
-    default that is not neutral or a recommendation after the installed version. A
-    recommendation the configuration already follows, or one kept before, is not asked: so the
-    count is the most it asks."""
+    """How many new settings the update's review may ask about (ADR 0036): each key with a
+    changed default that is not neutral or a recommendation after the installed version. A
+    recommendation the configuration already follows, or one kept before, is not asked; and the
+    review may also ask again about an earlier recommendation the configuration differs from,
+    which release.json cannot know: so this counts the new settings, not every question."""
     return len(
         {
             key

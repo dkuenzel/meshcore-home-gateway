@@ -119,7 +119,9 @@ def test_a_newer_release_is_the_latest_version_with_its_page_and_summary() -> No
         "latest_version": "2.3.0",
         "title": "meshcore-home-gateway",
         "release_url": "https://github.com/dkuenzel/meshcore-home-gateway/releases/tag/v2.3.0",
-        "release_summary": "The update may ask about 1 setting. Make the dashboard again after it.",
+        "release_summary": (
+            "The update may ask about 1 new setting. Make the dashboard again after it."
+        ),
         "checked_at": CHECKED,
     }
 
@@ -150,14 +152,21 @@ def test_a_pre_release_is_shown_while_a_pre_release_is_installed() -> None:
 def test_the_summary_names_the_broker_lines_and_firmware_the_release_is_not_tested_with() -> None:
     found = release(acl_since=("2.2.0", "2.3.0"), dashboard=False)
     assert summary(found, "2.2.0", "v1.12.0", ENGLISH) == (
-        "The update may ask about 1 setting. Give the broker its new lines first: "
+        "The update may ask about 1 new setting. Give the broker its new lines first: "
         "meshcore-home-gateway broker acl. It is not tested with the radio's firmware 1.12.0."
     )
     plain = release(dashboard=False)  # its broker lines are those of 2.2.0, installed already
-    assert summary(plain, "2.2.0", "v1.13.0", ENGLISH) == "The update may ask about 1 setting."
-    assert summary(plain, "2.2.0", None, ENGLISH) == "The update may ask about 1 setting."
+    assert summary(plain, "2.2.0", "v1.13.0", ENGLISH) == "The update may ask about 1 new setting."
+    assert summary(plain, "2.2.0", None, ENGLISH) == "The update may ask about 1 new setting."
+
+
+def test_the_summary_counts_the_new_settings_only() -> None:
+    """release.json knows what a release brings, not the household's values: the review may
+    also ask again about an earlier recommendation the configuration differs from without a
+    kept mark (core/review.py). So the summary counts the new settings only, and without one
+    it does not say that the update asks about nothing."""
     assert summary(release(settings=()), "2.2.0", None, ENGLISH) == (
-        "The update asks about no setting. Make the dashboard again after it."
+        "The update asks about no new setting. Make the dashboard again after it."
     )
 
 
