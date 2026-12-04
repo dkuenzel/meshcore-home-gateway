@@ -27,7 +27,7 @@ prints holds what the history holds: treat both as the history itself.
 | `state.json` and `telemetry-excluded.json` beside it | as the history | while the gateway needs them ([what each holds](deployment.md#4-operations)) |
 | Home Assistant's recorder and `.storage/core.restore_state` | Home Assistant's users and backups | the recorder's `purge_keep_days` (10 days by default); the long-term statistics of sensors without end ([Home Assistant](home-assistant.md#privacy)) |
 | The journal of the container | its administrators | journald's limits (the installer allows it 100 MB, the oldest lines go first); message texts only with `log_level = "debug"` |
-| GitHub, once a day while `[updates] check` is on: the container's public address, the time and the program's version, nothing of the mesh or the household | GitHub, which serves the releases ([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md)) | GitHub's own policy; `[updates] check = false` sends nothing ([configuration](configuration.md#updates)) |
+| GitHub, once a day while `[updates] check` is on: the container's public address and the time, nothing of the installation, the mesh or the household | GitHub, which serves the releases ([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md)) | GitHub's own policy; `[updates] check = false` sends nothing ([configuration](configuration.md#updates)) |
 
 ## The household
 

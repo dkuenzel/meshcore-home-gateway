@@ -478,8 +478,9 @@ def test_a_malformed_answer_is_an_error_of_the_check_not_a_crash(
 
 
 @pytest.fixture
-def https(tmp_path: Path) -> Iterator[tuple[str, ssl.SSLContext]]:
-    """A local HTTPS server with a certificate of its own, and a context that trusts only it."""
+def https(tmp_path: Path) -> Iterator[tuple[str, ssl.SSLContext, list[dict[str, str]]]]:
+    """A local HTTPS server with a certificate of its own, a context that trusts only it, and
+    the headers of each request it got, their names in lower case."""
     key, cert = tmp_path / "key.pem", tmp_path / "cert.pem"
     openssl = shutil.which("openssl")
     if openssl is None:
@@ -514,13 +515,14 @@ def https(tmp_path: Path) -> Iterator[tuple[str, ssl.SSLContext]]:
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
-            self.server.agents.append(self.headers["User-Agent"])  # type: ignore[attr-defined]
+            sent = {name.lower(): value for name, value in self.headers.items()}
+            self.server.sent.append(sent)  # type: ignore[attr-defined]
 
         def log_message(self, *_: object) -> None:
             pass
 
     server = ThreadingHTTPServer(("localhost", 0), Handler)
-    server.agents = []  # type: ignore[attr-defined]
+    server.sent = []  # type: ignore[attr-defined]
     served = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     served.minimum_version = ssl.TLSVersion.TLSv1_2
     served.load_cert_chain(cert, key)
@@ -529,20 +531,50 @@ def https(tmp_path: Path) -> Iterator[tuple[str, ssl.SSLContext]]:
     thread.start()
     trusting = ssl.create_default_context(cafile=str(cert))
     try:
-        yield f"https://localhost:{server.server_address[1]}", trusting
+        yield f"https://localhost:{server.server_address[1]}", trusting, server.sent  # type: ignore[attr-defined]
     finally:
         server.shutdown()
         server.server_close()
 
 
-def test_the_fetch_speaks_https_and_holds_to_its_limit(https: tuple[str, ssl.SSLContext]) -> None:
-    base, context = https
+def test_the_fetch_speaks_https_and_holds_to_its_limit(
+    https: tuple[str, ssl.SSLContext, list[dict[str, str]]],
+) -> None:
+    base, context, _ = https
     fetch = updates.https_fetch(context=context, timeout_s=5.0)
     assert fetch(f"{base}/small", 1024) == b'{"ok": true}'
     with pytest.raises(FetchError, match="too_large"):
         fetch(f"{base}/big", 1024)
     with pytest.raises(FetchError, match="network"):
         updates.https_fetch(timeout_s=5.0)(f"{base}/small", 1024)  # the system's CAs: not trusted
+
+
+def test_the_check_names_the_program_without_its_version(
+    https: tuple[str, ssl.SSLContext, list[dict[str, str]]],
+) -> None:
+    """GitHub requires a `User-Agent`: it names the program, not its version, the one fact of
+    the installation that would leave the container (ADR 0039, amended). The API is asked for
+    its JSON in the version of its interface the check was written for; a file, for JSON."""
+    base, context, sent = https
+    updates.https_fetch(context=context, timeout_s=5.0)(f"{base}/small", 1024)
+    transport = {"host": base.removeprefix("https://"), "accept-encoding": "identity"}
+    assert sent == [
+        {
+            **transport,
+            "connection": "close",
+            "user-agent": "meshcore-home-gateway",
+            "accept": "application/json",
+        }
+    ]
+    assert updates.headers(updates.LATEST_URL) == {
+        "User-Agent": "meshcore-home-gateway",
+        "Accept": "application/json",
+    }
+    assert updates.headers(updates.RELEASES_URL) == {
+        "User-Agent": "meshcore-home-gateway",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
 
 
 def test_the_command_runs_the_check(

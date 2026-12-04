@@ -4,8 +4,8 @@ Run by its own timer unit as `update check`, never by the service: the service t
 mesh gets no reach into the internet, and imports nothing of this module. A release installed
 fetches the `release.json` asset of GitHub's latest release, the newest full one; a pre-release
 installed asks GitHub's API for the newest releases and fetches the newest one's. Over HTTPS
-with the system's certificates, each bounded in size and time, sending nothing but a
-`User-Agent`.
+with the system's certificates, each bounded in size and time; of the installation it sends
+nothing, its version neither (`headers`).
 The file is shown, never executed: it is checked against its schema (`core.release`), and the
 service words it in the household's language. The result goes to `update/` in the state
 directory, each file replaced atomically: the last good `release.json`, and `checked.json` with
@@ -26,7 +26,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
-from meshcore_home_gateway import __version__
 from meshcore_home_gateway.core.release import (
     ASSET,
     REPOSITORY,
@@ -50,6 +49,8 @@ ASSET_PREFIX: Final = f"https://github.com/{REPOSITORY}/releases/download/"
 LIST_LIMIT: Final = 1024 * 1024
 RELEASE_LIMIT: Final = 64 * 1024
 TIMEOUT_S: Final = 30.0
+AGENT: Final = "meshcore-home-gateway"  # GitHub requires a User-Agent; it names no version
+API_VERSION: Final = "2022-11-28"  # of GitHub's REST API, as the check reads its answers
 
 Fetch = Callable[[str, int], bytes]  # a URL and the most bytes taken; FetchError on failure
 
@@ -87,6 +88,16 @@ def _asset_url(entry: Mapping[str, Any]) -> str | None:
     return None
 
 
+def headers(url: str) -> dict[str, str]:
+    """All the check sends besides the address: the program, without its version, and what it
+    takes, from the API its JSON in a fixed version of the interface (ADR 0039, amended)."""
+    if url.startswith(API):
+        accepted = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": API_VERSION}
+    else:
+        accepted = {"Accept": "application/json"}
+    return {"User-Agent": AGENT, **accepted}
+
+
 def https_fetch(*, context: ssl.SSLContext | None = None, timeout_s: float = TIMEOUT_S) -> Fetch:
     """GET over HTTPS with the system's certificates (or `context`), at most `limit` bytes."""
     tls = context or ssl.create_default_context()
@@ -95,13 +106,7 @@ def https_fetch(*, context: ssl.SSLContext | None = None, timeout_s: float = TIM
     def fetch(url: str, limit: int) -> bytes:
         if not url.startswith("https://"):
             raise FetchError("invalid")
-        request = urllib.request.Request(  # noqa: S310 - https only, checked above
-            url,
-            headers={
-                "User-Agent": f"meshcore-home-gateway/{__version__}",
-                "Accept": "application/vnd.github+json, application/json",
-            },
-        )
+        request = urllib.request.Request(url, headers=headers(url))  # noqa: S310 - https only
         try:
             with opener.open(request, timeout=timeout_s) as answer:
                 body: bytes = answer.read(limit + 1)

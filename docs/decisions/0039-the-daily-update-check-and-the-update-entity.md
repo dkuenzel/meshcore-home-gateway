@@ -245,6 +245,12 @@ entity's summary names it when the radio's firmware is not among the release's
   took 71 MiB. Only GitHub's API over TLS can send such an answer; systemd would then stop the
   check, its unit would fail, and `checked.json` would keep the last check's time. A bound that
   holds every JSON, 512 KiB, would leave room for only twice the newest ten.
+* Amended on 2026-12-04 (#185), what the check sends: the `User-Agent` is
+  `meshcore-home-gateway`, without the version, which was the one fact of the installation that
+  left the container and which *sends nothing about the installation* rules out. GitHub requires
+  a `User-Agent`, not a version. The API is asked with `Accept: application/vnd.github+json` and
+  `X-GitHub-Api-Version: 2022-11-28`, the version of its interface the check reads; a file with
+  `Accept: application/json`. GitHub sees the container's address and the time.
 * Amended on 2026-12-04 (#185), what the check records: *Anything else is `invalid`* holds also
   for JSON nested deeper than Python reads and for a `kind` or `effect` that is no text, and
   assets that are no list give `no_asset`: the check records the code in `checked.json` instead

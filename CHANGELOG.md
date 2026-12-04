@@ -18,6 +18,9 @@ format, the command line and Home Assistant discovery are public interfaces
   releases, within 1 MiB (#185,
   [ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments),
   amended).
+- The update check named the program's version in its `User-Agent`, though ADR 0039 says it
+  sends nothing about the installation; it now sends `meshcore-home-gateway` alone, and GitHub
+  sees only the container's address and the time (#185).
 - *Gateway update*'s summary counts the new settings the update may ask about (*The update may
   ask about 2 new settings*), and without one says *The update asks about no new setting*. It
   said *The update asks about no setting* also where the update's review asks again about an
