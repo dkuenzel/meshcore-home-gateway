@@ -94,9 +94,10 @@ QUOTES: dict[str, tuple[str, ...]] = {
     (
         "{name} can then no longer write to this home, and nobody here can write to {name}. The "
         "gateway deletes the chat with {name} and the positions and readings it kept; it keeps "
-        "only whether {name} may be asked for a position. Home Assistant's own history keeps them "
-        "for a few days. This cannot be undone; you can add {name} again later. To keep the chat "
-        "until it ages out, use Remove from radio on {name}'s device page instead."
+        "only a no to asking {name} for a position, if someone here said no. Home Assistant's own "
+        "history keeps them for a few days. This cannot be undone; you can add {name} again "
+        "later. To keep the chat until it ages out, use Remove from radio on {name}'s device page "
+        "instead."
     ): ("Remove",),
     (
         "Type in the field “Write here” at the bottom, tap Return (↵), then tap Send. "

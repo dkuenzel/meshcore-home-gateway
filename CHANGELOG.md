@@ -41,6 +41,10 @@ format, the command line and Home Assistant discovery are public interfaces
   and readings until they age out: a removal without forget (*Remove from radio* on its device
   page, or `contacts remove` without `--forget`). `history export --contact KEY` stays a filter
   of the table it exports. Make the dashboard again after the update (#166).
+- The dashboard's question before *Remove* and *What removing does* said that the gateway keeps
+  whether the contact may be asked for its position. A forget keeps only a no: a contact
+  included before is not asked once added again, until someone switches it on. Both now say so.
+  Make the dashboard again after the update (#166).
 - What a forget keeps: privacy.md and the entry of 2.3.0a3 said that it deletes the contact's
   state in `state.json`, and the Home Assistant guide that the gateway keeps nothing of it. A
   removal of its device that waits for Home Assistant's next start (at most 30 days) stays, as

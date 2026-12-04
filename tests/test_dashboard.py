@@ -481,8 +481,8 @@ GOES = (
     "positions and readings it kept of the contact; to talk again, add it again."
 )
 STAYS = (
-    "It keeps only whether the contact may be asked for a position, so adding it again does not "
-    "ask it without your say."
+    "It keeps only a no to asking the contact for its position and battery: added again, it is "
+    "not asked if you had said no."
 )
 RECORDER = (
     "Home Assistant's own history keeps what it recorded of the contact for a few days; your "
@@ -493,11 +493,11 @@ RECORDER = (
 @pytest.mark.parametrize("removable", [True, False])
 def test_removing_says_what_goes_and_what_stays(tmp_path: Path, removable: bool) -> None:
     """#166, ADR 0037: Remove presses Remove and delete: the contact leaves the radio and Home
-    Assistant, and the gateway deletes its chat, messages, positions and readings; whether it may
-    be asked stays, and so does Home Assistant's own history for a while. The question and the
-    fold What removing does say so, with a row to remove and without; the line on Home
-    Assistant's history links the guide's steps. The question says how to keep the chat until
-    it ages out: Remove from radio, not an export."""
+    Assistant, and the gateway deletes its chat, messages, positions and readings; only a no to
+    asking it stays (a yes goes), and so does Home Assistant's own history for a while. The
+    question and the fold What removing does say so, with a row to remove and without; the line
+    on Home Assistant's history links the guide's steps. The question says how to keep the chat
+    until it ages out: Remove from radio, not an export."""
     announced = (
         {ALICE: {"slug": "alice", "cmps": {"remove": "button", "forget": "button"}}}
         if removable
@@ -514,10 +514,10 @@ def test_removing_says_what_goes_and_what_stays(tmp_path: Path, removable: bool)
             (
                 "Alice can then no longer write to this home, and nobody here can write to "
                 "Alice. The gateway deletes the chat with Alice and the positions and readings "
-                "it kept; it keeps only whether Alice may be asked for a position. Home "
-                "Assistant's own history keeps them for a few days. This cannot be undone; you "
-                "can add Alice again later. To keep the chat until it ages out, use Remove from "
-                "radio on Alice's device page instead."
+                "it kept; it keeps only a no to asking Alice for a position, if someone here "
+                "said no. Home Assistant's own history keeps them for a few days. This cannot be "
+                "undone; you can add Alice again later. To keep the chat until it ages out, use "
+                "Remove from radio on Alice's device page instead."
             )
         ]
         if removable
