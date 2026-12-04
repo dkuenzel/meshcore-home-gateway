@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import importlib.util
-import tomllib
 from pathlib import Path
 from types import ModuleType
 
-from meshcore_home_gateway.core.release import parse_release
+from meshcore_home_gateway.core.profile import TESTED_FIRMWARE
+from meshcore_home_gateway.core.release import HOME_ASSISTANT, parse_release
 from meshcore_home_gateway.mqtt.topics import Topics, home_assistant_acl
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,10 +39,8 @@ def test_release_json_says_what_the_update_asks_in_codes_and_numbers() -> None:
     assert all(since != "2.0.0" for _, since, _, _ in release.settings)  # what no update asks
     firsts = {first for _, _, first in home_assistant_acl(Topics("b", "n"), "homeassistant")}
     assert set(release.acl_since) == firsts
-    tags = tomllib.loads((ROOT / "tests/firmware/sources.toml").read_text())["meshcore"]["tags"]
-    assert [f"companion-v{v}" for v in release.firmware_tested] == [
-        t for t in tags if t.startswith("companion-v")
-    ]
+    assert release.firmware_codes == tuple(sorted(TESTED_FIRMWARE))  # the gate's own codes
+    assert release.home_assistant == HOME_ASSISTANT
     assert parse_release(tool().release("2.4.0rc1", 0.0)).prerelease  # type: ignore[union-attr]
 
 

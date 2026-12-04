@@ -522,7 +522,7 @@ async def test_the_update_document_shows_a_new_version_without_an_install_button
     (amended); with the installed version as the latest it shows none."""
     await announce(hass, discovery_payload(CONFIG, TOPICS))
     await fire(hass, TOPICS.availability, "online", retain=True)
-    found = Release("2.4.0", False, "2027-01-10", (), (), True, "2026.10", ())
+    found = Release("2.4.0", False, "2027-01-10", (), (), True, "2026.10", (14,))
     shown = update_document("2.3.0", (found, "2027-01-11T04:12:09+00:00"), None, i18n.ENGLISH)
     await fire(hass, TOPICS.update, shown, retain=True)
     entity = f"update.{PREFIX}_update"

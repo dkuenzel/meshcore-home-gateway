@@ -1,6 +1,7 @@
 """`release.json`, an asset of each release (ADR 0039): what the update to this version will ask,
 for the update check of the versions before it. Codes and numbers only, from the settings
-registry, the broker ACL table, the dashboard's Home Assistant and the firmware the tests build.
+registry, the broker ACL table, the dashboard's Home Assistant and the firmware codes the
+gateway takes contact requests from.
 `python3 tools/release_json.py X.Y.Z` prints it; `make release` writes it before SHA256SUMS."""
 
 from __future__ import annotations
@@ -9,7 +10,6 @@ import json
 import os
 import sys
 import time
-import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -17,12 +17,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from meshcore_home_gateway.core import settings  # noqa: E402
+from meshcore_home_gateway.core.profile import TESTED_FIRMWARE  # noqa: E402
 from meshcore_home_gateway.core.release import HOME_ASSISTANT, parse_release  # noqa: E402
 from meshcore_home_gateway.core.settings import FIRST, SAME, Effect  # noqa: E402
 from meshcore_home_gateway.mqtt.topics import Topics, home_assistant_acl  # noqa: E402
-
-FIRMWARE = ROOT / "tests" / "firmware" / "sources.toml"
-COMPANION = "companion-v"  # MeshCore's tag of the companion firmware
 
 
 def _settings() -> list[dict[str, str]]:
@@ -44,11 +42,6 @@ def _settings() -> list[dict[str, str]]:
     ]
 
 
-def _firmware() -> list[str]:
-    tags = tomllib.loads(FIRMWARE.read_text(encoding="utf-8"))["meshcore"]["tags"]
-    return sorted(t.removeprefix(COMPANION) for t in tags if t.startswith(COMPANION))
-
-
 def release(version: str, published: float) -> dict[str, Any]:
     acl = {first for _, _, first in home_assistant_acl(Topics("base", "node"), "homeassistant")}
     document = {
@@ -59,7 +52,7 @@ def release(version: str, published: float) -> dict[str, Any]:
         "acl_since": sorted(acl, key=settings.version),
         "dashboard": True,  # made again after every release, until #169
         "home_assistant": HOME_ASSISTANT,
-        "firmware_tested": _firmware(),
+        "firmware_codes": sorted(TESTED_FIRMWARE),
     }
     if parse_release(document) is None:
         raise SystemExit(f"release.json of {version} is not what its schema allows")

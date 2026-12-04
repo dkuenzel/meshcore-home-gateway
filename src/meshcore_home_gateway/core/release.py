@@ -19,6 +19,7 @@ ASSET: Final = "release.json"
 # dashboard, release.json and the service, which compares a release's with it
 HOME_ASSISTANT: Final = "2026.10"
 MAX_ENTRIES: Final = 64
+MAX_CODE: Final = 255  # a firmware code is a byte (FIRMWARE_VER_CODE, MyMesh.h)
 SETTING: Final = ("key", "since", "kind", "effect")  # an entry's keys; a later one may add more
 # the effects this version knows; one it does not know, as a kind other than "default" and
 # "recommendation", is kept and counts as asking
@@ -43,7 +44,8 @@ class Release:
     acl_since: tuple[str, ...]
     dashboard: bool
     home_assistant: str
-    firmware_tested: tuple[str, ...]
+    # the companion firmware codes the release takes contact requests from (core/profile.py)
+    firmware_codes: tuple[int, ...]
 
 
 def version_key(text: str) -> tuple[int, int, int, int, int] | None:
@@ -59,6 +61,14 @@ def _versions(value: object) -> tuple[str, ...] | None:
     if not isinstance(value, list) or len(value) > MAX_ENTRIES:
         return None
     if not all(isinstance(v, str) and version_key(v) is not None for v in value):
+        return None
+    return tuple(value)
+
+
+def _codes(value: object) -> tuple[int, ...] | None:
+    if not isinstance(value, list) or len(value) > MAX_ENTRIES:
+        return None
+    if not all(type(v) is int and 0 <= v <= MAX_CODE for v in value):
         return None
     return tuple(value)
 
@@ -89,7 +99,7 @@ def parse_release(document: object) -> Release | None:
     missing, or a value of another form. Within a major version a later release only adds keys
     and codes, which this version passes over or counts as asking (ADR 0039, amended)."""
     fields = {"version", "prerelease", "published", "settings", "acl_since", "dashboard"}
-    if not isinstance(document, dict) or not fields | {"home_assistant", "firmware_tested"} <= set(
+    if not isinstance(document, dict) or not fields | {"home_assistant", "firmware_codes"} <= set(
         document
     ):
         return None
@@ -107,7 +117,7 @@ def parse_release(document: object) -> Release | None:
         _versions(document["acl_since"]) or (),
         document["dashboard"],
         _text(document["home_assistant"], _SERIES) or "",
-        _versions(document["firmware_tested"]) or (),
+        _codes(document["firmware_codes"]) or (),
     )
     valid = (
         all((release.version, release.published, release.home_assistant))
@@ -115,7 +125,7 @@ def parse_release(document: object) -> Release | None:
         and isinstance(release.dashboard, bool)
         and None not in settings
         and _versions(document["acl_since"]) is not None
-        and _versions(document["firmware_tested"]) is not None
+        and _codes(document["firmware_codes"]) is not None
     )
     return release if valid else None
 
@@ -132,7 +142,7 @@ def as_document(release: Release) -> dict[str, Any]:
         "acl_since": list(release.acl_since),
         "dashboard": release.dashboard,
         "home_assistant": release.home_assistant,
-        "firmware_tested": list(release.firmware_tested),
+        "firmware_codes": list(release.firmware_codes),
     }
 
 

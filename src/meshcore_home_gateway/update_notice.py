@@ -9,7 +9,6 @@ that does (`updates`): it reads two files and words them in `[homeassistant] lan
 from __future__ import annotations
 
 import json
-import re
 import time
 from collections.abc import Callable
 from datetime import datetime
@@ -35,7 +34,6 @@ SUMMARY_LIMIT: Final = 255  # Home Assistant's `release_summary`
 READ_INTERVAL_S: Final = 3600.0
 FILE_LIMIT: Final = 64 * 1024  # what the check takes of a release.json
 CHECKED: Final = "checked.json"
-_FIRMWARE = re.compile(r"v?(\d{1,4}\.\d{1,4}\.\d{1,4})")  # the radio's own: v1.13.0
 
 
 def release_url(version: str) -> str:
@@ -84,13 +82,13 @@ def read_found(state_dir: Path) -> tuple[Release | None, str | None]:
     return parse_release(_load(state_dir / DIRECTORY / ASSET)), read_checked(state_dir)[0]
 
 
-def summary(release: Release, installed: str, firmware: str | None, t: Translator) -> str:
+def summary(release: Release, installed: str, firmware: int | None, t: Translator) -> str:
     """What the update means here, in at most 255 characters: how many new settings its review
-    may ask about, the broker's new lines, the radio's firmware when the release is not tested
-    with it, and the dashboard, with the Home Assistant it needs when that is newer. New
-    settings only: release.json does not know the household's values, and the review may also
-    ask again about an earlier recommendation that the configuration differs from without a
-    kept mark (ADR 0039, amended)."""
+    may ask about, the broker's new lines, the radio's firmware code (`firmware`) when the
+    release takes no contact requests from it, and the dashboard, with the Home Assistant it
+    needs when that is newer. New settings only: release.json does not know the household's
+    values, and the review may also ask again about an earlier recommendation that the
+    configuration differs from without a kept mark (ADR 0039, amended)."""
 
     def tr(msgid: str, /, **values: object) -> str:
         return t.text(msgid, **values)
@@ -116,12 +114,11 @@ def summary(release: Release, installed: str, firmware: str | None, t: Translato
         sentences.append(
             tr("Give the broker its new lines first: meshcore-home-gateway broker acl.")
         )
-    radio = _FIRMWARE.match(firmware or "")
-    tested = release.firmware_tested
-    if radio is not None and tested and radio.group(1) not in tested:
-        # Translators: the summary of the update entity; {firmware} is a version such as 1.13.0
+    if firmware is not None and firmware not in release.firmware_codes:
+        # Translators: the summary of the update entity: the new version refuses requests to add
+        # or remove contacts with a firmware it is not tested with (core/profile.py)
         sentences.append(
-            tr("It is not tested with the radio's firmware {firmware}.", firmware=radio.group(1))
+            tr("It is not tested with the radio's firmware: it takes no contact requests.")
         )
     if needs_home_assistant(release):
         # Translators: the summary of the update entity: the generated dashboard (ADR 0019);
@@ -152,7 +149,7 @@ def _fitting(sentences: list[str]) -> str:
 def document(
     installed: str,
     found: tuple[Release | None, str | None],
-    firmware: str | None,
+    firmware: int | None,
     t: Translator,
 ) -> dict[str, Any]:
     """The `update` document: the release found when it is an update for the installed
@@ -173,7 +170,7 @@ def document(
 
 class UpdateNotice:
     """The `update` document as it is now: the files read at the first call and then each
-    hour, the radio's firmware as the radio last reported it. While `[updates] check` is off
+    hour, the radio's firmware code as the radio last reported it. While `[updates] check` is off
     nothing is read and there is no document: discovery announces no entity, and the observer
     clears the topic."""
 
@@ -183,7 +180,7 @@ class UpdateNotice:
         language: str,
         *,
         check: bool,
-        firmware: Callable[[], str | None],
+        firmware: Callable[[], int | None],
         installed: str = __version__,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:

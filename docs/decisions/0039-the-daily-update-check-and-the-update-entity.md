@@ -299,6 +299,14 @@ entity's summary names it when the radio's firmware is not among the release's
   household would make a dashboard its Home Assistant cannot render. The summary keeps its
   sentences in their order as long as they fit in 255 characters: one that does not fit is left
   out whole, with those after it, where it was cut with *…*; the release's page says all.
+* Amended on 2026-12-04 (#185), the radio's firmware: `release.json` carries
+  `firmware_codes`, the companion firmware codes the release takes contact requests from
+  (`core/profile.py` `TESTED_FIRMWARE`), in place of `firmware_tested`, the tags of the firmware
+  the tests build. The gateway's own gate compares the radio's code, so a radio of a tested code
+  with another patch version was called untested, and a release that drops a code would not
+  have been. The summary compares the radio's code the same way and says what it means: *It is
+  not tested with the radio's firmware: it takes no contact requests.* It names no version, which
+  the radio reports and the dashboard shows.
 * Amended on 2026-12-04 (#185), the unit: `TimeoutStartSec=120` bounds the check's time.
   systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, whose run is its start, and
   `systemd-analyze verify` only warned of it, which `make unit-check` now refuses

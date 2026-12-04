@@ -334,7 +334,7 @@ def _observer(
             state_dir,
             config.homeassistant.language,
             check=config.updates.check,
-            firmware=lambda: radio.info.device.version if radio.info is not None else None,
+            firmware=lambda: radio.info.device.firmware_code if radio.info is not None else None,
             monotonic=monotonic,
         )
     observer.manage, observer.manage_reason, observer.heard_nodes = (

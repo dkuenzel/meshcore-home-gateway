@@ -45,7 +45,7 @@ def release(**changes: Any) -> Release:
         "acl_since": ("2.2.0",),
         "dashboard": True,
         "home_assistant": "2026.10",
-        "firmware_tested": ("1.13.0",),
+        "firmware_codes": (14,),
     }
     return Release(**(fields | changes))
 
@@ -132,7 +132,7 @@ def test_from_a_pre_release_a_default_that_widens_is_asked_again() -> None:
 
 
 def test_a_newer_release_is_the_latest_version_with_its_page_and_summary() -> None:
-    shown = document("2.2.0", (release(), CHECKED), "v1.13.0", ENGLISH)
+    shown = document("2.2.0", (release(), CHECKED), 14, ENGLISH)
     assert shown == {
         "installed_version": "2.2.0",
         "latest_version": "2.3.0",
@@ -169,13 +169,16 @@ def test_a_pre_release_is_shown_while_a_pre_release_is_installed() -> None:
 
 
 def test_the_summary_names_the_broker_lines_and_firmware_the_release_is_not_tested_with() -> None:
+    """The radio's firmware by its code, as the gateway's own gate takes it (core/profile.py):
+    a radio of a tested code with another patch version is tested (ADR 0039, amended)."""
     found = release(acl_since=("2.2.0", "2.3.0"), dashboard=False)
-    assert summary(found, "2.2.0", "v1.12.0", ENGLISH) == (
+    assert summary(found, "2.2.0", 13, ENGLISH) == (
         "The update may ask about 1 new setting. Give the broker its new lines first: "
-        "meshcore-home-gateway broker acl. It is not tested with the radio's firmware 1.12.0."
+        "meshcore-home-gateway broker acl. It is not tested with the radio's firmware: it takes "
+        "no contact requests."
     )
     plain = release(dashboard=False)  # its broker lines are those of 2.2.0, installed already
-    assert summary(plain, "2.2.0", "v1.13.0", ENGLISH) == "The update may ask about 1 new setting."
+    assert summary(plain, "2.2.0", 14, ENGLISH) == "The update may ask about 1 new setting."
     assert summary(plain, "2.2.0", None, ENGLISH) == "The update may ask about 1 new setting."
 
 
@@ -222,7 +225,7 @@ def test_the_longest_summary_fits_home_assistants_limit(language: str) -> None:
         home_assistant="9999.99",
     )
     t = i18n.translator(language)
-    text = summary(found, "2.2.0", "v9999.9999.9999", t)
+    text = summary(found, "2.2.0", 255, t)
     assert text.startswith(
         t.plural(
             "The update may ask about {count} new setting.",
@@ -255,7 +258,7 @@ def shown(notice: UpdateNotice) -> dict[str, Any]:
 
 
 def test_the_files_are_read_at_the_start_and_then_each_hour(tmp_path: Path) -> None:
-    clock, firmware = Clock(), ["v1.13.0"]
+    clock, firmware = Clock(), [14]
     notice = UpdateNotice(
         tmp_path,
         "en",
@@ -270,8 +273,8 @@ def test_the_files_are_read_at_the_start_and_then_each_hour(tmp_path: Path) -> N
     assert shown(notice)["latest_version"] == "2.2.0"
     clock.now += 1
     assert shown(notice)["latest_version"] == "2.3.0"
-    firmware[0] = "v1.12.0"  # the radio, as it reports itself now
-    assert "1.12.0" in shown(notice)["release_summary"]
+    firmware[0] = 13  # the radio, as it reports itself now
+    assert "radio's firmware" in shown(notice)["release_summary"]
 
 
 def test_the_update_says_when_a_check_last_succeeded(tmp_path: Path) -> None:
@@ -306,8 +309,9 @@ def test_the_observer_publishes_the_document_retained_when_it_changes(tmp_path: 
 
 
 def test_the_service_shows_what_the_check_found_with_its_radios_firmware(tmp_path: Path) -> None:
-    """Through the bridge: the radio's firmware as it reported itself at the connect."""
-    write(tmp_path, release(version="99.0.0", firmware_tested=("1.13.0",)), None)
+    """Through the bridge: the radio's firmware code as it reported itself at the connect, the
+    emulator's 14 of companion 1.18."""
+    write(tmp_path, release(version="99.0.0", firmware_codes=(13,)), SUCCEEDED)
 
     async def run() -> None:
         async with running(make_config(), EmulatedRadio(), tmp_path, state_dir=tmp_path) as (
@@ -320,6 +324,6 @@ def test_the_service_shows_what_the_check_found_with_its_radios_firmware(tmp_pat
             shown = json.loads(payload)
             assert keep
             assert shown["latest_version"] == "99.0.0"
-            assert "firmware 1.18.0" in shown["release_summary"]
+            assert "radio's firmware" in shown["release_summary"]
 
     scenario(run)

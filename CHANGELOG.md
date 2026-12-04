@@ -35,6 +35,10 @@ format, the command line and Home Assistant discovery are public interfaces
   2026.12 or later.* `release.json` carried that release in `home_assistant`, and nothing read
   it. A sentence that does not fit in Home Assistant's 255 characters is left out whole, no
   longer cut with *…* (#185).
+- *Gateway update*'s summary judges the radio's firmware by its code, as the gateway's own gate
+  does, and says what it means: *It is not tested with the radio's firmware: it takes no contact
+  requests.* `release.json` carries `firmware_codes` in place of `firmware_tested`, whose
+  version tags called a radio with a tested code and another patch version untested (#185).
 - The update check named the program's version in its `User-Agent`, though ADR 0039 says it
   sends nothing about the installation; it now sends `meshcore-home-gateway` alone, and GitHub
   sees only the container's address and the time (#185).
