@@ -27,6 +27,8 @@ format, the command line and Home Assistant discovery are public interfaces
 - The update check's unit bounds its run to 2 minutes with `TimeoutStartSec=120`: its
   `RuntimeMaxSec=120` bounded nothing, since systemd ignores it for a oneshot unit. `make
   unit-check` now fails on any warning `systemd-analyze verify` gives about the units (#185).
+- The service no longer loads the update check's module, which fetches from GitHub, at its start:
+  the command line imports it only for `update check` (#185, ADR 0039).
 
 ## [2.3.0a3] - 2026-12-03
 

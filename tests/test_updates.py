@@ -533,3 +533,18 @@ def test_the_fetch_speaks_https_and_holds_to_its_limit(https: tuple[str, ssl.SSL
         fetch(f"{base}/big", 1024)
     with pytest.raises(FetchError, match="network"):
         updates.https_fetch(timeout_s=5.0)(f"{base}/small", 1024)  # the system's CAs: not trusted
+
+
+def test_the_command_runs_the_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`update check`, as the timer unit runs it: the module that fetches is loaded only here."""
+    from meshcore_home_gateway.cli import main
+
+    failing: dict[str, bytes | FetchError] = {
+        url: FetchError("network") for url in (updates.LATEST_URL, updates.RELEASES_URL)
+    }
+    monkeypatch.setattr(updates, "https_fetch", lambda: Fetcher(failing))
+    assert main(["update", "check", "--state-dir", str(tmp_path)]) == 1
+    assert capsys.readouterr().out == "update check failed: network\n"
+    assert checked(tmp_path)["error"] == "network"

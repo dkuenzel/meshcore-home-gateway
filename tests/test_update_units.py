@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import ast
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 from meshcore_home_gateway import units
@@ -125,3 +127,23 @@ def test_only_the_check_reaches_into_the_internet() -> None:
         waiting += _imports(path)
     assert f"{PACKAGE}.update_notice" in reached  # the walk follows the service's imports
     assert f"{PACKAGE}.updates" not in reached
+
+
+def test_the_services_entry_point_does_not_load_the_check() -> None:
+    """The service starts as `meshcore-home-gateway run`, through the command line's module,
+    which imports every command's module: in a fresh interpreter, that and the run path load
+    nothing of the module that fetches (ADR 0039). urllib.request is no measure: paho-mqtt
+    imports it."""
+    code = (
+        "import sys\n"
+        "from meshcore_home_gateway import cli, wiring\n"
+        "from meshcore_home_gateway.cli import run\n"
+        "cli._parser().parse_args(['run'])\n"
+        "print(sorted(m for m in sys.modules if m.startswith('meshcore_home_gateway.')))\n"
+    )
+    loaded = subprocess.run(  # noqa: S603 - this interpreter, a fixed program
+        [sys.executable, "-I", "-c", code], capture_output=True, text=True, check=True
+    ).stdout
+    assert f"'{PACKAGE}.wiring'" in loaded
+    assert f"'{PACKAGE}.cli.update'" in loaded
+    assert f"'{PACKAGE}.updates'" not in loaded

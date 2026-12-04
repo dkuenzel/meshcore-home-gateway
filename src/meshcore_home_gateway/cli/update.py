@@ -1,4 +1,6 @@
-"""`update check`: the daily update check (ADR 0039), run by its own timer unit."""
+"""`update check`: the daily update check (ADR 0039), run by its own timer unit. The command
+line imports this module for every command, the service's `run` too: so the module that fetches
+(`updates`) is imported only when the check runs, and the service never loads it."""
 
 from __future__ import annotations
 
@@ -6,11 +8,13 @@ import argparse
 import os
 from pathlib import Path
 
-from meshcore_home_gateway import __version__, updates
+from meshcore_home_gateway import __version__
 from meshcore_home_gateway.cli.common import DEFAULT_STATE_DIR, EX_FAILURE, EX_OK, tr, tr_help
 
 
 def check_command(args: argparse.Namespace) -> int:
+    from meshcore_home_gateway import updates  # noqa: PLC0415 - never in the service (ADR 0039)
+
     state_dir = args.state_dir or Path(os.environ.get("STATE_DIRECTORY", DEFAULT_STATE_DIR))
     error = updates.check(state_dir, __version__, updates.https_fetch())
     if error is not None:

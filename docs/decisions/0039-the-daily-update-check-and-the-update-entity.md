@@ -255,3 +255,6 @@ entity's summary names it when the radio's firmware is not among the release's
   also asks again about an earlier recommendation that the configuration differs from and that
   has no kept mark (answered *Decide later*, left by an update without a person, or set by hand),
   which `release.json` cannot know.
+* Amended on 2026-12-04 (#185), the service: it never imports the module that fetches. The
+  command line, which the service starts through, imported it with every command's module; it
+  now imports it only when `update check` runs, which a test in a fresh interpreter holds.
