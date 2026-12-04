@@ -51,7 +51,9 @@ format, the command line and Home Assistant discovery are public interfaces
 - After a pre-release that already had a new default, `last_known_days` after 2.3.0a2 and the
   update check after 2.3.0a3, the review's dialog showed the old value as *Until now* and
   preselected *Keep*, so Enter turned off what was in effect. It now shows the value in effect
-  as *Yours* and preselects taking it, as an update without a person keeps it (#186).
+  as *Yours* and preselects taking it, as an update without a person keeps it; neither the
+  dialog nor the menu before many items says that taking it shares more, since it changes
+  nothing now (#186).
 - The review's dialog said of a setting that widens, "Taking it publishes or keeps more of
   other people's data", also of the daily update check, which sends this home's address and
   nobody else's data. It now says "Taking it keeps, shows or sends more than now", the menu

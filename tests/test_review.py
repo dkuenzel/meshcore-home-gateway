@@ -483,6 +483,34 @@ def test_the_preselected_answer_leaves_the_value_in_effect(
         assert any(re.fullmatch(label, line) for line in text), (key, text)
 
 
+@pytest.mark.parametrize(("installed", "said"), [("2.3.0a3", False), ("2.2.1", True)])
+def test_an_item_the_pre_release_had_does_not_say_that_taking_it_shares_more(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], installed: str, said: bool
+) -> None:
+    """After a pre-release that had the new default already, taking it leaves the value in
+    effect: its dialog has no sentence on what taking it does, and the menu before four or more
+    items lists it without a mark. From 2.2.1 taking it shows and sends more than now, and both
+    say so."""
+    path = tmp_path / "config.toml"
+    path.write_text(
+        BASE + '[contacts]\nheard_nodes = "keys"\n[messages]\nclean_received = false\n'
+        '[diagnostics]\nlog_level = "debug"\n',
+        encoding="utf-8",
+    )
+    argv = ["config", "review", "--config", str(path), "--from-version", installed, "--list"]
+    assert main(argv) == EX_OK
+    lines = [line.split("\t") for line in capsys.readouterr().out.splitlines()]
+    items = {line[1]: line[6].replace("\\n", " ") for line in lines if line[0] == "item"}
+    (listed,) = (
+        " ".join(line[1].replace("\\n", " ").split()) for line in lines if line[0] == "bulk"
+    )
+    for key, written in ((LAST, "[telemetry] last_known_days"), (CHECK, "[updates] check")):
+        assert ("Taking it keeps, shows or sends more than now." in items[key]) is said, key
+        assert (f"{written} (shares more)" in listed) is said, listed
+        assert written in listed
+    assert "[contacts] heard_nodes (shares more)" in listed  # deviates: taking it shares more
+
+
 @pytest.mark.parametrize(
     ("installed", "written"),
     [("2.3.0a1", {LAST: 0, CHECK: False}), ("2.3.0a2", {CHECK: False})],

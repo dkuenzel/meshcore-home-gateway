@@ -207,14 +207,16 @@ def _concern(concern: settings.Concern) -> str:
     }[concern]
 
 
-def _effect_word(effect: settings.Effect) -> str:
-    """What taking an item does, in a few words, after its key."""
-    return {
+def _marked(item: Item) -> str:
+    """An item's key in the menu before many items, with what taking it does in a few words;
+    without them when that changes nothing now (`early`, as in `_effect_text`)."""
+    word = {
         settings.Effect.DELETES: tr("deletes data"),
         settings.Effect.GRANTS: tr("gives a right"),
         settings.Effect.WIDENS: tr("shares more"),
-        settings.Effect.NEUTRAL: "",
-    }[effect]
+        settings.Effect.NEUTRAL: None,
+    }[item.effect]
+    return item.key.written if word is None or item.early else f"{item.key.written} ({word})"
 
 
 def asked(item: Item) -> bool:
@@ -224,6 +226,10 @@ def asked(item: Item) -> bool:
 
 
 def _effect_text(item: Item, deleted: int | None) -> str | None:
+    """What taking an item does; nothing for a changed default the installed pre-release had
+    already, whose taking leaves the value in effect (`early`)."""
+    if item.early:
+        return None
     if item.effect is settings.Effect.GRANTS:
         return tr("Taking it gives someone a right.")
     if item.effect is settings.Effect.WIDENS:  # whose data, the reason says (ADR 0036)
@@ -317,9 +323,7 @@ def bulk(items: list[Item]) -> tuple[list[str], list[tuple[str, str]]]:
                 len(others),
                 count=len(others),
             ),
-            *_wrapped(
-                ", ".join(f"{i.key.written} ({_effect_word(i.effect)})" for i in others), "  "
-            ),
+            *_wrapped(", ".join(_marked(i) for i in others), "  "),
         ]
     menu: list[tuple[str, str]] = []
     if neutral and others:

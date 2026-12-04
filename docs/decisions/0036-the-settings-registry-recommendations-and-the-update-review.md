@@ -465,9 +465,11 @@ Decided by the maintainer on 2026-11-16 (#186):
   while `since` stays the release that the dialogs and the marks show.
 * **An early item keeps the value in effect.** Its dialog shows that value as the
   administrator's (*Yours*) and preselects taking it (rule 1), and an unattended update keeps it.
-  So asking again costs one Enter and never turns off what is in effect. From an earlier
-  pre-release, rule 3 applies: an unattended update from 2.3.0a1 writes `last_known_days = 0` and
-  `check = false`, one from 2.3.0a2 writes `check = false`, and the log names each.
+  Taking it changes nothing now, so its dialog does not say what taking it does, and the menu
+  before many items lists its key without the two words. So asking again costs one Enter and
+  never turns off what is in effect. From an earlier pre-release, rule 3 applies: an unattended
+  update from 2.3.0a1 writes `last_known_days = 0` and `check = false`, one from 2.3.0a2 writes
+  `check = false`, and the log names each.
 * **A kept mark does not end such a question** while a pre-release of the mark's version is
   installed: *Keep* answered in 2.3.0a1 writes `KEY@2.3.0`, and the review asks again at the
   next pre-release and at 2.3.0, then keeps it. A mark records no pre-release, so one written by
@@ -563,7 +565,8 @@ update whose only items are neutral changed defaults is one screen.
 ```
 
 After a key, the menu says what taking it does in two words: *gives a right*, *shares more* or
-*deletes data*.
+*deletes data*; after the key of an early item (*Pre-releases*), whose taking changes nothing now,
+it says none.
 
 **One item** (a menu of 20x78 with its choices as the list: 10 lines of text above 3 choices):
 
@@ -597,8 +600,9 @@ The reason reuses the words of today's warning (`config_checks.py:197-207`).
   pre-release already had shows the value in effect as *Yours* (*Pre-releases*).
 * An item that grants says "Taking it gives someone a right."; one that widens, "Taking it keeps,
   shows or sends more than now."; one that deletes, how many stored messages the next start
-  deletes. The reason says what goes where and who sees it: of the update check, that GitHub
-  sees this home's address once a day; of heard nodes, that strangers' names are kept.
+  deletes. An early item says none of these: taking it leaves the value in effect. The reason
+  says what goes where and who sees it: of the update check, that GitHub sees this home's
+  address once a day; of heard nodes, that strangers' names are kept.
 * *Cancel* or Esc cancels the update: the staged file goes, the old version keeps running,
   nothing was written.
 * The program fits each text to the lines its menu shows (10 above 3 choices, 9 above 4) and
@@ -860,7 +864,8 @@ recommendation keeps the weaker setting.
 * **`config review`** (`tests/test_review.py`): the items of each kind and effect; `kept` hides
   its `since` and not a later one, but not during a pre-release for a change that grants or
   widens; a pre-release counts as its release, and as the one before for such a change, from its
-  `Default.pre` on; an early item shows the value in effect and preselects taking it; no changed
+  `Default.pre` on; an early item shows the value in effect, preselects taking it and says
+  nothing of what taking it does, in its dialog and in the menu before many items; no changed
   defaults without `--from-version`; every `--list` text within its lines and columns in every
   language, by 2.2.1's wrap model; the deleting item with its answers, *Keep* preselected and its
   count from a fixture history; the words of a widening item; the report's lines taken by
