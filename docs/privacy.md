@@ -78,7 +78,8 @@ of a former command sender; channel messages, which name no key; direct messages
 could not attribute to a key; and the copies outside the gateway: backups, the broker's
 persistence, the journal and Home Assistant's recorder ([Home Assistant](home-assistant.md#privacy)).
 Should the contact advertise again, it is a heard node as any other. A forget cannot be undone:
-`history export --contact KEY` writes a copy of its rows first.
+to keep a copy, run `history export --contact KEY` once for each table first, with `--table
+messages`, `--table positions` and `--table readings`; the node row has no export.
 
 A look-alike, a node with the first 6 bytes of a contact's key, is kept even with `heard_nodes =
 "off"`: it is the warning that someone could pass for that contact

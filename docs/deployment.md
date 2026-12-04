@@ -644,7 +644,7 @@ name as `device` in `[radio]` ([Boards](#boards)).
 | Change the radio's settings | stop the service, use MeshCore's command line client, start the service ([below](#changing-the-radios-settings)) |
 | Back up | `meshcore-home-gateway backup /root/gateway-$(date +%F).tar.gz` (below) |
 | Export the history | `meshcore-home-gateway history export --format csv > messages.csv` |
-| Forget a contact | `meshcore-home-gateway history export --contact <key> > contact.jsonl` first if a copy should stay, then `meshcore-home-gateway contacts remove --forget <key>` ([what goes](privacy.md)) |
+| Forget a contact | if a copy should stay, first `for t in messages positions readings; do meshcore-home-gateway history export --contact <key> --table $t > contact-$t.jsonl; done` (the record of its node has no export), then `meshcore-home-gateway contacts remove --forget <key>` ([what goes](privacy.md)) |
 | Before the container goes | `systemctl stop meshcore-home-gateway && meshcore-home-gateway retire --yes` |
 
 `status` exits with 1 while the gateway is offline or its health section degraded, `doctor` when

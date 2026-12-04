@@ -250,7 +250,9 @@ def _contacts_remove(args: argparse.Namespace) -> int:
                     "the gateway then deletes its chat, its messages, positions and readings and "
                     "what else it keeps of it; it keeps an exclusion from telemetry, and copies "
                     "outside it (backups, Home Assistant's recorder) stay. This cannot be undone: "
-                    "history export --contact KEY writes a copy first"
+                    "to keep a copy, run history export --contact KEY once each with --table "
+                    "messages, --table positions and --table readings first; no export holds the "
+                    "record of its node"
                 ),
                 file=sys.stderr,
             )

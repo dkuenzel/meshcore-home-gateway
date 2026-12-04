@@ -34,6 +34,12 @@ format, the command line and Home Assistant discovery are public interfaces
 - Forgetting a former command sender also deletes the time step of its newest accepted code and
   the times of its wrong codes (`command_code_steps`, `command_code_failures` in `state.json`),
   which kept its full key. Its newest accepted command time stays, as listed (#166).
+- The advice to keep a copy before a forget named one `history export --contact KEY`, which
+  exports only the messages; the forget then deleted the positions and readings for good. The
+  warning of `contacts remove --forget`, the help of `history export --contact`, the dashboard's
+  question before *Remove* and the guides now name one export for each of `--table messages`,
+  `positions` and `readings`, and say that the node row has none. Make the dashboard again after
+  the update (#166).
 
 ## [2.3.0a3] - 2026-12-03
 

@@ -179,7 +179,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/__init__.py
 #, python-format
-msgid "only the rows of this contact (its full key): a copy before it is forgotten"
+msgid "only the rows of this contact (its full key) in the table: before it is forgotten, export each of the three"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/__init__.py
@@ -781,7 +781,7 @@ msgid "the gateway takes no add or remove requests: it is not tested with the ra
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/contacts.py
-msgid "the gateway then deletes its chat, its messages, positions and readings and what else it keeps of it; it keeps an exclusion from telemetry, and copies outside it (backups, Home Assistant's recorder) stay. This cannot be undone: history export --contact KEY writes a copy first"
+msgid "the gateway then deletes its chat, its messages, positions and readings and what else it keeps of it; it keeps an exclusion from telemetry, and copies outside it (backups, Home Assistant's recorder) stay. This cannot be undone: to keep a copy, run history export --contact KEY once each with --table messages, --table positions and --table readings first; no export holds the record of its node"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/contacts.py
@@ -7391,7 +7391,7 @@ msgstr ""
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
-msgid "{name} can then no longer write to this home, and nobody here can write to {name}. The gateway deletes the chat with {name} and the positions and readings it kept; it keeps only whether {name} may be asked for a position. Home Assistant's own history keeps them for a few days. This cannot be undone; you can add {name} again later."
+msgid "{name} can then no longer write to this home, and nobody here can write to {name}. The gateway deletes the chat with {name} and the positions and readings it kept; it keeps only whether {name} may be asked for a position. Home Assistant's own history keeps them for a few days. This cannot be undone; you can add {name} again later. To keep a copy, ask your administrator to export the messages, positions and readings first; the record of when {name}'s radio was heard cannot be exported."
 msgstr ""
 
 #. name is a person's name; hidden: someone deleted the contact's device in Home Assistant, which hides the contact

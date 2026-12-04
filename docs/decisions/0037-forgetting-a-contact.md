@@ -262,3 +262,8 @@ entities; the gateway's entities hold the messages of many contacts and go only 
   accepted command time stays, as *As built* lists it: it refuses a replay of a whole message,
   which the step guarded too, and a forgotten contact is no command sender in the configuration
   (one there is protected), so no code of it is checked until an administrator names it again.
+* Amended on 2026-12-04 (#166), the copy before a forget: `history export --contact KEY` writes
+  the contact's rows of one table, so a copy takes one run for each of `--table messages`,
+  `positions` and `readings`, and the node row has no export. The warning of `contacts remove
+  --forget`, the help of `--contact`, the dashboard's question and the guides say so, where
+  they named one run as the copy.

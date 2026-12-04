@@ -496,7 +496,8 @@ def test_removing_says_what_goes_and_what_stays(tmp_path: Path, removable: bool)
     Assistant, and the gateway deletes its chat, messages, positions and readings; whether it may
     be asked stays, and so does Home Assistant's own history for a while. The question and the
     fold What removing does say so, with a row to remove and without; the line on Home
-    Assistant's history links the guide's steps."""
+    Assistant's history links the guide's steps. The question names each of the three exports
+    a copy takes, and that the node's record has none."""
     announced = (
         {ALICE: {"slug": "alice", "cmps": {"remove": "button", "forget": "button"}}}
         if removable
@@ -515,7 +516,9 @@ def test_removing_says_what_goes_and_what_stays(tmp_path: Path, removable: bool)
                 "Alice. The gateway deletes the chat with Alice and the positions and readings "
                 "it kept; it keeps only whether Alice may be asked for a position. Home "
                 "Assistant's own history keeps them for a few days. This cannot be undone; you "
-                "can add Alice again later."
+                "can add Alice again later. To keep a copy, ask your administrator to export the "
+                "messages, positions and readings first; the record of when Alice's radio was "
+                "heard cannot be exported."
             )
         ]
         if removable

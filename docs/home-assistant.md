@@ -418,9 +418,11 @@ gateway then deletes what it keeps of the contact: the chat in *Message history*
 and *Latest chats*, its messages, positions and readings in the history, the name its entity IDs
 came from, and whether it was included in telemetry; queued messages to it end `failed`
 (`contact_forgotten`). An exclusion from telemetry stays, so adding it again does not ask it.
-Home Assistant keeps what its recorder stored ([Privacy](#privacy)). It cannot be undone:
-`meshcore-home-gateway history export --contact KEY` writes a copy first, and
-`meshcore-home-gateway contacts remove --forget KEY` forgets a contact removed before
+Home Assistant keeps what its recorder stored ([Privacy](#privacy)). It cannot be undone: to keep
+a copy, an administrator runs `meshcore-home-gateway history export --contact KEY` first, once
+each with `--table messages`, `--table positions` and `--table readings` (the record of when its
+node was heard has no export); the question says so. `meshcore-home-gateway contacts remove
+--forget KEY` forgets a contact removed before
 ([privacy.md](privacy.md), [ADR 0037](decisions/0037-forgetting-a-contact.md)).
 
 **What *Remove from radio* keeps.** It takes the contact off the radio and out of Home Assistant;
