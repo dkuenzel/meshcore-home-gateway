@@ -41,6 +41,11 @@ format, the command line and Home Assistant discovery are public interfaces
   control, escape and direction characters and hidden tags, while `received` carried the same
   message's text canonical. `args` is now canonical too; the command is still judged on the text
   as it came ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #176, #179).
+- With `[messages] clean_received`, the `history` document, and so the attributes of *Message
+  history*, showed the sent messages that the history kept before the update as they were kept:
+  their contact's name with control and direction characters, and a text an automation relayed
+  with hidden tags. It shows them canonical too now, as the received ones; the history's rows
+  stay as they are (#179).
 
 ## [2.3.0a3] - 2026-12-03
 

@@ -785,6 +785,42 @@ def test_with_clean_received_a_restored_strangers_name_is_cleaned(tmp_path: Path
 
 
 @pytest.mark.parametrize("clean", [False, True])
+def test_the_history_document_shows_the_messages_kept_before_canonical_both_ways(
+    tmp_path: Path, clean: bool
+) -> None:
+    """ADR 0034: rows a run with `clean_received` off kept hold names and texts as they came, a
+    sent message's too (its contact's name then, a relayed text with tags). With the setting the
+    `history` document shows every one canonical; the rows stay as they are."""
+    path = tmp_path / "history.sqlite3"
+    history = History.open(path)
+    assert history is not None
+    raw_name, key = "Ali\x1b[2J\u202ece", ALICE.public_key.hex()
+    sent = "hi \U000e0049\U000e0047 there"
+    history.add_message(
+        HistoryEntry(NOW - 60, "out", "contact", sent, contact_key=key, name=raw_name)
+    )
+    history.add_message(
+        HistoryEntry(NOW - 50, "in", "contact", "yo\x1b[2J", contact_key=key, name=raw_name)
+    )
+    bus = FakeBus()
+    observer = Observer(bus, TOPICS, history=history, wall_clock=lambda: NOW)
+    observer.clean_names = clean
+    observer.publish_all()
+    shown = [
+        (m["direction"], m["name"], m["text"]) for m in last(bus, f"{ROOT}/history")["messages"]
+    ]
+    if clean:
+        assert shown == [("in", "Ali[2Jce", "yo[2J"), ("out", "Ali[2Jce", "hi there")]
+    else:
+        assert shown == [("in", raw_name, "yo\x1b[2J"), ("out", raw_name, sent)]
+    assert [(e.name, e.text) for e in history.recent_messages(5)] == [
+        (raw_name, "yo\x1b[2J"),
+        (raw_name, sent),
+    ]
+    history.close()
+
+
+@pytest.mark.parametrize("clean", [False, True])
 def test_the_history_keeps_a_claimed_name_canonical_only_when_asked(
     tmp_path: Path, clean: bool
 ) -> None:

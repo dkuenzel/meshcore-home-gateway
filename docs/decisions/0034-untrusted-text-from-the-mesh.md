@@ -524,3 +524,7 @@ Amendments:
   the cut left nothing and the claim went on uncut. With the setting, the claimed name takes
   `canonical_name` after its cut, in the `received` event and the history, since the cut may
   leave a character that draws as nothing at its end; with `false` it stays as it came, cut.
+* Amended on 2026-12-04 (#179): the recent messages the `history` document carries take
+  `canonical_text` and `canonical_name` in both directions, not only the received ones: a sent
+  message the history kept before names its contact as the radio's table had it then, and 2.2
+  sent a relayed text with its tags.

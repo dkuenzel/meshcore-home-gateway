@@ -1559,15 +1559,15 @@ class Observer:
         self._publish(self._topics.history, history_document(self._published_recent()))
 
     def _published_recent(self) -> Sequence[HistoryEntry]:
-        """The recent messages as the `history` document carries them: with `clean_received`, a
-        received one's text and its sender's or claimed name canonical (ADR 0034), also for the
-        messages the history kept before; the history's rows stay as they are."""
+        """The recent messages as the `history` document carries them: with `clean_received`,
+        each one's text and name canonical (ADR 0034), a received one's sender's or claimed name
+        and a sent one's contact's, also for the messages the history kept before, when a sent
+        text could carry tags and a contact's name control characters; the history's rows stay as
+        they are. What this run sent and named is canonical already, and stays as it is."""
         if not self.clean_names:
             return list(self._recent)
         return [
             replace(e, text=canonical_text(e.text), name=e.name and canonical_name(e.name))
-            if e.direction == "in"
-            else e
             for e in self._recent
         ]
 
