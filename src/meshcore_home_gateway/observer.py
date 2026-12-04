@@ -1165,8 +1165,9 @@ class Observer:
     ) -> None:
         """A request's write goes out now: the table read that shows the change (`added`,
         `removed`) is its result. `forget`: a removal that forgets the contact (ADR 0037),
-        journaled now, before the write, so that a lost link or a stop does not lose it; a plain
-        removal after one with forget drops that forget: the latest request counts."""
+        journaled now, before the write, so that a lost link or a stop does not lose it; a
+        request without forget after one with it, a plain remove or an add, drops that forget:
+        the latest request counts."""
         self._expected[(kind, key)] = (request, request_id)
         if forget:
             self._to_forget.add(key)

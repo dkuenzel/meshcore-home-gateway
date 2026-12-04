@@ -237,13 +237,13 @@ entities; the gateway's entities hold the messages of many contacts and go only 
   carries `forgotten: true` (with `request: null` once the request's own result went out); on
   the radio with no removal on its way, the entry is dropped with the warning a start gives,
   and nothing is deleted. A removal known not to have happened (`refused`, the radio's error,
-  `not_confirmed`) drops the entry with its result, and so does a plain remove sent after one
-  with `forget`: the latest request counts. The same rule ends the entry of a forget whose
-  history could not be written (`not_forgotten`) when the contact is added again in the same
-  run, so that a later plain remove and a restart do not forget it. A history off by
-  configuration still leaves the entry, as decided: rows of an earlier period may be in the
-  database file. Confirmed by `tests/test_forget.py`, also with a stop after each step of the
-  forget, as the confirmation asks.
+  `not_confirmed`) drops the entry with its result, and so does a request without `forget` for
+  the same contact sent after one with it, a plain remove or an add: the latest request counts.
+  The same rule ends the entry of a forget whose history could not be written (`not_forgotten`)
+  when the contact is added again in the same run, so that a later plain remove and a restart
+  do not forget it. A history off by configuration still leaves the entry, as decided: rows of
+  an earlier period may be in the database file. Confirmed by `tests/test_forget.py`, also with
+  a stop after each step of the forget, as the confirmation asks.
 * Amended on 2026-12-04 (#166), a former contact: its forget is taken on any firmware, since
   the radio is not asked; the firmware gate applies to the requests that write, and a remove
   with `forget` of a contact still on the radio is refused `untested_firmware` as before
