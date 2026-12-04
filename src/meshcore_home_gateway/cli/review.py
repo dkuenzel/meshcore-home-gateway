@@ -446,20 +446,25 @@ def after_update(config: Config, installed: str | None) -> list[str]:
 def notes_box(notes: Sequence[str]) -> list[str]:
     """The notes for after the update under their heading, as the update's last box shows them:
     a note wrapped between words and a broker line cut, each line within WIDTH, at most NOTES
-    lines, a note that does not fit counted with those after it."""
+    lines. The last note, the dashboard that every household makes again, is always shown; a
+    note before it that does not fit is counted with those after it."""
     if not notes:
         return []
+    *before, last = (
+        [_cut(f"  {note}", WIDTH)]  # a broker line, which wrapped would not be one
+        if note.startswith(" ")
+        else [_cut(line, WIDTH) for line in _wrapped(note, "  ")]
+        for note in notes
+    )
     shown = [tr("After the update:")]
-    for n, note in enumerate(notes):
-        if note.startswith(" "):  # a broker line, which wrapped would not be one
-            lines = [_cut(f"  {note}", WIDTH)]
-        else:
-            lines = [_cut(line, WIDTH) for line in _wrapped(note, "  ")]
-        if len(shown) + len(lines) > NOTES - (n < len(notes) - 1):
-            more = tr("and {count} more (in the log)", count=len(notes) - n)
-            return [*shown, f"  {more}"]
+    room = NOTES - len(last)
+    for n, lines in enumerate(before):
+        if len(shown) + len(lines) > room - (n < len(before) - 1):
+            more = tr("and {count} more (in the log)", count=len(before) - n)
+            shown.append(f"  {more}")
+            break
         shown += lines
-    return shown
+    return [*shown, *last]
 
 
 def _notes(config: Config, installed: str | None) -> None:

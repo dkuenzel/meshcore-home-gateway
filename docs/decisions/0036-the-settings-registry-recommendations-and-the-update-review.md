@@ -639,14 +639,14 @@ each, so `--plan` has 9; `test_the_review_screens_fit` checks it.
 A longer list ends in "and 3 more (in the log)". *Go through the changes one by one* is offered
 only while neutral changed defaults were not asked.
 
-**The update's last box** (a message box of 24x78, 18 lines), after the restart and the
-self-test, also when nothing was asked, in the file's language too: the installer keeps the
-language the review's header line named and loads its pack before it runs `--notes`, whose `box`
-lines follow `LANGUAGE`. A review that asks nothing loads none, so a `--reconfigure` stays in the
-language its menu chose. The installer's first line and the self-test's take up to
-two lines each, so `--notes` has 13, a longer list ending in "and 3 more (in the log)";
-`tests/test_dialog_texts.py` lays out its worst case, every broker line new under a long base
-topic, in every language.
+**The update's last box** (a message box of 24x78, 18 lines), after the restart and the self-test,
+also when nothing was asked, in the file's language too: the installer keeps the language the
+review's header line named and loads its pack before it runs `--notes`, whose `box` lines follow
+`LANGUAGE`. A review that asks nothing loads none, so a `--reconfigure` stays in the language its
+menu chose. The installer's first line and the self-test's take up to two lines each, so `--notes`
+has 13. The dashboard's note, which every household needs, is always the last; broker lines that do
+not fit above it end in "and 3 more (in the log)"; `tests/test_dialog_texts.py` lays out its worst
+case, every broker line new under a long base topic, in every language.
 
 ```text
 ┌──────────────────────── meshcore-home-gateway 2.3.0 ────────────────────────┐

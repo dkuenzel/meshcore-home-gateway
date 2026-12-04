@@ -776,9 +776,11 @@ def test_the_notes_after_an_update_are_lines_for_the_installer(
     config = parse_config(BASE)
     assert every["log"][2:-1] == [f"    {line}" for line in cli_review.acl_lines(config)]
     assert len(every["box"]) == cli_review.NOTES
-    left = len(every["log"]) - cli_review.NOTES + 1  # in place of the box's last line
-    assert every["box"][-1] == f"  and {left} more (in the log)"
-    assert every["box"][:-1] == every["log"][: cli_review.NOTES - 1]
+    # the broker lines that do not fit are counted; the dashboard, which every household needs,
+    # stays the box's last line
+    left = len(every["log"]) - cli_review.NOTES + 1
+    assert every["box"][-2:] == [f"  and {left} more (in the log)", every["log"][-1]]
+    assert every["box"][:-2] == every["log"][: cli_review.NOTES - 2]
     assert printed(_version()) == {}
 
 
