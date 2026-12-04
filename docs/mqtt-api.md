@@ -1151,16 +1151,16 @@ read that shows the contact gone, in this run or at the next start, forgets it: 
 `forgotten: true` and `request: null`. A stop in the middle, or a history that cannot be
 written (broken, or of a newer version), leaves the entry too, and the next start finishes it at
 its first table read; in the second case `removed` or `forgotten` carries the reason
-`not_forgotten`, the other steps having run. With `[history] enabled = false` the forget deletes
-the contact's rows from a file an earlier run left, and without one there is nothing to delete;
-only a file of a newer version, or one that is no database, ends it `not_forgotten` with the
-entry kept. Until that read, a start shows neither the
-contact's messages in `history` nor its heard node. An entry whose contact is on the radio at a
-table read with no removal on its way, added again or never removed, is dropped with a warning,
-and nothing is deleted: remove it with `forget` again.
-A removal known not to have happened (`refused`, the radio's error, `not_confirmed`) drops the
-entry with its result, and so does a request without `forget` for the same contact sent after
-one with it, a plain remove or an add: the latest request counts.
+`not_forgotten`, the other steps having run. Until that read, a start shows neither the
+contact's messages in `history` nor its heard node. With `[history] enabled = false` the forget
+deletes the contact's rows from a file an earlier run left, and without one there is nothing to
+delete; only a file left that cannot be used or written (of a newer version, no database,
+read-only) ends it `not_forgotten` with the entry kept. An entry whose contact is on the radio
+at a table read with no removal on its way, added again or never removed, is dropped with a
+warning, and nothing is deleted: remove it with `forget` again. A removal known not to have
+happened (`refused`, the radio's error, `not_confirmed`) drops the entry with its result, and so
+does a request without `forget` for the same contact sent after one with it, a plain remove or
+an add: the latest request counts.
 
 ## Excluding a contact from telemetry: `contacts/<key>/telemetry`
 
@@ -1200,7 +1200,7 @@ has them (`null` for a key not on the radio):
 | --- | --- | --- |
 | `excluded` | `null` | stored (and the history deleted, if asked) |
 | `excluded` | `not_saved` | in effect, but not stored yet: the gateway writes it again every minute until it is (the log says when), so it is lost only if the gateway stops first |
-| `excluded` | `not_forgotten` | in effect, but `forget` found no history it could write (broken, or of a newer version; with `[history] enabled = false`, a file left that is of a newer version or no database). It comes before `not_saved`: if the exclusion is not stored yet either, the gateway writes it again as for `not_saved` (the log says when) |
+| `excluded` | `not_forgotten` | in effect, but `forget` found no history it could write (broken, or of a newer version; with `[history] enabled = false`, a file left that cannot be used or written). It comes before `not_saved`: if the exclusion is not stored yet either, the gateway writes it again as for `not_saved` (the log says when) |
 | `included` | `null` | stored |
 | `failed` | `state_unwritable` | `on` could not be stored, or the file cannot be read: nothing changed, the contact stays excluded |
 

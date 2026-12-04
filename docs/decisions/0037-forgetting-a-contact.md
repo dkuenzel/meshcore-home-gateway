@@ -177,8 +177,8 @@ A forgotten contact that advertises again is a heard node as any other, under `h
 * `forgotten` (a new `event_type`) for a former contact.
 * Reason `not_forgotten` (`removed` or `forgotten`) when the history's rows could not be
   deleted: the history broken or of a newer version, or with the history off a file left that
-  is of a newer version or no database. The other steps ran; the journal keeps the entry, and
-  the next start tries again.
+  cannot be used or written (of a newer version, no database, read-only). The other steps ran;
+  the journal keeps the entry, and the next start tries again.
 
 ### Home Assistant and the command line
 

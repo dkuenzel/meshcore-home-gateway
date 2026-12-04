@@ -47,8 +47,9 @@ format, the command line and Home Assistant discovery are public interfaces
   contact's full key in `state.json` for good, tried again at every start; so did the history
   of `contacts telemetry --forget KEY off`. Such a forget is now done when there is no history
   file, and deletes the contact's rows from a file an earlier run left, which it never makes or
-  moves aside; only a file of a newer version, or one that is no database, keeps the entry, so
-  that the rows cannot come back when the history is turned on again (#166).
+  moves aside; only a file that cannot be used or written (of a newer version, no database,
+  read-only) keeps the entry, so that the rows cannot come back when the history is turned on
+  again (#166).
 - The dashboard's question before *Remove* and *What removing does* said that the gateway keeps
   whether the contact may be asked for its position. A forget keeps only a no: a contact
   included before is not asked once added again, until someone switches it on. Both now say so.
