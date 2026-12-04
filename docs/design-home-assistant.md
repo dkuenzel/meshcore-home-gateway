@@ -195,9 +195,9 @@ their way, a draft and its *Send* for each chat and the configuration
   did not reach the gateway, such as one dropped over TCP or taken while the link to the radio
   was down, is no report, so the gateway takes the companion for silent until it is heard again;
   the card's fold says to send an advert from a device listed as not heard that is on.
-  *Contacts* says for each contact under *Last heard*, after the time, how long it was not
-  heard while *Heard* says it is quiet, and *not yet* for one never heard. The rows of the other cards follow with the
-  positions of 2.3.
+  *Contacts* says for each contact under *Last heard*, after the time, how long it was not heard
+  while *Heard* says it is quiet, and *not yet* for one never heard. The rows of the other cards
+  follow with the positions of 2.3.
 * **Writing:** 2.0 offered the guide's script *Mesh message* (`script.mesh_message`) as a form
   in a tile, with a hint while the script was missing. Since 2.1 each chat page ends in the
   gateway's draft of that chat, the text entity *Write to …*, and its button *Send*: the gateway

@@ -941,30 +941,29 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
 * *Overview* answers whether everything is fine. Its first line says it in a colour: red for
   act now (the gateway not found or offline, the radio disconnected or taken over by another
   program; with the radio disconnected, what the gateway found at the radio itself, such as its
-  download mode and the reset button that ends it), blue for no report yet or messages that have waited over a minute, yellow when
-  something needs a look, naming the first problem, and green for *All fine*. Below it, the links
-  to *Map*, *Gateway*, *Settings* and *Help*, then a card for each problem while it exists, each
-  with what to do: another program took the radio's link (red), a fault in the gateway, a node
-  nearby that imitates a contact (named after that contact), a contact with remote access to the
-  radio, a position broadcast to everyone, the radio's settings changed or not set, asking for
-  position and battery paused, the radio's clock more than a minute off (where the gateway's
-  finding says so, and the parts of *Gateway*), a full contact table, and a gateway of
+  download mode and the reset button that ends it), blue for no report yet or messages that have
+  waited over a minute, yellow when something needs a look, naming the first problem, and green for
+  *All fine*. Below it, the links to *Map*, *Gateway*, *Settings* and *Help*, then a card for each
+  problem while it exists, each with what to do: another program took the radio's link (red), a
+  fault in the gateway, a node nearby that imitates a contact (named after that contact), a contact
+  with remote access to the radio, a position broadcast to everyone, the radio's settings changed or
+  not set, asking for position and battery paused, the radio's clock more than a minute off (where
+  the gateway's finding says so, and the parts of *Gateway*), a full contact table, and a gateway of
   another version than the dashboard's, a patch release too (make the dashboard again, as after
-  every update). The card of a
-  position broadcast to everyone says to make sure in the MeshCore app that sharing the location
-  in adverts is off, then to send an advert near this home's radio: until the gateway has read a
-  device's newest advert, it goes by the position the radio remembers, so the card can come back
-  after an update or a restart ([companions.md](companions.md#positions-in-adverts)). It lists
-  each device with its state and when it was last heard. The first line names the problem, the
-  card who and what to do. A device the gateway has not heard for a day of listening does not
-  count (#168): most likely it broadcasts nothing now. The gateway decides it (the attribute
-  `recent` of *Companion position in adverts*, [presence](mqtt-api.md#presence)): the time it
-  was stopped or its radio was away is no silence. Its row says how long it has not been heard
-  and since when, with the fact that its adverts carried its position until then, muted, or that
-  it was not heard yet; with only such devices the card turns blue, and the first line counts it
-  as a note. An advert the radio took whose report did not reach the gateway, such as one
-  dropped over TCP, does not count as heard: the card's fold says to send an advert from a
-  device listed as not heard that is on.
+  every update). The card of a position broadcast to everyone says to make sure in the MeshCore app
+  that sharing the location in adverts is off, then to send an advert near this home's radio: until
+  the gateway has read a device's newest advert, it goes by the position the radio remembers, so the
+  card can come back after an update or a restart
+  ([companions.md](companions.md#positions-in-adverts)). It lists each device with its state and
+  when it was last heard. The first line names the problem, the card who and what to do. A device
+  the gateway has not heard for a day of listening does not count (#168): most likely it broadcasts
+  nothing now. The gateway decides it (the attribute `recent` of *Companion position in adverts*,
+  [presence](mqtt-api.md#presence)): the time it was stopped or its radio was away is no silence.
+  Its row says how long it has not been heard and since when, with the fact that its adverts carried
+  its position until then, muted, or that it was not heard yet; with only such devices the card
+  turns blue, and the first line counts it as a note. An advert the radio took whose report did not
+  reach the gateway, such as one dropped over TCP, does not count as heard: the card's fold says to
+  send an advert from a device listed as not heard that is on.
   *Latest chats* shows the three chats with the newest messages, each a link to its page, "new"
   for a message received in the last 15 minutes, and a message not sent yet as on its way.
   *Where everyone is* lists the contacts with a position, in words, and links to the map.
@@ -997,12 +996,11 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   (writing, below). A person whose device is gone, removed from
   the radio or hidden ([Contacts](#contacts)), keeps the page with the messages; its head says
   how to get the contact back.
-* *Contacts*: buttons to *Gateway*, *Settings* and *Help* at the top; *People and devices*,
-  this gateway's contacts by their devices, heard newest
-  first, each with its type (person, repeater, room or sensor), *Last heard* (when, as the
-  device's sensor of that name says, and how long not heard while it is quiet), its battery and
-  the column *Asking*: whether the gateway asks its device for its position and battery and how it answers,
-  in the words of a chat's page;
+* *Contacts*: buttons to *Gateway*, *Settings* and *Help* at the top; *People and devices*, this
+  gateway's contacts by their devices, heard newest first, each with its type (person, repeater,
+  room or sensor), *Last heard* (when, as the device's sensor of that name says, and how long not
+  heard while it is quiet), its battery and the column *Asking*: whether the gateway asks its device
+  for its position and battery and how it answers, in the words of a chat's page;
   *Sensors*, the readings of the contacts that report some; *Ask for position and battery*, a
   switch for each person, and for each sensor asked for readings (`[telemetry] ask_types`);
   *Add or remove*: *Add at once: pick a node heard nearby* and *Add by key or contact link*
@@ -1068,9 +1066,9 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   device was last* (how many days the map shows it, as on *Map*); and the versions of the
   dashboard, the gateway and the radio, with the *Daily check for a new version* (`[updates]`
   `check`) and, while the check found one (*Gateway update* is on), the *Newer version*; its fold
-  tells the administrator where Home Assistant lists it with what it brings. A gateway before 2.1 reports no settings, and the page says so and shows only what it
-  can tell; offline, it says that instead. From 2.3, while a setting differs from what the
-  gateway's version recommends
+  tells the administrator where Home Assistant lists it with what it brings. A gateway before 2.1
+  reports no settings, and the page says so and shows only what it can tell; offline, it says that
+  instead. From 2.3, while a setting differs from what the gateway's version recommends
   ([configuration.md](configuration.md#recommended-values-and-changed-defaults)), a line at the top
   says how many, and that nothing is wrong and nothing changes until the administrator decides;
   under such a setting it says what is recommended since which version and why, for one that would
