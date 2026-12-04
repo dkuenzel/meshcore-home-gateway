@@ -40,6 +40,28 @@ format, the command line and Home Assistant discovery are public interfaces
   `firmware_tested`, whose version tags called a radio with a tested code and another patch
   version untested (#185).
 
+- `advert_heard_at` in the contact document, the gateway's time of the newest advert it heard
+  from the contact, is published for every contact type and whatever the position's source, not
+  only for a position from adverts, and is kept across a restart, saved as its age with the
+  companions' ages ([ADR 0035](docs/decisions/0035-the-companion-state-model.md)). An advert
+  position heard shortly before a restart stays current after it, rather than turning last known
+  by the older time of the advert in the radio's record.
+- The dashboard's card of a position broadcast to everyone shows beside each device when the
+  gateway heard its newest advert ("advert" and the time), from the attribute `advert_heard_at`
+  of the device's *Position in adverts*; with a gateway that does not publish it, the device's
+  Last heard, as before. Make the dashboard again to get it.
+
+### Removed
+
+- The settings review's answer *Export first* (`export`, also `review.<key>=export` in an
+  answers file): it took the item as *Take the recommended* does and exported nothing, and the
+  installer starts the service right after the switch, whose start deletes. The item that
+  deletes, `[messages] publish_channels = "targets"` taken from `"all"`, offers *Take*, *Keep*
+  and *Decide later* with *Keep* preselected and says how many messages the next start
+  deletes; its row in [configuration.md](docs/configuration.md#messages) says how to keep a
+  copy first. An answers file with `export` now stops the installer before it does anything
+  (#186).
+
 ### Fixed
 
 - The daily update check failed every time with `too_large`, so *Gateway update* never showed a
@@ -100,6 +122,179 @@ format, the command line and Home Assistant discovery are public interfaces
 - [deployment.md](docs/deployment.md#4-operations) says that the restart after an update counts as
   an automatic restart, whose delay grows up to 5 minutes until the next start by hand, and that
   `systemctl reset-failed meshcore-home-gateway` starts the count again without a restart (#185).
+- A stray telemetry fix of a companion that also shares its position in adverts (#177,
+  [ADR 0035](docs/decisions/0035-the-companion-state-model.md)): while its position came from an
+  advert, the movement rule still measured from its last telemetry fix, so a fix farther than
+  `[telemetry] rest_radius_m` from where it rested was held for a probe but published and stored
+  at once, and stayed after the probe dropped it. The rule now measures from the position the
+  gateway publishes: the next fix after an advert took its place is published, and a fix the
+  rule holds never replaces a position.
+- A companion that left range right after one far fix showed, once silent, the last known
+  position where it had rested, though it had reported the far one (#177,
+  [ADR 0035](docs/decisions/0035-the-companion-state-model.md)). Silence now settles the held
+  fix as its last known position, with the time it was reported, and the companion's next fix
+  is published at once, also after a restart of the gateway, so it comes home without passing
+  through the far place. A held fix whose position is withdrawn, or whose place an advert takes,
+  is discarded.
+- An update without a person from 2.3.0a1 or 2.3.0a2 turned on what those pre-releases did not
+  have, without a question and without a line in the log: the daily update check (`[updates]
+  check`), and after 2.3.0a1 the last known positions (`[telemetry] last_known_days`). It now
+  writes their old values, `check = false` and `last_known_days = 0`, and logs each, as an
+  update from 2.2 does; a pre-release counts as having a new default only from the pre-release
+  that brought it on (#186,
+  [ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md#pre-releases)).
+- The switch of an update (`install switch`) keeps the old configuration first, then switches
+  the program and the configuration, and installs the units only after them. A step that
+  failed, such as a full disk or `systemctl`, could leave the new version installed with the old
+  configuration, which would have taken at its next start what the review had kept off; and the
+  installer then said that the version was not installed. Now the program and its
+  configuration match wherever the switch stops, and for an update the installer says that the
+  switch stopped part way and to run `--update` again (#186).
+- The roll back by hand in [deployment.md](docs/deployment.md#update-reconfigure-remove) puts
+  back the configuration an update kept, `config.toml.<old version>`, before the restart: a
+  version before 2.3 refuses the file the review wrote, and its service stayed stopped. An
+  update whose self-test finds problems names that command in its log (#186).
+- `--reconfigure` wrote the new configuration and password file before its settings review;
+  when the review's answers were refused, or *Cancel* was chosen on its final screen, the service
+  started again with the new settings while the log said it ran with its previous configuration.
+  Both files are now kept until the review is done and put back before the service starts
+  again, and the log says so only when they were (#186).
+- The settings review of `--update`, `--review` and `--reconfigure` removes a
+  `config.toml.new` that an earlier run left behind, killed between the review and the switch,
+  before it writes its answers: answers that change nothing no longer put that old file in
+  place of the configuration (#186).
+- After a pre-release that already had a new default, `last_known_days` after 2.3.0a2 and the
+  update check after 2.3.0a3, the review's dialog showed the old value as *Until now* and
+  preselected *Keep*, so Enter turned off what was in effect. It now shows the value in effect
+  as *Yours* and preselects taking it, as an update without a person keeps it; neither the
+  dialog nor the menu before many items says that taking it shares more, since it changes
+  nothing now (#186).
+- The review's dialog said of a setting that widens, "Taking it publishes or keeps more of
+  other people's data", also of the daily update check, which sends this home's address and
+  nobody else's data. It now says "Taking it keeps, shows or sends more than now", the menu
+  before many items marks such a setting "(shares more)", and the dashboard's *Settings* says
+  the same under a widening recommendation; each reason says what goes where. Make the
+  dashboard again after the update (#186).
+- `meshcore-home-gateway config review` printed each item's answer as `KEY=WORD`, which an
+  installer's answers file does not take: `--update` ignored such a line as a setting, and its
+  rules then decided the item. The report now prints `review.KEY=WORD`, the answers file's
+  line, and `config review --apply` and `--plan` take it too (#186).
+- The dashboard's *Settings* counted a recommendation for the last known positions
+  (`[telemetry] last_known_days`) or the daily update check (`[updates] check`) in its top line
+  but showed neither setting, so no row said what was recommended. *Privacy* now shows *Where a
+  silent device was last*, for how many days the map shows it (as on *Map*, at most the history's
+  `positions_days`) or not shown, and *Versions* the *Daily check for a new version*, each with
+  its recommendation. Make the dashboard again after the update (#186).
+- Forgetting a contact (#166, ADR 0037): a remove with `forget` whose link to the radio broke
+  after the write (`failed` with `outcome_unknown`), or that a stop cut short before the table
+  was read back, removed the contact and kept all the gateway had recorded of it. The forget is
+  now journaled before the radio's write, and the next table read that shows the contact gone,
+  in the same run or at the next start, forgets it (`removed` with `forgotten: true`); one that
+  shows it still on the radio drops the forget and deletes nothing.
+- A forget that could not delete the history (`not_forgotten`) of a contact added again in the
+  same run no longer forgets it at the next start: its journal entry goes when the contact is
+  back, with the warning a start gives, so that a later plain remove keeps its `included` mark
+  (#166).
+- Forgetting a former contact (`contacts remove --forget KEY` for a contact removed before) is
+  taken on firmware the gateway is not tested with: it writes nothing to the radio, and was
+  refused `untested_firmware`. A contact still on the radio is refused as before, and
+  `contacts list` says after its reason that a former contact is forgotten still (#166).
+- A remove with `forget` of a contact the radio had just dropped itself (a full table that
+  overwrites the oldest) waits for the table read that found it gone: that read no longer makes
+  the contact a heard node again after the forget, with its key and name in `nodes` (#166).
+- A start with a forget the last run could not finish (its history was off or broken) no longer
+  publishes the contact's messages in `history`, nor its heard node, until the radio's first
+  table read finishes the forget; with the radio away that could last indefinitely. If that
+  read finds the contact on the radio again, the forget is dropped and its chat shows again
+  (#166).
+- Forgetting a former command sender also deletes the time step of its newest accepted code and
+  the times of its wrong codes (`command_code_steps`, `command_code_failures` in `state.json`),
+  which kept its full key. Its newest accepted command time stays, as listed (#166).
+- The advice to keep a copy before a forget with `history export --contact KEY` is gone: that
+  exports one table, the messages by default, so the forget still deleted the positions, the
+  readings and the node row for good. The warning of `contacts remove --forget`, the dashboard's
+  question before *Remove* and the guides now name the way to keep a contact's chat, positions
+  and readings until they age out: a removal without forget (*Remove from radio* on its device
+  page, or `contacts remove` without `--forget`). `history export --contact KEY` stays a filter
+  of the table it exports. Make the dashboard again after the update (#166).
+- With `[history] enabled = false`, the documented choice to record no messages, every forget
+  ended `not_forgotten` (`contacts remove --forget` exited 1), and its journal entry kept the
+  contact's full key in `state.json` for good, tried again at every start; so did the history
+  of `contacts telemetry --forget KEY off`. Such a forget is now done when there is no history
+  file, and deletes the contact's rows from a file an earlier run left, which it never makes or
+  moves aside; only a file that cannot be used or written (of a newer version, no database,
+  read-only) keeps the entry, so that the rows cannot come back when the history is turned on
+  again (#166).
+- The dashboard's question before *Remove* and *What removing does* said that the gateway keeps
+  whether the contact may be asked for its position. A forget keeps only a no: a contact
+  included before is not asked once added again, until someone switches it on. Both now say so.
+  Make the dashboard again after the update (#166).
+- What a forget keeps: privacy.md and the entry of 2.3.0a3 said that it deletes the contact's
+  state in `state.json`, and the Home Assistant guide that the gateway keeps nothing of it. A
+  removal of its device that waits for Home Assistant's next start (at most 30 days) stays, as
+  the MQTT API and ADR 0037 list; both guides now say so. The guides also state the rule of what
+  stays (it protects someone, cannot be told apart from other people's, carries the removal out,
+  or is outside the gateway's reach) and name what their lists left out: the key prefix of its
+  refused commands, the forget's entry in `state.json` until it is done, Home Assistant's device
+  and entity registries, which keep its full key, name, area and labels and give them back when
+  it is added again, and the system log (journald), which they called the journal (#166).
+- Names that read alike through a Cyrillic or Greek letter with marks, such as a Cyrillic o with a
+  diaeresis for `ö` or a Cyrillic e with an acute for `é`, through the Greek lunate sigma for `C`
+  or `c`, or through the long s for `f`, now compare equal: such a heard node is `name_taken` and
+  marked in *Add heard node*, and such a contact's device gets its 8 key digits. Names compare by
+  Unicode's skeleton (UTS #39) as the standard defines it, on the decomposed name and before
+  compatibility normalisation, with all 1,454 entries of `confusables.txt` 15.1.0 whose
+  prototype is ASCII letters and digits. Some device names in Home Assistant change once: a
+  contact whose name now reads like another's gains its 8 key digits, unless someone renamed the
+  device ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #179).
+- A channel text that filled its room could lose its last byte or two on the radio, cut inside
+  a character, while the gateway reported it `sent`, when another app had given the radio a name
+  of more than 31 bytes: the radio keeps 31 bytes, the last possibly inside a character, and
+  puts all of them before the text, while the room left out the part of a character that the
+  radio's name drops since 2.3.0a1. The room now counts the bytes the radio holds, so the gateway
+  cuts such a text itself, as `[messages] truncate` says, or refuses it (#199).
+- The `contact` event of an add request that wrote nothing, refused or ended by a bug, carried
+  the name its link or card claimed as it came, also with `[messages] clean_received`: control,
+  escape and direction characters, hidden tags and any length, also in the attributes of Home
+  Assistant's `event.meshcore_home_gateway_radio1_contact` and its logbook. The gateway now reads
+  a claimed name as the add writes it, canonical, on one line and at most 31 bytes, where it
+  parses the link or card, so every result of the request and `contacts add` on the command line
+  name it so. A claim drawn as nothing alone, such as zero-width spaces, and a bare key have the
+  name `null` in every result but `added`: the result of a write the radio refused or did not
+  confirm named them by the key's first 12 digits, which the add writes in their place
+  ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #179).
+- A channel text that claimed a name whose first character alone takes more than 31 bytes, such as a
+  long joined emoji, a letter with many marks or a black flag with a run of tags, gave that name
+  uncut in `sender_name`, up to 128 bytes. Such a text now claims no name: `sender_name` is `null`,
+  and the text keeps the claim. With `[messages] clean_received`, a claimed name that the cut to 31
+  bytes left ending in a character that draws as nothing, such as a zero-width space, no longer
+  keeps it, in the `received` event and the history (#199).
+- With `[messages] clean_received`, the `command` event carried its `args` as they came, with
+  control, escape and direction characters and hidden tags, while `received` carried the same
+  message's text canonical. `args` is now canonical too; the command is still judged on the text
+  as it came ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #176, #179).
+- With `[messages] clean_received`, the `history` document, and so the attributes of *Message
+  history*, showed the sent messages that the history kept before the update as they were kept:
+  their contact's name with control and direction characters, and a text an automation relayed
+  with hidden tags. It shows them canonical too now, as the received ones; the history's rows
+  stay as they are (#179).
+- The entry of 2.3.0a1 that says "A name or text that a sender cut inside a character ends
+  without that character" holds for names only, as ADR 0034 decides: a message's text cut inside
+  a character still ends with the replacement character U+FFFD (#179).
+- The log line of each connect printed the radio's name, firmware version and model as the radio
+  sent them, so a terminal escape in a name that another app or a client of the radio's TCP link
+  set reached the terminal or the journal as an escape. They are printed quoted and escaped now,
+  as every name in the log is, and so is the firmware version in the warning about untested
+  firmware (#179).
+- The row *Received texts cleaned* on the dashboard's *Settings* page said only that control and
+  direction characters are removed from received texts, and the reason the update review and
+  `config review` give for recommending `[messages] clean_received` spoke of what strangers
+  write, while the setting also cleans names, the household's own contacts' too. The row is now
+  *Received names and texts cleaned* (de *Empfangene Namen und Texte bereinigt*), and it and the
+  review explain the setting with one sentence: *Removes control, direction and hidden
+  characters from received names and texts; emoji stay.* (de *Entfernt Steuer-, Richtungs- und
+  versteckte Zeichen aus empfangenen Namen und Texten; Emoji bleiben.*). Make the dashboard again
+  to get it ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #179).
 
 ## [2.3.0a3] - 2026-12-03
 

@@ -195,8 +195,10 @@ class CompanionSession:
             codec.device_query(), Response.DEVICE_INFO, codec.DeviceInfo, "device query"
         )
         self.info = RadioInfo(self_info, device)
+        # %r: the name, version and model come from the radio, which anyone that may set its name
+        # (another app, a client of its TCP link) fills with any bytes (ADR 0034)
         log.info(
-            "radio %s: %s, firmware %s (code %d), %s",
+            "radio %s: %r, firmware %r (code %d), %r",
             self._transport.description,
             self_info.name,
             device.version,

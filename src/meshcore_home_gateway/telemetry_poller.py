@@ -666,7 +666,7 @@ class TelemetryPoller:
             route=(record.path_hops, record.path_bytes),
             late=late,
             at=now - min(self._wall() - event.received_at, TAKEN_MAX_S),  # when it came
-            rest=self._observer.telemetry_fix(key),  # the reference after a restart
+            rest=self._observer.telemetry_fix(key),  # the movement rule's reference (R1)
         )
         self._newest[key] = (event.session_serial, event.seq)
         if self._own_flood is not None and self._own_flood[0] == key:

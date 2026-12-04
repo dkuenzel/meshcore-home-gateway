@@ -134,7 +134,7 @@ def text_room(config: Config, target: Target | None, radio: RadioInfo | None) ->
     limit = text_limit(
         MAX_TEXT_BYTES,
         channel=channel,
-        radio_name=radio.name if radio is not None else None,
+        name_bytes=radio.name_bytes if radio is not None else None,
         nonce=messages.confirm_nonce,
     )
     policy = TextPolicy(limit, ascii_only=messages.ascii_only, truncate=messages.truncate)

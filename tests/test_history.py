@@ -17,7 +17,12 @@ from meshcore_home_gateway import history as history_module
 from meshcore_home_gateway.core.lpp import Named
 from meshcore_home_gateway.core.mesh import Fix, Heard, Readings, Signal
 from meshcore_home_gateway.core.model import Position
-from meshcore_home_gateway.history import History, Retention
+from meshcore_home_gateway.history import (
+    History,
+    Retention,
+    forget_contact_in,
+    forget_telemetry_in,
+)
 from meshcore_home_gateway.views import HistoryEntry
 
 T = 1_800_000_000.0
@@ -664,6 +669,60 @@ def test_forgetting_a_whole_contact_deletes_every_row_of_its_key(tmp_path: Path)
     history._db.execute("DROP TABLE node")
     assert history.forget_contact(BOB) is None  # all or none, as the telemetry's forget
     assert history._db.execute("SELECT COUNT(*) FROM position").fetchone()[0] == 2
+
+
+def test_a_file_left_by_a_history_off_loses_the_rows_of_a_contact(tmp_path: Path) -> None:
+    """ADR 0037: with `[history] enabled = false` no History holds the file an earlier run left;
+    a forget deletes the contact's rows from it with the same statements, and the telemetry's
+    forget its readings and positions from telemetry. Another contact's rows stay."""
+    path = tmp_path / "history.sqlite3"
+    history = opened(path)
+    for key, name in ((KEY, "Alice"), (BOB, "Bob")):
+        history.add_message(HistoryEntry(T, "in", "contact", "hi", contact_key=key, name=name))
+        history.add_readings(key, T, {"battery_v": 4.1})
+        history.add_position(key, Fix(Position(1, 1), T, "advert"))
+        history.add_position(key, Fix(Position(2, 2), T + 60, "telemetry"))
+        history.node_heard(key, name, 1, Heard(T, "advert"))
+    history.close()
+    assert forget_telemetry_in(path, BOB) == 2  # the reading, the position from telemetry
+    assert forget_contact_in(path, KEY) == 5
+    assert forget_contact_in(path, KEY) == 0
+    history = opened(path)
+    assert [m.contact_key for m in history.recent_messages(5)] == [BOB]
+    assert history.trace(BOB, 0) == [Fix(Position(1, 1), T, "advert")]
+    assert (history.trace(KEY, 0), history.last_readings()) == ([], {})
+    assert [row.key for row in history.nodes()] == [BOB]
+
+
+def test_a_file_left_by_a_history_off_is_never_made_nor_moved_aside(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """No file: nothing to delete, and none is made. A file of a newer version, or one that is
+    not a database, cannot be used: None, and it stays as it was, where it was. A file of an
+    earlier version loses the rows of the tables it has."""
+    path = tmp_path / "history.sqlite3"
+    assert forget_contact_in(path, KEY) == 0
+    assert forget_telemetry_in(path, KEY) == 0
+    assert list(tmp_path.iterdir()) == []
+    path.write_bytes(b"this is not a database" * 100)
+    caplog.set_level(logging.WARNING)
+    assert forget_contact_in(path, KEY) is None
+    assert path.read_bytes().startswith(b"this is not")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["history.sqlite3"]
+    path.unlink()
+    db = sqlite3.connect(path)
+    db.execute("CREATE TABLE message (id INTEGER PRIMARY KEY, contact_key TEXT)")
+    db.execute("INSERT INTO message (contact_key) VALUES (?)", (KEY,))
+    db.execute("PRAGMA user_version = 99")
+    db.commit()
+    db.close()
+    assert forget_contact_in(path, KEY) is None
+    assert "schema version 99 is newer than 2" in caplog.text
+    db = sqlite3.connect(path)
+    db.execute("PRAGMA user_version = 1")  # no reading table yet
+    db.close()
+    assert forget_contact_in(path, KEY) == 1
+    assert schema(path)[0] == 1
 
 
 def test_forgetting_is_one_transaction_and_none_without_a_working_history(

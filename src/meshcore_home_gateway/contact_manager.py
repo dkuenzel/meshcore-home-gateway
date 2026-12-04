@@ -255,7 +255,8 @@ class ContactManager:
         tracked = (mesh.nodes.get(key) or mesh.contacts.get(key)) if key else None
         if key is None or tracked is None:
             return None
-        return LinkContact(key, tracked.node.name, tracked.node.node_type, "heard")
+        name = contact_name(tracked.node.name) or None  # as a link's: as an add writes it
+        return LinkContact(key, name, tracked.node.node_type, "heard")
 
     def _job(
         self,
@@ -511,9 +512,7 @@ class ContactManager:
             await session.refresh_contacts(newer_than=session.commands_sent)
         except RadioError:
             return
-        barrier = Barrier()  # the event after the documents of that read
-        await self._events.put(barrier)
-        await barrier.done.wait()
+        await self._settled()  # after the documents of that read
         record = session.contact_records.get(key)
         if record is not None and record.position is None:
             self._observer.position_cleared(key)
@@ -523,7 +522,9 @@ class ContactManager:
         if session is None or session.closed or session.info is None:
             raise RefusedError("no_radio")
         info = session.info
-        if not self._firmware_allowed(info):
+        writes = self._firmware_allowed(info)
+        # a remove with forget may find a former contact, which writes nothing (ADR 0037)
+        if not writes and not job.forget:
             raise RefusedError("untested_firmware")
         if not self._work.allow(self._mono()):
             raise RefusedError("rate_limited")
@@ -531,7 +532,14 @@ class ContactManager:
         if job.kind == "add":
             await self._add(session, info.public_key, info.device.max_contacts, job)
         else:
-            await self._remove(session, job)
+            await self._remove(session, job, writes=writes)
+
+    async def _settled(self) -> None:
+        """Return once the events before now are handled: the observer's documents and events
+        show the table reads before."""
+        barrier = Barrier()
+        await self._events.put(barrier)
+        await barrier.done.wait()
 
     async def _fresh_table(self, session: RadioPort) -> None:
         """The rules apply to the table as the radio has it now: read again if it changed since
@@ -546,10 +554,10 @@ class ContactManager:
     async def _add(self, session: RadioPort, own_key: str, limit: int, job: Job) -> None:
         heard = job.heard or _node(self._observer.mesh.nodes.get(job.key))
         if heard is not None:  # its own signed advert: name, type and time are the node's
-            name, node_type, advert = heard.name, heard.node_type, heard.last_advert
-        else:  # a claim: the node's first advert replaces name and type (ADR 0017)
+            name, node_type, advert = contact_name(heard.name), heard.node_type, heard.last_advert
+        else:  # a claim, parsed as an add writes it (protocol.links); the node's first advert
+            # replaces its name and type (ADR 0017)
             name, node_type, advert = job.name or "", job.node_type or 1, 0
-        name = contact_name(name) or job.key[:12]
         reason = add_refusal(
             job.key,
             node_type,
@@ -560,20 +568,32 @@ class ContactManager:
         )
         if reason is not None:
             raise RefusedError(reason)
-        request = codec.new_contact(
-            bytes.fromhex(job.key), name, 0, node_type=node_type, last_advert=advert
+        request = codec.new_contact(  # the key's first 12 digits stand in for no name
+            bytes.fromhex(job.key), name or job.key[:12], 0, node_type=node_type, last_advert=advert
         )
-        claimed = Job(job.kind, job.key, job.request_id, job.source, name, node_type, job.heard)
+        claimed = Job(
+            job.kind, job.key, job.request_id, job.source, name or None, node_type, job.heard
+        )  # a result names no name as null, not by the digits that stand in for it
         await self._write(session, claimed, session.write_contact(request))
 
-    async def _remove(self, session: RadioPort, job: Job) -> None:
+    async def _remove(self, session: RadioPort, job: Job, *, writes: bool) -> None:
         """A key the table lacks is refused; with `forget` it is a former contact, which is
-        only forgotten (ADR 0037)."""
+        only forgotten (ADR 0037), on any firmware: nothing is written. That waits until the
+        observer handled the table read that found the contact gone, which would otherwise
+        make it a heard node again after the forget. `writes`: the firmware gate allows the
+        removal."""
+        if job.forget and job.key not in session.contact_records:
+            await self._settled()
+            gone = job.key not in session.contact_records
+            if gone and job.key not in self._observer.mesh.contacts:
+                log.info(
+                    "contact request %s remove %s: a former contact", job.request_id, job.key[:12]
+                )
+                self._observer.forget_former(job.key, job.request_id)
+                return
+        if not writes:
+            raise RefusedError("untested_firmware")
         record = session.contact_records.get(job.key)
-        if record is None and job.forget:
-            log.info("contact request %s remove %s: a former contact", job.request_id, job.key[:12])
-            self._observer.forget_former(job.key, job.request_id)
-            return
         reason = remove_refusal(job.key, table=session.contact_records)
         if reason is not None or record is None:
             raise RefusedError(reason or "unknown_contact")
@@ -617,9 +637,7 @@ class ContactManager:
 
     async def _done(self, job: Job, kind: str, reason: str | None) -> None:
         """The result of a request whose write was tried: after the table read it caused."""
-        barrier = Barrier()
-        await self._events.put(barrier)
-        await barrier.done.wait()
+        await self._settled()
         if reason is not None:
             log.info(
                 "contact request %s %s %s: %s (%s)",

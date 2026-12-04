@@ -1,6 +1,7 @@
 """The telemetry schedule (core/telemetry.py, ADR 0018): pure, on a clock the tests set."""
 
 import itertools
+import weakref
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import get_args
@@ -11,7 +12,9 @@ from meshcore_home_gateway.core import telemetry
 from meshcore_home_gateway.core.airtime import Costs, meshcore_lora
 from meshcore_home_gateway.core.budget import AirtimeBudget
 from meshcore_home_gateway.core.lpp import centre
+from meshcore_home_gateway.core.model import Position
 from meshcore_home_gateway.core.telemetry import (
+    Answered,
     Candidate,
     PauseReason,
     Poll,
@@ -51,6 +54,30 @@ def poll(s: Scheduler, candidates: Sequence[Candidate], now: float) -> Poll:
     return decision
 
 
+# the telemetry fix the observer publishes for each contact of a scheduler, from the moves the
+# scheduler returned: what the poller passes with every answer (ADR 0035, R1)
+PUBLISHED: weakref.WeakKeyDictionary[Scheduler, dict[str, Position]] = weakref.WeakKeyDictionary()
+
+
+def answered(
+    s: Scheduler,
+    key: str,
+    now: float,
+    cells: tuple[int, int] | None,
+    *,
+    route: tuple[int | None, int | None] | None = None,
+    late: bool = False,
+    at: float | None = None,
+) -> Answered:
+    """An answer of 19 bytes as the poller passes it on: with the telemetry fix the observer
+    publishes, which each `publish` and `confirm` moves (ADR 0035, R1)."""
+    published = PUBLISHED.setdefault(s, {})
+    taken = s.answered(key, now, cells, 19, route=route, late=late, at=at, rest=published.get(key))
+    if cells is not None and taken.move in ("publish", "confirm"):
+        published[key] = centre(*cells)
+    return taken
+
+
 def ask(
     s: Scheduler,
     candidates: Sequence[Candidate],
@@ -63,7 +90,7 @@ def ask(
     p = poll(s, candidates, now)
     s.sent(p, flood=p.flood, now=now)
     if answer:
-        s.answered(p.key, now + 2, cells, 19)
+        answered(s, p.key, now + 2, cells)
     else:
         s.unanswered(p.key, now + 5)
     return p
@@ -97,7 +124,7 @@ def test_one_request_in_flight_and_a_gap_after_each_outcome() -> None:
     s.sent(first, flood=False, now=0.0)
     assert s.in_flight == A
     assert s.decide(EU, [direct(A), direct(B)], 1.0) == telemetry.STEP_S
-    s.answered(A, 3.0, HOME, 19)
+    answered(s, A, 3.0, HOME)
     assert [s.in_flight] == [None]
     assert s.decide(EU, [direct(A), direct(B)], 5.0) == pytest.approx(8.0)  # 10 s after it
     assert poll(s, [direct(A), direct(B)], 13.0).key == B
@@ -116,7 +143,7 @@ def test_lanes_bound_the_hourly_airtime() -> None:
             continue
         s.sent(decision, flood=False, now=now)
         sent.append(now)
-        s.answered(decision.key, now + 1, (HOME[0] + int(now), HOME[1]), 19)  # always moving
+        answered(s, decision.key, now + 1, (HOME[0] + int(now), HOME[1]))  # always moving
         now += 1
     own, mesh = s.used_s(now)
     assert own <= 0.83 + 18.0
@@ -205,7 +232,7 @@ def test_a_flood_answered_teaches_a_path_and_a_direct_answer_resets_the_spacing(
     flood = poll(s, [pathless(A, heard_at=900.0)], 900.0)
     assert flood.flood
     s.sent(flood, flood=True, now=900.0)
-    s.answered(A, 903.0, HOME, 19, route=(1, 1))  # the table read after the path it sent
+    answered(s, A, 903.0, HOME, route=(1, 1))  # the table read after the path it sent
     interval = s.interval_s(A, 903.0)
     assert interval is not None
     assert interval == pytest.approx(1839.0, abs=1)  # resting, one hop
@@ -264,7 +291,7 @@ def test_a_due_flood_does_not_wait_forever_behind_direct_polls(heard_every_s: fl
         if decision.key in answers:  # each moves 111 m between two answers
             answers[decision.key] += 1
             cells = (HOME[0] + 10 * (answers[decision.key] % 2), HOME[1])
-            s.answered(decision.key, now + 1, cells, 19)
+            answered(s, decision.key, now + 1, cells)
         else:
             s.unanswered(decision.key, now + 9)
         polls.append((now, decision.key))
@@ -317,7 +344,7 @@ def test_a_move_needs_a_probe_beyond_r_and_rest_needs_two_answers_within_it() ->
     ]:
         decision = poll(s, [direct(A)], now)
         s.sent(decision, flood=False, now=now)
-        assert s.answered(A, now + 1, cells, 19).move == move, cells
+        assert answered(s, A, now + 1, cells).move == move, cells
         assert (s.view(A, now + 1), s.interval_s(A, now + 1)) == (view, interval), cells
         now = s_next(s, A, now + 1)
     assert isinstance(s.decide(EU, [direct(A)], now - 0.5), float)  # not before
@@ -328,7 +355,7 @@ def test_the_rest_radius_is_the_schedulers_and_a_restart_seeds_the_rest_fix() ->
     reference, so a companion that did not move stays at rest and one that moved is probed."""
     s = Scheduler(0.0, lanes=wide, rest_radius_m=25.0)
     ask(s, [direct(A)], 0.0)
-    assert s.answered(A, 902.0, (HOME[0] + 3, HOME[1]), 19).move == "hold"  # 33 m
+    assert answered(s, A, 902.0, (HOME[0] + 3, HOME[1])).move == "hold"  # 33 m
     saved = Saved({A: SavedContact(0.0, answered_age_s=10.0, located=True)})
     rest = centre(*HOME)
     for cells, move in [(HOME, "keep"), ((HOME[0] + 10, HOME[1]), "hold")]:
@@ -337,7 +364,57 @@ def test_the_rest_radius_is_the_schedulers_and_a_restart_seeds_the_rest_fix() ->
         assert r.answered(A, 1.0, cells, 19, rest=rest).move == move
     r = Scheduler(0.0, saved=saved, lanes=wide)
     r.sent(poll(r, [direct(A)], 0.0), flood=False, now=0.0)
-    assert r.answered(A, 1.0, HOME, 19).move == "publish"  # nothing published from telemetry
+    assert r.answered(A, 1.0, HOME, 19, rest=None).move == "publish"  # none from telemetry
+
+
+def test_the_published_telemetry_fix_is_the_reference_of_every_answer() -> None:
+    """ADR 0035, R1: the poller passes the telemetry fix the gateway publishes with every
+    answer, and the movement rule takes it whenever it differs from its own reference. None, as
+    after an advert took the position's place: the next fix is published at any distance, and
+    the class stays. Another fix, as after silence settled an excursion (R4): the companion went
+    there, so it is on a trip from it, and its next fix is published at once."""
+    s = Scheduler(0.0, lanes=wide)
+    lat, lon = HOME
+    now = 0.0
+    for cells, rest, move, view in [
+        (HOME, None, "publish", "resting"),  # the first fix
+        ((lat + 1, lon), centre(*HOME), "keep", "resting"),  # 11 m
+        ((lat + 10, lon), None, "publish", "resting"),  # 111 m, after an advert took the place
+        ((lat + 20, lon), centre(lat + 10, lon), "hold", "resting"),  # 111 m from it: probed
+        (HOME, centre(lat + 20, lon), "publish", "moving"),  # silence settled the excursion
+        ((lat + 1, lon), centre(*HOME), "publish", "moving"),  # within R: one of two
+    ]:
+        s.sent(poll(s, [direct(A)], now), flood=False, now=now)
+        assert s.answered(A, now + 1, cells, 19, rest=rest).move == move, cells
+        assert s.view(A, now + 1) == view, cells
+        now = s_next(s, A, now + 1)
+
+
+@pytest.mark.parametrize(
+    ("rest", "cells"),
+    [
+        ((HOME[0] + 20, HOME[1]), HOME),  # silence settled the far fix: back home
+        (HOME, (HOME[0] + 20, HOME[1])),  # stopped during the probe: far again
+    ],
+)
+def test_a_held_excursion_is_saved_as_on_a_trip(
+    rest: tuple[int, int], cells: tuple[int, int]
+) -> None:
+    """ADR 0035: the held fix lives in the observer's memory and is lost with a restart, and the
+    scheduler does not see a settle. So a schedule saved while a fix is held counts as on a
+    trip, and after the restart the next fix is published at once, from whichever telemetry fix
+    the gateway restored: the settled far one (a companion back home never shows it as current)
+    or the rest fix (no probe is left to decide)."""
+    s = Scheduler(0.0, lanes=wide)
+    ask(s, [direct(A)], 0.0)
+    s.sent(poll(s, [direct(A)], 902.0), flood=False, now=902.0)
+    assert answered(s, A, 903.0, (HOME[0] + 20, HOME[1])).move == "hold"  # 222 m
+    saved = s.export(1000.0)
+    assert saved.contacts[A].still == 0
+    r = Scheduler(1060.0, saved=saved, elapsed_s=60.0, lanes=wide)
+    r.sent(poll(r, [direct(A)], 1060.0), flood=False, now=1060.0)
+    assert r.answered(A, 1061.0, cells, 19, rest=centre(*rest)).move == "publish"
+    assert r.view(A, 1061.0) == "moving"
 
 
 def test_the_motion_and_since_when_follow_what_is_published_and_survive_a_restart() -> None:
@@ -351,7 +428,7 @@ def test_the_motion_and_since_when_follow_what_is_published_and_survive_a_restar
     for cells in [HOME, (lat + 5, lon), (lat + 10, lon), (lat + 10, lon), (lat + 10, lon)]:
         decision = poll(s, [direct(A)], now)
         s.sent(decision, flood=False, now=now)
-        s.answered(A, now + 1, cells, 19)
+        answered(s, A, now + 1, cells)
         said.append(s.motion(A))
         now = s_next(s, A, now + 1)
     assert said == [
@@ -364,7 +441,7 @@ def test_the_motion_and_since_when_follow_what_is_published_and_survive_a_restar
     for cells in [(lat + 10, lon)] * 3:
         decision = poll(s, [direct(A)], now)
         s.sent(decision, flood=False, now=now)
-        s.answered(A, now + 1, cells, 19)
+        answered(s, A, now + 1, cells)
         now = s_next(s, A, now + 1)
     found = s.motion(A)
     assert found is not None
@@ -453,7 +530,7 @@ def test_a_late_answer_undoes_the_timeout() -> None:
     s.sent(p, flood=False, now=902.0)
     s.unanswered(A, 907.0)
     assert s.view(A, 907.0) == "retrying"
-    s.answered(A, 930.0, HOME, 19, late=True)
+    answered(s, A, 930.0, HOME, late=True)
     assert s.view(A, 930.0) == "resting"
     assert due_at(s, [direct(A)], 931.0, 5000.0) == pytest.approx(
         1830.0
@@ -467,10 +544,10 @@ def test_an_answer_taken_later_counts_from_when_it_came() -> None:
     ask(s, [direct(A)], 0.0)
     s.sent(poll(s, [direct(A)], 902.0), flood=False, now=902.0)
     s.unanswered(A, 907.0)
-    s.answered(A, 990.0, HOME, 19, late=True, at=920.0)
+    answered(s, A, 990.0, HOME, late=True, at=920.0)
     assert s.answered_ages(1000.0) == s.located_ages(1000.0) == {A: 80.0}
     assert due_at(s, [direct(A)], 991.0, 5000.0) == pytest.approx(1820.0)
-    s.answered(A, 2000.0, HOME, 19, late=True, at=2005.0)  # the wall clock went back meanwhile
+    answered(s, A, 2000.0, HOME, late=True, at=2005.0)  # the wall clock went back meanwhile
     assert s.state(A, 2000.0) == "answering"
 
 
@@ -692,7 +769,7 @@ def test_the_flood_count_stops_at_the_limit_the_state_file_takes() -> None:
         now = 10.0 + i * 100.0
         p = Poll(A, True, Costs(0.0, 0.0), "flood")
         s.sent(p, flood=True, now=now)
-        s.answered(A, now + 1, HOME, 19)
+        answered(s, A, now + 1, HOME)
     assert s.export(3000.0).contacts[A].floods == telemetry.MAX_FAILURES
 
 
@@ -703,7 +780,7 @@ def test_a_debt_survives_a_restart_and_new_radio_settings() -> None:
     sent = due_at(s, [direct(A)], 0.0, 200.0)
     s.sent(poll(s, [direct(A)], sent), flood=False, now=sent)
     s.flooded_reply(A, sent + 1)  # 11.75 s in the mesh, beyond the level
-    s.answered(A, sent + 2, HOME, 19)
+    answered(s, A, sent + 2, HOME)
     saved = s.export(sent + 2)
     refilled = 90.0 / 3600 * (sent + 2)  # the mesh lane filled while the own lane did
     assert saved.mesh_debt_s == pytest.approx(0.887 + 11.75 - refilled, abs=0.01)
@@ -984,23 +1061,23 @@ def test_state_of_restored_and_parked_contacts() -> None:
 def test_answered_returns_true_for_the_first_answer_and_after_two_failures() -> None:
     s = Scheduler(0.0, lanes=wide)
     s.sent(poll(s, [direct(A)], 0.0), flood=False, now=0.0)
-    assert s.answered(A, 2.0, HOME, 19).back is True  # its first
+    assert answered(s, A, 2.0, HOME).back is True  # its first
     s.sent(poll(s, [direct(A)], 902.0), flood=False, now=902.0)
-    assert s.answered(A, 904.0, HOME, 19).back is False
+    assert answered(s, A, 904.0, HOME).back is False
     ask(s, [direct(A)], 1804.0, answer=False)
     s.sent(poll(s, [direct(A)], 1839.0), flood=False, now=1839.0)
-    assert s.answered(A, 1841.0, HOME, 19).back is False  # after one failure
+    assert answered(s, A, 1841.0, HOME).back is False  # after one failure
     ask(s, [direct(A)], 2741.0, answer=False)
     ask(s, [direct(A)], 2776.0, answer=False)
     s.sent(poll(s, [direct(A)], 4581.0), flood=False, now=4581.0)
-    assert s.answered(A, 4583.0, HOME, 19).back is True  # after two
-    assert s.answered(B, 4600.0, HOME, 19).back is False  # a key it does not know
+    assert answered(s, A, 4583.0, HOME).back is True  # after two
+    assert answered(s, B, 4600.0, HOME).back is False  # a key it does not know
     r = Scheduler(0.0, saved=Saved({A: SavedContact(0.0, answered_age_s=100.0)}), lanes=wide)
     r.sent(poll(r, [direct(A)], 0.0), flood=False, now=0.0)
-    assert r.answered(A, 2.0, HOME, 19).back is False  # it answered before the restart
+    assert answered(r, A, 2.0, HOME).back is False  # it answered before the restart
     r.forget(A, 10.0)
     r.sent(poll(r, [direct(A)], 20.0), flood=False, now=20.0)
-    assert r.answered(A, 22.0, HOME, 19).back is True  # its first since it was included again
+    assert answered(r, A, 22.0, HOME).back is True  # its first since it was included again
 
 
 def test_forget_drops_the_answers_and_keeps_the_flood_limits() -> None:
@@ -1008,7 +1085,7 @@ def test_forget_drops_the_answers_and_keeps_the_flood_limits() -> None:
     ask(s, [direct(A)], 0.0)
     flood = poll(s, [pathless(A, heard_at=900.0)], 900.0)  # its path was reset; heard
     s.sent(flood, flood=True, now=900.0)
-    s.answered(A, 903.0, HOME, 19, route=(1, 1))
+    answered(s, A, 903.0, HOME, route=(1, 1))
     version = s.version
     s.forget(A, 963.0)  # excluded a minute after the answer
     assert s.version != version  # saved with the next save

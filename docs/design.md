@@ -667,8 +667,8 @@ key. It knows what the parser does not:
 * the current recommendation, if any: a value or *let the gateway decide*, the version since
   which it holds, its concern (security, privacy, reliability, feature), a one-sentence reason
   and the effect of taking it;
-* who may change the key: the installer (which dialog), the file, the gateway (unless the file
-  sets it) or the radio (a seed key of ADR 0020).
+* who may change the key: the installer (which dialog), the file or the gateway (unless the file
+  sets it).
 
 An effect is one of *deletes* (the first start with the value deletes stored data), *grants*
 (someone gains a right), *widens* (more data is published, kept, read or sent off the host,
@@ -679,23 +679,24 @@ resort: what the gateway can derive, it derives (`burst_s`, §6.3).
 
 Tests keep the registry true: its keys are the keys the parser reads and the keys of
 `configuration.md`; each last default equals the parser's; a key whose default changed recommends
-the new one; the changelog names every key whose default or recommendation changes in a version;
-the release plan refuses a changed default without its history entry. `tools/recommendations.py`
-writes the table *Recommended values and changed defaults* of `configuration.md` from it.
+the new one. A test that the changelog names every key whose default or recommendation changes in
+a version, and the release plan's check that refuses a changed default without its history entry,
+follow with #255. `tools/recommendations.py` writes the table *Recommended values and changed
+defaults* of `configuration.md` from it.
 
 **The update review.** The new version reviews the file before it becomes active:
-`config review` (§6.9) lists what changes or deserves a decision, in four kinds: `changes_now` (a
-default changed and the file does not set the key), `deviates` (the file sets another value than
-the recommended), `offered` (the default is not the recommended) and `deprecated`. An item is
+`config review` (§6.9) lists what changes or deserves a decision, in three kinds: `changes_now`
+(a default changed and the file does not set the key), `deviates` (the file sets another value
+than the recommended) and `offered` (the default is not the recommended). An item is
 listed only when taking it changes the value in effect for this installation. A key the gateway
 decides is an item only when the file pins it, or when its default became derived and the
 derived value differs from the old default here (`burst_s` at a slow preset). Identity and trust
-settings without a recommendation are never items. Every item that deletes stored data offers
-*Export first*, with the count of the rows it would delete. The consent rules:
+settings without a recommendation are never items. An item that deletes stored data says how
+many rows the next start would delete. The consent rules:
 
-* The recommended value is preselected only when taking it is *neutral*; otherwise *keep* is.
-  Before a first start that deletes data because the release changed a default, *Export first*
-  is preselected.
+* The preselected answer leaves the value in effect, unless taking the recommended value is
+  *neutral*: so *take* for a neutral item and for a changed default the installed pre-release
+  already had (the dialog shows that value as the administrator's), *keep* otherwise.
 * An unattended run without a `review` answer changes nothing the file sets and records nothing
   as kept; `review` and `review.KEY` answers act as ADR 0036's table says. A changed default that
   grants or widens is written with its old value. `review=recommended` in an answers file takes
@@ -727,7 +728,7 @@ never as a warning. Home Assistant changes nothing in the file.
 | `meshcore-home-gateway advert [--wait S]` | Ask the running gateway to make its radio send its advert once to the radios in direct range (`advert/send`, zero hop) and print the `advert` event as a JSON line. Exit 0 on `sent` (with `--wait 0`: once the broker took the request), 1 on `refused`, `failed`, no result in `--wait` (default 30 s) or the gateway offline. |
 | `meshcore-home-gateway contacts list [--json]` | The radio's contacts and the heard nodes, from the retained documents (tab-separated: kind, key, type, `protected`/`removable`/`look_alike`, heard, name). |
 | `meshcore-home-gateway contacts add [--wait S] CONTACT` | Add a contact: a full key, a heard node as `KEY12…KEY8` (a name may follow, as Home Assistant's select lists it), a contact link or card; prints the full key to compare. Exit 0 on `added` (with `--wait 0`: once the broker took the request), 1 on `refused`, `failed`, no result in `--wait` (default 30 s) or the gateway offline, 2 when the text is no key, link or card, or a label names no single node. |
-| `meshcore-home-gateway contacts remove [--wait S] KEY` | Remove a contact (full key or `KEY12…KEY8`); exit codes as for `add`, 0 on `removed`. |
+| `meshcore-home-gateway contacts remove [--wait S] [--forget] KEY` | Remove a contact (full key or `KEY12…KEY8`); exit codes as for `add`, 0 on `removed`. `--forget` also deletes what the gateway keeps of it, also of a contact removed before (its full key; ADR 0037); standard error says what goes, what stays, and that a removal without `--forget` keeps them until they age out. Exit 0 on `removed` or `forgotten` without a reason (`not_forgotten` is 1). |
 | `meshcore-home-gateway contacts link` | Print the gateway's contact link (for a QR code). |
 | `meshcore-home-gateway commands enrol KEY` | Give a command sender (a full key of `[commands] senders`) a new code secret in `[commands] codes_file` (160 random bits; the file keeps its mode and group, a new one gets 0640 and the configuration's group) and print it as an `otpauth://` line for an authenticator app on standard output; standard error says the secret to type in and to restart the service. Exit 1 without `codes_file`, for a key that is not a sender or a file it cannot read or write, 2 for text that is no full key. |
 | `meshcore-home-gateway commands revoke KEY` | Remove the code secret of a key that is no longer in `[commands] senders` from `[commands] codes_file`; the file keeps its mode and group, and stays when it holds no secret any more. Standard error says to restart the service and, when no secret is ignored any more, names each sender without a secret: it then commands without a code. Exit 1 without `codes_file`, for a key that is still a sender (without its secret it would command without a code), a key without a secret, or a file it cannot read or write; 2 for text that is no full key. |
@@ -737,11 +738,11 @@ never as a warning. Home Assistant changes nothing in the file.
 | `meshcore-home-gateway doctor [--state-dir DIR]` | One line per check, `ok`, `warning` or `problem`: the configuration and its warnings, a radio over TCP, TLS, the broker login and whether the broker takes clients without a user name, the gateway online, its radio, a radio clock more than 60 s off, a contested link, untested firmware, the health section, and from the gateway's `findings` document why its radio cannot be reached, a restart of the gateway that an update waits for and a daily update check that has not succeeded for three days, then on this host the free space for the state, automatic security updates and a restart that updates wait for. Exit 1 when a check finds a problem. |
 | `meshcore-home-gateway backup FILE [--with-secrets] [--state-dir DIR]` | Write the configuration, `state.json`, `telemetry-excluded.json`, a copy of `history.sqlite3` made with SQLite's online backup and `MANIFEST.json` (version, time, paths, files, whether the password is in it) into a tar.gz that only its owner can read, while the service runs; never over an existing file. The broker password's line becomes a comment unless `--with-secrets`, which also takes the files `password_file` and `codes_file` name. Exit 1 when a file cannot be read or the archive written. |
 | `meshcore-home-gateway retire [--yes] [--state-dir DIR]` | With the service stopped: remove the gateway, its controls and every contact device (also one whose removal is pending) from Home Assistant, each bound to all components it had first; clear every retained document under the gateway's topics and every retained message of its Homie device `homie/meshcore-<node_id>/…`, also with `[homie]` off now (`$state` first), but not a device whose `$state` says that a gateway is connected to it (`init`, `ready`, `alert`, `sleeping`); leave its availability `offline`; then read them again. It reads them with QoS 0, until none has come for a second (Mosquitto passes on at most 1040 to a subscription with QoS 1, [platform notes](platform-notes.md#mosquitto)). Without `--yes`, count what it would do. Exit 1 while the gateway is online, when the broker refuses, or when a retained message is left after clearing. |
-| `meshcore-home-gateway history export [--table T] [--format F] [--since DATE] [--state-dir DIR]` | Print a table of the history (`messages`, `positions` or `readings`) as JSON lines (`jsonl`) or CSV, oldest first, read only while the service runs. Times in ISO 8601 and UTC; `--since` takes a date or a date and time in ISO 8601 (UTC without a zone). In CSV, control characters become spaces and a text that begins with `=`, `+`, `-` or `@` gets a leading `'`, so that a spreadsheet shows it rather than computes it. Columns that a history not yet migrated lacks stay empty. Since 2.1 `messages` ends with `target`, `delivery_id`, `queued_at` (a time), `suspect` (`true` or `false`) and `reason`, since 2.2 then `nonce` (`true` or `false`), the keys of the `history` document ([mqtt-api.md](mqtt-api.md#history-history)). Exit 1 without a history or with one of a newer version. |
+| `meshcore-home-gateway history export [--table T] [--format F] [--since DATE] [--contact KEY] [--state-dir DIR]` | Print a table of the history (`messages`, `positions` or `readings`) as JSON lines (`jsonl`) or CSV, oldest first, read only while the service runs; `--contact` only the rows of one contact (its full key). Times in ISO 8601 and UTC; `--since` takes a date or a date and time in ISO 8601 (UTC without a zone). In CSV, a text is one line as `shown` makes it (control characters become spaces), and one that begins with `=`, `+`, `-` or `@`, also after spaces or as a fullwidth sign, gets a leading `'`, so that a spreadsheet shows it rather than computes it. CSV is for reading in a spreadsheet: Excel may drop the `'` when it saves the file as CSV and opens it again. Programs read `jsonl`, the default, which keeps every text exact (escaped for the terminal). Columns that a history not yet migrated lacks stay empty. Since 2.1 `messages` ends with `target`, `delivery_id`, `queued_at` (a time), `suspect` (`true` or `false`) and `reason`, since 2.2 then `nonce` (`true` or `false`), the keys of the `history` document ([mqtt-api.md](mqtt-api.md#history-history)). Exit 1 without a history or with one of a newer version. |
 | `meshcore-home-gateway config render` | Write a validated configuration (TLS files loaded) from `key=value` answers (installer). |
 | `meshcore-home-gateway config answers` | Print a configuration as answers, the inverse of `render` (installer, reconfigure). |
-| `meshcore-home-gateway config review [--from-version V] [--state-dir DIR] [--json \| --list \| --plan D \| --apply D --output FILE]` | Since 2.3: compare the configuration with this version's defaults and recommendations ([§6.8](#68-configuration)): without a mode a report for people, `--json` the items, `--list` tab-separated lines with finished texts for the installer, `--plan` the text of the installer's final screen, `--apply` a new configuration from one `KEY=recommended\|keep\|later\|export` line per open item (other keys are a usage error). Read only but for `--output`; it never connects to the radio or the broker and never prints a secret. Exit 0, also with open items; 2 on a usage error; 78 when the file cannot be reviewed. |
-| `meshcore-home-gateway install switch --unit FILE [--config-new FILE]` | Since 2.3: run as root by a staged zipapp in `/usr/local/lib/meshcore-home-gateway/`: put itself under its versioned name, point `current.pyz` and `/usr/local/bin/meshcore-home-gateway` at it, install the units, reload systemd; then, with `--config-new`, keep the configuration as `config.toml.<old version>` and move the new one in place (the installer, later the updater). |
+| `meshcore-home-gateway config review [--from-version V] [--state-dir DIR] [--json \| --list \| --plan D \| --apply D --output FILE]` | Since 2.3: compare the configuration with this version's defaults and recommendations ([§6.8](#68-configuration)): without a mode a report for people, `--json` the items, `--list` tab-separated lines with finished texts for the installer, `--plan` the text of the installer's final screen, `--apply` a new configuration from one `review.KEY=recommended\|keep\|later` line per open item, the line the report prints and an installer's answers file takes (other keys are a usage error). Read only but for `--output`; it never connects to the radio or the broker and never prints a secret. Exit 0, also with open items; 2 on a usage error; 78 when the file cannot be reviewed. |
+| `meshcore-home-gateway install switch [--unit FILE] [--config-new FILE --keep FILE]` | Since 2.3: run as root by a staged zipapp in `/usr/local/lib/meshcore-home-gateway/`: with `--config-new` first keep the configuration as `config.toml.<old version>` (`--keep`); then put itself under its versioned name, point `current.pyz` and `/usr/local/bin/meshcore-home-gateway` at it, move the new configuration in place, and only then install the units and reload systemd (the installer, later the updater). |
 | `meshcore-home-gateway broker acl [--role homeassistant]` | Since 2.3: print the broker ACL lines the role needs for this configuration's topics, from the table the gateway subscribes with; each line knows the version it appeared in, so the update review names the new ones. |
 
 Exit codes: 0 success, 1 failure, 2 usage error (invalid arguments), 78 configuration error (the
@@ -914,16 +915,23 @@ Two controls stand side by side, and neither relies on the other:
   writes to the radio follows the same rules, whatever the setting says.
 * **Encoded at every sink**, for that sink: JSON for the documents and events, slugs and keys for
   topics and identifiers, the macro `m()` and HTML-block placement in the dashboard's cards
-  (§6.13), `shown` for the command line, labels and CSV cells, `%r` in the log, parameters in SQL.
+  (§6.13), `shown` for labels and CSV cells, `%r` in the log, parameters in SQL. The command line
+  shows each character a terminal may obey (`LINE_UNSAFE`: control, format, line and paragraph
+  separators) as a space in its lines, keeping column spaces, and writes it as a `\u` escape in
+  its JSON, so the value stays exact; both keep a joiner inside a sequence and a flag's tags.
 
 Where text enters the core: the radio's records and adverts, the heard nodes and the recent
 messages restored from the history (the stored rows stay as they are; what is published from them
 is canonical), and the documents the state file kept (the observer); a message's text after its
 command is judged, its sender's name and the name a channel message claims (the inbox); the
-refusals the state file kept; a removal's result. The codec stays faithful, except that a name
-cut inside a UTF-8 sequence loses that sequence instead of ending in U+FFFD, and that the radio's
-own name, a contact's, an advert's and the sender a channel text claims are cut to the 31 bytes
-the radio keeps of a name (#199).
+refusals the state file kept; a removal's result. A name a contact link or card claims is on its
+way to the radio: it is read as an add writes it (`contact_name`, at most 31 bytes) where the link
+is parsed, whatever the setting says, so a request's every result names it so. The codec stays
+faithful, except that a name cut inside a UTF-8 sequence loses that sequence instead of ending in
+U+FFFD, and that the radio's own name, a contact's, an advert's and the sender a channel text
+claims are cut to the 31 bytes the radio keeps of a name (#199); a claim with no whole character
+within them claims none. The room of a channel text counts the bytes the radio holds of
+its own name, a sequence cut at the end included: the firmware puts all of them before the text.
 
 Who sent a text decides what it may do, never how it is escaped:
 
@@ -937,14 +945,18 @@ Who sent a text decides what it may do, never how it is escaped:
 
 **Names that identify.** `name_key` compares names as a person reads them. It starts with
 `canonical_name`, whatever the setting says, so a control character drops out instead of counting
-as a space, as it did up to 2.2. Then NFKC, case folding, invisible characters left out, and the
-UTS #39 skeleton for characters that look like Latin letters or digits (480 entries of
-`confusables.txt` 15.1.0, the Unicode version of Debian 13's Python). The skeleton maps a capital
-`I` to `l`, so the key takes the skeleton of the case-folded skeleton and counts `i` as `l`:
-`AIice`, `A1ice` and `ALICE` compare as `Alice`, `B0b` as `Bob`. A name that holds an explicit
-direction embedding, override or isolate counts as taken whatever its letters: with `false` it
-keeps them, and a screen may then show its letters in another order than the key compares. A
-taken name only gains a mark (§7.2), never a refusal.
+as a space, as it did up to 2.2. Then invisible characters left out, the UTS #39 skeleton for
+characters that look like Latin letters or digits as the standard defines it (NFD, the 1,454
+entries of `confusables.txt` 15.1.0 whose prototype is ASCII letters and digits, NFD; 15.1.0 is
+the Unicode version of Debian 13's Python), NFKD and case folding. The skeleton comes first, so
+that a Cyrillic or Greek letter with marks compares as the Latin letter with the same marks, and
+NFKD turns no look-alike into another letter (the long s, which reads as `f`, into `s`). The
+skeleton maps a capital `I` to `l`, so the key takes the skeleton of the case-folded skeleton and
+counts `i` as `l`: `AIice`, `A1ice` and `ALICE` compare as `Alice`, `B0b` as `Bob`, and so do
+`Ilse` and `Lise`, the cost of the fold. A name that holds an explicit direction embedding,
+override or isolate counts as taken whatever its letters: with `false` it keeps them, and a
+screen may then show its letters in another order than the key compares. A taken name only gains
+a mark (§7.2), never a refusal.
 
 **The setting.** With `clean_received = false`, texts and names stay as they came, and the
 encoders at the sinks keep them inert. `name_key`, `shown`, the CSV guard and the dropped cut
@@ -960,9 +972,11 @@ and a name a contact or a channel claims can be false: the dashboard shows where
 it does not clean the meaning.
 
 **Tests.** One hostile corpus (`tests/hostile_corpus.py`) feeds the unit and property tests of the
-module, the codec, the run end to end on the emulated radio, the Home Assistant contract tests,
-and the check of the frontend's Markdown pipeline, which CI runs for every pinned Home Assistant
-series (§10).
+module and the codec, and each rule has a test named in the record's *Confirmation*. The Home
+Assistant contract tests render hostile names and texts of their own in every card, and the check
+of the frontend's Markdown pipeline, which CI runs for every pinned Home Assistant series, reads
+those cards (§10). A scan of every publication on the emulated radio fed from the corpus, which
+catches a sink that leaks what a rule drops, follows before 2.3.0 (#254).
 
 ## 7 Security
 
@@ -986,7 +1000,7 @@ boundaries and what stands in the way of each; this section is its summary.
 | --- | --- |
 | Spoofed command over the air | Commands only from direct messages, which the firmware authenticates with the key shared between sender and radio; channel messages never command (anyone with the channel secret can write any name). |
 | Look-alike contact with the same 6-byte key prefix | Permissions and targets bind full public keys. The sender must be the only contact with its prefix in the table read after the message arrived, and no other key with that prefix may have been seen on the radio in the last 24 hours, so a look-alike that came and went counts. Commands that waited in the radio before the bridge connected are rejected (§7.3). Recommended radio settings, warned about at connect: manual adding, no contact type added automatically. |
-| A node named like a contact or the gateway (anyone chooses a node's name; look-alike letters from other scripts, digits for letters, a capital I for an l; direction overrides) | Names are compared as a person reads them (NFKC, case folding, the UTS #39 skeleton of characters that look like Latin letters or digits, with a capital I and a lower-case i as an l, characters drawn as nothing left out: Unicode's default ignorables of any category, such as variation selectors and Hangul fillers, and every format character; the braille blank as a space; a name of such characters alone is one blank name); with `[messages] clean_received`, the default since 2.3, a name holds no direction override, so it displays as it compares, and with `false` a name that holds one counts as taken (§6.14). Such a heard node is `name_taken` in `nodes` and the `node` event and marked in *Add heard node*; a contact named like the gateway's device or a contact added before gets a device named with its key's first 8 digits. Labels start with the key's digits, which a person compares with the node's screen (SEC-007, [ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md)). |
+| A node named like a contact or the gateway (anyone chooses a node's name; look-alike letters from other scripts, digits for letters, a capital I for an l; direction overrides) | Names are compared as a person reads them (the UTS #39 skeleton of characters that look like Latin letters or digits, also with their marks, then NFKD and case folding, with a capital I and a lower-case i as an l, characters drawn as nothing left out: Unicode's default ignorables of any category, such as variation selectors and Hangul fillers, and every format character; the braille blank as a space; a name of such characters alone is no name, #89); with `[messages] clean_received`, the default since 2.3, a name holds no direction override, so it displays as it compares, and with `false` a name that holds one counts as taken (§6.14). Such a heard node is `name_taken` in `nodes` and the `node` event and marked in *Add heard node*; a contact named like the gateway's device or a contact added before gets a device named with its key's first 8 digits. Labels start with the key's digits, which a person compares with the node's screen (SEC-007, [ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md)). |
 | Characters in a name or text that steer what reads it: terminal escapes, direction overrides, tags hidden from people but read by a language model | With `[messages] clean_received`, the default since 2.3, names and texts lose them where they enter, and keep emoji and every script; every sink encodes what it prints (§6.14). |
 | Replayed command packet | Sender timestamp must be newer than the last accepted one of that sender (persisted; a command refused because the broker was unreachable counts too) and within `max_age_s` of the bridge clock. Exact repeats are dropped for an hour, also those of a rejected command. |
 | Command injection into the automation system | Only configured single words become event types; arguments are data. The bridge executes nothing. Automations must treat `args` as untrusted. |
@@ -1264,7 +1278,7 @@ command's packet first, so a replay costs at most one answer per rate-limit toke
 | 1024 keys excluded | count | `off` for a further key refused; `on` removes keys | `contact`: `refused`, `too_many` |
 | An exclusion while the request waits for the radio's lock | the request's last check | withdrawn before the write | log debug |
 | An answer of a contact excluded meanwhile | after the table wait, and in the observer | dropped; a silence counts as nothing learned | log debug |
-| History broken, off, or of a newer version | open or write error | readings neither stored nor restored; `forget` cannot delete; documents and Home Assistant go on | log warning; `excluded` with `not_forgotten` |
+| History broken, off, or of a newer version | open or write error | readings neither stored nor restored; `forget` cannot delete, except with the history off, which deletes from a file an earlier run left (none: nothing to delete); documents and Home Assistant go on | log warning; `excluded` with `not_forgotten`, with the history off only for a file left that cannot be used or written |
 | More than 16 reading keys of one contact | count | the rest only in the document | log info, once per key and run |
 | An unpublished CayenneLPP type | decoder | not published | log debug |
 | A bug while the states are evaluated | exception | logged at most once a minute; the step goes on | log error |
@@ -1404,7 +1418,7 @@ version, like the CI matrix, and fails if one is missing.
 | The outgoing queue kept across restarts, alerts first | [0028](decisions/0028-outgoing-queue-kept-across-restarts.md) |
 | What a contact of the radio is trusted with | [0029](decisions/0029-what-a-contact-is-trusted-with.md) |
 | A release checked by CI, the installer's self-test and the maintainer's use | [0030](decisions/0030-release-checked-by-ci-self-test-and-use.md) |
-| Untrusted text: canonical where it enters, encoded at every sink (proposed) | [0034](decisions/0034-untrusted-text-from-the-mesh.md) |
+| Untrusted text: canonical where it enters, encoded at every sink | [0034](decisions/0034-untrusted-text-from-the-mesh.md) |
 | The companion state model: presence, positions that age, confirmed movement (proposed) | [0035](decisions/0035-the-companion-state-model.md) |
 | The settings registry, recommendations and the update review by the new version (proposed) | [0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md) |
 

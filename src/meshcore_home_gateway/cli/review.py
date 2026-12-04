@@ -53,6 +53,7 @@ from meshcore_home_gateway.state import AirtimeLevel, JsonStateFile
 HISTORY_FILE = "history.sqlite3"
 DELETING = "messages.publish_channels"  # the one item of 2.3 whose taking deletes stored data
 BURST = "airtime.burst_s"  # derived since 2.3 (#181)
+WORDS = frozenset(a.value for a in Answer)  # recommended, keep, later
 
 
 def file_keys(text: str) -> dict[str, object]:
@@ -101,7 +102,8 @@ def _item_json(item: Item) -> dict[str, object]:
 
 
 def _report(items: list[Item]) -> list[str]:
-    """The review for people: each item with its exact answer line."""
+    """The review for people: each item with its exact answer line, as an answers file takes it
+    and `--apply` too."""
     if not items:
         return [tr("Nothing to review: every setting is as this version recommends.")]
     lines: list[str] = []
@@ -135,7 +137,7 @@ def _report(items: list[Item]) -> list[str]:
             "  "
             + tr(
                 "Answer: {key}={answer} (or {answers})",
-                key=item.key.key,
+                key=f"review.{item.key.key}",
                 answer=item.preselected,
                 answers=answers,
             )
@@ -205,14 +207,16 @@ def _concern(concern: settings.Concern) -> str:
     }[concern]
 
 
-def _effect_word(effect: settings.Effect) -> str:
-    """What taking an item does, in a few words, after its key."""
-    return {
+def _marked(item: Item) -> str:
+    """An item's key in the menu before many items, with what taking it does in a few words;
+    without them when that changes nothing now (`early`, as in `_effect_text`)."""
+    word = {
         settings.Effect.DELETES: tr("deletes data"),
         settings.Effect.GRANTS: tr("gives a right"),
-        settings.Effect.WIDENS: tr("publishes more"),
-        settings.Effect.NEUTRAL: "",
-    }[effect]
+        settings.Effect.WIDENS: tr("shares more"),
+        settings.Effect.NEUTRAL: None,
+    }[item.effect]
+    return item.key.written if word is None or item.early else f"{item.key.written} ({word})"
 
 
 def asked(item: Item) -> bool:
@@ -222,10 +226,14 @@ def asked(item: Item) -> bool:
 
 
 def _effect_text(item: Item, deleted: int | None) -> str | None:
+    """What taking an item does; nothing for a changed default the installed pre-release had
+    already, whose taking leaves the value in effect (`early`)."""
+    if item.early:
+        return None
     if item.effect is settings.Effect.GRANTS:
         return tr("Taking it gives someone a right.")
-    if item.effect is settings.Effect.WIDENS:
-        return tr("Taking it publishes or keeps more of other people's data.")
+    if item.effect is settings.Effect.WIDENS:  # whose data, the reason says (ADR 0036)
+        return tr("Taking it keeps, shows or sends more than now.")
     if item.effect is settings.Effect.DELETES:
         if deleted is None:
             return tr("Taking it deletes stored data at the next start.")
@@ -241,7 +249,9 @@ def _effect_text(item: Item, deleted: int | None) -> str | None:
 def item_text(item: Item, number: int, total: int, deleted: int | None = None) -> list[str]:
     """The text of an item's menu, at most ITEM_LINES lines above its choices."""
     title = tr_text(item.key.title) if item.key.title is not None else item.key.written
-    if item.kind is Kind.CHANGES_NOW:
+    if item.kind is Kind.CHANGES_NOW and item.early:  # the new default is in effect already
+        labels, values = (tr("Yours:"), tr("New default:")), (item.current, item.proposed)
+    elif item.kind is Kind.CHANGES_NOW:
         labels, values = (tr("Until now:"), tr("New default:")), (item.old, item.proposed)
     else:
         labels, values = (tr("Yours:"), tr("Recommended:")), (item.current, item.proposed)
@@ -284,7 +294,6 @@ def choices(item: Item) -> list[tuple[Answer, str]]:
         if now
         else tr("Keep mine: {value} (not asked again)", value=mine),
         Answer.LATER: tr("Decide later (asked at the next update)"),
-        Answer.EXPORT: tr("Export the history first, then take it"),
     }
     return [(answer, _cut(labels[answer], LABEL)) for answer in item.answers]
 
@@ -314,9 +323,7 @@ def bulk(items: list[Item]) -> tuple[list[str], list[tuple[str, str]]]:
                 len(others),
                 count=len(others),
             ),
-            *_wrapped(
-                ", ".join(f"{i.key.written} ({_effect_word(i.effect)})" for i in others), "  "
-            ),
+            *_wrapped(", ".join(_marked(i) for i in others), "  "),
         ]
     menu: list[tuple[str, str]] = []
     if neutral and others:
@@ -368,8 +375,7 @@ def plan(items: list[Item], decisions: dict[str, Answer], after: Sequence[str] =
         answer = decisions.get(
             item.key.key, Answer.RECOMMENDED if item.kind is Kind.CHANGES_NOW else Answer.LATER
         )
-        taken = answer in (Answer.RECOMMENDED, Answer.EXPORT)
-        if item.kind is Kind.CHANGES_NOW and taken and not asked(item):
+        if item.kind is Kind.CHANGES_NOW and answer is Answer.RECOMMENDED and not asked(item):
             value = tr(
                 "{value} (was {old})",
                 value=_shown(item, item.proposed),
@@ -383,8 +389,7 @@ def plan(items: list[Item], decisions: dict[str, Answer], after: Sequence[str] =
         elif answer is Answer.LATER:
             value, state = _shown(item, item.current), tr("asked again at the next update")
         else:
-            value = _shown(item, item.proposed)
-            state = tr("exported, then taken") if answer is Answer.EXPORT else tr("taken")
+            value, state = _shown(item, item.proposed), tr("taken")
         answers.append(f"  {item.key.written}  {value}  {state}")
     lines: list[str] = []
     if changes:
@@ -471,19 +476,21 @@ def _list(items: list[Item], installed: str | None, language: str, deleted: int 
 
 
 def _decisions(text: str) -> dict[str, Answer]:
+    """`--apply` and `--plan`: `review.KEY=WORD` lines, as the report prints them and an answers
+    file holds them; the installer sends them without `review.`."""
     found: dict[str, Answer] = {}
     for number, line in enumerate(text.split("\n"), start=1):
         if not line.strip():
             continue
         key, sep, word = (part.strip() for part in line.partition("="))
-        if not sep or word not in {a.value for a in Answer}:
+        if not sep or word not in WORDS:
             raise ValueError(
                 tr(
-                    "decisions line {number}: expected KEY=recommended|keep|later|export",
+                    "decisions line {number}: expected review.KEY=recommended|keep|later",
                     number=number,
                 )
             )
-        found[key] = Answer(word)
+        found[key.removeprefix("review.")] = Answer(word)
     return found
 
 
@@ -506,10 +513,7 @@ def _unattended_answers(text: str) -> tuple[Answer | None, dict[str, Answer]]:
         if not line.strip():
             continue
         key, sep, word = (part.strip() for part in line.partition("="))
-        allowed = {Answer.RECOMMENDED, Answer.KEEP, Answer.LATER}
-        if key.startswith("review."):
-            allowed.add(Answer.EXPORT)
-        if not sep or not (key == "review" or key.startswith("review.")) or word not in allowed:
+        if not sep or not (key == "review" or key.startswith("review.")) or word not in WORDS:
             raise ValueError(
                 tr("answers line {number}: expected review=WORD or review.KEY=WORD", number=number)
             )
@@ -766,7 +770,7 @@ def add_parser(
         type=Path,
         default=None,
         help=tr_help(
-            "the final screen for a file of KEY=answer lines (- for stdin); writes nothing"
+            "the final screen for a file of review.KEY=answer lines (- for stdin); writes nothing"
         ),
     )
     mode.add_argument(
@@ -774,7 +778,7 @@ def add_parser(
         type=Path,
         default=None,
         help=tr_help(
-            "write the answers of a file of KEY=recommended|keep|later|export lines (- for stdin)"
+            "write the answers of a file of review.KEY=recommended|keep|later lines (- for stdin)"
         ),
     )
     parser.add_argument(

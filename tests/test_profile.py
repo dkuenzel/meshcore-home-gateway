@@ -440,6 +440,7 @@ def test_untested_firmware_is_only_observed(caplog: pytest.LogCaptureFixture) ->
         warning.getMessage()
     )
     assert "Troubleshooting" in warning.getMessage()
+    assert "firmware 'v1.18.0' (code 15)" in warning.getMessage()  # quoted: the radio wrote it
     assert manager.report is not None
     document = settings_document(manager.report, START_TIME)
     assert (document["status"], document["observing"]) == ("differs", True)
