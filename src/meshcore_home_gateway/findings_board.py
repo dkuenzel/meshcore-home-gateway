@@ -16,7 +16,6 @@ from typing import Any, Final
 from meshcore_home_gateway import findings
 from meshcore_home_gateway.config import Config
 from meshcore_home_gateway.findings import Finding
-from meshcore_home_gateway.texts import Text
 from meshcore_home_gateway.views import iso
 
 log = logging.getLogger(__name__)
@@ -82,12 +81,7 @@ class FindingsBoard:
 
     def restart_waiting(self, replaced: Sequence[str]) -> None:
         """An update replaced what the service loaded; it restarts once nothing is on its way."""
-        text = Text(
-            "an update replaced {replaced}: the gateway restarts once no message is queued or "
-            "being delivered",
-            replaced=", ".join(replaced),
-        )
-        self._set("restart", [Finding("update_waits_for_restart", text)])
+        self._set("restart", findings.restart(replaced))
 
     async def run(self) -> None:
         """The host's findings at the start and then hourly."""

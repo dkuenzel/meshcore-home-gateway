@@ -179,3 +179,39 @@ def test_the_radio_as_the_gateways_documents_say() -> None:
 def test_a_finding_takes_its_level_and_place_from_its_code() -> None:
     finding = Finding("disk_low", Text("x"))
     assert (finding.level, finding.where) == CODES["disk_low"][:2]
+
+
+def test_what_only_the_service_finds_is_read_from_its_document() -> None:
+    """doctor reads the codes that only the running service can find from its `findings`
+    document (ADR 0040, amended): why the radio cannot be reached, and a restart an update waits
+    for. The rest it checks itself, so it takes nothing else from the document."""
+    document = {
+        "findings": [
+            {"code": "update_waits_for_restart", "values": {}},
+            {"code": "radio_download_mode", "values": {}},
+            {"code": "disk_low", "values": {"free_mb": 1}},  # doctor checks the host itself
+            {"code": "no_such_code"},
+            "radio_replugged",
+        ]
+    }
+    found = findings.from_service(document)
+    assert [f.code for f in found] == ["radio_download_mode", "update_waits_for_restart"]
+    assert named_as_declared(found)
+    assert {f.code for f in findings.from_service({"findings": [{"code": "radio_replugged"}]})} == {
+        "radio_replugged"
+    }
+    assert {
+        "update_waits_for_restart",
+        "radio_replugged",
+        "radio_download_mode",
+    } == findings.FROM_SERVICE
+    malformed: list[object] = [
+        None,
+        "online",
+        [],
+        {"findings": None},
+        {"findings": {"code": 1}},
+        {"findings": [{"code": []}, {"code": {"radio_replugged": 1}}]},  # a code that is no text
+    ]
+    for bad in malformed:
+        assert findings.from_service(bad) == []

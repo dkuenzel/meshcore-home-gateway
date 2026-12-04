@@ -7584,6 +7584,15 @@ msgid "✗ not sent: waited too long"
 msgstr ""
 
 #: src/meshcore_home_gateway/findings.py
+msgid "an update replaced what the gateway loaded: it restarts once no message is queued or being delivered"
+msgstr ""
+
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "an update replaced {replaced}: the gateway restarts once no message is queued or being delivered"
+msgstr ""
+
+#: src/meshcore_home_gateway/findings.py
 msgid "an update waits for a restart of the container"
 msgstr ""
 
@@ -7649,11 +7658,6 @@ msgstr ""
 
 #: src/meshcore_home_gateway/findings.py
 msgid "unattended-upgrades is not installed: security updates wait for someone to install them (docs/deployment.md)"
-msgstr ""
-
-#: src/meshcore_home_gateway/findings_board.py
-#, python-brace-format
-msgid "an update replaced {replaced}: the gateway restarts once no message is queued or being delivered"
 msgstr ""
 
 #. key is the setting mqtt.cert_file; path and key_file are files.

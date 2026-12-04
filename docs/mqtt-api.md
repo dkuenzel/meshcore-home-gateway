@@ -508,7 +508,9 @@ A failed check keeps the release it found last; the check's own journal says why
 Retained; what is easily missed, as codes, each saying where it is fixed
 ([ADR 0040](decisions/0040-findings-as-codes-where-the-household-is.md)). The same checks as
 `meshcore-home-gateway doctor`, which prints them in the command line's language; a front end
-words each code in its own. The configuration's findings are found at the start, the host's at
+words each code in its own. `doctor` runs the checks itself, except those only the running
+service can make (`radio_replugged`, `radio_download_mode`, `update_waits_for_restart`), which it
+reads from this document. The configuration's findings are found at the start, the host's at
 the start and then hourly, the radio's with each `state` document; the document goes out when it
 changed, and with every document after a connect to the broker. `doctor` alone checks what needs
 a login of its own: whether the broker takes clients without a user name.

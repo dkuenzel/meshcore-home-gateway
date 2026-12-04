@@ -2,8 +2,10 @@
 configuration and its warnings, the broker (login, TLS, anonymous clients), the running gateway
 (its radio, clock, link, firmware and health), and the host (free space, automatic updates, a
 restart that updates wait for). Each line says ok, warning or problem; the exit status is 1 when
-any says problem. The findings are those the service publishes (findings.py, ADR 0040); the
-broker's anonymous clients and its TLS need a login of their own, which only doctor makes."""
+any says problem. The findings are those the service publishes (findings.py, ADR 0040): doctor
+checks them itself, except those only the running service can find (why the radio cannot be
+reached, a restart an update waits for), which it reads from the service's `findings` document;
+the broker's anonymous clients and its TLS need a login of their own, which only doctor makes."""
 
 from __future__ import annotations
 
@@ -63,7 +65,7 @@ def broker_findings(config: Config) -> list[Finding]:
             tls_context(mqtt)
         except (OSError, ValueError) as exc:
             return [Finding(PROBLEM, tr("TLS: {detail}", detail=exc))]
-    session = broker.GatewaySession(config, ("state", "contacts"), "doctor")
+    session = broker.GatewaySession(config, ("state", "contacts", "findings"), "doctor")
     try:
         error = session.open()
         if error is not None:
@@ -76,6 +78,7 @@ def broker_findings(config: Config) -> list[Finding]:
             session.document("availability"),
             session.document("state"),
             session.document("contacts"),
+            session.document("findings"),
         )
         return findings
     finally:
@@ -111,8 +114,11 @@ def _anonymous(config: Config) -> list[Finding]:
     return [Finding(OK, tr("the broker refuses clients without a user name"))]
 
 
-def gateway_findings(availability: Any, state: Any, contacts: Any) -> list[Finding]:
-    """What the running gateway reports of itself (docs/mqtt-api.md, State)."""
+def gateway_findings(
+    availability: Any, state: Any, contacts: Any, published: Any = None
+) -> list[Finding]:
+    """What the running gateway reports of itself (docs/mqtt-api.md, State), and of its
+    `findings` (`published`) those only it can find (docs/mqtt-api.md, Findings)."""
     if availability != "online":
         return [Finding(PROBLEM, tr("the gateway is not online (is its service running?)"))]
     if not isinstance(state, dict):
@@ -120,6 +126,7 @@ def gateway_findings(availability: Any, state: Any, contacts: Any) -> list[Findi
     findings = [Finding(OK, tr("the gateway is online"))]
     if state.get("radio") != "connected":
         findings.append(Finding(PROBLEM, tr("the radio is not connected")))
+    findings += _lines(checks.from_service(published))
     findings += _lines(checks.radio(state, contacts))
     health = state.get("health")
     if isinstance(health, dict) and health.get("degraded"):

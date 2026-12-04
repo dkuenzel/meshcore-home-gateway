@@ -7,6 +7,10 @@ Where a finding is fixed: `gateway` (its configuration, or the gateway itself), 
 installer on the Proxmox host), `host` (the container's system), `radio` (its firmware, its plug)
 or `meshcore_app` (a companion's app). A value is only what the code's text names, never a key
 beyond its first 12 digits, a password, a host or an address.
+
+Some codes only the running service can find: why it cannot reach the radio, and a restart an
+update waits for (`FROM_SERVICE`). `doctor` reads those from the service's `findings` document
+and checks the rest itself.
 """
 
 from __future__ import annotations
@@ -14,7 +18,7 @@ from __future__ import annotations
 import shlex
 import shutil
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final, Literal
@@ -65,6 +69,11 @@ CODES: Final[Mapping[str, tuple[Level, Where, tuple[str, ...]]]] = {
     "radio_download_mode": (PROBLEM, "radio", ()),
 }
 PLACES: Final[tuple[Where, ...]] = ("gateway", "installer", "host", "radio", "meshcore_app")
+# the codes only the running service can find, in its link to the radio and in what it loaded;
+# doctor takes them from the service's `findings` document
+FROM_SERVICE: Final = frozenset(
+    {"update_waits_for_restart", "radio_replugged", "radio_download_mode"}
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -292,3 +301,38 @@ def link(*, replugged: bool, download_mode: bool) -> list[Finding]:
         )
         found.append(Finding("radio_download_mode", text))
     return found
+
+
+# --- the service ------------------------------------------------------------------------------
+
+
+def restart(replaced: Sequence[str]) -> list[Finding]:
+    """An update replaced what the service loaded (replaced.py), which restarts once nothing is
+    on its way. The service names what was replaced; the document does not, so `doctor`, which
+    reads the finding from there, gives none."""
+    if replaced:
+        text = Text(
+            "an update replaced {replaced}: the gateway restarts once no message is queued or "
+            "being delivered",
+            replaced=", ".join(replaced),
+        )
+    else:
+        text = Text(
+            "an update replaced what the gateway loaded: it restarts once no message is queued "
+            "or being delivered"
+        )
+    return [Finding("update_waits_for_restart", text)]
+
+
+def from_service(document: object) -> list[Finding]:
+    """The findings of the service's `findings` document that only the running service can find
+    (`FROM_SERVICE`), for `doctor`: so that its report and the household's dashboard say the same
+    (ADR 0040). Nothing for a document it cannot read, nor for an entry whose code is no text."""
+    entries = document.get("findings") if isinstance(document, Mapping) else None
+    codes = FROM_SERVICE.intersection(
+        entry["code"]
+        for entry in (entries if isinstance(entries, list) else [])
+        if isinstance(entry, Mapping) and isinstance(entry.get("code"), str)
+    )
+    found = link(replugged="radio_replugged" in codes, download_mode="radio_download_mode" in codes)
+    return found + (restart(()) if "update_waits_for_restart" in codes else [])

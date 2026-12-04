@@ -7586,6 +7586,15 @@ msgid "✗ not sent: waited too long"
 msgstr "✗ nicht gesendet: zu lange gewartet"
 
 #: src/meshcore_home_gateway/findings.py
+msgid "an update replaced what the gateway loaded: it restarts once no message is queued or being delivered"
+msgstr "ein Update hat ersetzt, was das Gateway geladen hat: es startet neu, sobald keine Nachricht mehr wartet oder zugestellt wird"
+
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "an update replaced {replaced}: the gateway restarts once no message is queued or being delivered"
+msgstr "ein Update hat {replaced} ersetzt: das Gateway startet neu, sobald keine Nachricht mehr wartet oder zugestellt wird"
+
+#: src/meshcore_home_gateway/findings.py
 msgid "an update waits for a restart of the container"
 msgstr "ein Update wartet auf einen Neustart des Containers"
 
@@ -7652,11 +7661,6 @@ msgstr "die Uhr des Funkgeräts geht gegenüber der des Hosts {seconds} s nach: 
 #: src/meshcore_home_gateway/findings.py
 msgid "unattended-upgrades is not installed: security updates wait for someone to install them (docs/deployment.md)"
 msgstr "unattended-upgrades ist nicht installiert: Sicherheitsupdates warten darauf, dass jemand sie installiert (docs/deployment.md)"
-
-#: src/meshcore_home_gateway/findings_board.py
-#, python-brace-format
-msgid "an update replaced {replaced}: the gateway restarts once no message is queued or being delivered"
-msgstr "ein Update hat {replaced} ersetzt: das Gateway startet neu, sobald keine Nachricht mehr wartet oder zugestellt wird"
 
 #. key is the setting mqtt.cert_file; path and key_file are files.
 #: src/meshcore_home_gateway/mqtt/client.py

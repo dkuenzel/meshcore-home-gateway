@@ -21,6 +21,12 @@ format, the command line and Home Assistant discovery are public interfaces
   ask about 2 new settings*), and without one says *The update asks about no new setting*. It
   said *The update asks about no setting* also where the update's review asks again about an
   earlier recommendation that the configuration differs from (#185).
+- `doctor` names what only the running gateway finds, as the dashboard's *Gateway* page does: a
+  radio plugged in again under another device number, a radio waiting in its download mode, and
+  the restart an update waits for. It reads them from the gateway's `findings` document; before,
+  it said only that the radio is not connected (#185,
+  [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments),
+  amended).
 - An answer of GitHub or a `release.json` that the check cannot take (JSON nested too deep, a
   setting's `kind` or `effect` that is no text, assets that are no list) is recorded as `invalid`
   or `no_asset` in `checked.json`; the check ended with a traceback and recorded nothing (#185).
