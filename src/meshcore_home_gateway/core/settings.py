@@ -341,7 +341,8 @@ REGISTRY: Final[tuple[Key, ...]] = (
             "2.3.0",
             Concern.SECURITY,
             Text(
-                "Shows a new version in Home Assistant; GitHub sees this home's address once a day."
+                "Shows a new version, security fixes among them, in Home Assistant; GitHub sees "
+                "this home's address once a day."
             ),
             Effect.WIDENS,
         ),

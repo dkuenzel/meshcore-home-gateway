@@ -2166,8 +2166,8 @@ msgid "Removes control, direction and hidden characters from what strangers writ
 msgstr "Entfernt Steuer-, Richtungs- und versteckte Zeichen aus dem, was Fremde schreiben; Emoji bleiben."
 
 #: src/meshcore_home_gateway/core/settings.py
-msgid "Shows a new version in Home Assistant; GitHub sees this home's address once a day."
-msgstr "Zeigt eine neue Version in Home Assistant; GitHub sieht einmal am Tag die Adresse dieses Zuhauses."
+msgid "Shows a new version, security fixes among them, in Home Assistant; GitHub sees this home's address once a day."
+msgstr "Zeigt eine neue Version in Home Assistant, auch eine mit Sicherheitskorrekturen; GitHub sieht einmal am Tag die Adresse dieses Zuhauses."
 
 #: src/meshcore_home_gateway/core/settings.py
 msgid "The gateway fits it to the radio's settings, so that an advert and an alert fit in together."

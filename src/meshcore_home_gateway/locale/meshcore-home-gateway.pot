@@ -2164,7 +2164,7 @@ msgid "Removes control, direction and hidden characters from what strangers writ
 msgstr ""
 
 #: src/meshcore_home_gateway/core/settings.py
-msgid "Shows a new version in Home Assistant; GitHub sees this home's address once a day."
+msgid "Shows a new version, security fixes among them, in Home Assistant; GitHub sees this home's address once a day."
 msgstr ""
 
 #: src/meshcore_home_gateway/core/settings.py

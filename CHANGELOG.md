@@ -47,6 +47,11 @@ format, the command line and Home Assistant discovery are public interfaces
   meshcore-home-gateway-update-check`: as root it wrote files in `update/` that the gateway's
   user cannot read. A check that succeeded names the newest release and the installed version;
   it printed nothing (#185).
+- The review's reason for the daily update check names what makes it a security
+  recommendation: *Shows a new version, security fixes among them, in Home Assistant; GitHub sees
+  this home's address once a day.* [deployment.md](docs/deployment.md#4-operations) has a row to
+  check for a new version now, and [privacy.md](docs/privacy.md) says that the check runs only
+  while the gateway runs, and that GitHub's public download count counts the checks (#185).
 - The update check named the program's version in its `User-Agent`, though ADR 0039 says it
   sends nothing about the installation; it now sends `meshcore-home-gateway` alone, and GitHub
   sees only the container's address and the time (#185).
