@@ -741,7 +741,7 @@ never as a warning. Home Assistant changes nothing in the file.
 | `meshcore-home-gateway history export [--table T] [--format F] [--since DATE] [--contact KEY] [--state-dir DIR]` | Print a table of the history (`messages`, `positions` or `readings`) as JSON lines (`jsonl`) or CSV, oldest first, read only while the service runs; `--contact` only the rows of one contact (its full key). Times in ISO 8601 and UTC; `--since` takes a date or a date and time in ISO 8601 (UTC without a zone). In CSV, a text is one line as `shown` makes it (control characters become spaces), and one that begins with `=`, `+`, `-` or `@`, also after spaces or as a fullwidth sign, gets a leading `'`, so that a spreadsheet shows it rather than computes it. CSV is for reading in a spreadsheet: Excel may drop the `'` when it saves the file as CSV and opens it again. Programs read `jsonl`, the default, which keeps every text exact (escaped for the terminal). Columns that a history not yet migrated lacks stay empty. Since 2.1 `messages` ends with `target`, `delivery_id`, `queued_at` (a time), `suspect` (`true` or `false`) and `reason`, since 2.2 then `nonce` (`true` or `false`), the keys of the `history` document ([mqtt-api.md](mqtt-api.md#history-history)). Exit 1 without a history or with one of a newer version. |
 | `meshcore-home-gateway config render` | Write a validated configuration (TLS files loaded) from `key=value` answers (installer). |
 | `meshcore-home-gateway config answers` | Print a configuration as answers, the inverse of `render` (installer, reconfigure). |
-| `meshcore-home-gateway config review [--from-version V] [--state-dir DIR] [--json \| --list \| --plan D \| --apply D --output FILE]` | Since 2.3: compare the configuration with this version's defaults and recommendations ([§6.8](#68-configuration)): without a mode a report for people, `--json` the items, `--list` tab-separated lines with finished texts for the installer, `--plan` the text of the installer's final screen, `--apply` a new configuration from one `review.KEY=recommended\|keep\|later` line per open item, the line the report prints and an installer's answers file takes (other keys are a usage error). Read only but for `--output`; it never connects to the radio or the broker and never prints a secret. Exit 0, also with open items; 2 on a usage error; 78 when the file cannot be reviewed. |
+| `meshcore-home-gateway config review [--from-version V] [--state-dir DIR] [--json \| --list \| --plan D \| --notes \| --apply D --output FILE]` | Since 2.3: compare the configuration with this version's defaults and recommendations ([§6.8](#68-configuration)): without a mode a report for people, `--json` the items, `--list` tab-separated lines with finished texts for the installer, `--plan` the text of the installer's final screen, `--notes` what to do after an update from `--from-version` as tab-separated lines, `log` ones in English and `box` ones for the update's last box, `--apply` a new configuration from one `review.KEY=recommended\|keep\|later` line per open item, the line the report prints and an installer's answers file takes (other keys are a usage error). Read only but for `--output`; it never connects to the radio or the broker and never prints a secret. Exit 0, also with open items; 2 on a usage error; 78 when the file cannot be reviewed. |
 | `meshcore-home-gateway install switch [--unit FILE] [--config-new FILE --keep FILE]` | Since 2.3: run as root by a staged zipapp in `/usr/local/lib/meshcore-home-gateway/`: with `--config-new` first keep the configuration as `config.toml.<old version>` (`--keep`); then put itself under its versioned name, point `current.pyz` and `/usr/local/bin/meshcore-home-gateway` at it, move the new configuration in place, and only then install the units and reload systemd (the installer, later the updater). |
 | `meshcore-home-gateway broker acl [--role homeassistant]` | Since 2.3: print the broker ACL lines the role needs for this configuration's topics, from the table the gateway subscribes with; each line knows the version it appeared in, so the update review names the new ones. |
 
@@ -750,8 +750,8 @@ systemd unit does not restart on it).
 
 Texts for people follow the language of the environment ([§6.12](#612-translations)); machine
 output, exit codes and `run` never change with it. The texts of the installer's boxes that a
-machine output carries are texts for people: the `box` lines of `probe --list profile` and of
-`config review --notes`
+machine output carries are texts for people: the `plan box` lines of `probe --list profile` and
+the `box` lines of `config review --notes`
 ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)).
 
 ### 6.10 Logging and observability
@@ -802,12 +802,12 @@ machinery and English only. Another language comes as a contribution of its cata
 
 | Output | Reader | Language from |
 | --- | --- | --- |
-| `--help`, argparse's errors, `check-config`, `config render`'s errors, the `probe` report, the notes and errors of `send` and `contacts` | operator, installer boxes | the environment |
+| `--help`, argparse's errors, `check-config`, `config render`'s errors, the `probe` report, the notes and errors of `send` and `contacts`, the `plan box` lines of `probe --list profile` and the `box` lines of `config review --notes` | operator, installer boxes | the environment |
 | everything `run` prints, the log, `sd_notify` | journal, support | always English |
-| `probe --list`, `--json`, `listen`, `send --wait`, the results of `contacts add`, `remove` and `telemetry` with a wait, `contacts list`, `contacts link`, `config answers`, `--version` | scripts, the installer | always English |
+| `probe --list` but its `plan box` lines, `--json`, `listen`, `send --wait`, the results of `contacts add`, `remove` and `telemetry` with a wait, `contacts list`, `contacts link`, `config answers`, `--version` | scripts, the installer | always English |
 | entity, device and model names in Home Assistant; the dashboard ([§6.13](#613-dashboard)) | the household | `[homeassistant] language` |
-| the installer's dialogs, buttons and boxes | operator on the host | its first menu, shown once a language besides English is offered |
-| the installer's own log lines, `--help`, errors before the menu, `--update`, `--answers` runs | operator, support | always English |
+| the installer's dialogs, buttons and boxes | operator on the host | its first menu, shown once a language besides English is offered; while they are English, in a terminal, a review that asks and the update's last box take `[homeassistant] language` (`--update` and `--review` have no menu) |
+| the installer's own log lines, `--help`, errors before the menu, `--answers` runs, `--update` without a terminal | operator, support | always English |
 
 * **Catalogs compiled when loaded** ([ADR 0027](decisions/0027-message-catalogs-compiled-when-loaded.md)).
   `src/meshcore_home_gateway/locale/` holds the template `meshcore-home-gateway.pot` and one PO

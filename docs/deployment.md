@@ -137,7 +137,9 @@ when its SHA-256 is the one the script carries (the release attests the script);
 stay English and a box says so. The dialogs, their buttons and boxes, and the program's messages
 they show then follow the language; on a new installation it becomes the default of the
 language of the names in Home Assistant. The script's own log lines, `--help`, errors before the
-menu, `--update` and runs with `--answers` stay English.
+menu and runs with `--answers` stay English. `--update` and `--review` have no menu: in a
+terminal, a settings review that asks and the update's last box speak the language of
+`[homeassistant] language`, as a review that asks does after an English menu.
 
 The next dialog chooses the setup; each item starts with its name, which an answers file gives as
 `setup=default` or `setup=advanced`. **Default** (recommended) asks only what has no sensible
