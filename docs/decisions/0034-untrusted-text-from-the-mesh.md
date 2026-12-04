@@ -515,3 +515,7 @@ Amendments:
   sequence cut at the end out, but the room of a channel text counts the bytes the radio holds,
   not those of that name: one byte too many in the room let the firmware cut the end of a full
   text inside a character.
+* Amended on 2026-12-04 (#179): the result of an add that wrote nothing (refused, or ended by a
+  bug) names the node a link or card only claims as the add writes it (`contact_name`), whatever
+  the setting says, as the added contact's event does: the claim is a name from the bus on its
+  way to the radio. Before, it carried the claim as it came, of any length.

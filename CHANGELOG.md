@@ -25,6 +25,12 @@ format, the command line and Home Assistant discovery are public interfaces
   puts all of them before the text, while the room left out the part of a character that the
   radio's name drops since 2.3.0a1. The room now counts the bytes the radio holds, so the gateway
   cuts such a text itself, as `[messages] truncate` says, or refuses it (#199).
+- The `contact` event of an add request that wrote nothing, refused or ended by a bug, carried
+  the name its link or card claimed as it came, also with `[messages] clean_received`: control,
+  escape and direction characters, hidden tags and any length, also in the attributes of Home
+  Assistant's `event.meshcore_home_gateway_radio1_contact` and its logbook. It now carries the
+  name as the add would write it: canonical, on one line, at most 31 bytes
+  ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #179).
 
 ## [2.3.0a3] - 2026-12-03
 

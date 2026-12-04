@@ -10,6 +10,7 @@ import os
 import struct
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import pytest
 
@@ -323,6 +324,55 @@ def test_management_off_refuses_and_names_the_key(tmp_path: Path) -> None:
             assert (index["manage"], index["manage_reason"]) == (False, "management_off")
             bob = bus.payloads(f"{ROOT}/contacts/{BOB.public_key.hex()}")[-1]
             assert bob["removable"] is False
+
+    scenario(main)
+
+
+# a stranger's link: escape, override, a run of zero-width spaces, far more than 31 bytes
+HOSTILE_NAME = "\x1b[31mEvil\u202eecilA" + "\u200b" * 5 + "X" * 200
+HOSTILE_LINK = (
+    "meshcore://contact/add?name="
+    + quote(HOSTILE_NAME)
+    + f"&public_key={DAVE.public_key.hex()}&type=1"
+)
+# the name as an add writes it (`contact_name`): canonical, at most 31 bytes
+HOSTILE_WRITTEN = "[31mEvilecilA\u200b" + "X" * 15
+
+
+@pytest.mark.parametrize("clean", [True, False])
+@pytest.mark.parametrize(
+    "cause", ["management_off", "retained", "look_alike", "internal_error", "bug_in_the_write"]
+)
+def test_a_request_that_ends_unwritten_names_its_claim_as_an_add_writes_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cause: str, clean: bool
+) -> None:
+    """ADR 0034: a link's or card's name is a stranger's claim; the `contact` event of a request
+    that wrote nothing carries it as an add would write it, whatever `clean_received` says,
+    refused at once, by the worker or ended by a bug before or in the write."""
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+    link = HOSTILE_LINK.replace(DAVE.public_key.hex(), ALICE_TWIN.hex())
+
+    def broken(*_: object, **__: object) -> None:
+        raise RuntimeError("a bug")
+
+    async def broken_write(*_: object, **__: object) -> None:
+        raise RuntimeError("a bug")
+
+    if cause == "internal_error":
+        monkeypatch.setattr(manager_module, "add_refusal", broken)
+    if cause == "bug_in_the_write":
+        monkeypatch.setattr(session_module.CompanionSession, "write_contact", broken_write)
+    settings = "[contacts]\nmanage = false" if cause == "management_off" else ""
+    config = make_config(settings, messages=f"clean_received = {str(clean).lower()}")
+
+    async def main() -> None:
+        async with running(config, radio, tmp_path) as (_, bus, _n):
+            body = {"contact": link if cause == "look_alike" else HOSTILE_LINK, "id": "x"}
+            request(bus, "add", body, retained=cause == "retained")
+            event = await result(bus, "x")
+            reason = "internal_error" if cause == "bug_in_the_write" else cause
+            assert (event["reason"], event["name"]) == (reason, HOSTILE_WRITTEN)
+            assert len(event["name"].encode()) <= 31
 
     scenario(main)
 

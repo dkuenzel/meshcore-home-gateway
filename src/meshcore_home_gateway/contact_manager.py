@@ -388,6 +388,7 @@ class ContactManager:
                 raise
             except Exception:  # a bug: the request still ends, the worker goes on
                 log.exception("contact request %s failed", job.request_id)
+                job = _as_written(job)
                 try:
                     if self._writing:
                         await self._done(job, "failed", "internal_error")
@@ -644,7 +645,7 @@ class ContactManager:
             self._unpublished += 1
             self.report_unpublished()
             return
-        name = claim.name if claim is not None else None
+        name = _claimed(claim.name) if claim is not None else None
         node_type = claim.node_type if claim is not None else None
         mesh = self._observer.mesh
         tracked = (
@@ -689,6 +690,18 @@ class ContactManager:
             )
             self._unpublished = 0
             self._next_report = now + REFUSED_REPORT_INTERVAL_S
+
+
+def _claimed(name: str | None) -> str | None:
+    """A name a request claims, a stranger's in a link or card, as an add writes it
+    (`contact_name`): so a result that wrote nothing carries it too, whatever `clean_received`
+    says (ADR 0034)."""
+    return None if name is None else contact_name(name)
+
+
+def _as_written(job: Job) -> Job:
+    """An add's job with its claimed name as the add writes it; a remove's has no name yet."""
+    return replace(job, name=_claimed(job.name)) if job.kind == "add" else job
 
 
 def _node(tracked: Any) -> Node | None:

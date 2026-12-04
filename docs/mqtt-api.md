@@ -1066,7 +1066,9 @@ the time as 0, and the node's first advert replaces them (`verified` turns `true
 signature is not checked. A bare key without a name gets its first 12 digits.
 
 **Results.** A request ends in one `contact` event (for the exceptions see below) that carries `request` (`add`, `remove`),
-`id`, `key` (`null` if the request named no valid key), `prefix`, and `name` and `type` as known:
+`id`, `key` (`null` if the request named no valid key), `prefix`, and `name` and `type` as known.
+A name that only the request's link or card claims is given as the add writes it, also when
+nothing was written: on one line, canonical, at most 31 bytes, whatever `clean_received` says.
 
 | `event_type` | Meaning |
 | --- | --- |
