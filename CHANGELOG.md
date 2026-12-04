@@ -42,6 +42,11 @@ format, the command line and Home Assistant discovery are public interfaces
   first (history export), then take it*, the item says that nothing exports the messages its
   taking deletes, the final screen says "taken, not exported", and `config review --apply`
   logs it with the command for a copy (#186).
+- The dashboard's *Settings* counted the recommendations for `[telemetry] last_known_days`
+  and `[updates] check` as settings that differ on the page, which has no row for them: after
+  an update without a person, which writes both off, it said that 2 settings differ and marked
+  none. They now count with the recommendations for settings the page does not show. Make the
+  dashboard again after the update (#186).
 
 ## [2.3.0a3] - 2026-12-03
 

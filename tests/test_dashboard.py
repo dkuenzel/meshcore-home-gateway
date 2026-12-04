@@ -3523,3 +3523,15 @@ def test_help_names_every_page_and_every_control() -> None:
     for label in ("Return, then Send", "Hidden contacts", "Radio battery"):
         broken = shipped().replace(f'<b>_("{label}")</b>', "<b>x</b>")
         assert f"rule 8: Help does not list {label!r}" in rules.findings(broken), label
+
+
+def test_the_settings_count_as_differing_only_the_rows_they_mark() -> None:
+    """ADR 0036 (amended 2026-12-01): the top of *Settings* counts an open recommendation as a
+    setting that differs on the page only where a row marks it (`reviewed(KEY)`); the others,
+    such as `last_known_days` and the update check, which have no row, count with those the
+    page does not show."""
+    text = shipped()
+    rows = set(re.findall(r"\{\{ reviewed\('([a-z_.]+)'\) \}\}", text))
+    assert rows >= {"messages.publish_channels", "contacts.heard_nodes", "airtime.burst_s"}
+    (marked,) = re.findall(r"\{%- set marked = \[([^\]]*)\] -%\}", text)
+    assert set(re.findall(r"'([a-z_.]+)'", marked)) == rows

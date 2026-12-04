@@ -686,6 +686,39 @@ async def test_settings_mark_open_and_kept_recommendations(
     assert problems(caplog) == []
 
 
+async def test_settings_count_open_recommendations_without_a_row_with_the_others(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """ADR 0036 (amended 2026-12-01): the rows with marks are those of the shown keys with a
+    recommendation and the burst. An update without a person writes `last_known_days = 0` and
+    `check = false`, which the document shows but this page has no row for: they count with
+    the recommendations the page does not show, not as settings that differ on it."""
+    config = make_config(
+        "[messages]\nclean_received = false\n[telemetry]\nlast_known_days = 0\n"
+        "[updates]\ncheck = false\n"
+    )  # with make_config's publish_rx_log = true, which the document does not show either
+    loaded = await made(hass, hass_ws_client, config, tmp_path)
+    topics = await gateway(hass, config)
+    settings = {**shown_settings(config), "review": review_section(config)}
+    assert {o["key"] for o in settings["review"]["open"]} == {
+        "messages.clean_received",
+        "telemetry.last_known_days",
+        "updates.check",
+    }
+    document = config_document(time.time(), target_settings(config, RADIO), settings)
+    await fire(hass, topics.config, document, retain=True)
+    said = "\n".join(render(hass, c) for c in cards(loaded, "settings") if c["type"] == "markdown")
+    assert "1 setting differs from what this version recommends." in said
+    assert "3 more recommendations concern settings this page does not show." in said
+    assert said.count("Recommended since") == 1  # the one row that differs
+    assert problems(caplog) == []
+
+
 async def test_settings_say_when_the_gateway_sets_the_burst(
     hass: HomeAssistant,
     mqtt: Any,
