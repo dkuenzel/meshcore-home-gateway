@@ -8,11 +8,11 @@ when, what the answers become, and what is kept across a restart.
 [ADR 0018](decisions/0018-telemetry-pulled-from-the-households-companions.md): the gateway asks the
 household's companions for battery, readings and position with `SEND_TELEMETRY_REQ`; a companion
 answers only contacts it allows (denial is silence). On by default (`[telemetry] enabled`); the
-household includes its companions (`[telemetry] ask = "household"`, the default since 2.0.0,
-SEC-016): a contact is asked only once included, or as a contact target or command sender, and
-the first start holds nothing. With `ask = "all"` it excludes every companion that is not its
-own instead. Values expire when a companion stops
-answering ([ADR 0024](decisions/0024-telemetry-values-in-home-assistant-expire.md)).
+household includes its companions (`[telemetry] ask = "household"`, the default, SEC-016): a contact
+is asked only once included, or as a contact target or command sender, and the first start holds
+nothing. With `ask = "all"` it excludes every companion that is not its own instead. Values expire
+when a companion stops answering
+([ADR 0024](decisions/0024-telemetry-values-in-home-assistant-expire.md)).
 
 ```mermaid
 sequenceDiagram
@@ -112,21 +112,19 @@ sequenceDiagram
   measures the others'.
 * **Intervals** from a share of channel time per companion: 1 % while it moves, 0.1 % at rest, at
   least 90 s and 15 minutes (a neighbour at EU/UK Narrow: 90 s and 15 min; over two repeaters 4.7
-  and 47 min); once an hour without a position in its answers. Up to 2.2 the interval runs from
-  request to request; since 2.3 the next request is due an interval after the companion's last
-  report, polled or pushed, and an unanswered request keeps its back-off from the request
+  and 47 min); once an hour without a position in its answers. The next request is due an interval
+  after the companion's last answer, and an unanswered request keeps its back-off from the request;
+  an advert or a message from the companion only brings a backed-off request forward
   ([ADR 0035](decisions/0035-the-companion-state-model.md)).
-* **Movement.** Up to 2.2, moving means 50 m or more from the last fix, and two answers under
-  50 m mean resting again (at rest the reference stays, so slow drift adds up and jitter never
-  counts). Since 2.3 one rule, `[telemetry] rest_radius_m` (50 m), decides both the class and the
+* **Movement.** One rule, `[telemetry] rest_radius_m` (50 m), decides both the class and the
   published fix ([ADR 0035](decisions/0035-the-companion-state-model.md); detail in
-  [design-observer.md](design-observer.md#the-companion-state)). Its reference is the telemetry
-  fix the gateway publishes, passed with every answer. A fix beyond it is asked again
-  after the moving interval, a probe charged to the lanes like any request. A probe within it
-  drops the fix; one beyond it starts a trip at the moving interval. Two answers within the radius
-  of each other end the trip, and the interval doubles from the moving one up to the resting one.
-  A new contact counts as resting; one whose held fix silence settled as its last known position
-  counts as on a trip from it, and so does one saved while a fix was held, after a restart.
+  [design-observer.md](design-observer.md#the-companion-state)). Its reference is the telemetry fix
+  the gateway publishes, passed with every answer. A fix beyond it is asked again after the moving
+  interval, a probe charged to the lanes like any request. A probe within it drops the fix; one
+  beyond it starts a trip at the moving interval. Two answers within the radius of each other end
+  the trip, and the interval doubles from the moving one up to the resting one. A new contact counts
+  as resting; one whose held fix silence settled as its last known position counts as on a trip from
+  it, and so does one saved while a fix was held, after a restart.
 * **Back-off.** An unanswered request is retried after 30 s once (a contact that answered within a
   day, asked directly), then asked at its interval doubling with every failure: at least every
   `max(30 min, its interval)` while it answered within the day, so it is found again that long
