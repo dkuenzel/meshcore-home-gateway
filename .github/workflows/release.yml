@@ -58,16 +58,20 @@ jobs:
           SHA: ${{ steps.plan.outputs.sha }}
         run: |
           set -euo pipefail
-          # CI's job "tag and release" starts this run from within its own run, which ends moments
-          # later: a run on main counts once it has passed
-          for attempt in {1..10}; do
+          # Without a cooldown CI's job "tag and release" starts a release from within its own run,
+          # which ends moments later: a run on main counts once it has passed (release-due.yml
+          # starts one once CI passed). Six questions, half a minute apart: a refusal comes well
+          # within the job's five minutes
+          for attempt in {1..6}; do
             passed=$(gh run list --workflow ci.yml --commit "$SHA" --event push --status success \
               --json databaseId --jq length)
             if [[ $passed != 0 ]]; then
               exit 0
             fi
-            echo "CI has not passed on $SHA on main (check $attempt of 10)"
-            sleep 30
+            echo "CI has not passed on $SHA on main (check $attempt of 6)"
+            if ((attempt < 6)); then
+              sleep 30
+            fi
           done
           echo "::error::CI has not passed on $SHA on main"
           exit 1

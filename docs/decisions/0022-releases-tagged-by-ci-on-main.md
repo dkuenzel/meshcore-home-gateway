@@ -196,3 +196,10 @@ day again: `COOLDOWN_S` is 24 hours, and `release-due.yml` looks every hour, whi
 repository does not pay for. Pull requests run the tests with every Python again, as the ruleset
 of `main` still requires (its export had dropped 3.12 and 3.13, which the ruleset kept); the
 firmware tests still run only for a change that reaches them.
+
+Amended on 2026-12-04, after a review of the release pipeline:
+
+* *admit* asks for CI's run on a release six times, half a minute apart, not for up to five
+  minutes: ten questions, each followed by half a minute's wait, took its job's five minutes, and
+  GitHub stopped the job before the refusal, as if the runner had failed. The wait matters only
+  without a cooldown; with one, `release-due.yml` starts a release only once CI passed on it.

@@ -692,15 +692,22 @@ CI_PASSED = f"run list --workflow ci.yml --commit {SHA} --event push --status su
 
 def test_release_yml_refuses_a_release_without_ci_passed_on_main(tmp_path: Path) -> None:
     """#84 review: the step was only read as text; with its refusal turned into a warning, a
-    release without CI passed on main was published, and every test stayed green. It asks ten
-    times, half a minute apart, for the run that started it on main to end."""
+    release without CI passed on main was published, and every test stayed green. It asks six
+    times, half a minute apart, for the run that started it on main to end, and refuses within
+    the job's time: ten questions with a nap after each, the last one too, slept the job's five
+    minutes away, and GitHub stopped it before the refusal, as if the runner had failed."""
     script = step_script("release.yml", "admit", "CI passed on the commit of a release")
     env = {"SHA": SHA, "GH_REPO": "owner/repo", "GH_TOKEN": "token"}
     failed = run_step(tmp_path, script, {CI_PASSED: ("0", 0)}, **env)
     assert failed.status == 1
     assert f"::error::CI has not passed on {SHA} on main" in failed.output
-    assert failed.calls == [f"{CI_PASSED} --json databaseId --jq length"] * 10
-    assert failed.naps == ["30"] * 10
+    assert failed.calls == [f"{CI_PASSED} --json databaseId --jq length"] * 6
+    assert failed.naps == ["30"] * 5
+    admit = workflow_jobs("release.yml")["admit"]
+    timeout = re.search(r"^    timeout-minutes: (\d+)$", admit, flags=re.MULTILINE)
+    assert timeout is not None
+    # two minutes for the rest: the checkout of the whole history, the plan and the questions
+    assert sum(map(int, failed.naps)) + 120 <= int(timeout[1]) * 60
     assert run_step(tmp_path, script, {CI_PASSED: ("1", 0)}, **env).status == 0
     assert run_step(tmp_path, script, {CI_PASSED: ("", 1)}, **env).status == 1  # gh failed
 

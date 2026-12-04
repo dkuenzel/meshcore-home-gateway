@@ -8,6 +8,14 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Fixed
+
+- The release workflow refuses a release tag without CI passed on its commit on `main` within its
+  first job's five minutes, and says why. It asked ten times with half a minute's wait after
+  each, the last one too, and GitHub stopped the job before the refusal, as if the runner had
+  failed; it now asks six times, half a minute apart
+  ([development.md](docs/development.md#release)).
+
 ## [2.3.0a3] - 2026-12-03
 
 The third pre-release of 2.3: the daily update check and findings as codes (#185,

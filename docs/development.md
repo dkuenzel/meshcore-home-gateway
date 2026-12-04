@@ -606,12 +606,13 @@ it passes. `releases/latest` and the installer's default never pick a pre-releas
    must be on `main`. A release must be where `main` tags it, which `admit` asks the same way
    (`release_plan.py due` on `main`): on the commit that wrote the version `main` has, once it is
    due (a day after that commit's date while releases wait one), with CI passed on it on `main`,
-   and while `release-due.yml` is enabled. CI's job starts the release from within its own run,
-   so *admit* asks again for up to five minutes until that run has passed. So a tag pushed by
-   hand, by mistake or as told by an injected text, is not published on another commit, before
-   its time, nor after the release was stopped. One pushed within the day is refused with the
-   time it is due; `release-due.yml` then starts the release on it, as on its own tag, because it
-   does not count a run that *admit* refused. A pre-release needs
+   and while `release-due.yml` is enabled. Without a cooldown CI's job starts a release from
+   within its own run, so *admit* asks again, six times half a minute apart, until that run has
+   passed; with one, `release-due.yml` starts a release only once CI passed on it. So a tag
+   pushed by hand, by mistake or as told by an injected text, is not published on another
+   commit, before its time, nor after the release was stopped. One pushed within the day is
+   refused with the time it is due; `release-due.yml` then starts the release on it, as on its
+   own tag, because it does not count a run that *admit* refused. A pre-release needs
    only a commit of `main` that carries its version: CI's job tags one only after every job
    passed, but one tagged by hand is published also where CI has not passed. The check is part
    of the tagged commit: a tag on a commit off `main` brings that commit's `release.yml`, which
