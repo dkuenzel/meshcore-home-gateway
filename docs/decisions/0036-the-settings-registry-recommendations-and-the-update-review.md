@@ -214,9 +214,10 @@ class Key:
   recommendation also applies only to `"debug"`, so a quieter file is not asked at all.
 * **Who may change it** (`How`). One of: *the installer* (a dialog of the default or the advanced
   setup), *the file* (an answers file or by hand), *the gateway* (it decides unless the file sets
-  the key). The docs table prints it as the column *Changed by*, so the field is read and its
-  test guards it. The maintenance port (2.4) adds *the MeshCore app during maintenance*. Home
-  Assistant gets a value here only if household overrides are built (open, below).
+  the key). The docs table prints it as the column *Changed by*, so the field of every key in
+  that table is read, and its test guards it. The maintenance port (2.4) adds *the MeshCore app
+  during maintenance*. Home Assistant gets a value here only if household overrides are built
+  (open, below).
 * **Core stays pure.** `Context` holds the values in effect as a dotted mapping. What a key the
   gateway decides gives at this installation comes from the caller (`review(..., derived=...)`),
   which `config review` reads from the state directory (*The derived burst*, below). `core`
@@ -345,8 +346,8 @@ meshcore-home-gateway config review [--config FILE] [--from-version X.Y.Z] [--st
 * `--list`: for the installer. Tab-separated lines whose first field names the kind of line, as
   `probe --list` does: the header (versions, the language of the texts, counts), `item` (key,
   kind, the preselected answer, the text), `choice` (key, word, label), the menu before many
-  items (`bulk`, its choices `bulk_choice`), `prompt`. New line kinds stay compatible. The texts
-  arrive finished, translated, numbered ("1 of 3") and wrapped to 74 cells, for `printf %b`.
+  items (`bulk`, its choices `bulk_choice`). New line kinds stay compatible. The texts arrive
+  finished, translated, numbered ("1 of 3") and wrapped to 74 cells, for `printf %b`.
 * `--plan DECISIONS`: the final screen's part on the settings and the notes for after the update
   (at most 4 lines). The installer adds the first line and the line on the kept file in its own
   language. It writes nothing.
