@@ -517,6 +517,26 @@ pct stop 105 && pct destroy 105
   as above, because a version before 2.3 refuses what the review writes (`[settings]`,
   `[telemetry] last_known_days`, `[updates] check`). Changes made since the update, with
   `--review` or `--reconfigure`, go with it.
+* **Roll back to 2.2** from 2.3: put back the configuration the update kept, as above; 2.2
+  refuses the settings 2.3 added, such as the table `[updates]`. The daily update check's timer stays
+  and stops checking: its unit runs only while the gateway's runtime directory holds
+  `/run/meshcore-home-gateway/update-check`, which 2.2 never writes and systemd removes when the
+  gateway stops; after `--release 2.2.1 --update`, which installs 2.2's unit before the restart,
+  only once the container restarted, and until then 2.2's program fails the check each day
+  without sending anything. The roll back leaves three retained topics on the broker that 2.2
+  neither publishes nor clears: `counts`, `update` and `findings`. Once 2.2 runs, clear them with
+  an empty retained message on each; for node `radio1`, with the broker's address and a user
+  that may write them (`-h`, `-u`, `-P`):
+
+  ```sh
+  mosquitto_pub -r -n -t meshcore/radio1/counts
+  mosquitto_pub -r -n -t meshcore/radio1/update
+  mosquitto_pub -r -n -t meshcore/radio1/findings
+  ```
+
+  Then make the dashboard again with 2.2's `meshcore-home-gateway dashboard` and paste it
+  ([home-assistant.md](home-assistant.md#dashboard)): the dashboard of 2.3 names entities that
+  2.2 does not announce. A later update to 2.3 installs the check again.
 * **Roll back to 2.1** from 2.2 leaves the retained topic `refused_commands` on the broker, which
   2.1 neither publishes nor clears. Once 2.1 runs, clear it with an empty retained message, as
   the changelog of 2.2 gives it; for node `radio1`, with the broker's address and a user that may
@@ -652,6 +672,7 @@ name as `device` in `[radio]` ([Boards](#boards)).
 | Check everything | `meshcore-home-gateway doctor` (configuration, broker, gateway, this host) |
 | Check the configuration | `meshcore-home-gateway check-config` |
 | Check the broker login | `meshcore-home-gateway check-config --broker` |
+| Check for a new version now | `systemctl start meshcore-home-gateway-update-check; journalctl -u meshcore-home-gateway-update-check -o cat --since -5min` (while `[updates] check` is on; not `update check` as root, whose files the gateway cannot read): the check's line names the newest release and the installed version, or why it failed; Home Assistant shows the result within the hour, when the gateway next reads it |
 | Watch the bus | `meshcore-home-gateway listen` |
 | Send a test message | `meshcore-home-gateway send --wait 60 <alias> "test"` |
 | Inspect the radio | `systemctl stop meshcore-home-gateway && meshcore-home-gateway probe --serial <device>` |
@@ -666,27 +687,35 @@ a check finds a problem; both suit a monitoring script. `doctor` checks what is 
 the broker login and whether the broker takes clients without one,
 TLS, a radio over TCP, the radio's clock, a contested TCP link, firmware the gateway is not
 tested with, the health section, the free space, automatic security updates and a restart that
-updates wait for.
+updates wait for. From the gateway's findings it also names what only the running gateway
+knows: a radio plugged in again under another device number, a radio in its download mode, the
+gateway's own restart that an update waits for, and a daily update check that has not succeeded
+for three days.
 
 * **Service:** `Type=notify` with a 60 s watchdog; restart after 5 s on failure, not on
   configuration errors (exit code 78). Each further automatic restart waits longer, up to 5
   minutes from the seventh on, and systemd never gives up: a crash loop does not end in the
   `failed` state, and Home Assistant shows the gateway unavailable meanwhile
   ([home-assistant.md](home-assistant.md)). The count begins again only when the service is
-  started by hand (`systemctl restart`, an update); `systemctl show -p NRestarts
-  meshcore-home-gateway` shows it. The service may use 192 MB of memory (`MemoryMax=`): a leak
-  ends with the service restarted, not with another process of the container killed. A stop
-  waits up to a minute for the acknowledgement of a
-  message in flight (`TimeoutStopSec=90`) and keeps the queued messages for the next start. `systemd-analyze security meshcore-home-gateway` rates the
-  unit's exposure at 1.6 (lower is better).
+  started by hand (`systemctl restart`, as the installer's `--update` and `--reconfigure` do, and
+  `--review` when it changed the configuration), when the container restarts, and at
+  `systemctl reset-failed meshcore-home-gateway`, which does not restart it;
+  `systemctl show -p NRestarts meshcore-home-gateway` shows it. The service may use 192 MB of
+  memory (`MemoryMax=`): a leak ends with the service restarted, not with another process of the
+  container killed. A stop waits up to a minute for the acknowledgement of a message in flight
+  (`TimeoutStopSec=90`) and keeps the queued messages for the next start.
+  `systemd-analyze security meshcore-home-gateway` rates the unit's exposure at 1.6 (lower is
+  better).
 * **The daily update check:** `meshcore-home-gateway-update-check.timer` starts
   `meshcore-home-gateway-update-check.service` once a day at a random hour, and after a day the
-  container was off. The service runs only while `/var/lib/meshcore-home-gateway/update/check`
-  exists, which the gateway writes at its start while `[updates] check` is on and removes while it
-  is off ([configuration.md](configuration.md#updates)); it runs as the gateway's user, without
-  the radio, the devices and the configuration, and writes only `update/`. `systemctl
-  list-timers meshcore-home-gateway-update-check.timer` shows the next run, `journalctl -u
-  meshcore-home-gateway-update-check` why a check failed (`update check failed: network`).
+  container was off. The service runs only while `/run/meshcore-home-gateway/update-check`
+  exists, which the gateway writes at its start while `[updates] check` is on, in its runtime
+  directory, which systemd removes when the gateway stops: a stopped gateway checks nothing
+  ([configuration.md](configuration.md#updates)). It runs as the gateway's user, without the
+  radio, the devices and the configuration, and writes only `update/` of the state directory.
+  `systemctl list-timers meshcore-home-gateway-update-check.timer` shows the next run,
+  `journalctl -u meshcore-home-gateway-update-check` why a check failed (`update check failed:
+  network`).
 * **Updates of the container:** the container is a Debian system and needs Debian's updates;
   `--update` updates only the gateway. The installer installs `unattended-upgrades`, which
   installs the updates of Debian's security archive and point releases every day, as its
@@ -697,8 +726,13 @@ updates wait for.
   gone, and a library it loaded, such as OpenSSL, that `/proc/self/maps` marks as deleted. Once
   no message is queued or being delivered it stops as at any stop, keeping what a stop keeps, and
   exits with status 75, which systemd answers with a start (`Restart=on-failure`); the journal
-  says what was replaced (`an update replaced …`). Started by hand, without systemd, it goes on
-  with the old ones. `systemctl list-timers
+  says what was replaced (`an update replaced …`). systemd counts that start as an automatic
+  restart, as after a crash (*Service*, above): the first comes after 5 s, and with each further
+  one since the last start by hand the gateway stays away longer, up to 5 minutes from the
+  seventh on. After several such updates, `systemctl reset-failed meshcore-home-gateway` starts
+  the count again without a restart (`systemctl show -p NRestarts meshcore-home-gateway` shows
+  it). Started by hand,
+  without systemd, it goes on with the old ones. `systemctl list-timers
   apt-daily-upgrade.timer` shows the next run, and `apt-config dump APT::Periodic` must show
   `APT::Periodic::Update-Package-Lists` and `APT::Periodic::Unattended-Upgrade` with `"1"` (the
   package switches itself on when it is installed without dialogs); `doctor` warns when either

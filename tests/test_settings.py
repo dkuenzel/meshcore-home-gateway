@@ -154,6 +154,18 @@ def test_the_changes_after_a_version() -> None:
     assert settings.changed_after("2.3.0") == []
 
 
+def test_the_update_check_says_why_it_is_recommended_for_security() -> None:
+    """The review files the check under security (ADR 0036): its reason says so, with what
+    GitHub learns, since the summary names a security fix (ADR 0039, amended)."""
+    recommended = settings.KEYS["updates.check"].recommended
+    assert recommended is not None
+    assert recommended.concern is settings.Concern.SECURITY
+    assert recommended.reason.msgid == (
+        "Shows a new version, security fixes among them, in Home Assistant; GitHub sees this "
+        "home's address once a day."
+    )
+
+
 def test_the_docs_table_of_recommendations_is_current() -> None:
     """`python3 tools/recommendations.py` writes it from the registry."""
     path = ROOT / "tools" / "recommendations.py"

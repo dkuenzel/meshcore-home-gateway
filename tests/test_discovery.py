@@ -3,6 +3,7 @@
 import copy
 import re
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -39,9 +40,11 @@ from meshcore_home_gateway.mqtt.discovery import (
 from meshcore_home_gateway.mqtt.manage_entities import manage_payload
 from meshcore_home_gateway.mqtt.payloads import rx_payload
 from meshcore_home_gateway.mqtt.topics import Topics
+from meshcore_home_gateway.observer import Observer
 from meshcore_home_gateway.ports import RadioInfo
 from meshcore_home_gateway.protocol.codec import DeviceInfo, SelfInfo
 from meshcore_home_gateway.protocol.codes import NodeType
+from meshcore_home_gateway.update_notice import UpdateNotice
 from meshcore_home_gateway.update_notice import document as update_document
 from meshcore_home_gateway.views import (
     SELF_ADVERT_EVENTS,
@@ -56,6 +59,7 @@ from meshcore_home_gateway.views import (
     stats_document,
 )
 from tests import public_interface as interface
+from tests.bridge_harness import FakeBus
 from tests.i18n_helpers import pseudo, speaking
 from tests.radio_emulator import LPP_ALL_READINGS
 
@@ -265,6 +269,25 @@ def test_every_template_reads_a_key_of_its_document() -> None:
     assert _template_keys(cmps, TOPICS.contacts) >= {"total", "remote_cli_total"}
     for counter in ("packets_received", "packets_sent", "receive_errors", "uptime"):
         assert cmps[counter]["enabled_by_default"] is False
+
+
+def test_the_update_entity_is_there_only_while_the_check_is_on(tmp_path: Path) -> None:
+    """ADR 0039, amended: *Gateway update* is a diagnostic entity, as Home Assistant's own
+    update entities without *Install* are. With `[updates] check` off the gateway announces
+    none, so the bridge removes the one an earlier run announced, and the observer clears its
+    retained document once, which would otherwise show a version no check confirms."""
+    shown = discovery_payload(CONFIG, TOPICS)["cmps"]["update"]
+    assert shown["entity_category"] == "diagnostic"
+    off = replace(CONFIG, updates=replace(CONFIG.updates, check=False))
+    assert "update" not in discovery_payload(off, TOPICS)["cmps"]
+    bus = FakeBus()
+    observer = Observer(bus, TOPICS)
+    observer.update_notice = UpdateNotice(tmp_path, "en", check=False, firmware=lambda: None)
+    observer.tick()
+    observer.tick()
+    assert [(payload, keep) for t, payload, keep in bus.published if t == TOPICS.update] == [
+        (b"", True)
+    ]
 
 
 HISTORY_STATE = (  # the newest message's time; none in an empty history: unknown

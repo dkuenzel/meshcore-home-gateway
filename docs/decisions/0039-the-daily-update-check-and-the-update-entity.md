@@ -224,3 +224,139 @@ entity's summary names it when the radio's firmware is not among the release's
   of `release.json` and what it means for the installed version are a module of their own
   (`core.release`), which the service and the check share; the service never imports the
   module that fetches.
+* Amended on 2026-12-04 (#185), what the check fetches: the list of releases without `per_page`
+  holds 30 releases, each with its notes and every asset with its uploader. On 2026-12-04 this
+  repository's 26 releases were 618,968 bytes, about 24 KB a release and 57 KB the largest, so
+  every check failed with `too_large` under the bound of 256 KiB, and Home Assistant showed a
+  recent check and no update. An installed release now fetches
+  `https://github.com/dkuenzel/meshcore-home-gateway/releases/latest/download/release.json`, the
+  file of the newest full release, which GitHub never makes a pre-release or a draft: one request
+  of about 1.5 KB without the API, whose 60 requests an hour without a login are shared by every
+  installation behind the same IPv4 address (DS-Lite, carrier-grade NAT), and the same latest
+  that the documented update command installs. While the latest release has no `release.json`,
+  the check records `http_404`. An installed pre-release asks the API for the newest ten,
+  `…/releases?per_page=10`, since its next version may be a pre-release, and fetches the newest
+  one's file, checked to be that release's. The bounds are 1 MiB for the ten, four times the
+  236 KB the newest ten took, and 64 KiB for `release.json`
+  ([platform notes](../platform-notes.md#github)). A test gives the check answers of the size
+  GitHub sends. The unit's `MemoryMax=64M` holds what GitHub sends: measured as the peak of a
+  control group with Python 3.13, the check took 22 MiB with the newest ten, and 48 MiB with a
+  list of 1 MiB of empty objects. It does not hold every JSON of 1 MiB: lists nested in lists
+  took 71 MiB. Only GitHub's API over TLS can send such an answer; systemd would then stop the
+  check, its unit would fail, and `checked.json` would keep the last check's time. A bound that
+  holds every JSON, 512 KiB, would leave room for only twice the newest ten.
+* Amended on 2026-12-04 (#185), what the check sends: the `User-Agent` is
+  `meshcore-home-gateway`, without the version, which was the one fact of the installation that
+  left the container and which *sends nothing about the installation* rules out. GitHub requires
+  a `User-Agent`, not a version. The API is asked with `Accept: application/vnd.github+json` and
+  `X-GitHub-Api-Version: 2022-11-28`, the version of its interface the check reads; a file with
+  `Accept: application/json`. GitHub sees the container's address, the time and, from what the
+  check asks for, whether a pre-release is installed: an installed release fetches the latest
+  release's file, an installed pre-release asks the API for the list.
+* Amended on 2026-12-04 (#185), what the check records: *Anything else is `invalid`* holds also
+  for JSON nested deeper than Python reads and for a `kind` or `effect` that is no text, and
+  assets that are no list give `no_asset`: the check records the code in `checked.json` instead
+  of ending with a traceback.
+* Amended on 2026-12-04 (#185), the schema of `release.json`: within a major version a release
+  only adds keys and codes to it. The installed version passes over a key it does not know, and
+  keeps a `kind` or `effect` it does not know, a code of lower-case letters, as one that asks,
+  also again from an installed pre-release of its version. Only a key missing, or a value of
+  another form, is `invalid`. *`kind` and `effect` are known codes* would have made the first
+  release with ADR 0036's planned kind `deprecated` `invalid` for every version before it, so
+  that the installations that need an update most would never see one.
+* Amended on 2026-12-04 (#185), *Whether*: the file that lets the check run is runtime state,
+  so it lies under `/run`: `RuntimeDirectory=meshcore-home-gateway` on the gateway's unit, which
+  systemd makes empty at each start and removes at each stop, and
+  `ConditionPathExists=/run/meshcore-home-gateway/update-check`. The service writes the file
+  while `[updates] check` is `true`, and `update/` of the state directory, which the check's
+  `ReadWritePaths=` needs; it never removes anything. So a stopped gateway checks nothing. After
+  a roll back to 2.2, which never writes the file, the timer stops starting the check at the
+  latest once the container restarts: the roll back installs 2.2's unit before it restarts the
+  gateway, so systemd stops it without `RuntimeDirectory=` and leaves the file in place.
+  Meanwhile 2.2's program, which has no `update check`, fails the check each day without
+  sending anything. In the state directory, a file that only 2.3 removed would have kept the
+  timer starting 2.2's program for good.
+* Amended on 2026-12-04 (#185), when the check fails: a check that failed every day with
+  `too_large` showed no update, as when there is none, and nobody learned of it. While
+  `[updates] check` is `true`, the service raises the finding `update_check_failing` (ADR 0040;
+  a warning, where `host`, the value `error`) when no check succeeded within 72 hours of the
+  service running, counted from its start or the last success, whichever is later. One rule
+  covers every cause: a network or GitHub that refuses, a file the check cannot take, a timer
+  that never fires; 72 hours, three daily checks, let a single outage pass, and a stopped
+  gateway counts none of its downtime. The finding names the last check's error, or `not_run`
+  when the last check did not fail. `checked.json` adds `succeeded_at`, which a failed check
+  keeps, and the `update` document's `checked_at` is that time: when what it shows was learned.
+  The service looks hourly, with the host's findings; `doctor` reads the finding from the
+  service's document, as it reads the others only the service can find.
+* Amended on 2026-12-04 (#185), the entity: Home Assistant shows an update entity without
+  *Install* only under *Settings → System → Updates*; the Settings page and the sidebar's badge
+  count installable updates only, and such an entity's own category is *diagnostic*
+  ([platform notes](../platform-notes.md#home-assistant-mqtt)). *Settings → Updates* in the
+  context above is that page. *Gateway update* is announced as `diagnostic`, no longer
+  `config`, and only while `[updates] check` is `true`: with the check off no check confirms
+  what it would show, so the gateway announces no entity, which removes the one of an earlier
+  run, and clears the retained `update` document once. *While `[updates] check` is `false`,
+  `latest_version` equals `installed_version`* no longer holds: there is no document.
+* Amended on 2026-12-04 (#185), the summary and `home_assistant`: the key was validated and
+  required, and no version used it. When the release's dashboard needs a newer Home Assistant
+  than the installed version's (`HOME_ASSISTANT`, now in `core/release.py`, so that the
+  service does not import the dashboard's builder), the dashboard's sentence says so: *Make
+  the dashboard again after it; it needs Home Assistant 2026.12 or later.* Without it the
+  household would make a dashboard its Home Assistant cannot render. The summary keeps its
+  sentences in their order as long as they fit in 255 characters: one that does not fit is left
+  out whole, with those after it, where it was cut with *…*; the release's page says all.
+* Amended on 2026-12-04 (#185), the radio's firmware: `release.json` carries
+  `firmware_codes`, the companion firmware codes the release takes contact requests from
+  (`core/profile.py` `TESTED_FIRMWARE`), in place of `firmware_tested`, the tags of the firmware
+  the tests build. The gateway's own gate compares the radio's code, so a radio of a tested code
+  with another patch version was called untested, and a release that drops a code would not
+  have been. The summary compares the radio's code the same way and says what it means: *It is
+  not tested with the radio's firmware: it takes no contact requests.* It says so only where the
+  firmware decides that: with `[contacts] manage` on, and `[radio.profile] manage` not `always`,
+  which takes requests on any firmware. It names no version, which the radio reports and the
+  dashboard shows.
+* Amended on 2026-12-04 (#185), a security fix: `release.json` carries `security_since`, the
+  versions up to the release whose changelog section links a GitHub security advisory of this
+  repository (`…/security/advisories/GHSA-…`), which
+  [SECURITY.md](../../SECURITY.md#our-own-findings) has the release that ships a fix do;
+  `make release` builds it from `CHANGELOG.md` as it builds `acl_since` from the ACL table. Only
+  the link counts, not an advisory's ID alone: a section may cite another project's advisory, such
+  as one of the firmware's, which fixed nothing of the gateway's. When a version it lists lies
+  after the installed one, the summary opens with *It fixes a security problem.* The check is
+  recommended for security (ADR 0036), and a household otherwise saw a vulnerability fix like any
+  other update. The key had to come with 2.3.0: a version passes over a key it does not know, so
+  one added later would never reach the 2.3 installations.
+* Amended on 2026-12-04 (#185), the command: `update check` run by hand as root wrote
+  `update/` as root, whose files the service's user cannot read, outside the sandbox the check
+  runs in. As root it now refuses and names `systemctl start
+  meshcore-home-gateway-update-check`, which runs the unit; a check that succeeded names the
+  newest release and the installed version.
+* Amended on 2026-12-04 (#185), the unit: `TimeoutStartSec=120` bounds the check's time.
+  systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, whose run is its start, and
+  `systemd-analyze verify` only warned of it, which `make unit-check` now refuses
+  ([platform notes](../platform-notes.md#debian-systemd-and-linux)).
+* Amended on 2026-12-04 (#185), the entity: the summary counts the new settings, *The update
+  may ask about 2 new settings*, and without one says *The update asks about no new setting*.
+  The amendment of 2026-12-03 called the count the most the review asks; it is not: the review
+  also asks again about an earlier recommendation that the configuration differs from and that
+  has no kept mark (answered *Decide later*, left by an update without a person, or set by hand),
+  which `release.json` cannot know.
+* Amended on 2026-12-04 (#185), the service: it never imports the module that fetches. The
+  command line, which the service starts through, imported it with every command's module; it
+  now imports it only when `update check` runs, which a test in a fresh interpreter holds.
+* Amended on 2026-12-04 (#185), *Confirmation*: every test passed while the check failed on
+  every installation of 2.3.0a1 to a3, since a stub showed the answers as the tests imagined
+  them, not as GitHub sends them. The tests now take answers of the size GitHub sends, and the
+  check is confirmed by use as [ADR 0030](0030-release-checked-by-ci-self-test-and-use.md)
+  confirms a release: the maintainer's installation on the pre-release that brings these
+  amendments shows the next pre-release in *Gateway update*, with its summary, before 2.3.0 is
+  tagged; its `checked.json` has `succeeded_at` and no `error`, and `update_check_failing`
+  does not show. Until then 2.3.0 is not tagged. That confirms the path of an installed
+  pre-release. An installed release takes the other one, the latest release's file, which
+  GitHub answers with two redirects, the second to the host of its files; a test follows them
+  through the stub, with the same headers to each host. That path is first used with 2.3.0, and
+  if it fails there, `update_check_failing` says so on each such installation within 72 hours.
+  Every installation confirms its own check from then on: the finding says when none succeeded
+  for 72 hours. A side effect the record did not
+  name: GitHub's public download count of `release.json` counts the checks of the installations
+  on a release, in sum and without who made them ([privacy](../privacy.md)).

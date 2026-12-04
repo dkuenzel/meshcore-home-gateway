@@ -1860,7 +1860,7 @@ views:
               {%- macro num(v, digits=none) -%}{%- set f = v | float if v | is_number else none -%}{%- set f = f | round(digits) if f is not none and digits is not none else f -%}{%- if f is none -%}{{ m(v) }}{%- elif f % 1 == 0 -%}{{ m(f | int | string) }}{%- else -%}{{ m(f | string | replace('.', '@decimal@')) }}{%- endif -%}{%- endmacro -%}
               {%- macro finding(x) -%}
               {%- set v = x.get('values') if x.get('values') is mapping else {} -%}{%- set c = x.get('code') -%}
-              {%- set prefix = m(v.get('key')) -%}{%- set aliases = m(v.get('aliases')) -%}{%- set node_id = m(v.get('node_id')) -%}{%- set setting = m(v.get('setting')) -%}{%- set firmware = m(v.get('firmware')) -%}
+              {%- set prefix = m(v.get('key')) -%}{%- set aliases = m(v.get('aliases')) -%}{%- set node_id = m(v.get('node_id')) -%}{%- set setting = m(v.get('setting')) -%}{%- set firmware = m(v.get('firmware')) -%}{%- set error = m(v.get('error')) -%}
               {%- set mb = num(v.get('free_mb'), 0) -%}{%- set seconds = num(v.get('seconds'), 0) -%}
               {#- Translators: a finding of the gateway (ADR 0040); prefix is the first 12 digits of a contact's key -#}
               {%- if c == 'codes_ignored' -%}_("A code secret is ignored: {prefix}… is no command sender.")
@@ -1887,6 +1887,8 @@ views:
               {%- elif c == 'updates_off' -%}_("Automatic security updates are off ({setting}).")
               {%- elif c == 'updates_unknown' -%}_("Whether security updates install themselves cannot be read.")
               {%- elif c == 'reboot_required' -%}_("An update waits for a restart of the container.")
+              {#- Translators: a finding of the gateway (ADR 0040); error is the update check's code, such as network or not_run -#}
+              {%- elif c == 'update_check_failing' -%}_("The check for a new version has not succeeded for 3 days ({error}).")
               {#- Translators: a finding of the gateway (ADR 0040); firmware is a version, such as v1.13.0 -#}
               {%- elif c == 'radio_untested_firmware' -%}_("The radio's firmware {firmware} is not tested with the gateway.")
               {#- Translators: a finding of the gateway (ADR 0040); seconds is a whole number -#}

@@ -63,7 +63,7 @@ from meshcore_home_gateway.announcer import Announcer, ha_device_topics
 from meshcore_home_gateway.bridge import Bridge
 from meshcore_home_gateway.config import Config
 from meshcore_home_gateway.config_checks import protected_keys, protected_names
-from meshcore_home_gateway.contact_manager import ContactManager
+from meshcore_home_gateway.contact_manager import ContactManager, firmware_decides
 from meshcore_home_gateway.core.companion import DAY_S
 from meshcore_home_gateway.core.telemetry import LaneFactory
 from meshcore_home_gateway.drafts import Drafts
@@ -137,11 +137,13 @@ def history_of(config: Config, state_dir: Path) -> tuple[History | None, Path | 
     return History.open(path, retention), None
 
 
-async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> int:
+async def serve(
+    config: Config, state_dir: Path, stop: asyncio.Event, runtime_dir: Path | None = None
+) -> int:
     """The service until `stop` is set: the adapters (the MQTT client, the radio's transport, the
-    state file and the history in `state_dir`) and the bridge with its parts. The exit status:
-    EX_TEMPFAIL when the service stopped for a restart after an update, which only systemd
-    performs (#185)."""
+    state file and the history in `state_dir`) and the bridge with its parts; in `runtime_dir`,
+    systemd's for the unit, whether the update check may run. The exit status: EX_TEMPFAIL when
+    the service stopped for a restart after an update, which only systemd performs (#185)."""
     topics = Topics(config.mqtt.base_topic, config.mqtt.node_id)
     ha = config.homeassistant
     ha_status = ha.status_topic if ha.discovery else None
@@ -156,9 +158,10 @@ async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> int:
     )
     store = JsonStateFile(state_dir / "state.json")
     try:  # the update check's unit runs only while the marker is there (ADR 0039)
-        units.mark(state_dir, check=config.updates.check)
+        if runtime_dir is not None:
+            units.mark(state_dir, runtime_dir, check=config.updates.check)
     except OSError as exc:
-        log.warning("update check: the marker in %s cannot be set: %s", state_dir, exc)
+        log.warning("update check: the marker in %s cannot be set: %s", runtime_dir, exc)
     history, history_file = history_of(config, state_dir)
     protected = protected_keys(config)
     exclusions = TelemetryExclusions(  # also while telemetry is off
@@ -333,13 +336,17 @@ def _observer(
     monotonic: Callable[[], float],
 ) -> Observer:
     """The observer, set as the configuration says, before it publishes; with `state_dir`, it
-    publishes what the update check's own unit found (ADR 0039)."""
+    publishes what the update check's own unit found (ADR 0039), with the radio's firmware code
+    only where the firmware decides if contact requests are taken."""
     if state_dir is not None:
+        gated = firmware_decides(config)
         observer.update_notice = UpdateNotice(
             state_dir,
             config.homeassistant.language,
             check=config.updates.check,
-            firmware=lambda: radio.info.device.version if radio.info is not None else None,
+            firmware=lambda: (
+                radio.info.device.firmware_code if gated and radio.info is not None else None
+            ),
             monotonic=monotonic,
         )
     observer.manage, observer.manage_reason, observer.heard_nodes = (

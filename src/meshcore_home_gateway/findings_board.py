@@ -1,7 +1,8 @@
 """The findings the service publishes (ADR 0040): the retained `findings` document of codes,
 which every front end words in its own language. The configuration's findings are found at the
-start, the host's at the start and then hourly (in a thread: apt-config may take seconds), the
-radio's with each state document, and an update that waits for a restart while it waits."""
+start, the host's at the start and then hourly (in a thread: apt-config may take seconds) with
+the daily update check's, the radio's with each state document, and an update that waits for a
+restart while it waits."""
 
 from __future__ import annotations
 
@@ -10,13 +11,13 @@ import json
 import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Final
 
-from meshcore_home_gateway import findings
+from meshcore_home_gateway import findings, update_notice
 from meshcore_home_gateway.config import Config
 from meshcore_home_gateway.findings import Finding
-from meshcore_home_gateway.texts import Text
 from meshcore_home_gateway.views import iso
 
 log = logging.getLogger(__name__)
@@ -45,16 +46,18 @@ class FindingsBoard:
             wall_clock,
             host,
         )
+        self._update_check, self._started = config.updates.check, wall_clock()
         self._parts: dict[str, list[Finding]] = {
             "configuration": findings.configuration(config),
             "host": [],
+            "update_check": [],
             "radio": [],
             "restart": [],
             "link": [],
         }
         self._replugged = self._download_mode = False
         self._since: dict[tuple[str, str], float] = {}
-        self._checked_at = wall_clock()
+        self._checked_at = self._started
 
     def radio(self, state: Mapping[str, Any], manage_reason: str | None) -> None:
         """The state document just published, and why contact requests are refused."""
@@ -82,26 +85,37 @@ class FindingsBoard:
 
     def restart_waiting(self, replaced: Sequence[str]) -> None:
         """An update replaced what the service loaded; it restarts once nothing is on its way."""
-        text = Text(
-            "an update replaced {replaced}: the gateway restarts once no message is queued or "
-            "being delivered",
-            replaced=", ".join(replaced),
-        )
-        self._set("restart", [Finding("update_waits_for_restart", text)])
+        self._set("restart", findings.restart(replaced))
 
     async def run(self) -> None:
         """The host's findings at the start and then hourly."""
         if self._state_dir is None:
             return
         while True:
-            try:
-                found = await asyncio.to_thread(self._check_host, self._state_dir)
-            except Exception:  # the next hour tries again
-                log.exception("findings: the host's check failed")
-            else:
-                self._checked_at = self._wall()
-                self._set("host", found)
+            await self.hourly()
             await asyncio.sleep(HOST_INTERVAL_S)
+
+    async def hourly(self) -> None:
+        """The host's findings, and while `[updates] check` is on, whether the daily update check
+        succeeded in time (ADR 0039, amended)."""
+        if self._state_dir is None:
+            return
+        try:
+            found = await asyncio.to_thread(self._check_host, self._state_dir)
+        except Exception:  # the next hour tries again
+            log.exception("findings: the host's check failed")
+        else:
+            self._checked_at = self._wall()
+            self._parts["host"] = found
+        if self._update_check:
+            succeeded_at, error = update_notice.read_checked(self._state_dir)
+            self._parts["update_check"] = findings.update_check(
+                None if succeeded_at is None else datetime.fromisoformat(succeeded_at).timestamp(),
+                error,
+                started=self._started,
+                now=self._wall(),
+            )
+        self.publish()
 
     def _set(self, part: str, found: list[Finding]) -> None:
         self._parts[part] = found

@@ -534,15 +534,19 @@ connection to the broker is a second one, with the settings of `[mqtt]`.
 ## `[updates]`
 
 The daily check for a new version
-([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md)). A timer unit of
-its own runs `meshcore-home-gateway update check` once a day, as the service's user without the
-radio and without the configuration: it fetches the list of releases from GitHub's API and the
-newest release's `release.json`, codes and numbers that the gateway shows, never runs. GitHub
-sees the container's public address and the program's version, nothing else; a pre-release is
-shown only while a pre-release is installed. The gateway shows what the check found in the
-retained `update` document ([mqtt-api.md](mqtt-api.md#update-update)) and in Home Assistant's
-*Gateway update* ([home-assistant.md](home-assistant.md)), with how many settings the update may
-ask about.
+([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md)). A timer unit of its
+own runs `meshcore-home-gateway update check` once a day while the gateway runs, as the service's
+user without the radio and without the configuration: it fetches the `release.json` of GitHub's
+latest release, or while a pre-release is installed asks GitHub's API for the ten newest releases
+and fetches the newest one's: codes and numbers that the gateway shows, never runs. GitHub sees
+the container's public address, the time and, from what the check asks for, whether a pre-release
+is installed; nothing else, not even the program's version. A pre-release is shown only while a
+pre-release is installed. The gateway shows what the check found in the retained `update` document
+([mqtt-api.md](mqtt-api.md#update-update)) and in Home Assistant's *Gateway update*
+([home-assistant.md](home-assistant.md)), with whether it fixes a security problem and how many
+new settings the update may ask about. When no check succeeds within 72 hours of the gateway
+running, the finding `update_check_failing` says so on the dashboard and in `doctor`, with the
+last check's error ([mqtt-api.md](mqtt-api.md#findings-findings)).
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -581,7 +585,7 @@ registry (`core/settings.py`).
 | `[telemetry] last_known_days` | `7` | file | `0` before 2.3.0, `7` (2.3.0, widens) | `7` since 2.3.0 (feature) | A device no longer heard stays on the map where it was last, with its age, for a week; every user of Home Assistant sees it. |
 | `[diagnostics] publish_rx_log` | `false` | file | – | `false` since 2.0.0 (privacy) | Publishes every packet the radio hears, strangers' too, to the broker. |
 | `[diagnostics] log_level` | `"info"` | file | – | `"info"` since 2.0.0 (privacy) | Debug writes texts, positions and keys into the journal. |
-| `[updates] check` | `true` | file | `false` before 2.3.0, `true` (2.3.0, widens) | `true` since 2.3.0 (security) | Shows a new version in Home Assistant; GitHub sees this home's address once a day. |
+| `[updates] check` | `true` | file | `false` before 2.3.0, `true` (2.3.0, widens) | `true` since 2.3.0 (security) | Shows a new version, security fixes among them, in Home Assistant; GitHub sees this home's address once a day. |
 <!-- end of the recommendations -->
 
 `meshcore-home-gateway config review [--config FILE] [--from-version X.Y.Z] [--state-dir DIR]`

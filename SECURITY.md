@@ -8,7 +8,8 @@ gets a patch release (2.2.1) unless a newer release already has the fix. Older v
 fixes: update to the latest release. The changelog names the versions in scope with each release.
 
 We aim to acknowledge a report within seven days, to agree on a date for the disclosure with the
-reporter, and to publish a GitHub security advisory when the fix is released.
+reporter, and to publish a GitHub security advisory when the fix is released. The release's
+changelog links the advisory, as for [our own findings](#our-own-findings).
 
 ## Reporting a vulnerability
 
@@ -38,6 +39,12 @@ an audit, a test or while working on something else, is handled like a report fr
 - It is fixed when a release with the fix is published. It becomes public with that release, or
   after it: the advisory is published then, and the changelog and the documentation say then what
   was wrong.
+- The changelog section of the release that ships the fix links the advisory, whose address
+  (`https://github.com/dkuenzel/meshcore-home-gateway/security/advisories/GHSA-…`) says nothing
+  of the weakness. `release.json` of that release and of each later one lists the version in
+  `security_since`, so that Home Assistant's *Gateway update* begins with *It fixes a security
+  problem.* for every installation before it (ADR 0039). Only such a link counts: an advisory
+  of another project that a section cites, by its ID or its link, fixed nothing of ours.
 
 A vulnerability here is a weakness that someone can use against an installation of a published
 version. Hardening that closes no such weakness may be discussed in public; when in doubt, it is a

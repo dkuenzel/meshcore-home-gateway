@@ -32,7 +32,8 @@ async def _serve(config: Config, state_dir: Path) -> int:
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stop.set)
-    status = await serve(config, state_dir, stop)
+    runtime = os.environ.get("RUNTIME_DIRECTORY")  # the unit's RuntimeDirectory=, from systemd
+    status = await serve(config, state_dir, stop, Path(runtime) if runtime else None)
     log.info("meshcore-home-gateway stopped")
     return status
 

@@ -915,6 +915,7 @@
                         "radio_untested_firmware",
                         "reboot_required",
                         "sender_without_code",
+                        "update_check_failing",
                         "update_waits_for_restart",
                         "updates_not_installed",
                         "updates_off",

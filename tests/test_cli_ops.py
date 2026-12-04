@@ -324,6 +324,56 @@ def test_doctor_names_a_degraded_health_and_a_radio_away(
     assert "  ok       the broker refuses clients without a user name" in out
 
 
+def _published(*codes: str) -> dict[str, Any]:
+    """The service's `findings` document with these codes (ADR 0040)."""
+    entries = [
+        {
+            "code": code,
+            "level": findings_module.CODES[code][0],
+            "where": findings_module.CODES[code][1],
+            "since": "2026-12-04T09:00:00+00:00",
+            "values": {},
+        }
+        for code in codes
+    ]
+    return {
+        "checked_at": "2026-12-04T09:00:00+00:00",
+        "total": len(entries),
+        "truncated": False,
+        "findings": entries,
+    }
+
+
+def test_doctor_says_what_only_the_running_service_finds(
+    tmp_path: Path, fake: FakeBroker, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ADR 0040: doctor and the dashboard say the same. Why the radio cannot be reached and a
+    restart an update waits for, only the running service knows: doctor reads them from its
+    `findings` document, and runs the other checks itself."""
+    publish(
+        fake,
+        {
+            "availability": "online",
+            "state": state(radio="disconnected"),
+            "findings": _published("radio_replugged", "update_waits_for_restart"),
+        },
+    )
+    config = config_file(tmp_path)
+    assert main(["doctor", "--config", str(config), "--state-dir", str(tmp_path)]) == EX_FAILURE
+    out = capsys.readouterr().out
+    assert "  problem  the radio is not connected" in out
+    assert "  problem  the radio was plugged in again and got another device number" in out
+    assert "  warning  an update replaced what the gateway loaded: it restarts once" in out
+    assert "download mode" not in out
+
+    publish(fake, {"findings": _published("radio_download_mode")})
+    main(["doctor", "--config", str(config), "--state-dir", str(tmp_path)])
+    out = capsys.readouterr().out
+    assert "  problem  the radio restarted into its download mode" in out
+    assert "plugged in again" not in out
+    assert "an update replaced" not in out
+
+
 def test_doctor_tells_a_radio_clock_behind_from_one_ahead(
     tmp_path: Path, fake: FakeBroker, capsys: pytest.CaptureFixture[str]
 ) -> None:

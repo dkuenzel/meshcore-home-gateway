@@ -90,6 +90,13 @@ CLEAR_TICK_S = 5.0  # how often the worker looks at its marks while it waits
 CLEAR_LEAVES = WORK_BURST / 2  # the radio-work tokens a clear leaves to the requests
 
 
+def firmware_decides(config: Config) -> bool:
+    """Whether the radio's firmware decides if contact requests are taken: they are taken at
+    all, and only on firmware the gateway is tested with, unless the profile says `always`
+    (`ContactManager.takes_requests`)."""
+    return config.contacts.manage and config.radio.profile.manage != "always"
+
+
 @dataclass(slots=True)
 class _Seen:
     """What the checks of a request have found so far, for its refusal."""

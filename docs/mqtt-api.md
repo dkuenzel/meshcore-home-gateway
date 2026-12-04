@@ -488,36 +488,41 @@ Retained; what the daily update check found
 unit of its own and writes `update/` in the state directory; the gateway reads that at its start
 and each hour, and publishes the document at the minute's tick when it changed, and with every
 document after a connect to the broker. The gateway itself fetches nothing. Home Assistant's
-update entity *Gateway update* reads it.
+update entity *Gateway update* reads it. While `[updates] check` is `false` the gateway publishes
+none, and clears the document an earlier run left.
 
 ```json
 {"installed_version": "2.3.0a2", "latest_version": "2.3.0", "title": "meshcore-home-gateway",
  "release_url": "https://github.com/dkuenzel/meshcore-home-gateway/releases/tag/v2.3.0",
- "release_summary": "The update may ask about 1 setting. Make the dashboard again after it.",
+ "release_summary": "The update may ask about 1 new setting. Make the dashboard again after it.",
  "checked_at": "2026-12-21T04:12:09+00:00"}
 ```
 
 | Key | Meaning |
 | --- | --- |
 | `installed_version` | the version that runs |
-| `latest_version` | the newest release the check found, when it comes after the installed version; a pre-release only while a pre-release is installed. Otherwise the installed version: no update. Also while `[updates] check` is `false` and before a first check ([configuration](configuration.md#updates)) |
+| `latest_version` | the newest release the check found, when it comes after the installed version; a pre-release only while a pre-release is installed. Otherwise the installed version: no update. Also before a first check ([configuration](configuration.md#updates)) |
 | `title` | `meshcore-home-gateway` |
 | `release_url` | the release page of `latest_version`, made from the version, never taken from what the check fetched |
-| `release_summary` | `null` without an update; else at most 255 characters in `[homeassistant] language`: how many settings the update's review may ask about (the most it asks: a recommendation the configuration follows or kept is not asked), the broker's new lines when Home Assistant's broker user needs them (`meshcore-home-gateway broker acl`), the radio's firmware when the release is not tested with it, and the dashboard to make again |
-| `checked_at` | when the check last ran, also when it failed; `null` before a first check and while `[updates] check` is `false` |
+| `release_summary` | `null` without an update; else at most 255 characters in `[homeassistant] language`: first, when a version after the installed one fixed a security problem, that it fixes one; how many new settings the update's review may ask about, those the release brings after the installed version (a recommendation the configuration follows or kept is not asked; the review may also ask again about an earlier recommendation the configuration differs from, which the count leaves out), the broker's new lines when Home Assistant's broker user needs them (`meshcore-home-gateway broker acl`), the radio's firmware when the release is not tested with its code and takes no contact requests from it (with `[contacts] manage` on and `[radio.profile] manage` not `always`), and the dashboard to make again, with the Home Assistant it needs when that is newer than the installed version's. A sentence that does not fit is left out whole, with those after it |
+| `checked_at` | when a check last succeeded: when what the document shows was learned; `null` before a first success |
 
 A failed check keeps the release it found last; the check's own journal says why it failed
-(`journalctl -u meshcore-home-gateway-update-check`).
+(`journalctl -u meshcore-home-gateway-update-check`). When no check succeeds for 72 hours of the
+gateway running, the finding `update_check_failing` says so ([findings](#findings-findings)).
 
 ## Findings: `findings`
 
 Retained; what is easily missed, as codes, each saying where it is fixed
 ([ADR 0040](decisions/0040-findings-as-codes-where-the-household-is.md)). The same checks as
 `meshcore-home-gateway doctor`, which prints them in the command line's language; a front end
-words each code in its own. The configuration's findings are found at the start, the host's at
-the start and then hourly, the radio's with each `state` document; the document goes out when it
-changed, and with every document after a connect to the broker. `doctor` alone checks what needs
-a login of its own: whether the broker takes clients without a user name.
+words each code in its own. `doctor` runs the checks itself, except those only the running
+service can make (`radio_replugged`, `radio_download_mode`, `update_waits_for_restart`,
+`update_check_failing`), which it reads from this document. The configuration's findings are
+found at the start, the host's and the update check's at the start and then hourly, the radio's
+with each `state` document; the document goes out when it changed, and with every document after
+a connect to the broker. `doctor` alone checks what needs a login of its own: whether the broker
+takes clients without a user name.
 
 ```json
 {"checked_at": "2026-12-03T09:00:00+00:00", "total": 1, "truncated": false,
@@ -553,6 +558,7 @@ a login of its own: whether the broker takes clients without a user name.
 | `updates_off` | host | `setting` | apt's setting that keeps the security updates from being installed |
 | `updates_unknown` | host | | apt's settings could not be read |
 | `reboot_required` | host | | an update waits for a restart of the container |
+| `update_check_failing` | host | `error` | while `[updates] check` is `true`: no daily update check succeeded within 72 hours of the gateway running, counted from its start or the last success, whichever is later; `error` is the last check's code (`network`, `http_403`, `invalid`, …), or `not_run` when the last check did not fail, as when its timer never fires |
 | `radio_untested_firmware` | radio | `firmware` | firmware the gateway is not tested with: it takes no contact requests |
 | `radio_clock_ahead`, `radio_clock_behind` | radio | `seconds` | the radio's clock more than 60 s off the host's |
 | `radio_link_contested` | radio | | another client took the radio's TCP link in the last hour |

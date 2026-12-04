@@ -1558,7 +1558,7 @@ start_service() {  # Type=notify: "active" means the service has reported readin
   for (( attempt = 0; attempt < 15; attempt++ )); do
     if in_ct "$ctid" systemctl is-active --quiet meshcore-home-gateway; then
       # written at the service's start while [updates] check is on; before 2.3 there is none
-      if in_ct "$ctid" test -f "$STATE_DIR/update/check"; then UPDATE_CHECK=1; fi
+      if in_ct "$ctid" test -f /run/meshcore-home-gateway/update-check; then UPDATE_CHECK=1; fi
       return 0
     fi
     sleep 1

@@ -50,7 +50,8 @@ One line per fact, by section.
 * `PrivateDevices=` would hide the radio, and `DeviceAllow=` is not enforced in an unprivileged container.
 * Debian's `dialout` group has the fixed GID 20.
 * Root on the host can open a serial port that another process locked with `TIOCEXCL`; root in an unprivileged container cannot.
-* With `StartLimitIntervalSec=0`, `RestartSteps=` and `RestartMaxDelaySec=`, systemd 257 restarts a failing service for ever, each automatic restart later than the one before; only a start by hand counts from the beginning again.
+* With `StartLimitIntervalSec=0`, `RestartSteps=` and `RestartMaxDelaySec=`, systemd 257 restarts a failing service for ever, each automatic restart later than the one before; only a start by hand, or `systemctl reset-failed`, which does not restart it, counts from the beginning again.
+* systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, and `systemd-analyze verify` only warns about it, with exit status 0.
 * `time-sync.target` waits for a synchronised clock only where a service that waits for one is enabled and orders itself before the target: `systemd-time-wait-sync`, or chrony's `chrony-wait`.
 * journald keeps up to a tenth of the file system and drops a service's lines above 10,000 in 30 s.
 * `unattended-upgrades` in Debian 13 switches itself on when it is installed without dialogs, and installs the updates of the release and of the security archive, without a reboot.
@@ -71,6 +72,7 @@ One line per fact, by section.
 **[GitHub](#github)**
 
 * `releases/latest` never serves a pre-release or a draft; without a full release, its download address answers 404.
+* The REST list of releases holds 30 releases unless `per_page` (at most 100) asks for another number, each with its notes and every asset with its uploader: about 24 KB a release here.
 * `gh attestation verify` with only the repository given accepts an attestation from any workflow and any ref of that repository.
 * `actions/attest-build-provenance` v4 is only a wrapper around `actions/attest`, and `actions/attest` needs `artifact-metadata: write` only for registry storage records.
 * `github.com/OWNER/REPO/archive/REF.tar.gz` serves the source of a branch, tag or commit under one top-level directory; a missing release file or raw path answers 404.
@@ -190,6 +192,7 @@ One line per fact, by section.
 * Home Assistant's MQTT integration speaks MQTT 3.1, 3.1.1 and 5, and connects with 5 unless its broker options say otherwise.
 * paho keeps a QoS 1 publish made while it is disconnected and sends it after the reconnect, while Home Assistant raises on the publish's result: the user sees an error for a message that still goes out later. A QoS 0 publish is not kept.
 * A broker passes the messages of one client on to a subscriber in the order it received them only for the same topic and QoS; messages on two topics may arrive in another order.
+* Home Assistant shows an update entity without *Install* only under *Settings → System → Updates*, in a card of its own; the Settings page and the sidebar's badge count only updates that can be installed. Such an entity's own category is *diagnostic*.
 * Home Assistant exposes a new entity to its conversation agent by default when it is a switch (or of another listed domain), a binary sensor of a listed class (door, motion, presence …) or a sensor of temperature, humidity, CO, CO₂, PM, VOC or air quality, unless it has an entity category or is hidden.
 
 **[Home Assistant dashboards](#home-assistant-dashboards)**
@@ -512,7 +515,8 @@ One line per fact, by section.
   succeeds for root on the host and fails with `EBUSY` otherwise.
 * **With `StartLimitIntervalSec=0`, `RestartSteps=` and `RestartMaxDelaySec=`, systemd 257 restarts
   a failing service for ever, each automatic restart later than the one before; only a start by
-  hand counts from the beginning again.** Debian 13 ships systemd 257, Debian 12 systemd 252, which
+  hand, or `systemctl reset-failed`, which does not restart it, counts from the beginning
+  again.** Debian 13 ships systemd 257, Debian 12 systemd 252, which
   lacks both settings (they came with 254). The delay of the n-th automatic restart is
   `RestartSec` × (`RestartMaxDelaySec` / `RestartSec`)^((n − 1) / `RestartSteps`), and
   `RestartMaxDelaySec` once n exceeds `RestartSteps`; the count is not reset by a long healthy run.
@@ -521,12 +525,26 @@ One line per fact, by section.
   257.13-1~deb13u1 in trixie); systemd `v257` `src/core/service.c:329-361`
   (`service_restart_usec_next()`), `:2674` (counted at each restart job), `:2879-2880` (a start
   that is not an automatic restart flushes the count) and `:5129` (`reset-failed`),
+  `man/systemctl.xml:830-832` (`reset-failed` also resets "the restart counter of service units"),
   `src/basic/ratelimit.h:21-23` and `src/basic/ratelimit.c:11-17` (an interval of 0 is no
   limit), `man/systemd.unit.xml` at `StartLimitIntervalSec=` ("set to 0 to disable any kind of
   rate limiting"), `man/systemd.service.xml` at `RestartSteps=`. Read in the source, not run in a
   container. *Here:* the unit (5 s, 5 min from the seventh restart), [deployment.md](deployment.md#4-operations),
   *Service*. *Check:* in the container, `systemctl show -p NRestarts,RestartUSecNext
   meshcore-home-gateway` (`RestartUSecNext`: `src/core/dbus-service.c:332`).
+* **systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, and `systemd-analyze verify` only warns
+  about it, with exit status 0.** A oneshot service's run is its start, which
+  `TimeoutStartSec=` bounds; for `Type=oneshot` that timeout is off by default. `verify` exits
+  with 0 after an unknown key too. *Verified:* systemd 255 (Ubuntu 24.04): `systemd-analyze
+  verify` of a oneshot unit with `RuntimeMaxSec=120` printed `RuntimeMaxSec= has no effect in
+  combination with Type=oneshot. Ignoring.` and exited with 0, and so it did for an unknown key;
+  systemd `v257` `src/core/service.c:722-723` (the warning), `man/systemd.service.xml:731-734`
+  (`RuntimeMaxSec=`: "use `TimeoutStartSec=` to limit their activation") and `:608-609`
+  (`TimeoutStartSec=`: "disabled by default" for `Type=oneshot`). Not run under systemd 257.
+  *Here:* the update check's unit sets `TimeoutStartSec=120`
+  ([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments)), and
+  `make unit-check` fails on any line `systemd-analyze verify` prints about the gateway's units.
+  *Check:* `systemd-analyze verify` of such a unit.
 * **`time-sync.target` waits for a synchronised clock only where a service that waits for one is
   enabled and orders itself before the target: `systemd-time-wait-sync`, or chrony's
   `chrony-wait`.** The target itself is ordered only after `time-set.target`; a unit with
@@ -667,10 +685,27 @@ One line per fact, by section.
   pre-releases and a fix release for an older version line were not tested. *Here:*
   `invocation()` names a pre-release's own installer (`releases/download/vX.Y.Zrc1/...`) instead
   of the latest address; `release.yml` passes `--prerelease` for `a`, `b`, `rc` and `dev` tags
-  and no `--latest`; see [deployment.md](deployment.md#update-reconfigure-remove), *Update*.
+  and no `--latest`; see [deployment.md](deployment.md#update-reconfigure-remove), *Update*. The
+  update check of an installed release fetches `releases/latest/download/release.json`
+  ([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments)): on
+  2026-12-04 it was sent on in one redirect to `releases/download/v2.2.1/release.json`, which
+  answered 404 (2.2.1 has no such file), and `releases/download/v2.3.0a3/release.json` answered
+  1,471 bytes after one redirect to `release-assets.githubusercontent.com`, also with
+  `Accept: application/json` and a `User-Agent` without a version.
   *Check:*
   `curl -s -o /dev/null -w '%{http_code}\n' https://github.com/OWNER/REPO/releases/latest/download/FILE`
   prints 404 while there is no full release, 302 otherwise.
+* **The REST list of releases holds 30 releases unless `per_page` (at most 100) asks for
+  another number, each with its notes and every asset with its uploader: about 24 KB a release
+  here.** The newest come first, and `releases/latest` answers one release in the same form.
+  *Verified:* GitHub REST API, *List releases* (`per_page`, default 30, at most 100) and *Get
+  the latest release* (<https://docs.github.com/en/rest/releases/releases>); on 2026-12-04 the
+  list of this repository's 26 releases was 618,968 bytes, a release 15 to 57 KB: its notes 1 to
+  39 KB and each of its 7 to 10 assets about 1.7 KB with its uploader. *Here:* the update check
+  of an installed pre-release asks for `?per_page=10`, at most 1 MiB; an installed release does
+  not ask the API
+  ([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments)).
+  *Check:* `curl -s https://api.github.com/repos/OWNER/REPO/releases | wc -c`.
 * **`gh attestation verify` with only the repository given accepts an attestation from any
   workflow and any ref of that repository.** `--repo OWNER/REPO` alone pins neither;
   `--signer-workflow`, `--source-ref` and `--deny-self-hosted-runners` do. See
@@ -1853,6 +1888,20 @@ src() { curl -s "https://raw.githubusercontent.com/home-assistant/core/$1/homeas
   a message ends, `history` goes out before `pending`, and the cards skip an entry on its way that
   the history holds, so a swap of the two loses the message for one render and never shows it
   twice. *Check:* `make ha-test`.
+
+* **Home Assistant shows an update entity without *Install* only under *Settings → System →
+  Updates*, in a card of its own; the Settings page and the sidebar's badge count only updates
+  that can be installed. Such an entity's own category is *diagnostic*.** *Verified:* read only,
+  Home Assistant 2026.10.2, `homeassistant/components/update/__init__.py` lines 206-214
+  (`entity_category`: `config` with `INSTALL`, else `diagnostic`); its frontend 20260930.4,
+  `src/data/update.ts` lines 54-67 and 140-150 (`updateCanInstall`,
+  `filterUpdateEntitiesParameterized`), `src/panels/config/dashboard/ha-config-dashboard.ts`
+  lines 389-393 (the Settings page: installable only), `src/components/ha-sidebar.ts` lines
+  317-327 (the badge: installable only) and `src/panels/config/core/ha-config-section-updates.ts`
+  line 386 (the not installable ones). *Here:* *Gateway update* is diagnostic and offers no
+  *Install* until 2.5, so Home Assistant shows it on that page only
+  ([home-assistant.md](home-assistant.md#entities)). *Check:* the files above, or *Settings →
+  System → Updates* while the gateway shows a newer version.
 
 * **Home Assistant exposes a new entity to its conversation agent by default when it is a switch
   (or of another listed domain), a binary sensor of a listed class (door, motion, presence …) or a

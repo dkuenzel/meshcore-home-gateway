@@ -8,7 +8,37 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Added
+
+- The finding `update_check_failing` (a warning, fixed in the container's system): a daily update
+  check that kept failing, or never ran, went unnoticed, since *Gateway update* showed no update,
+  as when there is none. The finding says when no check succeeded within 72 hours of the gateway
+  running, counted from its start or the last success, with the last check's error, or `not_run`;
+  the dashboard and `doctor` show it. `checked.json` records `succeeded_at`, and the `update`
+  document's `checked_at` is now when a check last succeeded, no longer when one last ran (#185,
+  [ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments),
+  amended).
+- *Gateway update*'s summary opens with *It fixes a security problem.* when a version after the
+  installed one fixed one: `release.json` carries `security_since`, the versions whose changelog
+  section links one of this repository's GitHub security advisories, as
+  [SECURITY.md](SECURITY.md#our-own-findings) now has the release that ships a fix do (#185).
+
 ### Changed
+
+- *Gateway update* is a diagnostic entity, Home Assistant's own category for an update without
+  *Install*, which Home Assistant lists only under *Settings → System → Updates*. With
+  `[updates] check = false` the gateway no longer announces it and clears its retained `update`
+  document; it showed the installed version as the latest, which no check confirmed (#185).
+- The update check named the program's version in its `User-Agent`, though ADR 0039 says it sends
+  nothing about the installation; it now sends `meshcore-home-gateway` alone. GitHub sees the
+  container's address, the time and, from what the check asks for, whether a pre-release is
+  installed (#185).
+- *Gateway update*'s summary judges the radio's firmware by its code, as the gateway's own gate
+  does, and says what it means: *It is not tested with the radio's firmware: it takes no contact
+  requests.* It says so only where the firmware decides it: with `[contacts] manage` on and
+  `[radio.profile] manage` not `always`. `release.json` carries `firmware_codes` in place of
+  `firmware_tested`, whose version tags called a radio with a tested code and another patch
+  version untested (#185).
 
 - `advert_heard_at` in the contact document, the gateway's time of the newest advert it heard
   from the contact, is published for every contact type and whatever the position's source, not
@@ -34,6 +64,64 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ### Fixed
 
+- The daily update check failed every time with `too_large`, so *Gateway update* never showed a
+  new version while its `checked_at` moved on each day: GitHub lists 30 releases, each with its
+  notes and every asset, about 24 KB a release, more than the check's bound of 256 KiB. An
+  installed release now fetches the `release.json` of GitHub's latest release, one request of
+  about 1.5 KB without GitHub's API; an installed pre-release asks the API for the ten newest
+  releases, within 1 MiB. Installations of 2.3.0a1 to 2.3.0a3 cannot show the release that brings
+  this fix: update them with the installer's `--update` (#185,
+  [ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments),
+  amended).
+- *Gateway update*'s summary says when the release's dashboard needs a newer Home Assistant than
+  the installed version's: *Make the dashboard again after it; it needs Home Assistant 2026.12 or
+  later.* `release.json` carried that release in `home_assistant`, and nothing read it. A sentence
+  that does not fit in Home Assistant's 255 characters is left out whole, no longer cut with *…*
+  (#185).
+- `meshcore-home-gateway update check` run as root refuses and names
+  `systemctl start meshcore-home-gateway-update-check`: as root it wrote files in `update/` that
+  the gateway's user cannot read. A check that succeeded names the newest release and the
+  installed version; it printed nothing (#185).
+- The review's reason for the daily update check names what makes it a security recommendation:
+  *Shows a new version, security fixes among them, in Home Assistant; GitHub sees this home's
+  address once a day.* [deployment.md](docs/deployment.md#4-operations) has a row to check for a
+  new version now, and [privacy.md](docs/privacy.md) says that the check runs only while the
+  gateway runs, and that GitHub's public download count counts the checks (#185).
+- *Gateway update*'s summary counts the new settings the update may ask about (*The update may ask
+  about 2 new settings*), and without one says *The update asks about no new setting*. It said
+  *The update asks about no setting* also where the update's review asks again about an earlier
+  recommendation that the configuration differs from (#185).
+- `doctor` names what only the running gateway finds, as the dashboard's *Gateway* page does: a
+  radio plugged in again under another device number, a radio waiting in its download mode, the
+  restart an update waits for, and a daily update check that has not succeeded for three days. It
+  reads them from the gateway's `findings` document; before, it said only that the radio is not
+  connected (#185,
+  [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments),
+  amended).
+- An answer of GitHub or a `release.json` that the check cannot take (JSON nested too deep, a
+  setting's `kind` or `effect` that is no text, assets that are no list) is recorded as `invalid`
+  or `no_asset` in `checked.json`; the check ended with a traceback and recorded nothing (#185).
+- The update check takes a `release.json` with a key, a `kind` or an `effect` it does not know, as
+  later releases of 2.x may bring: it passes over the key and counts such a setting as one the
+  update may ask about. Before, the whole file was `invalid`, and the check would show no update
+  from then on (#185).
+- The update check's unit bounds its run to 2 minutes with `TimeoutStartSec=120`: its
+  `RuntimeMaxSec=120` bounded nothing, since systemd ignores it for a oneshot unit.
+  `make unit-check` now fails on any warning `systemd-analyze verify` gives about the units
+  (#185).
+- The service no longer loads the update check's module, which fetches from GitHub, at its start:
+  the command line imports it only for `update check` (#185, ADR 0039).
+- The file that lets the daily update check run lies in the gateway's runtime directory,
+  `/run/meshcore-home-gateway/update-check`, which systemd removes when the gateway stops: a
+  stopped gateway no longer checks, and after a roll back to 2.2 the timer stops starting 2.2's
+  program, which has no `update check`, at the latest once the container restarts. It was
+  `/var/lib/meshcore-home-gateway/update/check`, which 2.2 never removed, so that the timer
+  started 2.2's program each day for good (#185).
+- [deployment.md](docs/deployment.md#update-reconfigure-remove) has a note for a roll back to 2.2,
+  which leaves the retained topics `counts`, `update` and `findings` on the broker (#185).
+- [deployment.md](docs/deployment.md#4-operations) says that the restart after an update counts as
+  an automatic restart, whose delay grows up to 5 minutes until the next start by hand, and that
+  `systemctl reset-failed meshcore-home-gateway` starts the count again without a restart (#185).
 - A stray telemetry fix of a companion that also shares its position in adverts (#177,
   [ADR 0035](docs/decisions/0035-the-companion-state-model.md)): while its position came from an
   advert, the movement rule still measured from its last telemetry fix, so a fix farther than
