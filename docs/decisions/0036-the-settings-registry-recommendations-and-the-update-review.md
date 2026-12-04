@@ -413,7 +413,7 @@ what the docs and the file say. No item carries text from the mesh; a test keeps
 ### The consent rules
 
 Decided by the maintainer on 2026-11-15, as recommended in the 2.3 plan (decision 5,
-[design §13.1](../design.md#131-release-23-the-foundations-and-updates-that-ask)):
+[design §13.1](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.3.0a3/docs/design.md#131-release-23-the-foundations-and-updates-that-ask)):
 
 1. **Preselection.** The preselected answer leaves the value in effect, unless taking the
    recommended value is *neutral*: it grants nothing, widens nothing and deletes no stored data.
@@ -1021,7 +1021,7 @@ Each carries a dated amendment line of 2026-11-15 that names this record as a pr
 ### Decisions
 
 Decided by the maintainer on 2026-11-15, as recommended in the 2.3 plan
-([design §13.1](../design.md#131-release-23-the-foundations-and-updates-that-ask)) and in the
+([design §13.1](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.3.0a3/docs/design.md#131-release-23-the-foundations-and-updates-that-ask)) and in the
 analyses of #174, #181, #185 and #186, and later as dated:
 
 | Decision | Outcome |
@@ -1073,7 +1073,7 @@ Refinements against #186's design and the 2.3 plan:
 ### Open decisions
 
 Two decisions of the 2.3 plan are still open
-([design §13.1](../design.md#131-release-23-the-foundations-and-updates-that-ask)). This record
+([design §13.1](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.3.0a3/docs/design.md#131-release-23-the-foundations-and-updates-that-ask)). This record
 depends on neither.
 
 * **Household overrides** (settings increment C, #174; decision 2): `settings.json`,
@@ -1144,7 +1144,7 @@ menus, `core/airtime.py`, `outbox.py`, `tests/test_dialog_texts.py`, `docs/platf
 core 2026.10.2 (`components/mqtt/const.py`, `components/mqtt/update.py`). Zigbee2MQTT `master` at
 3c841fdf; nixpkgs `master` at 58a4d239. The analyses and the maintainer's decisions on #174,
 #175, #179, #181, #185 and #186 (2026-11-15), and the 2.3 plan
-([design §13.1](../design.md#131-release-23-the-foundations-and-updates-that-ask)).
+([design §13.1](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.3.0a3/docs/design.md#131-release-23-the-foundations-and-updates-that-ask)).
 
 Related: [ADR 0015](0015-provider-neutral-documents-on-the-bus.md),
 [ADR 0020](0020-managed-radio-profile-for-the-observer.md),
