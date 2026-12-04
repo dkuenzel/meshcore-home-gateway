@@ -3192,7 +3192,7 @@ msgstr "Für Admins: Home Assistant hat keine Entität des Knotens {node}. Prüf
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "For your administrator: Home Assistant lists a newer version under Settings › System › Updates, with what it brings."
-msgstr "Für Admins: Home Assistant listet eine neuere Version unter Einstellungen › System › Aktualisierungen auf, mit dem, was sie bringt."
+msgstr "Für Admins: Home Assistant listet eine neuere Version unter Einstellungen › System › Updates auf, mit dem, was sie bringt."
 
 #. the menus and words of Home Assistant as its own translation names them
 #: src/meshcore_home_gateway/dashboard.yaml
