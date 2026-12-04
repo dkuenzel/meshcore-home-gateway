@@ -1417,7 +1417,7 @@ version, like the CI matrix, and fails if one is missing.
 | The outgoing queue kept across restarts, alerts first | [0028](decisions/0028-outgoing-queue-kept-across-restarts.md) |
 | What a contact of the radio is trusted with | [0029](decisions/0029-what-a-contact-is-trusted-with.md) |
 | A release checked by CI, the installer's self-test and the maintainer's use | [0030](decisions/0030-release-checked-by-ci-self-test-and-use.md) |
-| Untrusted text: canonical where it enters, encoded at every sink (proposed) | [0034](decisions/0034-untrusted-text-from-the-mesh.md) |
+| Untrusted text: canonical where it enters, encoded at every sink | [0034](decisions/0034-untrusted-text-from-the-mesh.md) |
 | The companion state model: presence, positions that age, confirmed movement (proposed) | [0035](decisions/0035-the-companion-state-model.md) |
 | The settings registry, recommendations and the update review by the new version (proposed) | [0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md) |
 
