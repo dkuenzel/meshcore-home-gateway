@@ -23,10 +23,10 @@ format, the command line and Home Assistant discovery are public interfaces
   section links one of this repository's GitHub security advisories, as
   [SECURITY.md](SECURITY.md#our-own-findings) now has the release that ships a fix do (#185).
 - The versions on the dashboard's *Settings* name the *Newer version* while the gateway's daily
-  check found one (its *Gateway update* is on), in one line after the gateway's own; the fold
-  tells the administrator that Home Assistant lists it under *Settings → System → Updates* with
-  what it brings. Make the dashboard again after the update
-  ([ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md)).
+  check found one (its *Gateway update* is on), in one line after the gateway's own; the fold tells
+  the administrator that Home Assistant lists it under *Settings → System → Updates* with what it
+  brings, a page only for the administrator. Make the dashboard again after the update (#185,
+  [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments), amended).
 
 ### Changed
 

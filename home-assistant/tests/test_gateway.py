@@ -916,9 +916,10 @@ async def test_versions_name_a_newer_version_while_the_daily_check_found_one(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """ADR 0039: while the gateway's update entity is on, *Versions* names the newer version in
-    one line after the gateway's own; its fold tells the administrator where Home Assistant
-    lists it, a menu only for the administrator (rule 17). No line while none is found."""
+    """ADR 0040, amended: while the gateway's update entity is on, *Versions* names the newer
+    version in one line after the gateway's own; its fold tells the administrator where Home
+    Assistant lists it (ADR 0039, amended), a menu only for the administrator (rule 17). No line
+    while none is found."""
     config = make_config()
     loaded = await made(hass, hass_ws_client, config, tmp_path)
     topics = await gateway(hass, config)
