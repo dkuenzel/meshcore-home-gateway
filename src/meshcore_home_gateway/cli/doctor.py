@@ -4,8 +4,9 @@ configuration and its warnings, the broker (login, TLS, anonymous clients), the 
 restart that updates wait for). Each line says ok, warning or problem; the exit status is 1 when
 any says problem. The findings are those the service publishes (findings.py, ADR 0040): doctor
 checks them itself, except those only the running service can find (why the radio cannot be
-reached, a restart an update waits for), which it reads from the service's `findings` document;
-the broker's anonymous clients and its TLS need a login of their own, which only doctor makes."""
+reached, a restart an update waits for, a daily update check that has not succeeded for three
+days), which it reads from the service's `findings` document; the broker's anonymous clients
+and its TLS need a login of their own, which only doctor makes."""
 
 from __future__ import annotations
 

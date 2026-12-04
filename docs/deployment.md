@@ -673,8 +673,9 @@ the broker login and whether the broker takes clients without one,
 TLS, a radio over TCP, the radio's clock, a contested TCP link, firmware the gateway is not
 tested with, the health section, the free space, automatic security updates and a restart that
 updates wait for. From the gateway's findings it also names what only the running gateway
-knows: a radio plugged in again under another device number, a radio in its download mode, and
-the gateway's own restart that an update waits for.
+knows: a radio plugged in again under another device number, a radio in its download mode, the
+gateway's own restart that an update waits for, and a daily update check that has not succeeded
+for three days.
 
 * **Service:** `Type=notify` with a 60 s watchdog; restart after 5 s on failure, not on
   configuration errors (exit code 78). Each further automatic restart waits longer, up to 5
