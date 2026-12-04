@@ -293,7 +293,8 @@ def test_remove_with_forget_asks_the_gateway_to_forget_and_says_what_goes(
     contact: str,
 ) -> None:
     """ADR 0037: `{"forget": true}`; its result is `removed`, or `forgotten` for a key no longer
-    on the radio. Standard error says what goes and what stays, before the request."""
+    on the radio. Standard error says what goes and what stays, before the request, and that a
+    plain remove keeps the chat until it ages out; no export is offered as a copy."""
     gateway = FakeGateway(broker, answer=answer, documents={"contacts": contacts_index()})
     try:
         assert run(tmp_path, broker, "remove", "--forget", contact) == EX_OK
@@ -306,6 +307,8 @@ def test_remove_with_forget_asks_the_gateway_to_forget_and_says_what_goes(
     assert json.loads(captured.out)["event_type"] == ("removed" if answer == "ok" else answer)
     assert "deletes its chat" in captured.err
     assert "cannot be undone" in captured.err
+    assert "to keep them until they age out, remove it without --forget" in captured.err
+    assert "export" not in captured.err
 
 
 @pytest.mark.broker
@@ -474,6 +477,7 @@ def test_list_says_when_a_document_is_cut(
     ("reason", "said"),
     [
         ("untested_firmware", "it is not tested with the radio's firmware"),
+        ("untested_firmware", "forgetting a contact removed before still works"),
         ("no_radio", "while its radio is not connected"),
         ("management_off", "[contacts] manage = false"),
         ("a_reason_of_a_newer_gateway", "(a_reason_of_a_newer_gateway)"),
@@ -488,7 +492,7 @@ def test_list_says_why_requests_are_refused(
     said: str | None,
 ) -> None:
     """OPS-007: after a firmware update of the radio the controls turn unavailable; the list
-    says why, after the lists."""
+    says why, after the lists, and that a former contact is forgotten still (ADR 0037)."""
     gateway = FakeGateway(broker, documents={"contacts": contacts_index(manage_reason=reason)})
     try:
         assert run(tmp_path, broker, "list") == EX_OK

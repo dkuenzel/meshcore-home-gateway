@@ -404,7 +404,7 @@ rows serve only the restart.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `true` | keep the history; with `false` nothing is written (delete the file by hand to remove what is there) |
+| `enabled` | `true` | keep the history; with `false` nothing is recorded, and a forget still deletes a contact's rows from a file an earlier run left (delete the file by hand to remove the rest) |
 | `messages_days` | `30` | days messages are kept, 1–3650; at most 10 000 messages |
 | `positions_days` | `30` | days positions are kept, 1–3650; beyond 100 000 positions the oldest go first, except each contact's newest, which only its age removes |
 | `readings_days` | `30` | days readings are kept, 1–3650; beyond 200 000 readings the oldest go first, except each contact's newest answer, which only its age removes |

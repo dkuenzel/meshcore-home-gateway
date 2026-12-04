@@ -10,6 +10,59 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ### Fixed
 
+- Forgetting a contact (#166, ADR 0037): a remove with `forget` whose link to the radio broke
+  after the write (`failed` with `outcome_unknown`), or that a stop cut short before the table
+  was read back, removed the contact and kept all the gateway had recorded of it. The forget is
+  now journaled before the radio's write, and the next table read that shows the contact gone,
+  in the same run or at the next start, forgets it (`removed` with `forgotten: true`); one that
+  shows it still on the radio drops the forget and deletes nothing.
+- A forget that could not delete the history (`not_forgotten`) of a contact added again in the
+  same run no longer forgets it at the next start: its journal entry goes when the contact is
+  back, with the warning a start gives, so that a later plain remove keeps its `included` mark
+  (#166).
+- Forgetting a former contact (`contacts remove --forget KEY` for a contact removed before) is
+  taken on firmware the gateway is not tested with: it writes nothing to the radio, and was
+  refused `untested_firmware`. A contact still on the radio is refused as before, and
+  `contacts list` says after its reason that a former contact is forgotten still (#166).
+- A remove with `forget` of a contact the radio had just dropped itself (a full table that
+  overwrites the oldest) waits for the table read that found it gone: that read no longer makes
+  the contact a heard node again after the forget, with its key and name in `nodes` (#166).
+- A start with a forget the last run could not finish (its history was off or broken) no longer
+  publishes the contact's messages in `history`, nor its heard node, until the radio's first
+  table read finishes the forget; with the radio away that could last indefinitely. If that
+  read finds the contact on the radio again, the forget is dropped and its chat shows again
+  (#166).
+- Forgetting a former command sender also deletes the time step of its newest accepted code and
+  the times of its wrong codes (`command_code_steps`, `command_code_failures` in `state.json`),
+  which kept its full key. Its newest accepted command time stays, as listed (#166).
+- The advice to keep a copy before a forget with `history export --contact KEY` is gone: that
+  exports one table, the messages by default, so the forget still deleted the positions, the
+  readings and the node row for good. The warning of `contacts remove --forget`, the dashboard's
+  question before *Remove* and the guides now name the way to keep a contact's chat, positions
+  and readings until they age out: a removal without forget (*Remove from radio* on its device
+  page, or `contacts remove` without `--forget`). `history export --contact KEY` stays a filter
+  of the table it exports. Make the dashboard again after the update (#166).
+- With `[history] enabled = false`, the documented choice to record no messages, every forget
+  ended `not_forgotten` (`contacts remove --forget` exited 1), and its journal entry kept the
+  contact's full key in `state.json` for good, tried again at every start; so did the history
+  of `contacts telemetry --forget KEY off`. Such a forget is now done when there is no history
+  file, and deletes the contact's rows from a file an earlier run left, which it never makes or
+  moves aside; only a file that cannot be used or written (of a newer version, no database,
+  read-only) keeps the entry, so that the rows cannot come back when the history is turned on
+  again (#166).
+- The dashboard's question before *Remove* and *What removing does* said that the gateway keeps
+  whether the contact may be asked for its position. A forget keeps only a no: a contact
+  included before is not asked once added again, until someone switches it on. Both now say so.
+  Make the dashboard again after the update (#166).
+- What a forget keeps: privacy.md and the entry of 2.3.0a3 said that it deletes the contact's
+  state in `state.json`, and the Home Assistant guide that the gateway keeps nothing of it. A
+  removal of its device that waits for Home Assistant's next start (at most 30 days) stays, as
+  the MQTT API and ADR 0037 list; both guides now say so. The guides also state the rule of what
+  stays (it protects someone, cannot be told apart from other people's, carries the removal out,
+  or is outside the gateway's reach) and name what their lists left out: the key prefix of its
+  refused commands, the forget's entry in `state.json` until it is done, Home Assistant's device
+  and entity registries, which keep its full key, name, area and labels and give them back when
+  it is added again, and the system log (journald), which they called the journal (#166).
 - Names that read alike through a Cyrillic or Greek letter with marks, such as a Cyrillic o with a
   diaeresis for `ö` or a Cyrillic e with an acute for `é`, through the Greek lunate sigma for `C`
   or `c`, or through the long s for `f`, now compare equal: such a heard node is `name_taken` and

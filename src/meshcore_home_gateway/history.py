@@ -130,6 +130,18 @@ CHANNELS_TO_FORGET = (
     "SELECT count(*) FROM message WHERE direction = 'in' AND kind = 'channel' AND "
     "(channel_index IS NULL OR channel_index NOT IN (SELECT value FROM json_each(?)))"
 )
+# the rows of a contact's key, by table (ADR 0037), and those of its telemetry: deleted in the
+# history the gateway keeps, or in the file a history off by configuration left (forget_*_in)
+_CONTACT_ROWS = (
+    ("message", "DELETE FROM message WHERE contact_key = ?"),
+    ("position", "DELETE FROM position WHERE contact_key = ?"),
+    ("reading", "DELETE FROM reading WHERE contact_key = ?"),
+    ("node", "DELETE FROM node WHERE key = ?"),
+)
+_TELEMETRY_ROWS = (
+    ("reading", "DELETE FROM reading WHERE contact_key = ?"),
+    ("position", "DELETE FROM position WHERE contact_key = ? AND source = 'telemetry'"),
+)
 # the rows of the nodes the gateway forgot: all but those in a JSON list of keys
 _NODES_FORGOTTEN = "DELETE FROM node WHERE key NOT IN (SELECT value FROM json_each(?))"
 # never the rows of a contact's newest answer: those last_readings() reads
@@ -269,26 +281,14 @@ class History:
         positions from adverts stay. The rows deleted, or None without a working history. A
         purge that runs is waited for (rare: the household excludes a contact and forgets)."""
         self._finish_purge()
-        return self._write_all(
-            [
-                ("DELETE FROM reading WHERE contact_key = ?", [(key,)]),
-                ("DELETE FROM position WHERE contact_key = ? AND source = 'telemetry'", [(key,)]),
-            ]
-        )
+        return self._write_all([(sql, [(key,)]) for _, sql in _TELEMETRY_ROWS])
 
     def forget_contact(self, key: str) -> int | None:
         """Delete every row of the contact's key, all or none (ADR 0037): its messages both
         ways, its positions, its readings and its node row. The rows deleted, or None without a
         working history. A purge that runs is waited for."""
         self._finish_purge()
-        return self._write_all(
-            [
-                ("DELETE FROM message WHERE contact_key = ?", [(key,)]),
-                ("DELETE FROM position WHERE contact_key = ?", [(key,)]),
-                ("DELETE FROM reading WHERE contact_key = ?", [(key,)]),
-                ("DELETE FROM node WHERE key = ?", [(key,)]),
-            ]
-        )
+        return self._write_all([(sql, [(key,)]) for _, sql in _CONTACT_ROWS])
 
     def forget_received_channels(self, kept: Iterable[int]) -> int | None:
         """Delete the received messages of every channel but those `kept`, for good (#136): the
@@ -537,6 +537,53 @@ class History:
             self.broken = True
             log.warning("history cannot be read (%s): running without it until restart", exc)
             return []
+
+
+def forget_contact_in(path: Path, key: str) -> int | None:
+    """History.forget_contact() in the file at `path`, which no History holds: the one a
+    history off by configuration left (ADR 0037). The rows deleted; 0 without a file."""
+    return _forget_in(path, _CONTACT_ROWS, key)
+
+
+def forget_telemetry_in(path: Path, key: str) -> int | None:
+    """History.forget_telemetry() in the file a history off by configuration left."""
+    return _forget_in(path, _TELEMETRY_ROWS, key)
+
+
+def _forget_in(path: Path, statements: Iterable[tuple[str, str]], key: str) -> int | None:
+    """The statements, each on its table where the file has it, in one transaction. The file
+    is opened as it is: never made, migrated or moved aside. None for one of a newer version or
+    one that is not a database, which keeps its rows."""
+    if not path.exists():
+        return 0
+    try:
+        db = sqlite3.connect(f"{path.resolve().as_uri()}?mode=rw", uri=True, isolation_level=None)
+    except sqlite3.Error as exc:
+        log.warning("history %s cannot be opened (%s): the contact's rows stay", path, exc)
+        return None
+    try:
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version > SCHEMA_VERSION:
+            log.warning(
+                "history %s: schema version %d is newer than %d; the contact's rows stay",
+                path,
+                version,
+                SCHEMA_VERSION,
+            )
+            return None
+        tables = {name for (name,) in db.execute("SELECT name FROM sqlite_master")}
+        changed = 0
+        with _transaction(db):
+            for table, sql in statements:
+                if table in tables:
+                    changed += db.execute(sql, (key,)).rowcount
+    except sqlite3.Error as exc:
+        log.warning("history %s cannot be written (%s): the contact's rows stay", path, exc)
+        return None
+    else:
+        return changed
+    finally:
+        db.close()
 
 
 def _message(row: tuple[Any, ...]) -> HistoryEntry:

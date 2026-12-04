@@ -505,9 +505,7 @@ class ContactManager:
             await session.refresh_contacts(newer_than=session.commands_sent)
         except RadioError:
             return
-        barrier = Barrier()  # the event after the documents of that read
-        await self._events.put(barrier)
-        await barrier.done.wait()
+        await self._settled()  # after the documents of that read
         record = session.contact_records.get(key)
         if record is not None and record.position is None:
             self._observer.position_cleared(key)
@@ -517,7 +515,9 @@ class ContactManager:
         if session is None or session.closed or session.info is None:
             raise RefusedError("no_radio")
         info = session.info
-        if not self._firmware_allowed(info):
+        writes = self._firmware_allowed(info)
+        # a remove with forget may find a former contact, which writes nothing (ADR 0037)
+        if not writes and not job.forget:
             raise RefusedError("untested_firmware")
         if not self._work.allow(self._mono()):
             raise RefusedError("rate_limited")
@@ -525,7 +525,14 @@ class ContactManager:
         if job.kind == "add":
             await self._add(session, info.public_key, info.device.max_contacts, job)
         else:
-            await self._remove(session, job)
+            await self._remove(session, job, writes=writes)
+
+    async def _settled(self) -> None:
+        """Return once the events before now are handled: the observer's documents and events
+        show the table reads before."""
+        barrier = Barrier()
+        await self._events.put(barrier)
+        await barrier.done.wait()
 
     async def _fresh_table(self, session: RadioPort) -> None:
         """The rules apply to the table as the radio has it now: read again if it changed since
@@ -562,14 +569,24 @@ class ContactManager:
         )  # a result names no name as null, not by the digits that stand in for it
         await self._write(session, claimed, session.write_contact(request))
 
-    async def _remove(self, session: RadioPort, job: Job) -> None:
+    async def _remove(self, session: RadioPort, job: Job, *, writes: bool) -> None:
         """A key the table lacks is refused; with `forget` it is a former contact, which is
-        only forgotten (ADR 0037)."""
+        only forgotten (ADR 0037), on any firmware: nothing is written. That waits until the
+        observer handled the table read that found the contact gone, which would otherwise
+        make it a heard node again after the forget. `writes`: the firmware gate allows the
+        removal."""
+        if job.forget and job.key not in session.contact_records:
+            await self._settled()
+            gone = job.key not in session.contact_records
+            if gone and job.key not in self._observer.mesh.contacts:
+                log.info(
+                    "contact request %s remove %s: a former contact", job.request_id, job.key[:12]
+                )
+                self._observer.forget_former(job.key, job.request_id)
+                return
+        if not writes:
+            raise RefusedError("untested_firmware")
         record = session.contact_records.get(job.key)
-        if record is None and job.forget:
-            log.info("contact request %s remove %s: a former contact", job.request_id, job.key[:12])
-            self._observer.forget_former(job.key, job.request_id)
-            return
         reason = remove_refusal(job.key, table=session.contact_records)
         if reason is not None or record is None:
             raise RefusedError(reason or "unknown_contact")
@@ -613,9 +630,7 @@ class ContactManager:
 
     async def _done(self, job: Job, kind: str, reason: str | None) -> None:
         """The result of a request whose write was tried: after the table read it caused."""
-        barrier = Barrier()
-        await self._events.put(barrier)
-        await barrier.done.wait()
+        await self._settled()
         if reason is not None:
             log.info(
                 "contact request %s %s %s: %s (%s)",

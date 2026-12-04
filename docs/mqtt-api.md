@@ -582,7 +582,7 @@ size; `manage` whether the gateway takes add and remove requests: `[contacts] ma
 once the radio is known, firmware the gateway is tested with or `radio.profile.manage = "always"`.
 `manage_reason` says why a request sent now would be refused, `null` while they are taken:
 `management_off`, `no_radio` (the radio is not connected; `manage` keeps its value meanwhile)
-or `untested_firmware`, the reasons of [the request's result](#managing-contacts-add_contact-and-contactskeyremove);
+or `untested_firmware` (a remove with `forget` of a former contact is taken still), the reasons of [the request's result](#managing-contacts-add_contact-and-contactskeyremove);
 Home Assistant shows it as an attribute of *Contacts*. `remote_cli` lists (up to 16) contacts that may run the radio's command line over the air
 (flag 0x10; the gateway never sets it, remove such contacts), `advert_position` companions whose
 record on the radio holds a position from their adverts. `advert_carries_position` lists (up to
@@ -1052,9 +1052,8 @@ advert. It is subscribed only with Home Assistant's discovery on.
 request may be a JSON object instead (its first character `{`): `{"contact": "…", "id": "…"}` and
 `{"id": "…", "forget": true}`. The `id` (1 to 64 of `A-Z a-z 0-9 . _ : -`) comes back in the request's result;
 without one the gateway makes one of 8 hex digits. `forget` (a remove only, `true` or `false`,
-anything else is `invalid_request`) deletes what the gateway keeps of the contact once the
-radio confirmed the removal ([forgetting a contact](#forgetting-a-contact)). Other keys are
-ignored.
+anything else is `invalid_request`) deletes what the gateway keeps of the contact once a table
+read shows it gone ([forgetting a contact](#forgetting-a-contact)). Other keys are ignored.
 
 A request is checked at once, in this order: size (1 KiB), UTF-8, the JSON envelope, retained,
 the key, text or label, `[contacts] manage`, the gateway's own key, protected (remove), and a free
@@ -1062,7 +1061,9 @@ place in the queue (8 requests wait at most). Then one at a time: the radio must
 tested firmware (as the managed profile: `radio.profile.manage = "always"` allows any), a token
 of the radio-work budget is taken (10 at once, then 1 a minute: every request that reaches the
 radio reads its table), the table is read again if it changed, and the rules apply to it. A
-request is written at most once and never repeated; then the table is read back.
+remove with `forget` is checked for the firmware after that read, since forgetting a former
+contact writes nothing to the radio. A request is written at most once and never repeated; then
+the table is read back.
 
 **Names.** A node the gateway heard advertising is added with its name, type and advert time as
 the radio checked them (a later replay of an older advert is then dropped by the radio). A link
@@ -1081,7 +1082,7 @@ read, also when nothing was written. A bare key and a claim drawn as nothing alo
 | `event_type` | Meaning |
 | --- | --- |
 | `added`, `removed` | the table read shows the change: the request's result. The device, the documents and the recipient exist when it arrives |
-| `forgotten` | a remove with `forget` of a key the table lacks: the gateway forgot that former contact; the radio was not asked |
+| `forgotten` | a remove with `forget` of a key the table lacks: the gateway forgot that former contact, after the events of the table read that found it gone; the radio was not asked, on any firmware |
 | `refused` | a check said no; **nothing was written** |
 | `failed` | the write went to the radio, and the change is not confirmed |
 
@@ -1099,7 +1100,7 @@ read, also when nothing was written. A bare key and a claim drawn as nothing alo
 | `protected` | remove | a contact target or command sender, also with `protect_contacts = false` |
 | `busy` | both | 8 requests are waiting |
 | `no_radio` | both | the radio is not connected, or the connection ended before the write was sent |
-| `untested_firmware` | both | firmware the gateway is not tested with, unless `radio.profile.manage = "always"` |
+| `untested_firmware` | both | firmware the gateway is not tested with, unless `radio.profile.manage = "always"`; not for a remove with `forget` of a former contact, which writes nothing |
 | `rate_limited` | both | the radio-work budget is spent |
 | `already_contact` | add | the key is in the table (adding it would overwrite every field of it) |
 | `look_alike` | add | another key in the table or a protected key has the same first 6 bytes |
@@ -1110,7 +1111,7 @@ read, also when nothing was written. A bare key and a claim drawn as nothing alo
 | --- | --- |
 | `table_full`, `not_found`, `illegal_arg`, `unsupported_cmd`, `disabled`, `error_<code>` | the radio refused the write |
 | `not_confirmed` | the radio answered OK, but its table does not show the change |
-| `outcome_unknown` | the connection ended after the write went out; the next table read shows the truth as `added` or `removed` with `request: null` |
+| `outcome_unknown` | the connection ended after the write went out; the next table read shows the truth as `added` or `removed` with `request: null`; a remove with `forget` then forgets the contact, or drops the forget if the contact is still on the radio ([forgetting a contact](#forgetting-a-contact)) |
 | `internal_error` | a bug; see the log |
 
 `refused` events are limited to 20 per second (bursts of 100); the log counts the rest at most
@@ -1141,20 +1142,37 @@ or at once for a key the table lacks (a former contact, `forgotten`):
 * its telemetry schedule, presence, advert check and kept document in `state.json`, and the
   slug of its device;
 * its `included` mark (its `excluded` mark stays: the household's "do not ask");
-* in `refused_commands`, its key and name: its entries keep the prefix.
+* in `refused_commands`, its key and name: its entries keep the prefix;
+* of a former command sender, the time step of its newest accepted code and the times of its
+  wrong codes in `state.json`.
 
-What stays: the `excluded` mark, the look-alike memory of 24 hours, the newest accepted command
-time of a former command sender, channel messages (they name no key), direct messages the
-gateway could not attribute to a key, a removal of its device that waits for Home Assistant's
-next start, and the copies outside the gateway: backups, the broker's persistence, the journal
-and Home Assistant's recorder ([privacy](privacy.md)). A forget cannot be undone. Should the
-contact advertise again, it is a heard node as any other; added again, it starts afresh.
+What stays protects someone, cannot be told apart from other people's, carries the removal out,
+or is outside the gateway's reach: the `excluded` mark, the look-alike memory of 24 hours, the
+newest accepted command time of a former command sender and the key prefix in
+`refused_commands`; channel messages (they name no key) and direct messages the gateway could not
+attribute to a key; its `forget` entry in `state.json` until the forget is done, and a removal of
+its device that waits for Home Assistant's next start; and the copies outside the gateway:
+backups, the broker's persistence, the system log, Home Assistant's recorder and its device and
+entity registries ([privacy](privacy.md)). A forget cannot be undone. Should the contact
+advertise again, it is a heard node as any other; added again, it starts afresh.
 
-The forget is journaled in `state.json` (`forget`): a stop in the middle, or a history that
-cannot be written (off, broken, or of a newer version), leaves the entry, and the next start
-finishes it at its first table read; then `removed` or `forgotten` carries the reason
-`not_forgotten`, the other steps having run. An entry whose contact is on the radio again at
-that start is dropped, with a warning: remove it with `forget` again.
+The forget is journaled in `state.json` (`forget`), for a remove before the radio's write. A
+lost link or a stop before the table read-back (`failed` with `outcome_unknown`, or no result),
+or a bug after the write (`failed` with `internal_error`), leaves the entry, and the next table
+read that shows the contact gone, in this run or at the next start, forgets it: `removed` with
+`forgotten: true` and `request: null`. A stop in the middle, or a history that cannot be
+written (broken, or of a newer version), leaves the entry too, and the next start finishes it at
+its first table read; in the second case `removed` or `forgotten` carries the reason
+`not_forgotten`, the other steps having run. Until that read, a start shows neither the
+contact's messages in `history` nor its heard node. With `[history] enabled = false` the forget
+deletes the contact's rows from a file an earlier run left, and without one there is nothing to
+delete; only a file left that cannot be used or written (of a newer version, no database,
+read-only) ends it `not_forgotten` with the entry kept. An entry whose contact is on the radio
+at a table read with no removal on its way, added again or never removed, is dropped with a
+warning, and nothing is deleted: remove it with `forget` again. A removal known not to have
+happened (`refused`, the radio's error, `not_confirmed`) drops the entry with its result, and so
+does a request without `forget` for the same contact sent after one with it, a plain remove or
+an add: the latest request counts.
 
 ## Excluding a contact from telemetry: `contacts/<key>/telemetry`
 
@@ -1194,7 +1212,7 @@ has them (`null` for a key not on the radio):
 | --- | --- | --- |
 | `excluded` | `null` | stored (and the history deleted, if asked) |
 | `excluded` | `not_saved` | in effect, but not stored yet: the gateway writes it again every minute until it is (the log says when), so it is lost only if the gateway stops first |
-| `excluded` | `not_forgotten` | in effect, but `forget` found no working history (off, broken, or of a newer version). It comes before `not_saved`: if the exclusion is not stored yet either, the gateway writes it again as for `not_saved` (the log says when) |
+| `excluded` | `not_forgotten` | in effect, but `forget` found no history it could write (broken, or of a newer version; with `[history] enabled = false`, a file left that cannot be used or written). It comes before `not_saved`: if the exclusion is not stored yet either, the gateway writes it again as for `not_saved` (the log says when) |
 | `included` | `null` | stored |
 | `failed` | `state_unwritable` | `on` could not be stored, or the file cannot be read: nothing changed, the contact stays excluded |
 

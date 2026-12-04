@@ -482,8 +482,8 @@ GOES = (
     "positions and readings it kept of the contact; to talk again, add it again."
 )
 STAYS = (
-    "It keeps only whether the contact may be asked for a position, so adding it again does not "
-    "ask it without your say."
+    "It keeps only a no to asking the contact for its position and battery: added again, it is "
+    "not asked if you had said no."
 )
 RECORDER = (
     "Home Assistant's own history keeps what it recorded of the contact for a few days; your "
@@ -494,10 +494,11 @@ RECORDER = (
 @pytest.mark.parametrize("removable", [True, False])
 def test_removing_says_what_goes_and_what_stays(tmp_path: Path, removable: bool) -> None:
     """#166, ADR 0037: Remove presses Remove and delete: the contact leaves the radio and Home
-    Assistant, and the gateway deletes its chat, messages, positions and readings; whether it may
-    be asked stays, and so does Home Assistant's own history for a while. The question and the
-    fold What removing does say so, with a row to remove and without; the line on Home
-    Assistant's history links the guide's steps."""
+    Assistant, and the gateway deletes its chat, messages, positions and readings; only a no to
+    asking it stays (a yes goes), and so does Home Assistant's own history for a while. The
+    question and the fold What removing does say so, with a row to remove and without; the line
+    on Home Assistant's history links the guide's steps. The question says how to keep the chat
+    until it ages out: Remove from radio, not an export."""
     announced = (
         {ALICE: {"slug": "alice", "cmps": {"remove": "button", "forget": "button"}}}
         if removable
@@ -514,9 +515,10 @@ def test_removing_says_what_goes_and_what_stays(tmp_path: Path, removable: bool)
             (
                 "Alice can then no longer write to this home, and nobody here can write to "
                 "Alice. The gateway deletes the chat with Alice and the positions and readings "
-                "it kept; it keeps only whether Alice may be asked for a position. Home "
-                "Assistant's own history keeps them for a few days. This cannot be undone; you "
-                "can add Alice again later."
+                "it kept; it keeps only a no to asking Alice for a position, if someone here "
+                "said no. Home Assistant's own history keeps them for a few days. This cannot be "
+                "undone; you can add Alice again later. To keep the chat until it ages out, use "
+                "Remove from radio on Alice's device page instead."
             )
         ]
         if removable
@@ -2759,6 +2761,12 @@ def test_a_quoted_label_is_quoted_in_every_catalog() -> None:
     ]
     plain = {"Type, then Send.": ("Send",)}  # the word in its plain sense
     assert rules.quote_findings(bare, {}, [i18n.ENGLISH], plain) == []
+    elsewhere = "Use Send later on the device page."  # a whole value: a control elsewhere
+    value = bare + f'    text: _("{elsewhere}")\n'
+    assert rules.quote_findings(value, {}, [i18n.ENGLISH], plain) == [
+        f"rule 16: {elsewhere!r} names 'Send', not in QUOTES"
+    ]
+    assert rules.quote_findings(value, {}, [i18n.ENGLISH], {**plain, elsewhere: ("Send",)}) == []
     other = bare.replace('_("Send")', '_("Close")').replace("then Send", "then Close")
     assert rules.quote_findings(other, {}, [i18n.ENGLISH]) == []  # Close is not of NAMED
     named = other + '    name: _("Tap \\"Help\\" first")\n'  # a quote in a whole value
