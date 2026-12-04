@@ -576,7 +576,7 @@ size; `manage` whether the gateway takes add and remove requests: `[contacts] ma
 once the radio is known, firmware the gateway is tested with or `radio.profile.manage = "always"`.
 `manage_reason` says why a request sent now would be refused, `null` while they are taken:
 `management_off`, `no_radio` (the radio is not connected; `manage` keeps its value meanwhile)
-or `untested_firmware`, the reasons of [the request's result](#managing-contacts-add_contact-and-contactskeyremove);
+or `untested_firmware` (a remove with `forget` of a former contact is taken still), the reasons of [the request's result](#managing-contacts-add_contact-and-contactskeyremove);
 Home Assistant shows it as an attribute of *Contacts*. `remote_cli` lists (up to 16) contacts that may run the radio's command line over the air
 (flag 0x10; the gateway never sets it, remove such contacts), `advert_position` companions whose
 record on the radio holds a position from their adverts. `advert_carries_position` lists (up to
@@ -1054,7 +1054,9 @@ place in the queue (8 requests wait at most). Then one at a time: the radio must
 tested firmware (as the managed profile: `radio.profile.manage = "always"` allows any), a token
 of the radio-work budget is taken (10 at once, then 1 a minute: every request that reaches the
 radio reads its table), the table is read again if it changed, and the rules apply to it. A
-request is written at most once and never repeated; then the table is read back.
+remove with `forget` is checked for the firmware after that read, since forgetting a former
+contact writes nothing to the radio. A request is written at most once and never repeated; then
+the table is read back.
 
 **Names.** A node the gateway heard advertising is added with its name, type and advert time as
 the radio checked them (a later replay of an older advert is then dropped by the radio). A link
@@ -1068,7 +1070,7 @@ signature is not checked. A bare key without a name gets its first 12 digits.
 | `event_type` | Meaning |
 | --- | --- |
 | `added`, `removed` | the table read shows the change: the request's result. The device, the documents and the recipient exist when it arrives |
-| `forgotten` | a remove with `forget` of a key the table lacks: the gateway forgot that former contact; the radio was not asked |
+| `forgotten` | a remove with `forget` of a key the table lacks: the gateway forgot that former contact, after the events of the table read that found it gone; the radio was not asked, on any firmware |
 | `refused` | a check said no; **nothing was written** |
 | `failed` | the write went to the radio, and the change is not confirmed |
 
@@ -1086,7 +1088,7 @@ signature is not checked. A bare key without a name gets its first 12 digits.
 | `protected` | remove | a contact target or command sender, also with `protect_contacts = false` |
 | `busy` | both | 8 requests are waiting |
 | `no_radio` | both | the radio is not connected, or the connection ended before the write was sent |
-| `untested_firmware` | both | firmware the gateway is not tested with, unless `radio.profile.manage = "always"` |
+| `untested_firmware` | both | firmware the gateway is not tested with, unless `radio.profile.manage = "always"`; not for a remove with `forget` of a former contact, which writes nothing |
 | `rate_limited` | both | the radio-work budget is spent |
 | `already_contact` | add | the key is in the table (adding it would overwrite every field of it) |
 | `look_alike` | add | another key in the table or a protected key has the same first 6 bytes |

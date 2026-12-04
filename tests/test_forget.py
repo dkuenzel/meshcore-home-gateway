@@ -623,6 +623,60 @@ def test_a_former_contact_is_forgotten_and_the_radio_is_not_written(tmp_path: Pa
     assert rows(tmp_path / "history.sqlite3", KEY) == NONE_LEFT
 
 
+def test_a_former_contact_is_forgotten_after_the_read_that_found_it_gone(tmp_path: Path) -> None:
+    """The radio drops Dave itself (a full table that overwrites the oldest), and the remove
+    with forget comes before the observer handled the table read that shows it: the forget waits
+    for that read, which would otherwise make Dave a heard node again after it."""
+    radio = EmulatedRadio(contacts=[ALICE, BOB, DAVE])
+    built: list[Observer] = []
+
+    def observer(bus: FakeBus) -> Observer:
+        built.append(forgetting_observer(tmp_path)(bus))
+        return built[-1]
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path, observer=observer) as (_, bus, _n):
+            radio.queue_direct_message(DAVE.public_key[:6], "hi there", int(NOW))
+            await bus.wait_for(f"{ROOT}/received", lambda m: m["text"] == "hi there")
+            radio.overwrite(DAVE)  # the push comes, the session's read waits a moment
+            await asyncio.sleep(0.01)
+            request(bus, "remove", {"id": "f1", "forget": True}, key=KEY)
+            await bus.wait_for(f"{ROOT}/contact", lambda e: e["id"] == "f1")
+            await asyncio.sleep(0.3)  # the session's own read, and any event after it
+            told = [
+                (e["event_type"], e["id"], e["forgotten"])
+                for e in events(bus)
+                if e["key"] == KEY and e["event_type"] != "added"
+            ]
+            assert told == [("removed", None, False), ("forgotten", "f1", True)]
+            assert KEY not in built[-1].mesh.nodes
+            assert all(n["key"] != KEY for n in last(bus, f"{ROOT}/nodes")["nodes"])
+
+    scenario(main)
+    assert rows(tmp_path / "history.sqlite3", KEY) == NONE_LEFT
+
+
+def test_a_former_contact_is_forgotten_on_untested_firmware(tmp_path: Path) -> None:
+    """The firmware gate keeps writes from firmware the gateway is not tested with; forgetting
+    a former contact writes nothing to the radio. A contact still on the radio is refused."""
+    radio = EmulatedRadio(contacts=[ALICE, BOB, DAVE], firmware_code=15)
+    former = bytes.fromhex("c3" * 32).hex()
+
+    async def main() -> None:
+        observer = forgetting_observer(tmp_path)
+        async with running(make_config(), radio, tmp_path, observer=observer) as (_, bus, _n):
+            request(bus, "remove", {"id": "f1", "forget": True}, key=former)
+            event = await bus.wait_for(f"{ROOT}/contact", lambda e: e["id"] == "f1")
+            assert (event["event_type"], event["reason"]) == ("forgotten", None)
+            request(bus, "remove", {"id": "rm", "forget": True}, key=KEY)
+            event = await bus.wait_for(f"{ROOT}/contact", lambda e: e["id"] == "rm")
+            assert (event["event_type"], event["reason"]) == ("refused", "untested_firmware")
+            assert contact_writes(radio) == []
+
+    scenario(main)
+    assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ()
+
+
 @pytest.mark.parametrize(
     ("key", "body", "reason"),
     [

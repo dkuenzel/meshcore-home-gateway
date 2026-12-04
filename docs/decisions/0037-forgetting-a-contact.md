@@ -244,3 +244,10 @@ entities; the gateway's entities hold the messages of many contacts and go only 
   configuration still leaves the entry, as decided: rows of an earlier period may be in the
   database file. Confirmed by `tests/test_forget.py`, also with a stop after each step of the
   forget, as the confirmation asks.
+* Amended on 2026-12-04 (#166), a former contact: its forget is taken on any firmware, since
+  the radio is not asked; the firmware gate applies to the requests that write, and a remove
+  with `forget` of a contact still on the radio is refused `untested_firmware` as before
+  (`[contacts] manage = false` still refuses both: the administrator's switch). The forget
+  waits until the observer handled the table read that found the contact gone, as the result
+  of a write does, and forgets it only if the radio still lacks it; that read no longer makes
+  it a heard node again after the forget.
