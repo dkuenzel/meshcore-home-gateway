@@ -181,8 +181,8 @@ msgstr "off: ausgenommen; on: wieder abgefragt"
 
 #: src/meshcore_home_gateway/cli/__init__.py
 #, python-format
-msgid "only the rows of this contact (its full key) in the table: before it is forgotten, export each of the three"
-msgstr "nur die Zeilen dieses Kontakts (sein vollständiger Schlüssel) in der Tabelle: bevor er vergessen wird, exportiere jede der drei"
+msgid "only the rows of this contact (its full key) in the table: before it is forgotten, export each of the three tables"
+msgstr "nur die Zeilen dieses Kontakts (sein vollständiger Schlüssel) in der Tabelle: bevor er vergessen wird, exportiere jede der drei Tabellen"
 
 #: src/meshcore_home_gateway/cli/__init__.py
 #, python-brace-format
