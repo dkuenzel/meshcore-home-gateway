@@ -76,9 +76,11 @@ def newest(releases: object, installed: str) -> Mapping[str, Any] | None:
 
 def _asset_url(entry: Mapping[str, Any]) -> str | None:
     """The release's `release.json`, only from this repository's own downloads."""
-    tag = entry["tag_name"]
-    for asset in entry.get("assets") or []:
-        url = asset.get("browser_download_url") if isinstance(asset, dict) else None
+    tag, assets = entry["tag_name"], entry.get("assets")
+    for asset in assets if isinstance(assets, list) else []:
+        if not isinstance(asset, dict):
+            continue
+        url = asset.get("browser_download_url")
         if asset.get("name") == ASSET and url == f"{ASSET_PREFIX}{tag}/{ASSET}":
             return str(url)
     return None
@@ -129,10 +131,11 @@ def _write(path: Path, document: object) -> None:
 
 
 def _json(data: bytes) -> object:
-    """An answer's JSON; FetchError("invalid") for none."""
+    """An answer's JSON; FetchError("invalid") for none, or for one nested deeper than Python
+    reads (RecursionError), which fits in each bound."""
     try:
         return json.loads(data)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise FetchError("invalid") from exc
 
 

@@ -397,6 +397,76 @@ def test_a_check_takes_the_answers_github_gives(tmp_path: Path, installed: str, 
     assert len(github.asked) == 2
 
 
+@pytest.mark.parametrize(
+    "document",
+    [
+        {**RELEASE, "settings": [{**RELEASE["settings"][0], "kind": []}]},
+        {**RELEASE, "settings": [{**RELEASE["settings"][0], "effect": {"widens": 1}}]},
+        {**RELEASE, "settings": [{**RELEASE["settings"][0], "kind": ["default"]}]},
+    ],
+)
+def test_a_setting_of_another_type_is_not_in_the_schema(document: dict[str, Any]) -> None:
+    assert parse_release(document) is None
+
+
+# deeper than Python parses, each within its bound: the list's 1 MiB, release.json's 64 KiB;
+# Python 3.14 parses 30,000 levels that are closed again, but none of them opens 65,000
+DEEP_LIST = b"[" * 200_000 + b"]" * 200_000
+DEEP_RELEASE = b"[" * 65_000
+
+
+@pytest.mark.parametrize(
+    ("answers", "error"),
+    [
+        ({updates.RELEASES_URL: DEEP_LIST}, "invalid"),
+        (
+            {
+                updates.RELEASES_URL: json.dumps([listed("v2.3.0")]).encode(),
+                f"{BASE}/v2.3.0/release.json": DEEP_RELEASE,
+            },
+            "invalid",
+        ),
+        (
+            {
+                updates.RELEASES_URL: json.dumps([listed("v2.3.0")]).encode(),
+                f"{BASE}/v2.3.0/release.json": json.dumps(
+                    {**RELEASE, "settings": [{**RELEASE["settings"][0], "kind": []}]}
+                ).encode(),
+            },
+            "invalid",
+        ),
+        (
+            {updates.RELEASES_URL: json.dumps([{**listed("v2.3.0"), "assets": 7}]).encode()},
+            "no_asset",
+        ),
+        (
+            {
+                updates.RELEASES_URL: json.dumps(
+                    [{**listed("v2.3.0"), "assets": ["release.json"]}]
+                ).encode()
+            },
+            "no_asset",
+        ),
+        (
+            {
+                updates.RELEASES_URL: json.dumps(
+                    [{**listed("v2.3.0"), "assets": {"release.json": {}}}]
+                ).encode()
+            },
+            "no_asset",
+        ),
+    ],
+    ids=["deep-list", "deep-release", "kind-a-list", "assets-number", "asset-text", "assets-map"],
+)
+def test_a_malformed_answer_is_an_error_of_the_check_not_a_crash(
+    tmp_path: Path, answers: dict[str, bytes | FetchError], error: str
+) -> None:
+    """ADR 0039: anything the schema does not allow is `invalid`, and `checked.json` says so;
+    the check does not end with a traceback, which would leave the last check's time."""
+    assert updates.check(tmp_path, "2.3.0a2", Fetcher(answers), now=1_765_086_400.0) == error
+    assert checked(tmp_path) == {"checked_at": "2025-12-07T05:46:40+00:00", "error": error}
+
+
 @pytest.fixture
 def https(tmp_path: Path) -> Iterator[tuple[str, ssl.SSLContext]]:
     """A local HTTPS server with a certificate of its own, and a context that trusts only it."""

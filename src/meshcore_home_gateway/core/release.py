@@ -63,6 +63,8 @@ def _setting(entry: object) -> tuple[str, str, str, str] | None:
         return None
     if not (isinstance(since, str) and version_key(since) is not None):
         return None
+    if not (isinstance(kind, str) and isinstance(effect, str)):
+        return None
     if kind not in KINDS or effect not in {e.value for e in Effect}:
         return None
     return key, since, kind, effect

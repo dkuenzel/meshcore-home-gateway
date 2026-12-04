@@ -72,6 +72,10 @@ def test_the_files_the_check_wrote_are_read_as_their_schema_allows(tmp_path: Pat
     assert read_found(tmp_path)[0] is None
     (tmp_path / "update" / "release.json").write_text(" " * 70_000 + "{}", encoding="utf-8")
     assert read_found(tmp_path)[0] is None  # larger than the check ever takes
+    deep = "[" * 65_000  # within the bound, deeper than Python parses, also Python 3.14
+    (tmp_path / "update" / "release.json").write_text(deep, encoding="utf-8")
+    (tmp_path / "update" / "checked.json").write_text(deep, encoding="utf-8")
+    assert read_found(tmp_path) == (None, None)
 
 
 # --- the questions --------------------------------------------------------------------------------

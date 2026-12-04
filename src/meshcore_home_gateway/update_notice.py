@@ -43,7 +43,8 @@ def release_url(version: str) -> str:
 
 
 def _load(path: Path) -> object:
-    """A JSON file the check wrote; None when it is missing, too large or no JSON."""
+    """A JSON file the check wrote; None when it is missing, too large or no JSON, also JSON
+    nested deeper than Python reads."""
     try:
         with path.open("rb") as file:
             data = file.read(FILE_LIMIT + 1)
@@ -53,7 +54,7 @@ def _load(path: Path) -> object:
         return None
     try:
         return json.loads(data)
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
 
 

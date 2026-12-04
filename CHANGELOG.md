@@ -17,6 +17,9 @@ format, the command line and Home Assistant discovery are public interfaces
   newest; the bounds are 256 KiB a release and 1 MiB for the ten (#185,
   [ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments),
   amended).
+- An answer of GitHub or a `release.json` that the check cannot take (JSON nested too deep, a
+  setting's `kind` or `effect` that is no text, assets that are no list) is recorded as `invalid`
+  or `no_asset` in `checked.json`; the check ended with a traceback and recorded nothing (#185).
 
 ## [2.3.0a3] - 2026-12-03
 
