@@ -804,7 +804,7 @@ machinery and English only. Another language comes as a contribution of its cata
 | --- | --- | --- |
 | `--help`, argparse's errors, `check-config`, `config render`'s errors, the `probe` report, the notes and errors of `send` and `contacts`, the `plan box` lines of `probe --list profile` and the `box` lines of `config review --notes` | operator, installer boxes | the environment |
 | everything `run` prints, the log, `sd_notify` | journal, support | always English |
-| `probe --list` but its `plan box` lines, `--json`, `listen`, `send --wait`, the results of `contacts add`, `remove` and `telemetry` with a wait, `contacts list`, `contacts link`, `config answers`, `--version` | scripts, the installer | always English |
+| `probe --list` but its `plan box` lines, the `log` lines of `config review --notes`, `--json`, `listen`, `send --wait`, the results of `contacts add`, `remove` and `telemetry` with a wait, `contacts list`, `contacts link`, `config answers`, `--version` | scripts, the installer | always English |
 | entity, device and model names in Home Assistant; the dashboard ([§6.13](#613-dashboard)) | the household | `[homeassistant] language` |
 | the installer's dialogs, buttons and boxes | operator on the host | its first menu, shown once a language besides English is offered; while they are English, in a terminal, a review that asks and the update's last box take `[homeassistant] language` (`--update` and `--review` have no menu) |
 | the installer's own log lines, `--help`, errors before the menu, `--answers` runs, `--update` without a terminal | operator, support | always English |

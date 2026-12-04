@@ -644,8 +644,9 @@ reads it first.
 `run` and the service's log stay English, so the journal reads the same everywhere; so do the
 outputs that programs read (`probe --list`, `--json`, `listen`, `send --wait`, the results of
 `contacts add`, `remove` and `telemetry` with `--wait`, `contacts list`, `contacts link`,
-`config answers`, `--version`), the names of commands, options and settings, and the texts the
-system or the broker gives (a file's error, the broker's reason). Two of those outputs carry texts
-for the installer's boxes, which follow the language as the other texts for people do: the
-`plan box` lines of `probe --list profile` and the `box` lines of `config review --notes`. The names
-sent to Home Assistant follow [`[homeassistant] language`](#homeassistant), never the environment.
+`config answers`, `config review --notes`, `--version`), the names of commands, options and
+settings, and the texts the system or the broker gives (a file's error, the broker's reason). Two
+of those outputs carry texts for the installer's boxes, which follow the language as the other
+texts for people do: the `plan box` lines of `probe --list profile` and the `box` lines of
+`config review --notes`. The names sent to Home Assistant follow
+[`[homeassistant] language`](#homeassistant), never the environment.
