@@ -73,7 +73,7 @@ format, the command line and Home Assistant discovery are public interfaces
   without one needs none.
 - The installer keeps 4 KiB of the 96 KiB it may have free for the fixes of a release: its size
   test fails on a change that takes them, and the final summary's texts are the next to move into
-  the program. With the plan's texts moved, it has 92,537 bytes, 5.8 KB left
+  the program. With the plan's texts moved, it has 92,811 bytes, 5.5 KB left
   ([ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)).
 
 ### Removed

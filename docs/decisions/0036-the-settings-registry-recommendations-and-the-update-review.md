@@ -752,7 +752,7 @@ renames its own file: zipimport reads a module by its path.
   --notes`). A version before them, which `--release` or `--reconfigure` can reach, gives none:
   the installer logs the plan's lines as that version prints them and shows no plan box, and an
   update to it shows no notes. The installer keeps the texts before the program is in the
-  container, the button labels and the final summary: 92,537 bytes, 5.8 KB left. The summary's
+  container, the button labels and the final summary: 92,811 bytes, 5.5 KB left. The summary's
   texts move next, when a change would take the reserve.
 
 ### Home Assistant: what the household sees
@@ -857,7 +857,7 @@ terminal behave as today, plus log lines and the rules above.
   do today. The log names each; the release's changelog decided it.
 * Bad, because an administrator who keeps a security recommendation keeps the weaker setting. It is
   recorded and shown on *Settings* as kept on purpose.
-* Bad, because the installer grows by the review's loop and the update's last box, and has 5.8 KB of
+* Bad, because the installer grows by the review's loop and the update's last box, and has 5.5 KB of
   its 96 KiB left once the review's texts, the radio's plan and the notes moved into it, 4 KiB of
   them kept for fixes. The legacy switch lines stay for older releases until 3.0, so two switch
   paths are kept and tested until then.
