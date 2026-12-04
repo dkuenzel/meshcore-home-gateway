@@ -1771,6 +1771,8 @@ $(t 'If anything changes, the configuration before is kept as {file}.' file "${k
       if [[ $key == review || $key == review.* ]]; then printf '%s=%s\n' "$key" "${ANSWERS[$key]}"; fi
     done)
   fi
+  # answers that change nothing write no file: none from an earlier run may stand for one
+  in_ct "$ctid" rm -f "$CONFIG.new" >&2
   printf '%s\n' "$decisions" | in_ct_input "$ctid" /usr/bin/python3 -I "$program" config review \
     --config "$CONFIG" --from-version "$from" --state-dir "$STATE_DIR" "${options[@]}" \
     --apply - --output "$CONFIG.new" --group meshcore-home-gateway >&2 \

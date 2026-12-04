@@ -33,6 +33,10 @@ format, the command line and Home Assistant discovery are public interfaces
   started again with the new settings while the log said it ran with its previous configuration.
   Both files are now kept until the review is done and put back before the service starts
   again, and the log says so only when they were (#186).
+- The settings review of `--update`, `--review` and `--reconfigure` removes a
+  `config.toml.new` that an earlier run left behind, killed between the review and the switch,
+  before it writes its answers: answers that change nothing no longer put that old file in
+  place of the configuration (#186).
 
 ## [2.3.0a3] - 2026-12-03
 

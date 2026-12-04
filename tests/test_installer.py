@@ -134,6 +134,7 @@ STUBS = {
                 [[ -z ${REVIEW_REFUSES-} ]] || exit 2
                 [[ -z ${REVIEW_WRITES-} ]] || : >"$STUB/config-new" ;;
               "test -f /etc/meshcore-home-gateway/config.toml.new") [[ -e $STUB/config-new ]] ;;
+              "rm -f /etc/meshcore-home-gateway/config.toml.new") rm -f "$STUB/config-new" ;;
               *"install switch --config-new"*) [[ -z ${SWITCH_FAILS-} ]] || exit 1 ;;
               *"mv -f /etc/meshcore-home-gateway/config.toml.reconfigure "*)  # put back by die
                 [[ -z ${RESTORE_FAILS-} ]] || exit 1 ;;
@@ -1916,6 +1917,21 @@ def test_an_update_without_an_answer_to_write_switches_the_program_only(host: Ho
         "check-config --config /etc/meshcore-home-gateway/config.toml.new" in c
         for c in host.inside()
     )
+
+
+def test_a_reviewed_configuration_left_by_an_earlier_run_is_not_taken(host: Host) -> None:
+    """A run killed between the review and the switch can leave config.toml.new behind (die
+    removes it, a lost container or a kill does not): answers that write nothing must not put
+    that file in place."""
+    existing_container(host)
+    (host.root / "config-new").write_text("", encoding="utf-8")  # the earlier run's
+    result = run_installer(host, "--update", "105", env={**REVIEW_ENV, "REVIEW_WRITES": ""})
+    assert result.returncode == 0, result.stderr
+    (switch,) = [c for c in host.inside() if "install switch" in c]
+    assert switch.endswith(f" - {__version__} ")  # no file to keep
+    (applied,) = review_commands(host, "--apply")
+    assert host.inside().index(f"rm -f {CONFIG}.new") < host.inside().index(applied)
+    assert "the configuration before is kept" not in result.stderr
 
 
 def test_review_answers_are_checked_and_settings_are_not_applied_by_an_update(host: Host) -> None:
