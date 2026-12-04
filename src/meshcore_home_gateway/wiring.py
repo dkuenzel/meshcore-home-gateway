@@ -124,6 +124,19 @@ def event_expiries(config: Config) -> tuple[int, int]:
     return ttl, round(config.commands.max_age_s) or ttl
 
 
+def history_of(config: Config, state_dir: Path) -> tuple[History | None, Path | None]:
+    """The history in `state_dir` while `[history]` is on, None when it cannot be used; while it
+    is off, the path of its file instead, from which a forget still deletes a contact's rows
+    (ADR 0037). A history on gives no path, so that a forget never writes into a file the
+    history refused."""
+    path = state_dir / "history.sqlite3"
+    if not config.history.enabled:
+        return None, path
+    days = config.history
+    retention = Retention(days.messages_days, days.positions_days, readings_days=days.readings_days)
+    return History.open(path, retention), None
+
+
 async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> int:
     """The service until `stop` is set: the adapters (the MQTT client, the radio's transport, the
     state file and the history in `state_dir`) and the bridge with its parts. The exit status:
@@ -146,13 +159,7 @@ async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> int:
         units.mark(state_dir, check=config.updates.check)
     except OSError as exc:
         log.warning("update check: the marker in %s cannot be set: %s", state_dir, exc)
-    history, history_file = None, state_dir / "history.sqlite3"
-    if config.history.enabled:
-        days = config.history
-        retention = Retention(
-            days.messages_days, days.positions_days, readings_days=days.readings_days
-        )
-        history = History.open(history_file, retention)
+    history, history_file = history_of(config, state_dir)
     protected = protected_keys(config)
     exclusions = TelemetryExclusions(  # also while telemetry is off
         state_dir / EXCLUSIONS_FILE,
@@ -163,8 +170,7 @@ async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> int:
         bus,
         topics,
         history=history,
-        # off: a forget still deletes a contact's rows from a file an earlier run left (ADR 0037)
-        history_file=None if config.history.enabled else history_file,
+        history_file=history_file,
         retained=RetainedKeys(store, "contacts"),
         protected=protected,
         exclusions=exclusions,

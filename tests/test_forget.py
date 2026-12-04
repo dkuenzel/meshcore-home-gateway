@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 
 from meshcore_home_gateway import outbox as outbox_module
+from meshcore_home_gateway import wiring
 from meshcore_home_gateway.core.commands import Refusal
 from meshcore_home_gateway.core.contacts import Contact
 from meshcore_home_gateway.core.model import (
@@ -350,6 +351,30 @@ def test_without_a_working_history_the_next_start_finishes_the_forget(
     assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ()
     assert f"contact {KEY[:12]}: the forget begun at" in caplog.text
     assert all(m["contact_key"] != KEY for m in last(bus, f"{ROOT}/history")["messages"])
+
+
+@pytest.mark.parametrize("setting", ["on", "on, of a newer version", "off"])
+def test_the_service_gives_a_forget_the_history_file_only_while_the_history_is_off(
+    tmp_path: Path, setting: str
+) -> None:
+    """The wiring: with `[history] enabled = false` the observer gets no history and the file's
+    path, and no file is made; with the history on, the history and no path, also when it cannot
+    be used, so that a forget never writes into a file the history refused."""
+    path = tmp_path / "history.sqlite3"
+    if setting == "on, of a newer version":
+        db = sqlite3.connect(path)
+        db.execute("PRAGMA user_version = 99")
+        db.close()
+    config = make_config("[history]\nenabled = false\n" if setting == "off" else "")
+    history, history_file = wiring.history_of(config, tmp_path)
+    if history is not None:
+        _OPENED.append(history)
+    assert (history is not None, history_file) == {
+        "on": (True, None),
+        "on, of a newer version": (False, None),
+        "off": (False, path),
+    }[setting]
+    assert path.exists() is (setting != "off")
 
 
 def test_with_the_history_off_and_no_file_a_forget_is_done(tmp_path: Path) -> None:
