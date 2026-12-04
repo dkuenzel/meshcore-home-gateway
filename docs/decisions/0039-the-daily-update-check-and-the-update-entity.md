@@ -250,7 +250,9 @@ entity's summary names it when the radio's firmware is not among the release's
   left the container and which *sends nothing about the installation* rules out. GitHub requires
   a `User-Agent`, not a version. The API is asked with `Accept: application/vnd.github+json` and
   `X-GitHub-Api-Version: 2022-11-28`, the version of its interface the check reads; a file with
-  `Accept: application/json`. GitHub sees the container's address and the time.
+  `Accept: application/json`. GitHub sees the container's address, the time and, from what the
+  check asks for, whether a pre-release is installed: an installed release fetches the latest
+  release's file, an installed pre-release asks the API for the list.
 * Amended on 2026-12-04 (#185), what the check records: *Anything else is `invalid`* holds also
   for JSON nested deeper than Python reads and for a `kind` or `effect` that is no text, and
   assets that are no list give `no_asset`: the check records the code in `checked.json` instead
