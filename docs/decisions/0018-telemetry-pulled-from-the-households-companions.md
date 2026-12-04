@@ -147,3 +147,6 @@ items for routes, permissions, GPS states and padding.
   the interval counts from the companion's last report, not from the last request; one movement rule
   (50 m, a move confirmed by a second answer) decides both how often a companion is asked and which
   fixes are published.
+* Amended on 2026-12-04 by [ADR 0038](0038-enrolling-a-household-mode-that-ends-by-itself.md): a device added during an *Enrolling* window is
+  included and asked at once, and asked again at each of its adverts while the window is open and
+  it has not answered, outside its own flood gap and inside the 4 floods an hour.

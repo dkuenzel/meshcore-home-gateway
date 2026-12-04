@@ -201,3 +201,6 @@ position sends none).
 * Revisit when the companion firmware advertises by itself, when a firmware release changes
   command 7 (the firmware tests of the next pin), or if the guards prove too strict in use
   (`messages_waiting`).
+* Amended on 2026-12-04 by [ADR 0038](0038-enrolling-a-household-mode-that-ends-by-itself.md): the 10 minutes between adverts are kept across a
+  restart; `advert/send` also takes the key `enrolling`; the gateway sends adverts of its own
+  during a window and after a new name, through the same checks.
