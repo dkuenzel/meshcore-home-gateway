@@ -592,7 +592,9 @@ again. `--state-dir` (read only) adds how many stored messages taking `publish_c
 DECISIONS --output FILE` writes the answers of `KEY=recommended|keep|later|export` lines (`-`
 reads them from the standard input) through the same round trip as `config answers` and `config
 render`: *keep* records the key in `[settings] kept`, and for a changed default also writes its
-old value; taking a value equal to the default removes the line. Only keys of the review's open
+old value; taking a value equal to the default removes the line; *export* takes the item as
+*recommended* does and exports nothing (export the history first with `meshcore-home-gateway
+history export`). Only keys of the review's open
 items are taken; anything else writes nothing, and answers that change nothing write no file.
 With `--unattended`, DECISIONS holds an answers file's `review=recommended|keep|later` and
 `review.KEY=…` lines, and the rules of an update without a person decide the rest: a changed

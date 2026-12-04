@@ -986,6 +986,15 @@ Refinements of this record, for the review of this pull request:
   *Cancel* or an interruption puts them back, a password file that was not there removed, before
   the service starts again; the copies go once the review is done. Rendering both into `.new`
   files was not chosen: the file names the password file's path, which `config render` writes.
+* Amended on 2026-12-04 (#186): *Export first* as built exports nothing. The answer `export`
+  takes the item as `recommended` does (`decided`), and neither the program nor the installer
+  writes a copy, while the choice said "Export the history first, then take it", the final
+  screen "exported, then taken" and the table of *Unattended runs* "`export` exports first".
+  Until an export is built, the texts say what happens: the item says that nothing exports
+  what its taking deletes, the choice reads "Export by hand first (history export), then take
+  it", the final screen "taken, not exported", and `--apply` logs each such answer with the
+  command for a copy. The answer word and the preselection of rule 1 stay; whether the review
+  writes the copy itself is open for the maintainer.
 
 ### Open decisions
 

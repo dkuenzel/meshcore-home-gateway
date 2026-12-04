@@ -327,6 +327,9 @@ starting with `#` are ignored. There are two kinds of keys:
   item, and `review.<key>` (`recommended`, `keep`, `later` or, for an item that deletes stored
   data, `export`) for one, such as `review.messages.clean_received=recommended`. Another word
   stops the script; a key that is no item of the review stops it before anything is written.
+  `export` takes the item as `recommended` does and exports nothing: for a copy, export the
+  history before the update (`pct exec 105 -- meshcore-home-gateway history export >
+  messages.jsonl`).
 * **Every other key is a configuration setting** (`radio.host`, `mqtt.host`, `mqtt.password`,
   `airtime.budget_s_per_hour`, `commands.senders`, `commands.words`, …; see configuration.md) and
   goes into the configuration as given. The configuration check refuses unknown settings and

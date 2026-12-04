@@ -421,6 +421,34 @@ def test_an_unattended_run_follows_the_consent_rules() -> None:
     assert (values, kept) == ({"messages.clean_received": False}, [])  # rule 3: not kept
 
 
+def test_export_first_says_that_nothing_is_exported(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """*Export first* takes the item and exports nothing (ADR 0036, amended 2026-12-04): the
+    item, its choice, the final screen and the log say so, and how to export by hand."""
+    item = _items({"messages.publish_channels": "all"})["messages.publish_channels"]
+    text = " ".join(cli_review.item_text(item, 1, 1, deleted=3))
+    assert "Taking it deletes 3 stored messages at the next start; nothing exports them" in text
+    assert dict(cli_review.choices(item))[Answer.EXPORT] == (
+        "Export by hand first (history export), then take it"
+    )
+    assert cli_review.plan([item], {item.key.key: Answer.EXPORT}) == [
+        "Your answers:",
+        '  [messages] publish_channels  "targets"  taken, not exported',
+    ]
+    path, output = tmp_path / "config.toml", tmp_path / "new.toml"
+    path.write_text(BASE + '[messages]\npublish_channels = "all"\n', encoding="utf-8")
+    decisions = tmp_path / "decisions"
+    decisions.write_text("messages.publish_channels=export\n", encoding="utf-8")
+    argv = ["config", "review", "--config", str(path), "--from-version", "2.2.1"]
+    assert main([*argv, "--apply", str(decisions), "--output", str(output)]) == EX_OK
+    assert (
+        "review: [messages] publish_channels taken; nothing was exported. For a copy, run "
+        "meshcore-home-gateway history export before the service starts again"
+    ) in capsys.readouterr().out
+    assert parse_config(read_text(output)).messages.publish_channels == "targets"
+
+
 def test_the_count_of_what_taking_an_item_deletes_is_what_the_start_deletes(
     tmp_path: Path,
 ) -> None:

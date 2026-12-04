@@ -690,8 +690,11 @@ the recommended), `offered` (the default is not the recommended) and `deprecated
 listed only when taking it changes the value in effect for this installation. A key the gateway
 decides is an item only when the file pins it, or when its default became derived and the
 derived value differs from the old default here (`burst_s` at a slow preset). Identity and trust
-settings without a recommendation are never items. Every item that deletes stored data offers
-*Export first*, with the count of the rows it would delete. The consent rules:
+settings without a recommendation are never items. Every item that deletes stored data says
+how many rows it would delete and offers *Export first*, which takes it like *Take the
+recommended*: the review exports nothing, so the person exports the history by hand
+(`history export`) before choosing it, and the final screen says "taken, not exported". The
+consent rules:
 
 * The recommended value is preselected only when taking it is *neutral*; otherwise *keep* is.
   Before a first start that deletes data because the release changed a default, *Export first*

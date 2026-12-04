@@ -226,12 +226,13 @@ def _effect_text(item: Item, deleted: int | None) -> str | None:
         return tr("Taking it gives someone a right.")
     if item.effect is settings.Effect.WIDENS:
         return tr("Taking it publishes or keeps more of other people's data.")
-    if item.effect is settings.Effect.DELETES:
+    if item.effect is settings.Effect.DELETES:  # Export first exports nothing (ADR 0036)
         if deleted is None:
-            return tr("Taking it deletes stored data at the next start.")
+            return tr("Taking it deletes stored data at the next start; nothing exports it first.")
         return trn(
-            "Taking it deletes {count} stored message at the next start.",
-            "Taking it deletes {count} stored messages at the next start.",
+            "Taking it deletes {count} stored message at the next start; nothing exports it first.",
+            "Taking it deletes {count} stored messages at the next start; nothing exports them "
+            "first.",
             deleted,
             count=deleted,
         )
@@ -284,7 +285,8 @@ def choices(item: Item) -> list[tuple[Answer, str]]:
         if now
         else tr("Keep mine: {value} (not asked again)", value=mine),
         Answer.LATER: tr("Decide later (asked at the next update)"),
-        Answer.EXPORT: tr("Export the history first, then take it"),
+        # Translators: the answer word stays "export"; the person exports the history by hand
+        Answer.EXPORT: tr("Export by hand first (history export), then take it"),
     }
     return [(answer, _cut(labels[answer], LABEL)) for answer in item.answers]
 
@@ -384,7 +386,7 @@ def plan(items: list[Item], decisions: dict[str, Answer], after: Sequence[str] =
             value, state = _shown(item, item.current), tr("asked again at the next update")
         else:
             value = _shown(item, item.proposed)
-            state = tr("exported, then taken") if answer is Answer.EXPORT else tr("taken")
+            state = tr("taken, not exported") if answer is Answer.EXPORT else tr("taken")
         answers.append(f"  {item.key.written}  {value}  {state}")
     lines: list[str] = []
     if changes:
@@ -666,6 +668,12 @@ def _apply(args: argparse.Namespace, text: str, config: Config, items: list[Item
     if args.unattended:
         for line in _open_items(items, decisions, unmarked):
             print(_safe_text(line))
+    for item in items:  # *Export first* exports nothing (ADR 0036, amended 2026-12-04)
+        if decisions.get(item.key.key) is Answer.EXPORT:
+            print(
+                f"review: {item.key.written} taken; nothing was exported. For a copy, run "
+                "meshcore-home-gateway history export before the service starts again"
+            )
     for line in after_update(config, args.from_version):  # for the installer's log
         print(_safe_text(line))
     if not values and kept == list(config.settings.kept):

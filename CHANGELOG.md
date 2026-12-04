@@ -37,6 +37,11 @@ format, the command line and Home Assistant discovery are public interfaces
   `config.toml.new` that an earlier run left behind, killed between the review and the switch,
   before it writes its answers: answers that change nothing no longer put that old file in
   place of the configuration (#186).
+- The settings review's *Export first* (`export`) promised a copy of the history that nothing
+  made: it takes the item as *Take the recommended* does. Its choice now reads *Export by hand
+  first (history export), then take it*, the item says that nothing exports the messages its
+  taking deletes, the final screen says "taken, not exported", and `config review --apply`
+  logs it with the command for a copy (#186).
 
 ## [2.3.0a3] - 2026-12-03
 
