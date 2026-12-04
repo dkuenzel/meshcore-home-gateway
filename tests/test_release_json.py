@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 from types import ModuleType
 
@@ -94,3 +95,22 @@ def test_the_release_writes_it_before_the_checksums() -> None:
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     written = makefile.index("tools/release_json.py")
     assert written < makefile.index("sha256sum -- * >SHA256SUMS")
+
+
+GOLDEN = ROOT / "tests" / "release_json.golden.json"
+WRITE = (
+    "SOURCE_DATE_EPOCH=1766188800 .venv/bin/python tools/release_json.py 2.3.0"
+    " >tests/release_json.golden.json"
+)
+
+
+def test_release_json_is_the_golden_file() -> None:
+    """ADR 0039: the whole document, for a fixed version and day, as `make release` writes it. A
+    change of `_settings()` that alters or drops an entry the test above does not name fails here,
+    and a change of the settings registry, the broker ACL table, the dashboard's Home Assistant or
+    the firmware tested shows in the file's diff, which is reviewed like code."""
+    written = json.dumps(tool().release("2.3.0", 1_766_188_800.0), indent=1, sort_keys=True)
+    assert GOLDEN.exists(), f"no golden file: {WRITE}"
+    assert written + "\n" == GOLDEN.read_text(encoding="utf-8"), (
+        f"release.json changed: after a deliberate change, {WRITE}"
+    )

@@ -17,8 +17,10 @@ it removes or narrows needs a `**Breaking:**` entry or a `### Removed` section s
 adds or changes an entry that makes the next release at least a minor one
 (docs/development.md#compatibility); the changelog sections since the last release stay as
 tagged. A release is tagged COOLDOWN_S after the commit date of its version commit on main, a
-pre-release (a release candidate too) at once (SUP-001); without a cooldown, as while the
-repository was private, a release at once too. release.yml publishes a release tag, also one pushed
+pre-release (a release candidate too) at once (SUP-001), on the last commit of its push, which
+CI ran on; without a cooldown, as while the repository was private, a release at once too. A
+release is tagged on its version commit, which must be the last commit of its push (as a squash
+merge is), since CI runs on that one only. release.yml publishes a release tag, also one pushed
 by hand, only on the version commit of main once it is due (`admit` asks `due` on main), and a
 pre-release only on a commit of main that carries its version (#84). It reads the commit, not the
 working tree.
@@ -512,11 +514,28 @@ def uncommitted() -> list[str]:
 
 def tag(base: str = "") -> tuple[str, bool, bool]:
     """For HEAD on main: its tag if it changed the version since `base` ('' if not), whether that
-    tag points at HEAD already (a re-run) and whether it is a release."""
+    tag points at HEAD already (a re-run) and whether it is a release. CI runs on the last commit
+    of a push only, where a pre-release is tagged; a release is tagged on the commit that wrote its
+    version once CI passed there, so it must be written by that last commit."""
     plan = planned(base)
     if plan is None:
         return "", False, False
     written, tagged = plan
+    if written.final:
+        pushed = f"{start(base)}..HEAD"
+        log = git("log", "-1", "--format=%H", "-G^__version__ = ", pushed, "--", VERSION_FILE)
+        wrote, head = log.strip() or "a merge", git("rev-parse", "HEAD").strip()
+        if wrote != head:
+            rcs = [v.number for v in tags() if v.base == written.base and v.stage == "rc"]
+            candidate = f"{written.base}rc{max(rcs, default=0) + 1}"
+            msg = (
+                f"v{written} is written by {wrote}, not by the push's last commit {head}: a"
+                " release is tagged on the commit that wrote its version once CI passed on it,"
+                " and CI runs on a push's last commit only. Nothing is tagged: write"
+                f" {candidate} next, its changelog section the one of {written}, then {written}"
+                " again in the last commit of a later push (docs/development.md#release)"
+            )
+            raise PlanError(msg)
     return f"v{written}", tagged, written.final
 
 
@@ -524,18 +543,31 @@ def due(now: float, main: str = "HEAD") -> tuple[str, str, bool, int]:
     """For main on a schedule: the tag of the version `main` carries, the commit that wrote it,
     whether the tag is on that commit already, and the seconds until the commit is due: at once for
     a pre-release (a release candidate too), COOLDOWN_S after the commit date for a release. A tag
-    on another commit is an error."""
+    on another commit is an error, but for a pre-release's on a later commit of `main` that carries
+    its version, which release.yml admits too: CI tags the last commit of the push that wrote it.
+    The commit returned is then the tagged one."""
     found = git("log", "-1", "--format=%H %ct", "-G^__version__ = ", main, "--", VERSION_FILE)
     sha, committed = found.split()
     written = Version.parse(version_text(sha))
     existing = tags().get(written)
     if existing is not None and existing != sha:
-        msg = f"v{written} already tags {existing}, not {sha}"
-        raise PlanError(msg)
+        if written.final or not _carries(existing, sha, main):
+            msg = f"v{written} already tags {existing}, not {sha}"
+            raise PlanError(msg)
+        sha = existing
     if existing is None:
         validate(written, sha)
     left = int(committed) + COOLDOWN_S - int(now) if written.waits else 0
     return f"v{written}", sha, existing is not None, max(0, left)
+
+
+def _carries(rev: str, wrote: str, main: str) -> bool:
+    """`rev` is a commit of `main` after `wrote`, with the version that `wrote` wrote."""
+    return (
+        not git_fails("merge-base", "--is-ancestor", wrote, rev)
+        and not git_fails("merge-base", "--is-ancestor", rev, main)
+        and version_text(rev) == version_text(wrote)
+    )
 
 
 def admit(name: str, now: float, main: str = MAIN) -> tuple[str, bool]:

@@ -684,9 +684,12 @@ One line per fact, by section.
   `releases/latest/download/meshcore-home-gateway-lxc.sh` answered 404. A repository with only
   pre-releases and a fix release for an older version line were not tested. *Here:*
   `invocation()` names a pre-release's own installer (`releases/download/vX.Y.Zrc1/...`) instead
-  of the latest address; `release.yml` passes `--prerelease` for `a`, `b`, `rc` and `dev` tags
-  and no `--latest`; see [deployment.md](deployment.md#update-reconfigure-remove), *Update*. The
-  update check of an installed release fetches `releases/latest/download/release.json`
+  of the latest address; `release.yml` passes `--prerelease` for `a`, `b`, `rc` and `dev` tags,
+  and `--latest` with each publication, so that neither default decides: `false` for a
+  pre-release and for a release older than one published, `true` otherwise
+  ([development.md](development.md#release), step 4); see
+  [deployment.md](deployment.md#update-reconfigure-remove), *Update*. The update check of an
+  installed release fetches `releases/latest/download/release.json`
   ([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments)): on
   2026-12-04 it was sent on in one redirect to `releases/download/v2.2.1/release.json`, which
   answered 404 (2.2.1 has no such file), and `releases/download/v2.3.0a3/release.json` answered

@@ -196,3 +196,24 @@ day again: `COOLDOWN_S` is 24 hours, and `release-due.yml` looks every hour, whi
 repository does not pay for. Pull requests run the tests with every Python again, as the ruleset
 of `main` still requires (its export had dropped 3.12 and 3.13, which the ruleset kept); the
 firmware tests still run only for a change that reaches them.
+
+Amended on 2026-12-04, after a review of the release pipeline:
+
+* *admit* asks for CI's run on a release six times, half a minute apart, not for up to five
+  minutes: ten questions, each followed by half a minute's wait, took its job's five minutes, and
+  GitHub stopped the job before the refusal, as if the runner had failed. The wait matters only
+  without a cooldown; with one, `release-due.yml` starts a release only once CI passed on it.
+* CI runs on the last commit of a push only, and a release is tagged on the commit that wrote its
+  version once CI passed on that commit. So a release must be written by the last commit of its
+  push, as a squash merge is; CI's job *tag and release* refuses one written earlier (past the
+  ruleset of `main`) and tags nothing, where before the release was never tagged and nothing
+  said so. It is released then through the next release candidate and, in a later push, the
+  release written again ([development.md](../development.md#release)): taking the version back
+  and writing it again in one push leaves the release dated in the changelog without a tag, which
+  the release plan of that push refuses. A pre-release written earlier in a push is tagged on the
+  push's last commit, as the decision says, and `release-due.yml` takes that tag, as *admit*
+  does, where it had failed every hour.
+* `release-due.yml` asks first whether the release of the tag is out, and asks nothing more once
+  it is. It asks each question to GitHub's API again after 10, 20 and 40 s while the API fails,
+  and fails only when the API failed each time: an HTTP 502 had turned an hourly run red for a
+  version released hours before. A release not found is an answer, not a failure.

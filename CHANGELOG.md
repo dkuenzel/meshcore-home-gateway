@@ -64,6 +64,32 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ### Fixed
 
+- The release workflow refuses a release tag without CI passed on its commit on `main` within its
+  first job's five minutes, and says why. It asked ten times with half a minute's wait after
+  each, the last one too, and GitHub stopped the job before the refusal, as if the runner had
+  failed; it now asks six times, half a minute apart
+  ([development.md](docs/development.md#release)).
+- The hourly *Release due* asks first whether the release of `main`'s version is out, and nothing
+  more once it is. Each question to GitHub's API is asked again after 10, 20 and 40 s while the
+  API fails: an HTTP 502 had turned a run red for a version released hours before.
+- A release whose version was written by a commit before the last one of its push (past the
+  ruleset of `main`) was never tagged, while CI said that *Release due* would tag it a day later:
+  CI runs on the last commit of a push only, and a release is tagged on the commit that wrote its
+  version once CI passed there. CI's job *tag and release* now refuses it, tags nothing and says
+  how to release it: the next release candidate first, then the release again in the last commit
+  of a later push ([development.md](docs/development.md#release)). A pre-release written so is
+  tagged on the push's last commit as before, and *Release due* no longer fails on it every hour.
+- `CONTRIBUTING.md` and the comment of CI's release job said that a release is tagged at once
+  since 2026-12-01, while it waits a day after its version reached `main` since the repository is
+  public again; only 2.2.1 was tagged at once.
+- The development guide says how to export the rulesets of `main` and of the release tags from
+  GitHub's API, so that `.github/rulesets/`, which the tests read, stays the export of the
+  settings ([development.md](docs/development.md#release)).
+- The release workflow marks a release as the latest one only while no release of a higher
+  version is out, and a pre-release never. GitHub makes each newly published release the latest
+  one, so a failed publication run again after a newer release would have made the documented
+  install and update command install the older one
+  ([development.md](docs/development.md#release)).
 - The daily update check failed every time with `too_large`, so *Gateway update* never showed a
   new version while its `checked_at` moved on each day: GitHub lists 30 releases, each with its
   notes and every asset, about 24 KB a release, more than the check's bound of 256 KiB. An

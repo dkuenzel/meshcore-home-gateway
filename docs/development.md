@@ -547,8 +547,8 @@ telemetry slices 6a, 6b and 6c as `1.1.0a1`, `1.1.0a2`, `1.1.0a3`), fixes as `X.
 release candidate `X.Y.ZrcN` is what the [release check](testing.md#release-check) runs with
 ([ADR 0030](decisions/0030-release-checked-by-ci-self-test-and-use.md)); the release follows when
 it passes. `releases/latest` and the installer's default never pick a pre-release
-([deployment.md](deployment.md)). Nobody tags by hand
-([ADR 0022](decisions/0022-releases-tagged-by-ci-on-main.md)):
+([deployment.md](deployment.md)), nor an older release published later (step 4). Nobody tags by
+hand ([ADR 0022](decisions/0022-releases-tagged-by-ci-on-main.md)):
 
 1. For a release (not a pre-release): the release check with the release candidate. CI passed on
    it; the maintainer updates their installation with the candidate's installer, its self-test
@@ -585,15 +585,23 @@ it passes. `releases/latest` and the installer's default never pick a pre-releas
    `RELEASE_TAG=vX.Y.Z make release` builds the release files into `dist/release/` as the
    workflow does. A pull request that keeps `__version__` releases nothing.
 3. After the merge of a version, CI on `main` tags the merge commit once every job passed on it,
-   and starts `release.yml` on the tag (job *tag and release*); a push of several commits is
-   tagged on its last one. A run of `release.yml` that failed before it published (a flaky test
-   in its job *check*) needs no new version: *Re-run failed jobs* on that run runs the failed job
-   and the ones after it on the same tag, which stays. A published release cannot be withdrawn;
-   a faulty one is followed by the next version. A re-run, of the failed job or of all jobs, is
-   safe: it finds the tag on the same commit and starts the release only if there is none and
-   none is running. Until a release is tagged, the release plan of every other change refuses
-   ("no tag vX.Y.Z here"): merge other changes before the version change or after the tag, and
-   run it again once the tag is there.
+   and starts `release.yml` on the tag (job *tag and release*). A push of several commits (past
+   the ruleset) runs CI on its last commit only: a pre-release written in it is tagged on that
+   commit, which carries its version. A release is tagged on the commit that wrote its version
+   once CI passed on that commit (below), so it must be written by the last commit of its push,
+   as a squash merge is; CI's job refuses one written earlier and tags nothing. To release it
+   then, write the next release candidate, which the refusal names, with the release's changelog
+   section renamed to it: CI tags it at once. Then write the release again, in the last commit of
+   a later push, and it is tagged as any release. Taking the version back and writing it again in
+   one push does not release it: that push keeps the version, and its release plan refuses the
+   release that the changelog dates without a tag (below), so CI does not pass on it. A run of
+   `release.yml` that failed before it published (a flaky test in its job *check*) needs no new
+   version: *Re-run failed jobs* on that run runs the failed job and the ones after it on the same
+   tag, which stays. A published release cannot be withdrawn; a faulty one is followed by the next
+   version. A re-run, of the failed job or of all jobs, is safe: it finds the tag on the same
+   commit and starts the release only if there is none and none is running. Until a release is
+   tagged, the release plan of every other change refuses ("no tag vX.Y.Z here"): merge other
+   changes before the version change or after the tag, and run it again once the tag is there.
 
    A release waits a day after its version commit (SUP-001), time to stop a merged change
    before it is signed and published: `COOLDOWN_S` in `tools/release_plan.py`. While the
@@ -601,24 +609,27 @@ it passes. `releases/latest` and the installer's default never pick a pre-releas
    holds the two together. With the day set, CI's job tags only a pre-release, a release
    candidate too, and `release-due.yml` looks every hour and tags the commit that wrote the
    version once it has been on `main` for 24 hours and CI passed on it, then starts the release
-   the same way, once:
-   a release that failed is followed by the next version. Until the tag is made, disabling the
-   workflow stops the release (`gh workflow disable release-due.yml`, or *Disable workflow* in
-   the Actions tab; enable it again for the next version). A revert of the version does not stop
-   it: the release plan refuses it, because the tag of the version it goes back to is on another
-   commit. Everything a release is built from was then on `main` for a day, and its program was
-   tagged as the candidate before; a pre-release reaches only an installation that names it, so
-   a faulty candidate is followed by the next one as soon as CI passed on it.
+   the same way, once: a release that failed is followed by the next version. Once the tag's
+   release is out, an hourly run asks GitHub that alone; it asks each question again after 10,
+   20 and 40 s while GitHub's API fails (an HTTP 502 at times), and fails only when the API failed
+   each time. Until the tag is made, disabling the workflow stops the release
+   (`gh workflow disable release-due.yml`, or *Disable workflow* in the Actions tab; enable it
+   again for the next version). A revert of the version does not stop it: the release plan
+   refuses it, because the tag of the version it goes back to is on another commit. Everything
+   a release is built from was then on `main` for a day, and its program was tagged as the
+   candidate before; a pre-release reaches only an installation that names it, so a faulty
+   candidate is followed by the next one as soon as CI passed on it.
 4. The workflow's first job, *admit*, checks the tag (`tools/release_plan.py admit`): its commit
    must be on `main`. A release must be where `main` tags it, which `admit` asks the same way
    (`release_plan.py due` on `main`): on the commit that wrote the version `main` has, once it is
    due (a day after that commit's date while releases wait one), with CI passed on it on `main`,
-   and while `release-due.yml` is enabled. CI's job starts the release from within its own run,
-   so *admit* asks again for up to five minutes until that run has passed. So a tag pushed by
-   hand, by mistake or as told by an injected text, is not published on another commit, before
-   its time, nor after the release was stopped. One pushed within the day is refused with the
-   time it is due; `release-due.yml` then starts the release on it, as on its own tag, because it
-   does not count a run that *admit* refused. A pre-release needs
+   and while `release-due.yml` is enabled. Without a cooldown CI's job starts a release from
+   within its own run, so *admit* asks again, six times half a minute apart, until that run has
+   passed; with one, `release-due.yml` starts a release only once CI passed on it. So a tag
+   pushed by hand, by mistake or as told by an injected text, is not published on another
+   commit, before its time, nor after the release was stopped. One pushed within the day is
+   refused with the time it is due; `release-due.yml` then starts the release on it, as on its
+   own tag, because it does not count a run that *admit* refused. A pre-release needs
    only a commit of `main` that carries its version: CI's job tags one only after every job
    passed, but one tagged by hand is published also where CI has not passed. The check is part
    of the tagged commit: a tag on a commit off `main` brings that commit's `release.yml`, which
@@ -638,16 +649,22 @@ it passes. `releases/latest` and the installer's default never pick a pre-releas
    this version asks, in codes and numbers for the update check of the versions before it
    (`tools/release_json.py`, refused unless its schema allows it; ADR 0039; its
    `security_since` lists the versions whose changelog section links one of this repository's
-   GitHub advisories, as [SECURITY.md](../SECURITY.md#our-own-findings) has it), and writes
+   GitHub advisories, as [SECURITY.md](../SECURITY.md#our-own-findings) has it; its golden file
+   `tests/release_json.golden.json` changes with the settings registry, the broker ACL table, the
+   dashboard's Home Assistant and the firmware tested, and its test names the command that
+   writes it again: review its diff like code), and writes
    `SHA256SUMS`. A third job
    builds the files again on an arm64 runner and compares `SHA256SUMS`. After all three, the last
    job attests every file (Sigstore-signed build provenance) and publishes the GitHub release
-   with the changelog section as notes (its relative links point at the files of the tag). In a
-   private repository it attests nothing, as GitHub attests in a private repository of a
-   personal account only on Enterprise Cloud (#201): the job asks the repository's visibility,
-   and then publishes the files without an attestation and adds to the notes that the release
-   has none and to check its files against `SHA256SUMS` (2.2.1, made while the repository was
-   private from 2026-11-22 to 2026-12-01).
+   with the changelog section as notes (its relative links point at the files of the tag). It
+   marks a release as the latest one, which `releases/latest` serves to the documented install
+   and update command, unless a release of a higher version is out when it publishes, as when a
+   failed publication is run again after a newer release (GitHub would make every new release
+   the latest one); a pre-release, never. In a private repository it attests nothing, as GitHub
+   attests in a private repository of a personal account only on Enterprise Cloud (#201): the
+   job asks the repository's visibility, and then publishes the files without an attestation and
+   adds to the notes that the release has none and to check its files against `SHA256SUMS`
+   (2.2.1, made while the repository was private from 2026-11-22 to 2026-12-01).
 5. Check the result like a user: download a file and run (not for a release made while the
    repository was private, which has no attestation)
 
@@ -667,6 +684,21 @@ is open to write access, which only the
 maintainer and the workflows of this repository have (pull requests from forks get read-only
 tokens); *admit* refuses a release that `main` would not tag. A release that failed is
 followed by the next version, never by a moved tag.
+
+The rulesets of `main` and of the release tags are set in the repository's settings, which are
+the authority ([SECURITY.md](../SECURITY.md#how-the-repository-and-the-releases-are-protected));
+`.github/rulesets/` holds their export, which the tests read: the checks that `main` requires
+are the names of the jobs CI runs on a pull request. So a ruleset is changed in the settings,
+never in its export alone, where a test passes while the settings differ. After a change, also
+after adding or renaming a job of `ci.yml` in the ruleset of `main`, export the rulesets again;
+a difference that `git diff` then shows is drift, settled in the settings and exported again:
+
+```sh
+gh api repos/dkuenzel/meshcore-home-gateway/rulesets --jq '.[] | "\(.id) \(.name)"'
+gh api repos/dkuenzel/meshcore-home-gateway/rulesets/<id> \
+  --jq '{name, target, source_type, source, enforcement, conditions, rules, bypass_actors}' \
+  | python3 -m json.tool --indent 2 --sort-keys >.github/rulesets/<name>.json
+```
 
 A manual run of the workflow ("Run workflow" in the Actions tab) is a dry run on a branch: it
 checks, builds and rebuilds the same files and keeps them as a workflow artifact, without

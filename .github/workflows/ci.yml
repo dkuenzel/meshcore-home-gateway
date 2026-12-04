@@ -161,9 +161,10 @@ jobs:
 
   # Release (ADR 0022, docs/development.md): a push to main that changed __version__ and passed
   # every job above is tagged vX.Y.Z on its last commit, and release.yml is started on the tag; it
-  # builds, attests and publishes. While releases wait a day (SUP-001; COOLDOWN_S in
-  # tools/release_plan.py, none since 2026-12-01) release-due.yml tags a release then, and this job
-  # only a pre-release. A re-run (of this job or of all) finds the tag on this commit and starts
+  # builds, attests and publishes. While a release waits a day (SUP-001; COOLDOWN_S in
+  # tools/release_plan.py) release-due.yml tags it then, on the commit that wrote its version, and
+  # this job only a pre-release; it refuses a release written before the push's last commit, the
+  # only one CI ran on. A re-run (of this job or of all) finds the tag on this commit and starts
   # the release only if there is none and none is running. Tags are not moved or deleted (the tag
   # ruleset).
   release:

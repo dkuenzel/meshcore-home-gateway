@@ -130,10 +130,9 @@ maintainer, who decided against it (SUP-001, 2026-11-05); what stands between th
 signed release instead:
 
 - The required jobs, and a release that ships the program of a release candidate tagged before.
-  While a release was tagged only a day after its version reached `main`, that day was time for
-  the maintainer, or anyone watching, to stop it; since 2026-12-01, while the repository is
-  private and the maintainer its only user, a release is tagged at once
-  ([SECURITY.md](SECURITY.md#how-the-repository-and-the-releases-are-protected)).
+  A release is tagged a day after its version reached `main`: time for the maintainer, or anyone
+  watching, to stop it (only 2.2.1 was tagged at once, on 2026-12-01, while the repository was
+  private) ([SECURITY.md](SECURITY.md#how-the-repository-and-the-releases-are-protected)).
 - A review follows the pull request template's checklist, not the agent's report of what it
   did.
 - Work in progress is pushed to its branch after every commit: a local clone is never the only

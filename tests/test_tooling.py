@@ -555,7 +555,49 @@ def test_a_release_is_tagged_by_ci_or_by_release_due_while_releases_wait() -> No
     assert "  workflow_dispatch:" in triggers  # a workflow needs a trigger; by hand it is harmless
     assert "python3 -I tools/release_plan.py due" in due
     assert "SHA: ${{ steps.plan.outputs.sha }}" in due
-    assert 'gh run list --workflow ci.yml --commit "$SHA" --event push --status success' in due
+    assert 'ask run list --workflow ci.yml --commit "$SHA" --event push --status success' in due
+
+
+def test_the_guides_say_that_a_release_waits_a_day_while_it_does() -> None:
+    """After 2026-12-01, with COOLDOWN_S a day again, CONTRIBUTING.md's list of what stands between
+    the agent and a signed release still said that a release is tagged at once, and the comment of
+    CI's release job that there is no cooldown: a reader was told that the day to stop a release
+    did not exist. What each says follows COOLDOWN_S."""
+    plan = (ROOT / "tools" / "release_plan.py").read_text(encoding="utf-8")
+    cooldown = re.search(r"^COOLDOWN_S = (.+)$", plan, flags=re.MULTILINE)
+    assert cooldown is not None
+    stated = {
+        "CONTRIBUTING.md": "A release is tagged a day after its version reached `main`",
+        ".github/workflows/ci.yml": (
+            "While a release waits a day (SUP-001; COOLDOWN_S in tools/release_plan.py)"
+        ),
+    }
+    for path, statement in stated.items():
+        text = " ".join((ROOT / path).read_text(encoding="utf-8").replace("# ", "").split())
+        assert (statement in text) is (cooldown[1] != "0"), path
+
+
+def test_development_md_says_how_to_export_a_ruleset_again() -> None:
+    """The tests read the export of the rulesets, not the settings, which SECURITY.md calls the
+    authority: an export edited by hand passes them while the settings differ. development.md says
+    how to export a ruleset again from GitHub's API, and each export has the fields that command
+    keeps, in the form it writes: gh's --jq sorts the keys of an object, so an export in the API's
+    order showed every key moved, as if it were drift, the first time it was exported again."""
+    guide = (ROOT / "docs" / "development.md").read_text(encoding="utf-8")
+    command = re.search(
+        r"^gh api repos/dkuenzel/meshcore-home-gateway/rulesets/<id> \\\n"
+        r"  --jq '\{([\w, ]+)\}' \\\n"
+        r"  \| python3 -m json\.tool --indent 2 --sort-keys >\.github/rulesets/<name>\.json$",
+        guide,
+        flags=re.MULTILINE,
+    )
+    assert command is not None
+    kept = {field.strip() for field in command[1].split(",")}
+    for name in ("main", "v-star"):
+        assert set(ruleset(name)) == kept, name
+        assert ruleset(name)["name"] == name
+        text = (ROOT / ".github" / "rulesets" / f"{name}.json").read_text(encoding="utf-8")
+        assert text == json.dumps(ruleset(name), indent=2, sort_keys=True) + "\n", name
 
 
 def step_condition(workflow: str, job: str, name: str) -> str:
@@ -573,12 +615,13 @@ def test_release_due_starts_a_release_only_once_ci_passed_on_it() -> None:
     hand it would start release.yml every hour, now that a run admit refused does not count, and
     admit would refuse each while CI had not passed on the commit. It asks CI before it starts a
     release too; a pre-release that has its tag is started as before, as CI's job would."""
-    tested = "steps.plan.outputs.due == 'true'"
+    tested = "steps.plan.outputs.due == 'true' && steps.released.outputs.released != 'true'"
     assert step_condition("release-due.yml", "due", "CI passed on the version commit") == tested
     tagged = "steps.tested.outputs.passed == 'true' && steps.plan.outputs.exists != 'true'"
     assert step_condition("release-due.yml", "due", "Annotated tag on the version commit") == tagged
     started = (
-        "steps.plan.outputs.due == 'true' && (steps.tested.outputs.passed == 'true'"
+        "steps.plan.outputs.due == 'true' && steps.released.outputs.released != 'true'"
+        " && (steps.tested.outputs.passed == 'true'"
         " || (steps.plan.outputs.exists == 'true' && steps.plan.outputs.final != 'true'))"
     )
     assert step_condition("release-due.yml", "due", "Start the release on the tag") == started
@@ -619,60 +662,101 @@ def step_script(workflow: str, job: str, name: str) -> str:
     raise AssertionError(f"{workflow}, {job}: no step {name!r}")
 
 
+# How a Linux runner runs a step without `shell:`, as all of ours are: `bash -e {0}`, without
+# pipefail, so a failure within a pipeline stops a step only by its own `set -euo pipefail`.
+STEP_SHELL = (BASH, "-e")
+
+
 @dataclass
 class Ran:
     status: int
     output: str
     calls: list[str]  # the arguments of each call of gh
+    naps: list[str]  # the seconds of each call of sleep
 
 
-def run_step(tmp_path: Path, script: str, answers: dict[str, tuple[str, int]], **env: str) -> Ran:
-    """Runs a step's script as a GitHub runner does (bash -eo pipefail) with the step's `env`.
-    The `gh` it calls prints, for arguments that start with a key of `answers`, the text of its
-    value (what gh prints after --jq) and exits with its status; any other call fails."""
+Reply = tuple[str, int]  # what gh prints, and its exit status
+
+
+def _replies(path: Path, replies: list[Reply]) -> str:
+    """The case branch of a stub gh that gives the n-th reply at the n-th call (counted in the
+    file `path`), and the last one after that."""
+    lines = [f"    n=$(( $(cat {shlex.quote(str(path))} 2>/dev/null || echo 0) + 1 ))"]
+    lines += [f'    echo "$n" >{shlex.quote(str(path))}', '    case "$n" in']
+    for n, (text, status) in enumerate(replies, 1):
+        if status == 0:
+            said = f"printf '%s' {shlex.quote(text)}"
+        else:  # as gh on an HTTP error: the error's document on stdout, its message on stderr
+            message = json.dumps({"message": text})
+            said = f"printf '%s' {shlex.quote(message)}; echo {shlex.quote(f'gh: {text}')} >&2"
+        lines.append(f"      {n if n < len(replies) else '*'}) {said}; exit {status} ;;")
+    return "\n".join([*lines, "    esac ;;"])
+
+
+def run_step(
+    tmp_path: Path, script: str, answers: dict[str, Reply | list[Reply]], **env: str
+) -> Ran:
+    """Runs a step's script as a GitHub runner does (STEP_SHELL) with the step's `env`.
+    The `gh` it calls answers arguments that start with a key of `answers` with its reply, or
+    with the n-th of a list of replies at the n-th such call and the last one after that. A reply
+    with status 0 prints its text (what gh prints after --jq); any other fails as gh does on an
+    HTTP error, with the text as its message (`Server Error (HTTP 502)`). Any other call fails.
+    Its `sleep` returns at once."""
     tools = tmp_path / "tools"
     tools.mkdir(exist_ok=True)
-    cases = "".join(
-        f"  {shlex.quote(start)}*) printf '%s' {shlex.quote(text)}; exit {status} ;;\n"
-        for start, (text, status) in answers.items()
-    )
-    log = tmp_path / "gh.log"
+    log, naps, counts = tmp_path / "gh.log", tmp_path / "naps", tmp_path / "counts"
     log.unlink(missing_ok=True)
+    naps.unlink(missing_ok=True)
+    shutil.rmtree(counts, ignore_errors=True)
+    counts.mkdir()
+    cases = "".join(
+        f"  {shlex.quote(start)}*)\n"
+        + _replies(counts / str(i), replies if isinstance(replies, list) else [replies])
+        + "\n"
+        for i, (start, replies) in enumerate(answers.items())
+    )
     executable(
         tools / "gh",
         f'#!/bin/bash\necho "$*" >>{shlex.quote(str(log))}\ncase "$*" in\n{cases}esac\n'
         'echo "gh: no answer for $*" >&2\nexit 2\n',
     )
+    executable(tools / "sleep", f'#!/bin/bash\necho "$1" >>{shlex.quote(str(naps))}\n')
     (tmp_path / "step.sh").write_text(script, encoding="utf-8")
     ran = subprocess.run(  # noqa: S603 - our workflow's own script with a stub gh
-        [BASH, "--noprofile", "--norc", "-eo", "pipefail", str(tmp_path / "step.sh")],
+        [*STEP_SHELL, str(tmp_path / "step.sh")],
         env={"PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", **env},
         capture_output=True,
         text=True,
         check=False,
     )
     calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
-    return Ran(ran.returncode, ran.stdout + ran.stderr, calls)
+    napped = naps.read_text(encoding="utf-8").split() if naps.exists() else []
+    return Ran(ran.returncode, ran.stdout + ran.stderr, calls, napped)
 
 
 SHA = "1" * 40
 CI_PASSED = f"run list --workflow ci.yml --commit {SHA} --event push --status success"
+SERVER_ERROR = ("Server Error (HTTP 502)", 1)  # GitHub's API at times
 
 
 def test_release_yml_refuses_a_release_without_ci_passed_on_main(tmp_path: Path) -> None:
     """#84 review: the step was only read as text; with its refusal turned into a warning, a
-    release without CI passed on main was published, and every test stayed green. It asks ten
-    times, half a minute apart, for the run that started it on main to end."""
+    release without CI passed on main was published, and every test stayed green. It asks six
+    times, half a minute apart, for the run that started it on main to end, and refuses within
+    the job's time: ten questions with a nap after each, the last one too, slept the job's five
+    minutes away, and GitHub stopped it before the refusal, as if the runner had failed."""
     script = step_script("release.yml", "admit", "CI passed on the commit of a release")
     env = {"SHA": SHA, "GH_REPO": "owner/repo", "GH_TOKEN": "token"}
-    (tmp_path / "tools").mkdir()
-    naps = tmp_path / "naps"
-    executable(tmp_path / "tools" / "sleep", f'#!/bin/bash\necho "$1" >>{shlex.quote(str(naps))}\n')
     failed = run_step(tmp_path, script, {CI_PASSED: ("0", 0)}, **env)
     assert failed.status == 1
     assert f"::error::CI has not passed on {SHA} on main" in failed.output
-    assert failed.calls == [f"{CI_PASSED} --json databaseId --jq length"] * 10
-    assert naps.read_text(encoding="utf-8").split() == ["30"] * 10
+    assert failed.calls == [f"{CI_PASSED} --json databaseId --jq length"] * 6
+    assert failed.naps == ["30"] * 5
+    admit = workflow_jobs("release.yml")["admit"]
+    timeout = re.search(r"^    timeout-minutes: (\d+)$", admit, flags=re.MULTILINE)
+    assert timeout is not None
+    # two minutes for the rest: the checkout of the whole history, the plan and the questions
+    assert sum(map(int, failed.naps)) + 120 <= int(timeout[1]) * 60
     assert run_step(tmp_path, script, {CI_PASSED: ("1", 0)}, **env).status == 0
     assert run_step(tmp_path, script, {CI_PASSED: ("", 1)}, **env).status == 1  # gh failed
 
@@ -694,7 +778,7 @@ def test_release_yml_admits_a_release_once_the_ci_run_that_started_it_passed(
     executable(tools / "sleep", "#!/bin/bash\n")
     (tmp_path / "step.sh").write_text(script, encoding="utf-8")
     ran = subprocess.run(  # noqa: S603 - our workflow's own script with a stub gh
-        [BASH, "--noprofile", "--norc", "-eo", "pipefail", str(tmp_path / "step.sh")],
+        [*STEP_SHELL, str(tmp_path / "step.sh")],
         env={"PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", "SHA": SHA},
         capture_output=True,
         text=True,
@@ -751,34 +835,132 @@ def test_release_due_starts_a_release_that_admit_refused_before(
     assert ADMIT_JOB is not None
     assert ADMIT_JOB[1] == "a tag that CI would make"  # the name REFUSED selects
     script = step_script("release-due.yml", "due", "Start the release on the tag")
-    answers = {"release view v2.0.1": ("", 1), RUNS: (runs, 0), "workflow run": ("", 0)}
+    answers: dict[str, Reply | list[Reply]] = {RUNS: (runs, 0), "workflow run": ("", 0)}
     answers |= {f"run view {run} {REFUSED}": (count, 0) for run, count in refused.items()}
     env = {"TAG": "v2.0.1", "GH_REPO": "owner/repo", "GH_TOKEN": "token"}
     ran = run_step(tmp_path, script, answers, **env)
     assert ran.status == 0, ran.output
     assert ("workflow run release.yml --ref v2.0.1" in ran.calls) is started, ran.calls
     assert ("release.yml ran on v2.0.1 already" in ran.output) is not started
-    answers["release view v2.0.1"] = ("", 0)
-    released = run_step(tmp_path, script, answers, **env)
-    assert "v2.0.1 is released already" in released.output
-    assert not any(call.startswith("workflow run") for call in released.calls)
 
 
 def test_release_due_starts_no_release_while_it_cannot_list_the_runs(tmp_path: Path) -> None:
     """#84 review: the runs on the tag were listed in a `for` loop's word list, where a failing gh
     does not stop the step (bash checks the loop's body, not its words). An API error counted as
     no run and started a release that had failed already, or a second run of one still running.
-    The step stops instead, as it did before #84, and the next hour asks again."""
+    The step stops instead, as it did before #84, once it asked again in vain, and the next hour
+    asks again."""
     script = step_script("release-due.yml", "due", "Start the release on the tag")
-    answers = {"release view v2.0.1": ("", 1), RUNS: ("", 1), "workflow run": ("", 0)}
+    answers: dict[str, Reply | list[Reply]] = {RUNS: SERVER_ERROR, "workflow run": ("", 0)}
     env = {"TAG": "v2.0.1", "GH_REPO": "owner/repo", "GH_TOKEN": "token"}
     ran = run_step(tmp_path, script, answers, **env)
     assert ran.status != 0, ran.output
     assert not any(call.startswith("workflow run") for call in ran.calls), ran.calls
+    assert ran.naps == ["10", "20", "40"]
+
+
+RELEASED = ("release-due.yml", "due", "The tag's release")
+RELEASE = "api repos/owner/repo/releases/tags/v2.0.1 --jq .tag_name"
+NOT_FOUND = ("Not Found (HTTP 404)", 1)
+DUE_ENV = {"TAG": "v2.0.1", "SHA": SHA, "GH_REPO": "owner/repo", "GH_TOKEN": "token"}
+
+
+def test_release_due_asks_only_whether_the_release_is_out_once_it_is(tmp_path: Path) -> None:
+    """An hourly run for a version that was released asked whether CI had passed, listed the runs
+    of release.yml and asked for each, and only then whether the release was out: an HTTP 502 of
+    GitHub's API to any of these turned a run red that had nothing to do. It asks first whether
+    the tag's release is out, and then asks nothing more."""
+    job = workflow_jobs(RELEASED[0])["due"]
+    steps = re.findall(r"^      - (?:id: \w+\n        )?name: (.+)$", job, flags=re.MULTILINE)
+    assert steps.index(RELEASED[2]) == steps.index("CI passed on the version commit") - 1
+    exists = "steps.plan.outputs.due == 'true' && steps.plan.outputs.exists == 'true'"
+    assert step_condition(*RELEASED) == exists
+    output = tmp_path / "output"
+    env = DUE_ENV | {"GITHUB_OUTPUT": str(output)}
+    ran = run_step(tmp_path, step_script(*RELEASED), {RELEASE: ("v2.0.1", 0)}, **env)
+    assert ran.status == 0, ran.output
+    assert (ran.calls, ran.naps) == ([RELEASE], [])
+    assert "v2.0.1 is released already" in ran.output
+    assert output.read_text(encoding="utf-8") == "released=true\n"
+    skipped = "steps.released.outputs.released != 'true'"
+    for later in ("CI passed on the version commit", "Start the release on the tag"):
+        assert skipped in step_condition(RELEASED[0], "due", later)
+
+
+@pytest.mark.parametrize(
+    ("replies", "released", "naps"),
+    [
+        ([NOT_FOUND], False, []),  # not released yet: an answer, not a failure
+        ([SERVER_ERROR, SERVER_ERROR, ("v2.0.1", 0)], True, ["10", "20"]),
+        ([SERVER_ERROR, NOT_FOUND], False, ["10"]),
+    ],
+)
+def test_release_due_asks_again_while_githubs_api_fails(
+    tmp_path: Path, replies: list[Reply], released: bool, naps: list[str]
+) -> None:
+    """GitHub's API answers with an HTTP 5xx at times. A failure is no answer: the step asks again
+    after 10, 20 and 40 s. A release not found is an answer: the release is not out yet."""
+    output = tmp_path / "output"
+    env = DUE_ENV | {"GITHUB_OUTPUT": str(output)}
+    ran = run_step(tmp_path, step_script(*RELEASED), {RELEASE: replies}, **env)
+    assert ran.status == 0, ran.output
+    assert (len(ran.calls), ran.naps) == (len(replies), naps)
+    assert output.exists() is released
+
+
+def test_release_due_stops_when_githubs_api_fails_each_time(tmp_path: Path) -> None:
+    """A failure that lasts is not taken for an answer: the run fails, and nothing is tagged or
+    started (the steps after it ask for themselves, and fail as well)."""
+    output = tmp_path / "output"
+    env = DUE_ENV | {"GITHUB_OUTPUT": str(output)}
+    ran = run_step(tmp_path, step_script(*RELEASED), {RELEASE: SERVER_ERROR}, **env)
+    assert ran.status != 0
+    assert (len(ran.calls), ran.naps) == (4, ["10", "20", "40"])
+    assert "gh: Server Error (HTTP 502)" in ran.output
+    assert not output.exists()
+
+
+def test_release_due_asks_its_other_questions_again_while_githubs_api_fails(
+    tmp_path: Path,
+) -> None:
+    """While a release is not out, the run asks more: whether CI passed, the runs of release.yml
+    and each run's job admit. Each is asked again while the API fails, and what gh prints of a
+    failure (the error's document) is no answer, such as a run."""
+    output = tmp_path / "output"
+    env = DUE_ENV | {"GITHUB_OUTPUT": str(output)}
+    tested = step_script("release-due.yml", "due", "CI passed on the version commit")
+    flaky: dict[str, Reply | list[Reply]] = {CI_PASSED: [SERVER_ERROR, ("1", 0)]}
+    ran = run_step(tmp_path, tested, flaky, **env)
+    assert ran.status == 0, ran.output
+    assert (output.read_text(encoding="utf-8"), ran.naps) == ("passed=true\n", ["10"])
+    output.unlink()
+    failing = run_step(tmp_path, tested, {CI_PASSED: SERVER_ERROR}, **env)
+    assert failing.status != 0
+    assert failing.naps == ["10", "20", "40"]
+    assert not output.exists()
+    started = step_script("release-due.yml", "due", "Start the release on the tag")
+    flaky = {
+        RUNS: [SERVER_ERROR, ("7\n", 0)],
+        f"run view 7 {REFUSED}": [SERVER_ERROR, SERVER_ERROR, ("0", 0)],
+        "workflow run": ("", 0),
+    }
+    ran = run_step(tmp_path, started, flaky, **env)
+    assert ran.status == 0, ran.output
+    assert "release.yml ran on v2.0.1 already" in ran.output
+    assert ran.naps == ["10", "10", "20"]
+    assert not any(call.startswith("workflow run") for call in ran.calls), ran.calls
+    asks = set()
+    for script in (tested, started):
+        found = re.search(r"^ask\(\) \{.*?^\}$", script, re.MULTILINE | re.DOTALL)
+        assert found is not None
+        asks.add(found[0])
+    assert len(asks) == 1  # the same function in both steps
 
 
 VISIBILITY = "api repos/owner/repo --jq .visibility"
 ATTEST = "Attest the build provenance of every file"
+RELEASES = "api repos/owner/repo/releases?per_page=100 --paginate"
+FINALS = "--jq .[] | select((.draft or .prerelease) | not) | .tag_name"
 
 
 @pytest.mark.parametrize(("visibility", "public"), [("public", "true"), ("private", "false")])
@@ -816,13 +998,14 @@ def test_release_yml_says_in_the_notes_that_a_release_has_no_attestation(
     notes.write_text("Notes.\n", encoding="utf-8")
     env = {"GH_REPO": "owner/repo", "GH_TOKEN": "token", "TAG": tag, "BUNDLE": ""}
     version = tag.removeprefix("v")
-    ran = run_step(tmp_path, script, {"release create": ("", 0)}, **env)
+    answers: dict[str, Reply | list[Reply]] = {"release create": ("", 0), RELEASES: ("v2.2.0", 0)}
+    ran = run_step(tmp_path, script, answers, **env)
     assert ran.status == 0, ran.output
     assert notes.read_text(encoding="utf-8") == (
         "Notes.\n\nThis release was made while the repository was private: it has no attestation"
         " of its build provenance. Check its files against `SHA256SUMS`.\n"
     )
-    [call] = ran.calls
+    [call] = [call for call in ran.calls if call.startswith("release create")]
     title = f"--title meshcore-home-gateway {version} --notes-file release-notes.md"
     assert call.startswith(f"release create {tag} --verify-tag {title}"), call
     assert ("--prerelease" in call) is (tag != "v2.2.1")
@@ -831,11 +1014,56 @@ def test_release_yml_says_in_the_notes_that_a_release_has_no_attestation(
     bundle.write_text("{}", encoding="utf-8")
     notes.write_text("Notes.\n", encoding="utf-8")
     env["BUNDLE"] = str(bundle)
-    attested = run_step(tmp_path, script, {"release create": ("", 0)}, **env)
+    attested = run_step(tmp_path, script, answers, **env)
     assert attested.status == 0, attested.output
     assert notes.read_text(encoding="utf-8") == "Notes.\n"
     published = tmp_path / "release" / f"meshcore-home-gateway-{version}.sigstore.json"
     assert published.read_text(encoding="utf-8") == "{}"
+
+
+@pytest.mark.parametrize(
+    ("tag", "published", "latest"),
+    [
+        ("v2.3.1", "v2.3.0\nv2.2.1", "true"),
+        ("v2.10.0", "v2.9.0\nv2.8.1", "true"),  # by version, not by text
+        ("v1.0.0", "", "true"),  # the first release
+        ("v2.2.2", "v2.3.0\nv2.2.1", "false"),  # a fix of an older line, beside a newer release
+        ("v2.3.0", "v2.3.1\nv2.2.1", "false"),  # an older release's failed publication run again
+    ],
+)
+def test_release_yml_makes_a_release_the_latest_unless_a_newer_one_is_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tag: str, published: str, latest: str
+) -> None:
+    """The latest release is what `releases/latest` serves, the address of the documented install
+    and update command. GitHub makes a newly published release the latest one unless told, so a
+    release published after one of a higher version would have become what every update installs.
+    The step passes --latest with each publication: true unless a release of a higher version is
+    out, which it asks GitHub when it publishes, and false for a pre-release."""
+    script = step_script("release.yml", "publish", "Publish the release")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "release").mkdir()
+    (tmp_path / "release" / "SHA256SUMS").write_text("sums\n", encoding="utf-8")
+    (tmp_path / "release-notes.md").write_text("Notes.\n", encoding="utf-8")
+    bundle = tmp_path / "bundle.json"
+    bundle.write_text("{}", encoding="utf-8")
+    env = {"GH_REPO": "owner/repo", "GH_TOKEN": "token", "TAG": tag, "BUNDLE": str(bundle)}
+    answers: dict[str, Reply | list[Reply]] = {"release create": ("", 0), RELEASES: (published, 0)}
+    ran = run_step(tmp_path, script, answers, **env)
+    assert ran.status == 0, ran.output
+    asked, created = ran.calls
+    assert asked == f"{RELEASES} {FINALS}"
+    assert created.startswith(f"release create {tag} --verify-tag "), created
+    assert f" --notes-file release-notes.md --latest={latest} -- release/" in created, created
+    # a failing question stops the release, which a re-run then publishes
+    failed = run_step(tmp_path, script, {**answers, RELEASES: SERVER_ERROR}, **env)
+    assert failed.status != 0
+    assert failed.calls == [f"{RELEASES} {FINALS}"]
+    # a pre-release is never the latest: nothing to ask
+    env["TAG"] = f"{tag}rc1"
+    pre = run_step(tmp_path, script, answers, **env)
+    assert pre.status == 0, pre.output
+    [created] = pre.calls
+    assert " --notes-file release-notes.md --prerelease --latest=false -- release/" in created
 
 
 REACH = ("ci.yml", "firmware", "Whether the change reaches the firmware tests")
@@ -864,10 +1092,10 @@ REACH = ("ci.yml", "firmware", "Whether the change reaches the firmware tests")
 def test_a_pull_request_runs_the_firmware_tests_where_it_reaches_them(
     tmp_path: Path, changed: list[str], reached: bool
 ) -> None:
-    """The firmware tests take 20 of a pull request's Actions minutes, which the private
-    repository pays for: a change of only the docs, the dashboard, the translations, Home
-    Assistant's tests, the installer or the unit tests leaves them to main, which runs them on
-    every push. Any other change runs them, as does every push and every run by hand."""
+    """The firmware tests take 20 minutes of a pull request's run: a change of only the docs, the
+    dashboard, the translations, Home Assistant's tests, the installer or the unit tests leaves
+    them to main, which runs them on every push. Any other change runs them, as does every push
+    and every run by hand."""
     script = step_script(*REACH)
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env |= {
@@ -890,7 +1118,7 @@ def test_a_pull_request_runs_the_firmware_tests_where_it_reaches_them(
     for event, runs in (("pull_request", reached), ("push", True), ("workflow_dispatch", True)):
         output = tmp_path / f"{event}.output"
         ran = subprocess.run(  # noqa: S603 - our workflow's own script in a temporary repository
-            [BASH, "--noprofile", "--norc", "-eo", "pipefail", str(tmp_path / "step.sh")],
+            [*STEP_SHELL, str(tmp_path / "step.sh")],
             cwd=work,
             env=env | {"EVENT": event, "GITHUB_OUTPUT": str(output)},
             capture_output=True,
