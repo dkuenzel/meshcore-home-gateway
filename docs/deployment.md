@@ -683,12 +683,14 @@ for three days.
   minutes from the seventh on, and systemd never gives up: a crash loop does not end in the
   `failed` state, and Home Assistant shows the gateway unavailable meanwhile
   ([home-assistant.md](home-assistant.md)). The count begins again only when the service is
-  started by hand (`systemctl restart`, an update); `systemctl show -p NRestarts
-  meshcore-home-gateway` shows it. The service may use 192 MB of memory (`MemoryMax=`): a leak
-  ends with the service restarted, not with another process of the container killed. A stop
-  waits up to a minute for the acknowledgement of a
-  message in flight (`TimeoutStopSec=90`) and keeps the queued messages for the next start. `systemd-analyze security meshcore-home-gateway` rates the
-  unit's exposure at 1.6 (lower is better).
+  started by hand (`systemctl restart`, as the installer's `--update` and `--reconfigure` do, and
+  `--review` when it changed the configuration) or the container restarts;
+  `systemctl show -p NRestarts meshcore-home-gateway` shows it. The service may use 192 MB of
+  memory (`MemoryMax=`): a leak ends with the service restarted, not with another process of the
+  container killed. A stop waits up to a minute for the acknowledgement of a message in flight
+  (`TimeoutStopSec=90`) and keeps the queued messages for the next start.
+  `systemd-analyze security meshcore-home-gateway` rates the unit's exposure at 1.6 (lower is
+  better).
 * **The daily update check:** `meshcore-home-gateway-update-check.timer` starts
   `meshcore-home-gateway-update-check.service` once a day at a random hour, and after a day the
   container was off. The service runs only while `/run/meshcore-home-gateway/update-check`
