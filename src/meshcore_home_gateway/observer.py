@@ -178,11 +178,14 @@ class Observer:
     # run, whose messages are not recorded until the contact is added again; the keys of remove
     # requests that forget, until a table read shows them gone (forgotten) or on the radio with
     # no removal on its way (dropped); called with each key forgotten, before its history goes:
-    # the outbox, the poller, the contact manager, the devices, the inbox
+    # the outbox, the poller, the contact manager, the devices, the inbox; the keys of the
+    # journal's entries at the start, whose recent messages and heard node are not restored
+    # before the first table read decides their forget
     _journal: ForgetJournal | None
     _forgotten: set[str]
     _to_forget: set[str]
     on_forget: list[Callable[[str], None]]
+    _withheld: set[str]
     # which recent messages the `history` document shows (show_channels); None: all
     _channel_shown: Callable[[HistoryEntry], bool] | None = None
     # the `update` document as it is now (update_notice, ADR 0039); None: not published
@@ -302,18 +305,24 @@ class Observer:
         and what the history knows: recent messages, positions, last heard, the readings of each
         contact's newest answer. An excluded contact gets back neither its readings nor a position
         from telemetry, and while the exclusions cannot be read no contact does (they may exclude
-        anyone)."""
+        anyone). A contact whose forget an earlier run did not end has neither its messages among
+        the recent ones nor its heard node: its forget goes on at the first table read, or is
+        dropped there (ADR 0037)."""
+        journal = self._journal.entries if self._journal is not None else ()
+        self._withheld = {key for key, _ in journal}
         if self._advert_checks is not None:  # also without a history: the first read needs them
             for key, check in self._advert_checks.checks.items():
                 self.mesh.restore_advert(key, check)
         if self._history is None:
             return
-        self._recent.extend(reversed(self._history.recent_messages(RECENT_MESSAGES)))
+        recent = reversed(self._history.recent_messages(RECENT_MESSAGES))
+        self._recent.extend(e for e in recent if e.contact_key not in self._withheld)
         self._stored_fixes = self._history.last_fixes()
         fixes = dict(self._stored_fixes)
         readings = self._history.last_readings()
-        self._heard_rows = self._history.nodes()
-        for row in self._heard_rows:
+        nodes = self._history.nodes()
+        self._heard_rows = [row for row in nodes if row.key not in self._withheld]
+        for row in nodes:
             self._restore_contact(
                 row.key, row.heard, fixes.pop(row.key, None), readings.pop(row.key, None)
             )
@@ -1181,6 +1190,7 @@ class Observer:
         began = dict(self._journal.entries) if self._journal is not None else {}
         if first:
             self._to_forget |= began.keys()
+        withheld, self._withheld = self._withheld, set()
         for key in sorted(self._to_forget | began.keys()):
             if key not in self.mesh.contacts or ("removed", key) in self._expected:
                 continue
@@ -1193,6 +1203,8 @@ class Observer:
             self._to_forget.discard(key)
             if self._journal is not None:
                 self._journal.done(key)
+            if key in withheld:  # its messages are shown again
+                self._refill_recent()
 
     def count(self, name: Counter) -> None:
         """One more of an activity counter (#170), for the inbox's commands; it goes out with
@@ -1261,10 +1273,18 @@ class Observer:
     def _forget_recent(self, key: str, *, refill: bool) -> None:
         """Its entries leave the recent messages; the newest the history holds take their
         place."""
-        recent: Iterable[HistoryEntry] = (e for e in self._recent if e.contact_key != key)
         if refill and self._history is not None:
-            recent = reversed(self._history.recent_messages(RECENT_MESSAGES, self._channel_shown))
+            self._refill_recent()
+            return
+        recent = (e for e in self._recent if e.contact_key != key)
         self._recent = deque(recent, maxlen=RECENT_MESSAGES)
+        self._publish(self._topics.history, history_document(self._published_recent()))
+
+    def _refill_recent(self) -> None:
+        """The recent messages are the newest the history holds, and `history` goes out."""
+        if self._history is not None:
+            newest = self._history.recent_messages(RECENT_MESSAGES, self._channel_shown)
+            self._recent = deque(reversed(newest), maxlen=RECENT_MESSAGES)
         self._publish(self._topics.history, history_document(self._published_recent()))
 
     def _forget_state(self, key: str) -> None:

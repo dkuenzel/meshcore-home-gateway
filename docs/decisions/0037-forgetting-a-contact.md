@@ -251,3 +251,7 @@ entities; the gateway's entities hold the messages of many contacts and go only 
   waits until the observer handled the table read that found the contact gone, as the result
   of a write does, and forgets it only if the radio still lacks it; that read no longer makes
   it a heard node again after the forget.
+* Amended on 2026-12-04 (#166), a start with an entry: the history's recent messages and node
+  row of its contact are not restored into `history` and the heard nodes before the first
+  table read, which decides the entry; nothing is deleted before it. An entry that read drops
+  (the contact on the radio again) gives the recent messages back from the history.

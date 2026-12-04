@@ -26,6 +26,11 @@ format, the command line and Home Assistant discovery are public interfaces
 - A remove with `forget` of a contact the radio had just dropped itself (a full table that
   overwrites the oldest) waits for the table read that found it gone: that read no longer makes
   the contact a heard node again after the forget, with its key and name in `nodes` (#166).
+- A start with a forget the last run could not finish (its history was off or broken) no longer
+  publishes the contact's messages in `history`, nor its heard node, until the radio's first
+  table read finishes the forget; with the radio away that could last indefinitely. If that
+  read finds the contact on the radio again, the forget is dropped and its chat shows again
+  (#166).
 
 ## [2.3.0a3] - 2026-12-03
 

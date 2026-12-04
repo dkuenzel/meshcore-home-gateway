@@ -265,6 +265,45 @@ def test_without_a_working_history_the_next_start_finishes_the_forget(
     assert all(m["contact_key"] != KEY for m in last(bus, f"{ROOT}/history")["messages"])
 
 
+def test_a_start_shows_nothing_of_a_contact_whose_forget_is_unfinished(tmp_path: Path) -> None:
+    """The last run's forget could not delete the history: the next start, with the history,
+    publishes neither the contact's messages in `history` nor its heard node, before the radio's
+    first table read (a radio slow to connect, or away) or at it, which finishes the forget."""
+    clock = Clock(NOW)
+    observer, _bus = filled(tmp_path, clock)
+    assert observer.history is not None
+    observer.history.close()
+    observer, bus = gateway_on(tmp_path, clock, history=False)
+    observer.radio_event(ContactsRead(table(DAVE, BOB), clock.now))
+    observer.expect("removed", KEY, "remove", "rm", forget=True)
+    observer.radio_event(ContactsRead(table(BOB), clock.now))
+    assert events(bus)[-1]["reason"] == "not_forgotten"
+    clock.now += 60
+    observer, bus = gateway_on(tmp_path, clock)
+    observer.publish_all()  # the broker connects before the radio's first table read
+    assert {m["contact_key"] for m in last(bus, f"{ROOT}/history")["messages"]} == {OTHER}
+    observer.radio_event(ContactsRead(table(BOB), clock.now))
+    assert all(n["key"] != KEY for d in bus.payloads(f"{ROOT}/nodes") for n in d["nodes"])
+    assert rows(tmp_path / "history.sqlite3", KEY) == NONE_LEFT
+
+
+def test_a_start_that_drops_an_unfinished_forget_shows_the_chat_again(tmp_path: Path) -> None:
+    """The contact is on the radio again at the first table read: the forget is dropped, and
+    its messages, held back until then, are in `history` again."""
+    clock = Clock(NOW)
+    observer, _bus = filled(tmp_path, clock)
+    ForgetJournal(run_state(tmp_path)).begin(KEY, clock.now)
+    assert observer.history is not None
+    observer.history.close()
+    observer, bus = gateway_on(tmp_path, clock)
+    observer.publish_all()
+    assert {m["contact_key"] for m in last(bus, f"{ROOT}/history")["messages"]} == {OTHER}
+    observer.radio_event(ContactsRead(table(DAVE, BOB), clock.now))
+    shown = last(bus, f"{ROOT}/history")["messages"]
+    assert {m["contact_key"] for m in shown} == {KEY, OTHER}
+    assert len(shown) == 4
+
+
 def test_a_crash_in_the_middle_is_finished_at_the_next_start(tmp_path: Path) -> None:
     """The journal entry is written first, at once: a run that stops before the history's
     rows went finishes it, and each step again changes nothing (idempotent)."""

@@ -1145,7 +1145,8 @@ leaves the entry, and the next table read that shows the contact gone, in this r
 next start, forgets it: `removed` with `forgotten: true` and `request: null`. A stop in the
 middle, or a history that cannot be written (off, broken, or of a newer version), leaves the
 entry too, and the next start finishes it at its first table read; in the second case
-`removed` or `forgotten` carries the reason `not_forgotten`, the other steps having run. An
+`removed` or `forgotten` carries the reason `not_forgotten`, the other steps having run. Until
+that read, a start shows neither the contact's messages in `history` nor its heard node. An
 entry whose contact is on the radio at a table read with no removal on its way, added again or
 never removed, is dropped with a warning, and nothing is deleted: remove it with `forget` again.
 A removal known not to have happened (`refused`, the radio's error, `not_confirmed`) drops the
