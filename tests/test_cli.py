@@ -1568,18 +1568,20 @@ def test_probe_lists_the_plan_the_installer_shows(
     English, lists each contact with the start of its key and its name; the box's, in the
     command line's language (the installer's, through LANGUAGE), counts them and names the
     radio's name without its values, so that its text has a bound (tests/test_dialog_texts.py).
-    On firmware that is not tested the service only reports."""
+    On firmware that is not tested the service only reports. A contact the radio has without a
+    name is logged with the start of its key alone."""
     sender = "e5" * 32
+    unnamed = EmulatedContact(bytes.fromhex("c3" * 32), "")  # a command sender
     config = tmp_path / "config.toml"
     config.write_text(
         '[radio]\ntransport = "tcp"\ntcp_unauthenticated = true\nhost = "h"\n'
         '[radio.profile]\nname = "Gateway"\n'
         '[mqtt]\nhost = "h"\nnode_id = "n"\ninsecure = true\n'
         f'[targets.alice]\ncontact = "{ALICE.public_key.hex()}"\n'
-        f'[commands]\nsenders = ["{sender}"]\nwords = ["status"]\n'
+        f'[commands]\nsenders = ["{sender}", "{unnamed.public_key.hex()}"]\nwords = ["status"]\n'
     )
     alice = f"  contact {ALICE.public_key.hex()[:12]} Alice Smith"
-    with TcpRadioServer(EmulatedRadio(contacts=[ALICE], tuning=(0, 9000))) as server:
+    with TcpRadioServer(EmulatedRadio(contacts=[ALICE, unnamed], tuning=(0, 9000))) as server:
         args = ["--tcp", f"127.0.0.1:{server.port}", "--config", str(config)]
         args += ["--state-dir", str(tmp_path), "--list", "profile"]
         assert main(["probe", *args]) == EX_OK
@@ -1589,13 +1591,14 @@ def test_probe_lists_the_plan_the_installer_shows(
                 "At its next connect the service sets the radio:",
                 '  name: "Bridge" -> "Gateway"',
                 f"{alice}: made a favourite",
+                "  contact c3c3c3c3c3c3: made a favourite",
                 "  contact e5e5e5e5e5e5 sender-e5e5: added as a favourite",
             ],
             "box": [
                 "At its next connect the service sets the radio:",
                 "  name: differs (the installer's output above shows the names)",
                 "  Contacts added as favourites: 1",
-                "  Contacts made favourites: 1",
+                "  Contacts made favourites: 2",
                 "The installer's output above lists every contact.",
             ],
         }
@@ -1607,12 +1610,12 @@ def test_probe_lists_the_plan_the_installer_shows(
                 "Beim nächsten Verbinden setzt der Dienst am Funkgerät:",
                 "  name: weicht ab (die Ausgabe des Installers oben zeigt die Namen)",
                 "  Als Favoriten hinzugefügte Kontakte: 1",
-                "  Zu Favoriten gemachte Kontakte: 1",
+                "  Zu Favoriten gemachte Kontakte: 2",
                 "Die Ausgabe des Installers oben führt jeden Kontakt auf.",
             ],
         }
         monkeypatch.delenv("LANGUAGE")
-    untested = EmulatedRadio(contacts=[ALICE], tuning=(0, 9000), firmware_code=15)
+    untested = EmulatedRadio(contacts=[ALICE, unnamed], tuning=(0, 9000), firmware_code=15)
     with TcpRadioServer(untested) as server:
         args[1] = f"127.0.0.1:{server.port}"
         assert main(["probe", *args]) == EX_OK
@@ -1622,6 +1625,7 @@ def test_probe_lists_the_plan_the_installer_shows(
                 "(radio.profile.manage = always sets it anyway):",
                 '  name: "Bridge" -> "Gateway"',
                 f"{alice}: no favourite",
+                "  contact c3c3c3c3c3c3: no favourite",
                 "  contact e5e5e5e5e5e5 sender-e5e5: not on the radio",
             ],
             "box": [
@@ -1629,7 +1633,7 @@ def test_probe_lists_the_plan_the_installer_shows(
                 "(radio.profile.manage = always sets it anyway):",
                 "  name: differs (the installer's output above shows the names)",
                 "  Contacts not on the radio: 1",
-                "  Contacts that are no favourites: 1",
+                "  Contacts that are no favourites: 2",
                 "The installer's output above lists every contact.",
             ],
         }
