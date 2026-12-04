@@ -582,6 +582,10 @@ msgstr "als root auf dem Proxmox-Host ausführen"
 msgid "serial device {device} not found"
 msgstr "serielles Gerät {device} nicht gefunden"
 
+#, python-brace-format
+msgid "switching container {ctid} to meshcore-home-gateway {version} stopped part way (see above); run --update again before the service restarts"
+msgstr "der Wechsel von Container {ctid} zu meshcore-home-gateway {version} brach mittendrin ab (siehe oben); führe --update erneut aus, bevor der Dienst neu startet"
+
 msgid "the answers to the settings review were refused (see above)"
 msgstr "die Antworten zur Prüfung der Einstellungen wurden abgelehnt (siehe oben)"
 

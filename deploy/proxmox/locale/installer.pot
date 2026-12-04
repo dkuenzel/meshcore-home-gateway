@@ -554,6 +554,10 @@ msgstr ""
 msgid "serial device {device} not found"
 msgstr ""
 
+#, python-brace-format
+msgid "switching container {ctid} to meshcore-home-gateway {version} stopped part way (see above); run --update again before the service restarts"
+msgstr ""
+
 msgid "the answers to the settings review were refused (see above)"
 msgstr ""
 

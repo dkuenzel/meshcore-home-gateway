@@ -60,7 +60,7 @@ ct.gateway ct.template_storage radio.choice targets.channels targets.contacts re
 # --- language packs: written by `make translations` from deploy/proxmox/locale/*.po; do not edit
 L10N_ORDER=(en de)
 declare -A L10N_NAME=([en]=English [de]=Deutsch)
-declare -A L10N_SHA256=([de]=ceea06af1b3a6bd7b2bc37e8032b2804c4c998b59ec3ec44c79e27342401af3c)
+declare -A L10N_SHA256=([de]=25cdf197a7f8d49a6b71c4c05f0cc0d8a29402e0cfddb0a70731eb172f398131)
 # --- end of language packs
 L10N_MENU=()   # code, name, code, name, ...: the items of the language menus
 for code in "${L10N_ORDER[@]}"; do L10N_MENU+=("$code" "${L10N_NAME[$code]}"); done
@@ -917,7 +917,7 @@ install_service() {  # packages, user, zipapp and unit; the version switches onl
     ln -sfn $LIB/current.pyz /usr/local/bin/meshcore-home-gateway
     install -m 0644 \$src/deploy/systemd/meshcore-home-gateway.service /etc/systemd/system/
     systemctl daemon-reload" - "$version" "$KEEP" >&2 \
-    || die 'meshcore-home-gateway {version} was not installed in container {ctid} (see above)' \
+    || die 'switching container {ctid} to meshcore-home-gateway {version} stopped part way (see above); run --update again before the service restarts' \
       version "$version" ctid "$ctid"
   STAGED=""
 }

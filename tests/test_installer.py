@@ -134,8 +134,8 @@ STUBS = {
                 [[ -z ${REVIEW_REFUSES-} ]] || exit 2
                 [[ -z ${REVIEW_WRITES-} ]] || : >"$STUB/config-new" ;;
               "test -f /etc/meshcore-home-gateway/config.toml.new") [[ -e $STUB/config-new ]] ;;
-              *"daemon-reload"*)  # the installation step
-                [[ -z ${INSTALL_FAILS-} ]] || exit 1
+              *"daemon-reload"*)  # the installation step: the switch
+                [[ -z ${SWITCH_FAILS-} ]] || exit 1
                 echo "${STUB_VERSION:-0.0.0}" ;;
               "meshcore-home-gateway --version")
                 echo "meshcore-home-gateway ${STUB_VERSION:-0.0.0}" ;;
@@ -1765,6 +1765,20 @@ def test_update_with_problems_says_how_to_go_back(host: Host) -> None:
     assert "warning: the self-test found problems" in result.stderr
     assert "  problem  the radio is not connected\n" in result.stderr
     assert "to go back to the version before: docs/deployment.md, Roll back" in result.stderr
+
+
+def test_a_failed_switch_does_not_say_that_nothing_was_installed(host: Host) -> None:
+    """The switch may stop after the program, or after the configuration too (ADR 0036): an
+    update again finishes it before the service restarts into half of it."""
+    existing_container(host)
+    result = run_installer(host, "--update", "105", env={"SWITCH_FAILS": "1"})
+    assert result.returncode == 1
+    assert "was not installed" not in result.stderr
+    assert (
+        f"error: switching container 105 to meshcore-home-gateway {__version__} stopped part "
+        "way (see above); run --update again before the service restarts"
+    ) in result.stderr
+    assert "systemctl restart meshcore-home-gateway" not in host.inside()
 
 
 def test_the_journal_keeps_at_most_100_mb(host: Host, container: Container) -> None:

@@ -967,6 +967,17 @@ Refinements of this record, for the review of this pull request:
   before. So an unattended update from 2.3.0a1 writes `last_known_days = 0` and `check = false`,
   one from 2.3.0a2 writes `check = false`, and the log names each, as rule 3 says. Until then
   every pre-release of 2.3.0 counted as having both, and an update without a person took them.
+* Amended on 2026-12-04 (#186): the order of `install switch`. Step 6 and *The install steps
+  move into the program* had the program, the units, systemd's reload and the check's timer
+  before the configuration: a failure in between (a full disk for the kept copy, a failing
+  `systemctl`) left the new program with the old file, which it takes at its next start with
+  the defaults the review had kept off, and a run of `--update` again compares with the new
+  version and no longer asks. The switch now keeps the old file first, then renames the
+  program and its links, then the new file, and installs the units, reloads systemd and enables
+  the timer last. A failed kept copy switches nothing; a failure after it leaves program and
+  file matching but for the two renames between them. The program still switches first, for
+  the reason above. The installer's message for a failed switch says that it stopped part way
+  and to run `--update` again, not that the version was not installed.
 
 ### Open decisions
 

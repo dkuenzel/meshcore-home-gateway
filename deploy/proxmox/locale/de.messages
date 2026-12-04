@@ -146,6 +146,7 @@ msg	radio with WiFi firmware (TCP, no authentication)	Funkgerät mit WLAN-Firmwa
 msg	radio.profile.name: 1 to 31 bytes, got '{name}'	radio.profile.name: 1 bis 31 Bytes, erhalten: '{name}'
 msg	run as root on the Proxmox host	als root auf dem Proxmox-Host ausführen
 msg	serial device {device} not found	serielles Gerät {device} nicht gefunden
+msg	switching container {ctid} to meshcore-home-gateway {version} stopped part way (see above); run --update again before the service restarts	der Wechsel von Container {ctid} zu meshcore-home-gateway {version} brach mittendrin ab (siehe oben); führe --update erneut aus, bevor der Dienst neu startet
 msg	the answers to the settings review were refused (see above)	die Antworten zur Prüfung der Einstellungen wurden abgelehnt (siehe oben)
 msg	the broker settings were not accepted: {reason}	die Broker-Einstellungen wurden nicht akzeptiert: {reason}
 msg	the configuration was not accepted (see above)	die Konfiguration wurde nicht akzeptiert (siehe oben)
