@@ -286,12 +286,19 @@ def test_a_name_that_reorders_is_marked() -> None:
     assert not any(untrusted.reorders(canonical_name(t)) for t in HOSTILE)
 
 
+# what tools/confusables.py printed when it wrote the table from confusables.txt 15.1.0, checked
+# by its SHA-256: the digest of its entries, kept here so that an edited entry fails
+SKELETON_DIGEST = "f72d43e92401e29c0bad338d0355c54c64db9364d8b47ac6a378c99fcd4fb74a"
+
+
 def test_the_skeleton_table_is_the_one_the_tool_makes() -> None:
     """tools/confusables.py wrote it from confusables.txt 15.1.0, checked by its SHA-256: the
-    entries whose prototype is ASCII letters and digits and whose source NFKC keeps."""
+    entries whose prototype is ASCII letters and digits and whose source NFKC keeps. Their digest
+    is the one the tool printed, so an entry edited since fails, not only a malformed table."""
     assert confusables.UNICODE_VERSION == tool.VERSION == "15.1.0"
     assert confusables.SOURCE_SHA256 == tool.SHA256
     assert len(confusables.SKELETON) == 480
+    assert tool.digest(confusables.SKELETON) == SKELETON_DIGEST
     for source, prototype in confusables.SKELETON.items():
         assert prototype.isascii(), source
         assert prototype.isalnum(), source

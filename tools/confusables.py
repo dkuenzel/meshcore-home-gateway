@@ -1,9 +1,10 @@
 """The skeleton table of `core.untrusted` (ADR 0034): the entries of Unicode's confusables.txt
 (UTS #39) whose prototype is made of ASCII letters and digits and whose source NFKC leaves as it
 is. `python3 tools/confusables.py confusables.txt` checks the file against the SHA-256 of the
-version below and writes src/meshcore_home_gateway/core/confusables.py; tests/test_untrusted.py
-checks what it wrote. The file: https://www.unicode.org/Public/security/15.1.0/confusables.txt
-(15.1.0, the Unicode version of Debian 13's Python, ADR 0005)."""
+version below, writes src/meshcore_home_gateway/core/confusables.py and prints the digest of its
+entries, which tests/test_untrusted.py keeps (`SKELETON_DIGEST`) to check what it wrote. The
+file: https://www.unicode.org/Public/security/15.1.0/confusables.txt (15.1.0, the Unicode version
+of Debian 13's Python, ADR 0005)."""
 
 from __future__ import annotations
 
@@ -33,6 +34,13 @@ def table(text: str) -> dict[str, str]:
         if _PROTOTYPE.fullmatch(prototype) and unicodedata.normalize("NFKC", source) == source:
             found[source] = prototype
     return found
+
+
+def digest(entries: dict[str, str]) -> str:
+    """The SHA-256 of the entries, sorted, one `<code point in hex> <prototype>` per line: it
+    changes with any entry, so a test that keeps it finds an entry edited since."""
+    lines = "".join(f"{ord(s):04X} {p}\n" for s, p in sorted(entries.items()))
+    return hashlib.sha256(lines.encode("ascii")).hexdigest()
 
 
 def _escaped(text: str) -> str:
@@ -71,10 +79,12 @@ def main(argv: list[str]) -> int:
     if hashlib.sha256(data).hexdigest() != SHA256:
         print(f"{argv[0]}: not confusables.txt {VERSION} (SHA-256 differs)", file=sys.stderr)
         return 1
-    OUTPUT.write_text(module(table(data.decode("utf-8-sig"))), encoding="utf-8")
+    entries = table(data.decode("utf-8-sig"))
+    OUTPUT.write_text(module(entries), encoding="utf-8")
     print(
         f"wrote {OUTPUT.relative_to(Path.cwd()) if OUTPUT.is_relative_to(Path.cwd()) else OUTPUT}"
     )
+    print(f"{len(entries)} entries, digest {digest(entries)} (SKELETON_DIGEST)")
     return 0
 
 
