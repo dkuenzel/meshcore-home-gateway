@@ -126,7 +126,7 @@ sequenceDiagram
   drops the fix; one beyond it starts a trip at the moving interval. Two answers within the radius
   of each other end the trip, and the interval doubles from the moving one up to the resting one.
   A new contact counts as resting; one whose held fix silence settled as its last known position
-  counts as on a trip from it.
+  counts as on a trip from it, and so does one saved while a fix was held, after a restart.
 * **Back-off.** An unanswered request is retried after 30 s once (a contact that answered within a
   day, asked directly), then asked at its interval doubling with every failure: at least every
   `max(30 min, its interval)` while it answered within the day, so it is found again that long
@@ -171,7 +171,7 @@ sequenceDiagram
   `exclusions_unreadable`, `auto_add` or `radio_airtime`.
 * **Persistence.** The schedule (per contact the due time, failures, the times of its last answer,
   request and flood, how long its answers count and when one last carried a position, whether it
-  was last moving, the size of its answers, since when it left the candidates; the gateway's
+  was last moving (or had a fix held for its probe), the size of its answers, since when it left the candidates; the gateway's
   floods of the last hour, the lanes' debt and what is left of the first-start hour) is kept under
   `telemetry` in the state file, relative to the time it was saved (a contact of the last run
   keeps its schedule until a table read lacks it, however long the radio was away),

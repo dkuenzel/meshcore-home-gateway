@@ -33,9 +33,10 @@ format, the command line and Home Assistant discovery are public interfaces
 - A companion that left range right after one far fix showed, once silent, the last known
   position where it had rested, though it had reported the far one (#177,
   [ADR 0035](docs/decisions/0035-the-companion-state-model.md)). Silence now settles the held
-  fix as its last known position, with the time it was reported, and the companion's next
-  answer is published at once, so it comes home without passing through the far place. A held
-  fix whose position is withdrawn, or whose place an advert takes, is discarded.
+  fix as its last known position, with the time it was reported, and the companion's next fix
+  is published at once, also after a restart of the gateway, so it comes home without passing
+  through the far place. A held fix whose position is withdrawn, or whose place an advert takes,
+  is discarded.
 
 ## [2.3.0a3] - 2026-12-03
 

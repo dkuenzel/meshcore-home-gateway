@@ -390,6 +390,33 @@ def test_the_published_telemetry_fix_is_the_reference_of_every_answer() -> None:
         now = s_next(s, A, now + 1)
 
 
+@pytest.mark.parametrize(
+    ("rest", "cells"),
+    [
+        ((HOME[0] + 20, HOME[1]), HOME),  # silence settled the far fix: back home
+        (HOME, (HOME[0] + 20, HOME[1])),  # stopped during the probe: far again
+    ],
+)
+def test_a_held_excursion_is_saved_as_on_a_trip(
+    rest: tuple[int, int], cells: tuple[int, int]
+) -> None:
+    """ADR 0035: the held fix lives in the observer's memory and is lost with a restart, and the
+    scheduler does not see a settle. So a schedule saved while a fix is held counts as on a
+    trip, and after the restart the next fix is published at once, from whichever telemetry fix
+    the gateway restored: the settled far one (a companion back home never shows it as current)
+    or the rest fix (no probe is left to decide)."""
+    s = Scheduler(0.0, lanes=wide)
+    ask(s, [direct(A)], 0.0)
+    s.sent(poll(s, [direct(A)], 902.0), flood=False, now=902.0)
+    assert answered(s, A, 903.0, (HOME[0] + 20, HOME[1])).move == "hold"  # 222 m
+    saved = s.export(1000.0)
+    assert saved.contacts[A].still == 0
+    r = Scheduler(1060.0, saved=saved, elapsed_s=60.0, lanes=wide)
+    r.sent(poll(r, [direct(A)], 1060.0), flood=False, now=1060.0)
+    assert r.answered(A, 1061.0, cells, 19, rest=centre(*rest)).move == "publish"
+    assert r.view(A, 1061.0) == "moving"
+
+
 def test_the_motion_and_since_when_follow_what_is_published_and_survive_a_restart() -> None:
     """ADR 0035: `resting` from the first fix, `moving` from the probe that confirmed a move, and
     through the settling, `resting` once the interval is the resting one; a restart keeps both."""

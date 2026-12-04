@@ -163,7 +163,8 @@ class SavedContact:
     flood_age_s: float | None = None
     floods: int = 0  # floods since its last direct answer
     located: bool = False  # the last answer carried a position
-    still: int = STILL_POLLS  # answers in a row within R: below STILL_POLLS, on a trip
+    # answers in a row within R: below STILL_POLLS, on a trip; a held fix is saved as one (ADR 0035)
+    still: int = STILL_POLLS
     lpp_bytes: int = DEFAULT_LPP_BYTES
     parked_age_s: float | None = None  # how long it has not been a candidate; None: it was one
     current_s: float = CURRENT_MIN_S  # how long its last answer counts as current
@@ -717,7 +718,10 @@ class Scheduler:
     # --- persistence ----------------------------------------------------------------------------
 
     def export(self, now: float) -> Saved:
-        """The schedule for the state file, also of parked contacts, and the lanes' debt."""
+        """The schedule for the state file, also of parked contacts, and the lanes' debt. A
+        contact with a fix held for its probe is saved as on a trip: the observer holds that fix
+        in memory only, and silence may have settled it without the schedule seeing it, so after
+        a restart its next fix is published at once (ADR 0035)."""
         self.urgent = False
         parked: dict[str, tuple[float | None, _Contact]] = dict(self._parked)
         current = {**self._restored, **self._contacts}
@@ -735,7 +739,7 @@ class Scheduler:
                 flood_age_s=age(s.flood_at),
                 floods=s.floods,
                 located=s.located,
-                still=s.movement.still,
+                still=0 if s.movement.held else s.movement.still,  # its held fix is lost
                 lpp_bytes=s.lpp_bytes,
                 parked_age_s=age(since),
                 current_s=s.current_s,

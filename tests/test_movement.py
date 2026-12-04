@@ -1,14 +1,18 @@
 """The movement rule through the real scheduler and observer (ADR 0035, #177): the published
 telemetry fix is the rule's only reference (R1), an answer changes it only when the rule publishes
 it (R2), and silence settles a held excursion as the last known position (R4). A small driver
-joins the two as the poller does, on one clock."""
+joins the two as the poller does, on one clock, and restarts them as the service does."""
 
 from __future__ import annotations
 
 import json
+import tempfile
+from collections.abc import Iterator
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
+import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
@@ -17,7 +21,8 @@ from meshcore_home_gateway.core.airtime import Costs, meshcore_lora
 from meshcore_home_gateway.core.budget import AirtimeBudget
 from meshcore_home_gateway.core.companion import REST_RADIUS_M, Move
 from meshcore_home_gateway.core.model import Position, distance_m
-from meshcore_home_gateway.core.telemetry import Answer, Candidate, Poll, Scheduler
+from meshcore_home_gateway.core.telemetry import LOCATED_S, Answer, Candidate, Poll, Scheduler
+from meshcore_home_gateway.history import History
 from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.observer import Observer
 from meshcore_home_gateway.ports import ContactsRead
@@ -61,19 +66,44 @@ def record(contact: EmulatedContact) -> codec.ContactRecord:
 class Gateway:
     """The scheduler and the observer as the poller joins them: each answer goes to the
     scheduler with the telemetry fix the observer publishes, then to the observer with the move
-    the scheduler gave; each outcome refreshes the contact's document; one clock for both."""
+    the scheduler gave; each outcome refreshes the contact's document; one clock for both. With
+    a history, a restart keeps the schedule (the state file) and the stored positions."""
 
-    def __init__(self) -> None:
+    def __init__(self, history: Path | None = None) -> None:
         self.now = float(NOW)
         self.bus = FakeBus()
+        self.path = history
+        self.history = History.open(history) if history is not None else None
         self.scheduler = Scheduler(self.now, lanes=wide)
-        self.observer = Observer(self.bus, Topics("meshcore", "radio1"), wall_clock=self.clock)
-        self.observer.telemetry_state = lambda key: self.scheduler.state(key, self.now)
-        self.observer.telemetry_interval = lambda key: self.scheduler.interval_s(key, self.now)
-        self.observer.last_known_s = 7 * 86_400.0
         self.contact = ALICE
-        self.observer.radio_event(ContactsRead({KEY: record(self.contact)}, self.now))
+        self.observer = self._observer()
         self.moves: list[Move] = []
+
+    def _observer(self) -> Observer:
+        """An observer after its first table read."""
+        observer = Observer(
+            self.bus, Topics("meshcore", "radio1"), history=self.history, wall_clock=self.clock
+        )
+        observer.telemetry_state = lambda key: self.scheduler.state(key, self.now)
+        observer.telemetry_interval = lambda key: self.scheduler.interval_s(key, self.now)
+        observer.last_known_s = 7 * 86_400.0
+        observer.radio_event(ContactsRead({KEY: record(self.contact)}, self.now))
+        return observer
+
+    def restart(self, stopped_s: float = 60.0) -> None:
+        """The gateway stops and starts again: the schedule from the state file, the published
+        telemetry fix from the history; what the observer held in memory is gone."""
+        saved = self.scheduler.export(self.now)
+        self.close()
+        self.now += stopped_s
+        self.history = History.open(self.path) if self.path is not None else None
+        self.scheduler = Scheduler(self.now, saved=saved, elapsed_s=stopped_s, lanes=wide)
+        self.observer = self._observer()
+        self.observer.tick()
+
+    def close(self) -> None:
+        if self.history is not None:
+            self.history.close()
 
     def clock(self) -> float:
         return self.now
@@ -164,6 +194,35 @@ def test_an_arrival_home_after_a_settled_excursion_never_shows_the_place_it_left
     assert not [s for s in shown if s[1] in ("current", "ageing") and s[0] != 50.12345]
 
 
+@pytest.fixture
+def stored(tmp_path: Path) -> Iterator[Gateway]:
+    """A gateway with a history, which a restart keeps."""
+    gateway = Gateway(tmp_path / "history.sqlite3")
+    yield gateway
+    gateway.close()
+
+
+def test_an_arrival_home_after_a_settled_excursion_and_a_restart_is_published_at_once(
+    stored: Gateway,
+) -> None:
+    """The scheduler does not see a settle, and the held fix is in memory only: a schedule saved
+    while a fix is held counts as on a trip. After a restart the reference is the settled fix,
+    restored from the history, and the arrival home is published at once: the settled far fix
+    never shows as current."""
+    gateway = stored
+    assert gateway.answer(gps(HOME)) == "publish"
+    assert gateway.answer(gps(HOME + 100)) == "hold"
+    gateway.lost()
+    gateway.restart()
+    restored = gateway.documents()[-1]
+    assert (restored["latitude"], restored["position_state"]) == (50.13345, "last_known")
+    sent = len(gateway.bus.published)
+    assert gateway.answer(gps(HOME)) == "publish"
+    shown = [(d["latitude"], d["position_state"]) for d in gateway.documents(sent)]
+    assert shown[-1] == (50.12345, "current")
+    assert not [s for s in shown if s[1] in ("current", "ageing") and s[0] != 50.12345]
+
+
 # cells north of home: home, noise within R, beyond R nearby, a street away, 1.1 km
 PLACES = st.sampled_from([0, 2, -3, 6, 9, 20, -40, 100])
 ANSWER = st.tuples(st.just("answer"), st.one_of(st.none(), PLACES))
@@ -177,6 +236,7 @@ STEPS = st.lists(
         LOST,
         st.tuples(st.just("advert"), PLACES),
         st.tuples(st.just("exclude"), st.just(0)),
+        st.tuples(st.just("restart"), st.sampled_from([60, 7200])),  # seconds stopped
     ),
     min_size=2,
     max_size=30,
@@ -184,24 +244,31 @@ STEPS = st.lists(
 
 
 class Watch:
-    """What the property test follows across steps: the fixes held and neither confirmed nor
-    settled, the one that waits for its probe, and the newest fix an answer reported while it may
-    still show."""
+    """What the property test follows across steps: the fixes held (never current or ageing),
+    those silence settled (by when they were reported), whether only answers without a fix came
+    since the newest settle, and the newest fix an answer reported while it may still show."""
 
     def __init__(self) -> None:
-        self.held: set[tuple[float, str | None]] = set()
+        self.held: dict[tuple[float, str | None], float] = {}
         self.holding: tuple[float, str | None] | None = None
+        self.settled: dict[tuple[float, str | None], float] = {}
+        self.unlocated = False
         self.newest: Position | None = None
 
-    def answered(self, fix: int, move: Move, at: float) -> None:
+    def answered(self, fix: int | None, move: Move, at: float) -> None:
+        if fix is None:
+            self.unlocated = True
+            return
         self.newest = lpp.centre(fix, 85_677)
+        self.held.update(self.settled)  # a fix after a settle is published: it ends there
+        self.settled.clear()
         if move == "hold":
             self.holding = (self.newest.latitude, iso(at))
-            self.held.add(self.holding)
+            self.held[self.holding] = at
         elif move == "confirm" and self.holding is not None:
-            self.held.discard(self.holding)
+            self.held.pop(self.holding, None)
 
-    def shown(self, documents: list[dict[str, Any]], steps: object) -> None:
+    def shown(self, documents: list[dict[str, Any]], now: float, steps: object) -> None:
         for document in documents:
             state, source = document["position_state"], document["position_source"]
             shown = (document["latitude"], document["position_at"])
@@ -210,12 +277,17 @@ class Watch:
             if source != "telemetry":
                 continue
             if state == "last_known":
-                self.held.discard(shown)  # settled by silence
+                if shown in self.held:  # settled by silence
+                    self.settled[shown] = self.held.pop(shown)
+                    self.unlocated = False
                 if self.newest is not None:
                     place = Position(document["latitude"], document["longitude"])
                     assert distance_m(place, self.newest) <= REST_RADIUS_M, steps
             elif state in ("current", "ageing"):
                 assert shown not in self.held, steps
+                if shown in self.settled:  # as the last fix of a trip (ADR 0024)
+                    assert self.unlocated, steps
+                    assert now - self.settled[shown] <= LOCATED_S, steps
 
 
 @PROPERTY
@@ -224,20 +296,31 @@ def test_the_published_fix_stays_the_reference_and_a_held_fix_is_never_current(
     steps: list[tuple[str, int | None]],
 ) -> None:
     """Answers near and far and without a fix, requests lost in a row, adverts with a changed
-    position and exclusions, in any order. After each answer the scheduler's reference is the
-    telemetry fix the observer publishes (R1). A held fix shows in a document whose position is
-    current or ageing only once its probe confirmed it, or after silence settled it as the last
-    known position (R4). A last known position from telemetry lies within R of the newest fix
-    an answer reported since the last advert, exclusion or withdrawal: no older place."""
-    gateway = Gateway()
+    position, exclusions and restarts of the gateway, in any order. After each answer the
+    scheduler's reference is the telemetry fix the observer publishes (R1). A held fix shows in a
+    document whose position is current or ageing only once its probe confirmed it. One silence
+    settled as the last known position (R4) shows so only as the last fix of a trip does: while
+    only answers without a fix came since, within the hour of it (ADR 0024); the next fix replaces
+    it. A last known position from telemetry lies within R of the newest fix an answer reported
+    since the last advert, exclusion, withdrawal or a restart that lost a held fix: no older
+    place."""
+    with tempfile.TemporaryDirectory() as folder:
+        gateway = Gateway(Path(folder) / "history.sqlite3")
+        try:
+            follow(gateway, steps)
+        finally:
+            gateway.close()
+
+
+def follow(gateway: Gateway, steps: list[tuple[str, int | None]]) -> None:
+    """The steps on the gateway, each checked as the property says."""
     watch = Watch()
     for kind, value in steps:
         sent = len(gateway.bus.published)
         if kind == "answer":
             fix = None if value is None else HOME + value
             move = gateway.answer(NO_FIX if fix is None else gps(fix))
-            if fix is not None:
-                watch.answered(fix, move, gateway.now)
+            watch.answered(fix, move, gateway.now)
             rest = gateway.scheduler._contacts[KEY].movement.rest  # R1, in the scheduler
             assert rest == gateway.observer.telemetry_fix(KEY), steps
         elif kind == "lost":
@@ -245,7 +328,11 @@ def test_the_published_fix_stays_the_reference_and_a_held_fix_is_never_current(
         elif kind == "advert":
             gateway.advert(HOME + (value or 0))
             watch.newest = None
+        elif kind == "restart":
+            if KEY in gateway.observer._held_fixes:  # in memory only: lost, never stored
+                watch.newest = None
+            gateway.restart(float(value or 0))
         else:
             gateway.excluded_and_included()
             watch.newest = None
-        watch.shown(gateway.documents(sent), steps)
+        watch.shown(gateway.documents(sent), gateway.now, steps)

@@ -308,7 +308,9 @@ fixes only; advert positions follow ADR 0025.
   position) and `motion_since`. A probe counts as resting and the settling as moving: the inner
   states stay private, and a later value is a compatible addition.
 * **Restart**: the class is saved as today; the reference is the published fix, which the first
-  table read restores from the history (R1). No new position is stored.
+  table read restores from the history (R1). No new position is stored. A held excursion is
+  saved as on a trip: its fix lives in memory only, and the scheduler does not see a settle, so
+  after the restart the next fix is published at once, from the settled fix or from the rest.
 * **A position a companion broadcasts** is its newest report and replaces a telemetry fix
   (ADR 0025). The rule starts again from the next answer, so such a companion draws a point per
   advert, one more reason to stop sharing.
@@ -983,8 +985,11 @@ decided, with these readings of the text:
   companion rests at the one restored from the history, in the class saved. None published (an
   advert took its place, or there was none): the next fix is published, the class kept. Another
   fix (silence settled an excursion): on a trip from it.
-* **The class kept** in the state file is the trip's (`still`); a probe and the settling start
-  again at rest after a restart.
+* **The class kept** in the state file is the trip's (`still`); the settling starts again at
+  rest after a restart. A contact with a held fix is saved as on a trip (`still` 0): the held fix
+  is lost with the restart, and silence may have settled it, so the next fix is published
+  whichever reference the history restored. Resting there would hold a companion's arrival home
+  and show the settled far fix as current until the probe.
 * **Due from the answer**: from when it came, as its age counts. A sign of life still brings the
   next request to an interval after the last request.
 * **`motion` and `motion_since`** come from the scheduler, which keeps the value published and
