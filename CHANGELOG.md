@@ -22,7 +22,8 @@ format, the command line and Home Assistant discovery are public interfaces
   (#166).
 - Forgetting a former contact (`contacts remove --forget KEY` for a contact removed before) is
   taken on firmware the gateway is not tested with: it writes nothing to the radio, and was
-  refused `untested_firmware`. A contact still on the radio is refused as before (#166).
+  refused `untested_firmware`. A contact still on the radio is refused as before, and
+  `contacts list` says after its reason that a former contact is forgotten still (#166).
 - A remove with `forget` of a contact the radio had just dropped itself (a full table that
   overwrites the oldest) waits for the table read that found it gone: that read no longer makes
   the contact a heard node again after the forget, with its key and name in `nodes` (#166).

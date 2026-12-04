@@ -779,8 +779,8 @@ msgstr "das Gateway nimmt keine Anfragen zum Hinzufügen oder Entfernen an: [con
 #. after the lists of `contacts`: why the gateway refuses to add or remove contacts
 #. now (OPS-007); the settings stay as they are
 #: src/meshcore_home_gateway/cli/contacts.py
-msgid "the gateway takes no add or remove requests: it is not tested with the radio's firmware (radio.profile.manage = \"always\" allows them; docs/deployment.md, Troubleshooting)"
-msgstr "das Gateway nimmt keine Anfragen zum Hinzufügen oder Entfernen an: es ist nicht mit der Firmware des Funkgeräts getestet (radio.profile.manage = \"always\" erlaubt sie; docs/deployment.md, Troubleshooting)"
+msgid "the gateway takes no add or remove requests: it is not tested with the radio's firmware (radio.profile.manage = \"always\" allows them; docs/deployment.md, Troubleshooting); forgetting a contact removed before still works"
+msgstr "das Gateway nimmt keine Anfragen zum Hinzufügen oder Entfernen an: es ist nicht mit der Firmware des Funkgeräts getestet (radio.profile.manage = \"always\" erlaubt sie; docs/deployment.md, Troubleshooting); das Vergessen eines früher entfernten Kontakts funktioniert weiterhin"
 
 #: src/meshcore_home_gateway/cli/contacts.py
 msgid "the gateway then deletes its chat, its messages, positions and readings and what else it keeps of it; it keeps an exclusion from telemetry, and copies outside it (backups, Home Assistant's recorder) stay. This cannot be undone: to keep them until they age out, remove it without --forget"

@@ -360,7 +360,7 @@ _REFUSING = {
     "untested_firmware": N_(
         "the gateway takes no add or remove requests: it is not tested with the radio's "
         'firmware (radio.profile.manage = "always" allows them; docs/deployment.md, '
-        "Troubleshooting)"
+        "Troubleshooting); forgetting a contact removed before still works"
     ),
 }
 

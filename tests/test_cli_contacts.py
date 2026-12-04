@@ -477,6 +477,7 @@ def test_list_says_when_a_document_is_cut(
     ("reason", "said"),
     [
         ("untested_firmware", "it is not tested with the radio's firmware"),
+        ("untested_firmware", "forgetting a contact removed before still works"),
         ("no_radio", "while its radio is not connected"),
         ("management_off", "[contacts] manage = false"),
         ("a_reason_of_a_newer_gateway", "(a_reason_of_a_newer_gateway)"),
@@ -491,7 +492,7 @@ def test_list_says_why_requests_are_refused(
     said: str | None,
 ) -> None:
     """OPS-007: after a firmware update of the radio the controls turn unavailable; the list
-    says why, after the lists."""
+    says why, after the lists, and that a former contact is forgotten still (ADR 0037)."""
     gateway = FakeGateway(broker, documents={"contacts": contacts_index(manage_reason=reason)})
     try:
         assert run(tmp_path, broker, "list") == EX_OK
