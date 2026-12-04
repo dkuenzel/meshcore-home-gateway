@@ -228,12 +228,16 @@ entity's summary names it when the radio's firmware is not among the release's
   holds 30 releases, each with its notes and every asset with its uploader. On 2026-12-04 this
   repository's 26 releases were 618,968 bytes, about 24 KB a release and 57 KB the largest, so
   every check failed with `too_large` under the bound of 256 KiB, and Home Assistant showed a
-  recent check and no update. An installed release now asks for
-  `https://api.github.com/repos/dkuenzel/meshcore-home-gateway/releases/latest`, the newest full
-  release, which GitHub never makes a pre-release or a draft; an installed pre-release asks for
-  the newest ten, `…/releases?per_page=10`, since its next version may be a pre-release. The
-  bounds are 256 KiB for one release, more than four times the largest so far, and 1 MiB for the
-  ten, four times the 236 KB the newest ten took; `release.json` stays at 64 KiB
+  recent check and no update. An installed release now fetches
+  `https://github.com/dkuenzel/meshcore-home-gateway/releases/latest/download/release.json`, the
+  file of the newest full release, which GitHub never makes a pre-release or a draft: one request
+  of about 1.5 KB without the API, whose 60 requests an hour without a login are shared by every
+  installation behind the same IPv4 address (DS-Lite, carrier-grade NAT), and the same latest
+  that the documented update command installs. While the latest release has no `release.json`,
+  the check records `http_404`. An installed pre-release asks the API for the newest ten,
+  `…/releases?per_page=10`, since its next version may be a pre-release, and fetches the newest
+  one's file, checked to be that release's. The bounds are 1 MiB for the ten, four times the
+  236 KB the newest ten took, and 64 KiB for `release.json`
   ([platform notes](../platform-notes.md#github)). A test gives the check answers of the size
   GitHub sends. The unit's `MemoryMax=64M` holds what GitHub sends: measured as the peak of a
   control group with Python 3.13, the check took 22 MiB with the newest ten, and 48 MiB with a

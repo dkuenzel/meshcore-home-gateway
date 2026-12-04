@@ -682,7 +682,13 @@ One line per fact, by section.
   pre-releases and a fix release for an older version line were not tested. *Here:*
   `invocation()` names a pre-release's own installer (`releases/download/vX.Y.Zrc1/...`) instead
   of the latest address; `release.yml` passes `--prerelease` for `a`, `b`, `rc` and `dev` tags
-  and no `--latest`; see [deployment.md](deployment.md#update-reconfigure-remove), *Update*.
+  and no `--latest`; see [deployment.md](deployment.md#update-reconfigure-remove), *Update*. The
+  update check of an installed release fetches `releases/latest/download/release.json`
+  ([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments)): on
+  2026-12-04 it was sent on in one redirect to `releases/download/v2.2.1/release.json`, which
+  answered 404 (2.2.1 has no such file), and `releases/download/v2.3.0a3/release.json` answered
+  1,471 bytes after one redirect to `release-assets.githubusercontent.com`, also with
+  `Accept: application/json` and a `User-Agent` without a version.
   *Check:*
   `curl -s -o /dev/null -w '%{http_code}\n' https://github.com/OWNER/REPO/releases/latest/download/FILE`
   prints 404 while there is no full release, 302 otherwise.
@@ -693,8 +699,9 @@ One line per fact, by section.
   the latest release* (<https://docs.github.com/en/rest/releases/releases>); on 2026-12-04 the
   list of this repository's 26 releases was 618,968 bytes, a release 15 to 57 KB: its notes 1 to
   39 KB and each of its 7 to 10 assets about 1.7 KB with its uploader. *Here:* the update check
-  asks a release's `releases/latest` and a pre-release's `?per_page=10`, at most 256 KiB a
-  release ([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments)).
+  of an installed pre-release asks for `?per_page=10`, at most 1 MiB; an installed release does
+  not ask the API
+  ([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments)).
   *Check:* `curl -s https://api.github.com/repos/OWNER/REPO/releases | wc -c`.
 * **`gh attestation verify` with only the repository given accepts an attestation from any
   workflow and any ref of that repository.** `--repo OWNER/REPO` alone pins neither;

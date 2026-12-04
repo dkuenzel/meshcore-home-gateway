@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from meshcore_home_gateway import updates
-from meshcore_home_gateway.core.release import Release, parse_release
+from meshcore_home_gateway.core.release import REPOSITORY, Release, parse_release
 from meshcore_home_gateway.units import CHECK_SERVICE, CHECK_UNITS
 from meshcore_home_gateway.updates import FetchError
 
@@ -186,47 +186,55 @@ def test_a_failed_check_keeps_the_last_good_release(
     assert checked(tmp_path) == {"checked_at": "2025-12-07T05:46:40+00:00", "error": error}
 
 
-def test_a_stable_installation_asks_for_the_latest_release_and_a_pre_release_for_a_page(
+def test_a_stable_installation_fetches_the_latest_releases_file_and_a_pre_release_a_page(
     tmp_path: Path,
 ) -> None:
-    """GitHub's `releases/latest` is the newest full release, never a pre-release or a draft
-    (docs/platform-notes.md); a pre-release asks for the newest releases, a page of ten."""
-    for installed, asked in (("2.2.0", updates.LATEST_URL), ("2.3.0a2", updates.RELEASES_URL)):
-        answer = listed("v2.3.0") if asked == updates.LATEST_URL else [listed("v2.3.0")]
-        fetch = Fetcher(
-            {
-                asked: json.dumps(answer).encode(),
-                f"{BASE}/v2.3.0/release.json": json.dumps(RELEASE).encode(),
-            }
-        )
-        assert updates.check(tmp_path, installed, fetch, now=1_765_000_000.0) is None
-        limit = updates.LATEST_LIMIT if asked == updates.LATEST_URL else updates.LIST_LIMIT
-        assert fetch.asked[0] == (asked, limit)
-    assert f"{API}/latest" == updates.LATEST_URL
+    """A stable installation fetches `release.json` of GitHub's latest release, the newest full
+    release (docs/platform-notes.md), in one request without the API: the same latest that the
+    documented update command installs. Only a pre-release asks the API for the newest ten,
+    then fetches the newest one's file."""
+    stable = Fetcher({updates.LATEST_URL: json.dumps(RELEASE).encode()})
+    assert updates.check(tmp_path, "2.2.0", stable, now=1_765_000_000.0) is None
+    assert stable.asked == [(updates.LATEST_URL, updates.RELEASE_LIMIT)]
+    pre = Fetcher(
+        {
+            updates.RELEASES_URL: json.dumps([listed("v2.3.0")]).encode(),
+            f"{BASE}/v2.3.0/release.json": json.dumps(RELEASE).encode(),
+        }
+    )
+    assert updates.check(tmp_path, "2.3.0a2", pre, now=1_765_000_000.0) is None
+    assert pre.asked == [
+        (updates.RELEASES_URL, updates.LIST_LIMIT),
+        (f"{BASE}/v2.3.0/release.json", updates.RELEASE_LIMIT),
+    ]
+    assert f"https://github.com/{REPOSITORY}/releases/latest/download/release.json" == (
+        updates.LATEST_URL
+    )
     assert f"{API}?per_page=10" == updates.RELEASES_URL
 
 
 @pytest.mark.parametrize(
     ("answer", "error"),
     [
-        (FetchError("http_404"), "http_404"),  # no full release yet
-        (b"[]", "no_release"),  # a list where one release belongs
-        (json.dumps(listed("v2.4.0a1", prerelease=True)).encode(), "no_release"),
-        (json.dumps(listed("v2.4.0", draft=True)).encode(), "no_release"),
+        (FetchError("http_404"), "http_404"),  # the latest release has no release.json yet
         (b"not json", "invalid"),
+        (json.dumps({**RELEASE, "version": "2.3"}).encode(), "invalid"),
+        (json.dumps([RELEASE]).encode(), "invalid"),
     ],
 )
-def test_what_the_latest_release_may_not_be(
+def test_what_a_stable_installation_may_get(
     tmp_path: Path, answer: bytes | FetchError, error: str
 ) -> None:
     fetch = Fetcher({updates.LATEST_URL: answer})
     assert updates.check(tmp_path, "2.3.0", fetch, now=1_765_000_000.0) == error
+    assert fetch.asked == [(updates.LATEST_URL, updates.RELEASE_LIMIT)]
 
 
 # --- GitHub's answers as large as they are --------------------------------------------------------
 
 REPO = "https://api.github.com/repos/dkuenzel/meshcore-home-gateway"
 API = f"{REPO}/releases"
+LATEST = "https://github.com/dkuenzel/meshcore-home-gateway/releases/latest/download/release.json"
 _ACCOUNT = "https://api.github.com/users/release-bot"
 
 
@@ -331,8 +339,8 @@ def github_releases() -> list[dict[str, Any]]:
 class GitHub:
     """GitHub's REST answers about the releases, and the downloads of their `release.json`:
     a list holds 30 releases unless `per_page` asks for others, the newest first;
-    `releases/latest` is the newest full release. An answer above the limit fails as
-    `https_fetch` fails it."""
+    `releases/latest/download/` serves the files of the newest full release. An answer above
+    the limit fails as `https_fetch` fails it."""
 
     def __init__(self, releases: list[dict[str, Any]]) -> None:
         self.releases, self.asked = releases, list[str]()
@@ -342,8 +350,9 @@ class GitHub:
         address = urlsplit(url)
         path = f"{address.scheme}://{address.netloc}{address.path}"
         answer: object
-        if path == f"{API}/latest":
-            answer = next(r for r in self.releases if not r["prerelease"] and not r["draft"])
+        if path == LATEST:
+            latest = next(r for r in self.releases if not r["prerelease"] and not r["draft"])
+            answer = {**RELEASE, "version": latest["tag_name"][1:], "prerelease": False}
         elif path == API:
             query = {name: values[0] for name, values in parse_qs(address.query).items()}
             answer = self.releases[: int(query.get("per_page", 30))]
@@ -388,13 +397,14 @@ def test_the_lists_bound_holds_githubs_ten_four_times_and_fits_in_the_units_memo
 )
 def test_a_check_takes_the_answers_github_gives(tmp_path: Path, installed: str, shown: str) -> None:
     """The check passes with answers of the size GitHub sends: the newest release is found,
-    from a stable installation the latest full one, from a pre-release the newest of all."""
+    from a stable installation the latest full one in one request, from a pre-release the
+    newest of all in two."""
     github = GitHub(github_releases())
     assert updates.check(tmp_path, installed, github, now=1_765_000_000.0) is None
     kept = parse_release(json.loads((tmp_path / "update" / "release.json").read_text()))
     assert kept is not None
     assert kept.version == shown
-    assert len(github.asked) == 2
+    assert len(github.asked) == (2 if "a" in installed or "rc" in installed else 1)
 
 
 @pytest.mark.parametrize(

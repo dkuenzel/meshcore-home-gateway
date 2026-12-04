@@ -1,10 +1,11 @@
 """The daily update check (ADR 0039): the newest release of the gateway and its `release.json`.
 
 Run by its own timer unit as `update check`, never by the service: the service that faces the
-mesh gets no reach into the internet, and imports nothing of this module. The check asks GitHub's
-API for the latest release, or while a pre-release is installed for the newest releases, and
-fetches the chosen release's `release.json` asset, over HTTPS with the system's certificates,
-each bounded in size and time, and sends nothing but a `User-Agent`.
+mesh gets no reach into the internet, and imports nothing of this module. A release installed
+fetches the `release.json` asset of GitHub's latest release, the newest full one; a pre-release
+installed asks GitHub's API for the newest releases and fetches the newest one's. Over HTTPS
+with the system's certificates, each bounded in size and time, sending nothing but a
+`User-Agent`.
 The file is shown, never executed: it is checked against its schema (`core.release`), and the
 service words it in the household's language. The result goes to `update/` in the state
 directory, each file replaced atomically: the last good `release.json`, and `checked.json` with
@@ -39,13 +40,13 @@ from meshcore_home_gateway.units import DIRECTORY
 
 API: Final = f"https://api.github.com/repos/{REPOSITORY}/releases"
 PER_PAGE: Final = 10  # the newest releases, which an installed pre-release asks for
-LATEST_URL: Final = f"{API}/latest"  # the newest full release, never a pre-release or a draft
 RELEASES_URL: Final = f"{API}?per_page={PER_PAGE}"
+# the file of the newest full release, never a pre-release or a draft: one request, no API
+LATEST_URL: Final = f"https://github.com/{REPOSITORY}/releases/latest/download/{ASSET}"
 ASSET_PREFIX: Final = f"https://github.com/{REPOSITORY}/releases/download/"
-# GitHub describes each release with its notes and every asset with its uploader: about 24 KB a
-# release, the largest 57 KB, the newest ten 236 KB on 2026-12-04 (ADR 0039, amended). Each bound
-# is four times that; Python reads GitHub's answers within the unit's MemoryMax=64M
-LATEST_LIMIT: Final = 256 * 1024
+# GitHub's API describes each release with its notes and every asset with its uploader: the
+# newest ten took 236 KB on 2026-12-04 (ADR 0039, amended); the bound is four times that, and
+# Python reads GitHub's answers within the unit's MemoryMax=64M
 LIST_LIMIT: Final = 1024 * 1024
 RELEASE_LIMIT: Final = 64 * 1024
 TIMEOUT_S: Final = 30.0
@@ -139,17 +140,16 @@ def _json(data: bytes) -> object:
         raise FetchError("invalid") from exc
 
 
-def _releases(installed: str, fetch: Fetch) -> object:
-    """What GitHub's API lists for the installed version: for a release, the latest release,
-    which GitHub never makes a pre-release or a draft; for a pre-release, whose next one may be
-    a pre-release, the newest releases, a page of `PER_PAGE`."""
-    if testing(installed):
-        return _json(fetch(RELEASES_URL, LIST_LIMIT))
-    return [_json(fetch(LATEST_URL, LATEST_LIMIT))]
-
-
 def _fetch_release(installed: str, fetch: Fetch) -> Release:
-    entry = newest(_releases(installed, fetch), installed)
+    """For a release installed, the file of GitHub's latest release, which is the same latest
+    that the documented update command installs; for a pre-release, whose next version may be a
+    pre-release, the file of the newest of a page of `PER_PAGE` releases, checked to be its."""
+    if not testing(installed):
+        latest = parse_release(_json(fetch(LATEST_URL, RELEASE_LIMIT)))
+        if latest is None:
+            raise FetchError("invalid")
+        return latest
+    entry = newest(_json(fetch(RELEASES_URL, LIST_LIMIT)), installed)
     if entry is None:
         raise FetchError("no_release")
     url = _asset_url(entry)

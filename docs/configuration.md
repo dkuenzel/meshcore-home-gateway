@@ -536,9 +536,9 @@ connection to the broker is a second one, with the settings of `[mqtt]`.
 The daily check for a new version
 ([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md)). A timer unit of
 its own runs `meshcore-home-gateway update check` once a day, as the service's user without the
-radio and without the configuration: it asks GitHub's API for the latest release, or while a
-pre-release is installed for the ten newest releases, and fetches the newest one's
-`release.json`, codes and numbers that the gateway shows, never runs. GitHub sees the
+radio and without the configuration: it fetches the `release.json` of GitHub's latest release,
+or while a pre-release is installed asks GitHub's API for the ten newest releases and fetches the
+newest one's: codes and numbers that the gateway shows, never runs. GitHub sees the
 container's public address and the program's version, nothing else; a pre-release is shown only
 while a pre-release is installed. The gateway shows what the check found in the retained
 `update` document ([mqtt-api.md](mqtt-api.md#update-update)) and in Home Assistant's *Gateway
