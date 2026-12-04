@@ -187,7 +187,11 @@ A forgotten contact that advertises again is a heard node as any other, under `h
   dashboard's *Remove* presses it, after a question that names what goes (the chat, positions
   and readings), that only a no to asking the contact for its position stays, that Home
   Assistant's own history keeps them for a few days, that it cannot be undone, and that *Remove
-  from radio* keeps the chat until it ages out. *What removing does* says the same.
+  from radio* keeps the chat until it ages out. *What removing does* says all of it but the
+  last, which the question gives when it is asked. The dashboard offers no plain remove: with
+  manual add the radio holds only whom the household added, so a plain remove has no job
+  there, and a forget brings forward, by at most the days `[history]` keeps them (30 by
+  default), what their age deletes anyway.
 * `contacts remove --forget KEY` sends `{"forget": true}`, also for a former contact by its full
   key (the contacts' index no longer lists it, so a label cannot name it). It says on standard
   error what goes and what stays, and that a remove without `--forget` keeps the chat until it
@@ -227,8 +231,8 @@ A forgotten contact that advertises again is a heard node as any other, under `h
 * `tests/test_forget.py`, the journal: a stop after each step, then a start, ends as a whole
   forget; a lost link, a stop before the read-back, a removal that did not happen and a later
   plain remove or add each end as *The journal* says.
-* `tests/test_forget.py` and `tests/test_history.py`, with the history off: no file, a file
-  left, and a file of a newer version.
+* `tests/test_forget.py` and `tests/test_history.py`, with the history off: the wiring gives
+  the file only then; no file, a file left, and a file of a newer version.
 * The plain remove changes nothing it changed before (the existing tests).
 * The events, the button, the command line and the dashboard's question in every shipped
   language.
