@@ -914,9 +914,7 @@ install_service() {  # packages, user, zipapp and unit; the version switches onl
     }
   VERSION=$version TITLE="meshcore-home-gateway $version"
   if [[ -n $FROM ]]; then
-    review "$ctid" "$NEW" "$FROM" "$CONFIG.$FROM" \
-      "$(t 'Update container {ctid} from {old} to {new}.' ctid "$ctid" old "$FROM" new "$version")" \
-      "$(t 'Update now')"
+    review "$ctid" "$NEW" "$FROM" "$CONFIG.$FROM" update
   fi
   # the program's switch needs root, as pct exec runs it; a version before 2.3 has none (ADR 0036)
   in_ct "$ctid" bash -c "set -e
@@ -1631,12 +1629,13 @@ review_item() {  # review_item KEY: one item's menu (from review's tables), its 
   review_menu 20 "$(printf '%b' "${text[$1]}")" "${pre[$1]}" "${menu[@]}"
 }
 
-# review CTID PROGRAM FROM KEEP HEADER NOW: what PROGRAM's version recommends or changed since
-# FROM, asked in a terminal, else decided by the answers' review lines. A new configuration goes
-# to $CONFIG.new, checked with PROGRAM, and KEEP becomes where the old one goes. The texts come
-# from the program, in the file's language; HEADER and NOW (the label of going on) from here.
+# review CTID PROGRAM FROM KEEP MODE: what PROGRAM's version recommends or changed since FROM,
+# asked in a terminal, else decided by the answers' review lines. A new configuration goes to
+# $CONFIG.new, checked with PROGRAM, and KEEP becomes where the old one goes. The texts come from
+# the program, in the file's language; the final screen's first line and label of going on, for
+# MODE update or apply, from here in the same language.
 review() {
-  local ctid=$1 program=$2 from=$3 keep=$4 header=$5 now=$6 lines tag a b c d e f plan
+  local ctid=$1 program=$2 from=$3 keep=$4 mode=$5 header now lines tag a b c d e f plan
   local language=en bulk="" decisions="" answer key err=$WORK/review
   local -a keys=() asked=() bulk_menu=() options=() menu=() rest=()
   local -A effect=() pre=() text=() labels=() decided=()
@@ -1663,6 +1662,13 @@ review() {
   (( ${#keys[@]} )) || return 0
   if (( INTERACTIVE )) && [[ -t 0 ]]; then
     file_language
+    if [[ $mode == update ]]; then
+      header=$(t 'Update container {ctid} from {old} to {new}.' ctid "$ctid" old "$from" \
+        new "$VERSION") now=$(t 'Update now')
+    else
+      header=$(t 'Settings of container {ctid}, meshcore-home-gateway {version}.' ctid "$ctid" \
+        version "$from") now=$(t 'Apply now')
+    fi
     if [[ -n $bulk ]]; then
       answer=$(review_menu 20 "$(printf '%b' "$bulk")" recommended "${bulk_menu[@]}")
       for key in "${asked[@]}"; do
@@ -1830,9 +1836,7 @@ review_switch() {  # review_switch CTID VERSION: the review with the installed p
   # configuration it wrote put in place, the old one kept as config.toml.VERSION.review
   local ctid=$1 version=$2
   STAGED=$ctid   # die removes a configuration the review wrote
-  review "$ctid" "$LIB/current.pyz" "$version" "$CONFIG.$version.review" \
-    "$(t 'Settings of container {ctid}, meshcore-home-gateway {version}.' ctid "$ctid" \
-      version "$version")" "$(t 'Apply now')"
+  review "$ctid" "$LIB/current.pyz" "$version" "$CONFIG.$version.review" apply
   if [[ -n $KEEP ]]; then
     in_ct "$ctid" /usr/bin/python3 -I "$LIB/current.pyz" install switch \
       --config-new "$CONFIG.new" --keep "$KEEP" >&2 \

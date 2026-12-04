@@ -2021,6 +2021,38 @@ def test_a_language_pack_that_cannot_be_loaded_is_tried_once(tmp_path: Path) -> 
     assert boxes[-1].startswith(f"meshcore-home-gateway {__version__} runs in container 105.\n")
 
 
+@pytest.mark.parametrize(
+    ("mode", "header", "label"),
+    [
+        ("--update", "Container 105 von {v} auf {v} aktualisieren.", "Jetzt aktualisieren"),
+        (
+            "--review",
+            "Einstellungen von Container 105, meshcore-home-gateway {v}.",
+            "Jetzt übernehmen",
+        ),
+    ],
+)
+def test_a_review_that_asks_has_its_first_line_and_label_in_the_files_language(
+    tmp_path: Path, mode: str, header: str, label: str
+) -> None:
+    """--update and --review have no menu: a review that asks speaks the language of
+    [homeassistant] language, its final screen's first line and its label of going on too."""
+    host = install_stubs(tmp_path)  # the script with its languages, its packs next to it
+    existing_container(host)
+    (host.root / "dialog").write_text("keep\nnow\n", encoding="utf-8")
+    assert run_in_a_terminal(host, mode, "105", env=GERMAN_REVIEW) == 0
+    final = [c for c in host.dialogs() if "--menu" in c][-1]
+    assert final[final.index("--") + 1].startswith(header.format(v=__version__) + "\n\n")
+    assert final[final.index("--") + 5 :] == [
+        "now",
+        label,
+        "each",
+        "Die Änderungen einzeln durchgehen",
+        "cancel",
+        "Abbrechen",
+    ]
+
+
 def test_a_reconfigure_keeps_the_language_chosen_when_the_review_asks_nothing(
     tmp_path: Path,
 ) -> None:
