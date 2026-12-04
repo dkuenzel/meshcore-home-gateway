@@ -21,6 +21,7 @@ import pytest
 from meshcore_home_gateway import __version__, config_view, dashboard, i18n, outbox
 from meshcore_home_gateway.catalog import Entry, read_po
 from meshcore_home_gateway.config import Config, load_config, parse_config
+from meshcore_home_gateway.core import settings as registry
 from meshcore_home_gateway.core import telemetry
 from meshcore_home_gateway.core import text as text_module
 from meshcore_home_gateway.core.commands import Rejection
@@ -3350,6 +3351,22 @@ def test_settings_name_the_files_keys_and_read_what_the_document_still_has() -> 
 # stage-5 browser check measured 154 px for radio.profile.manage, 20 letters, and too little for
 # messages.publish_channels, 25)
 CODE_LETTERS = 21
+
+
+def test_settings_explain_the_cleaning_of_received_text_with_the_reason_it_is_recommended() -> None:
+    """ADR 0034: the row of `[messages] clean_received` explains the setting with the reason the
+    settings registry gives for recommending it, one text in one place of the catalog, so that the
+    two cannot drift apart; it names names as well as texts, and says that emoji stay."""
+    key = registry.KEYS["messages.clean_received"]
+    assert key.recommended is not None
+    assert str(key.recommended.reason) == (
+        "Removes control, direction and hidden characters from received names and texts; emoji "
+        "stay."
+    )
+    (row,) = [t for t in rules.texts(view_of("settings")) if "<code>clean_received</code>" in t]
+    cell = row.partition("<td>Received names and texts cleaned</td>")[2]
+    explanation = cell.partition("<br><small>")[2].partition(" <code>[messages]</code>")[0]
+    assert explanation == "{{ m(reasons.get('messages.clean_received')) }}"
 
 
 def test_settings_name_each_key_by_its_section_and_its_name_so_the_tables_fit_a_phone() -> None:

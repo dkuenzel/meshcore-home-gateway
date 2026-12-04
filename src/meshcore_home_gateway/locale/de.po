@@ -2150,8 +2150,8 @@ msgid "Publishes every packet the radio hears, strangers' too, to the broker."
 msgstr "Veröffentlicht jedes Paket, das das Funkgerät hört, auch von Fremden, auf dem Broker."
 
 #: src/meshcore_home_gateway/core/settings.py
-msgid "Removes control, direction and hidden characters from what strangers write; emoji stay."
-msgstr "Entfernt Steuer-, Richtungs- und versteckte Zeichen aus dem, was Fremde schreiben; Emoji bleiben."
+msgid "Removes control, direction and hidden characters from received names and texts; emoji stay."
+msgstr "Entfernt Steuer-, Richtungs- und versteckte Zeichen aus empfangenen Namen und Texten; Emoji bleiben."
 
 #: src/meshcore_home_gateway/core/settings.py
 msgid "Shows a new version in Home Assistant; GitHub sees this home's address once a day."
@@ -4084,12 +4084,6 @@ msgctxt "dashboard"
 msgid "On the radio"
 msgstr "Ist"
 
-#. the privacy settings; messages, positions and readings are whole numbers of days
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
-msgid "On: control, direction and hidden characters are removed from received names and texts; emoji stay."
-msgstr "An: Steuer-, Richtungs- und versteckte Zeichen werden aus empfangenen Namen und Texten entfernt; Emoji bleiben."
-
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4371,8 +4365,8 @@ msgstr "Messwerte gelten bis eine Stunde nach der letzten Antwort; danach ersche
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "Received texts cleaned"
-msgstr "Empfangene Texte bereinigt"
+msgid "Received names and texts cleaned"
+msgstr "Empfangene Namen und Texte bereinigt"
 
 #. since is a version, such as 2.3.0; reason says why, a sentence
 #: src/meshcore_home_gateway/dashboard.yaml

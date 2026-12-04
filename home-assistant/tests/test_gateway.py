@@ -677,7 +677,15 @@ async def test_settings_mark_open_and_kept_recommendations(
         "changes until your administrator decides."
     ) in said
     assert "1 more recommendation concerns a setting this page does not show." in said
-    assert "<br><small>Recommended since 2.3.0: on</small><br><small>Why: Removes control" in said
+    reason = (
+        "Removes control, direction and hidden characters from received names and texts; emoji "
+        "stay."
+    )  # the row's explanation is the reason of the recommendation (ADR 0034)
+    assert (
+        f"<td>Received names and texts cleaned</td><td>off<br><small>{reason} "
+        "<code>[messages]</code> <code>clean_received</code></small>"
+    ) in said
+    assert f"<br><small>Recommended since 2.3.0: on</small><br><small>Why: {reason}" in said
     assert "Your administrator decides at the next update, or now with the installer" in said
     assert (
         "<br><small>This value is kept on purpose by your administrator; another is "

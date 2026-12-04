@@ -2148,7 +2148,7 @@ msgid "Publishes every packet the radio hears, strangers' too, to the broker."
 msgstr ""
 
 #: src/meshcore_home_gateway/core/settings.py
-msgid "Removes control, direction and hidden characters from what strangers write; emoji stay."
+msgid "Removes control, direction and hidden characters from received names and texts; emoji stay."
 msgstr ""
 
 #: src/meshcore_home_gateway/core/settings.py
@@ -4082,12 +4082,6 @@ msgctxt "dashboard"
 msgid "On the radio"
 msgstr ""
 
-#. the privacy settings; messages, positions and readings are whole numbers of days
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
-msgid "On: control, direction and hidden characters are removed from received names and texts; emoji stay."
-msgstr ""
-
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4369,7 +4363,7 @@ msgstr ""
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "Received texts cleaned"
+msgid "Received names and texts cleaned"
 msgstr ""
 
 #. since is a version, such as 2.3.0; reason says why, a sentence
