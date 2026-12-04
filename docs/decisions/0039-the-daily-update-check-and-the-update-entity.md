@@ -344,7 +344,12 @@ entity's summary names it when the radio's firmware is not among the release's
   confirms a release: the maintainer's installation on the pre-release that brings these
   amendments shows the next pre-release in *Gateway update*, with its summary, before 2.3.0 is
   tagged; its `checked.json` has `succeeded_at` and no `error`, and `update_check_failing`
-  does not show. Until then 2.3.0 is not tagged. Every installation confirms its own check from
-  then on: the finding says when none succeeded for 72 hours. A side effect the record did not
+  does not show. Until then 2.3.0 is not tagged. That confirms the path of an installed
+  pre-release. An installed release takes the other one, the latest release's file, which
+  GitHub answers with two redirects, the second to the host of its files; a test follows them
+  through the stub, with the same headers to each host. That path is first used with 2.3.0, and
+  if it fails there, `update_check_failing` says so on each such installation within 72 hours.
+  Every installation confirms its own check from then on: the finding says when none succeeded
+  for 72 hours. A side effect the record did not
   name: GitHub's public download count of `release.json` counts the checks of the installations
   on a release, in sum and without who made them ([privacy](../privacy.md)).

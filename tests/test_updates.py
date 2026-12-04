@@ -524,10 +524,19 @@ def test_a_malformed_answer_is_an_error_of_the_check_not_a_crash(
     }
 
 
+# GitHub's answer to `LATEST_URL`: the latest release's own download, then the host of its
+# files (another host name here, as there)
+REDIRECTS = {
+    "/releases/latest/download/release.json": "/releases/download/v2.3.0/release.json",
+    "/releases/download/v2.3.0/release.json": "https://127.0.0.1:{port}/assets/release.json",
+}
+
+
 @pytest.fixture
 def https(tmp_path: Path) -> Iterator[tuple[str, ssl.SSLContext, list[dict[str, str]]]]:
-    """A local HTTPS server with a certificate of its own, a context that trusts only it, and
-    the headers of each request it got, their names in lower case."""
+    """A local HTTPS server with a certificate of its own, for `localhost` and `127.0.0.1`, a
+    context that trusts only it, and the headers of each request it got, their names in lower
+    case. It answers GitHub's latest file with GitHub's two redirects (`REDIRECTS`)."""
     key, cert = tmp_path / "key.pem", tmp_path / "cert.pem"
     openssl = shutil.which("openssl")
     if openssl is None:
@@ -545,7 +554,7 @@ def https(tmp_path: Path) -> Iterator[tuple[str, ssl.SSLContext, list[dict[str, 
             "-subj",
             "/CN=localhost",
             "-addext",
-            "subjectAltName=DNS:localhost",
+            "subjectAltName=DNS:localhost,IP:127.0.0.1",
             "-keyout",
             str(key),
             "-out",
@@ -557,13 +566,19 @@ def https(tmp_path: Path) -> Iterator[tuple[str, ssl.SSLContext, list[dict[str, 
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
+            sent = {name.lower(): value for name, value in self.headers.items()}
+            self.server.sent.append(sent)  # type: ignore[attr-defined]
+            if self.path in REDIRECTS:
+                self.send_response(302)
+                self.send_header("Location", REDIRECTS[self.path].format(port=server.server_port))
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             body = b"x" * 2048 if self.path == "/big" else b'{"ok": true}'
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
-            sent = {name.lower(): value for name, value in self.headers.items()}
-            self.server.sent.append(sent)  # type: ignore[attr-defined]
 
         def log_message(self, *_: object) -> None:
             pass
@@ -594,6 +609,26 @@ def test_the_fetch_speaks_https_and_holds_to_its_limit(
         fetch(f"{base}/big", 1024)
     with pytest.raises(FetchError, match="network"):
         updates.https_fetch(timeout_s=5.0)(f"{base}/small", 1024)  # the system's CAs: not trusted
+
+
+def test_the_fetch_follows_githubs_redirects_and_says_the_same_to_each_host(
+    https: tuple[str, ssl.SSLContext, list[dict[str, str]]],
+) -> None:
+    """Every installed release fetches `LATEST_URL`, which GitHub answers with two redirects,
+    the second to another host. The file arrives, and each request carries the same headers
+    (ADR 0039, amended)."""
+    base, context, sent = https
+    fetch = updates.https_fetch(context=context, timeout_s=5.0)
+    assert fetch(f"{base}/releases/latest/download/release.json", 1024) == b'{"ok": true}'
+    port = base.rsplit(":", 1)[1]
+    assert [request["host"] for request in sent] == [
+        f"localhost:{port}",
+        f"localhost:{port}",
+        f"127.0.0.1:{port}",
+    ]
+    assert {(request["user-agent"], request["accept"]) for request in sent} == {
+        ("meshcore-home-gateway", "application/json")
+    }
 
 
 def test_the_check_names_the_program_without_its_version(
