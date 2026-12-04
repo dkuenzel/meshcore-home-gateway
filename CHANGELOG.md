@@ -8,6 +8,19 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Changed
+
+- `advert_heard_at` in the contact document, the gateway's time of the newest advert it heard
+  from the contact, is published for every contact type and whatever the position's source, not
+  only for a position from adverts, and is kept across a restart, saved as its age with the
+  companions' ages ([ADR 0035](docs/decisions/0035-the-companion-state-model.md)). An advert
+  position heard shortly before a restart stays current after it, rather than turning last known
+  by the older time of the advert in the radio's record.
+- The dashboard's card of a position broadcast to everyone shows beside each device when the
+  gateway heard its newest advert ("advert" and the time), from the attribute `advert_heard_at`
+  of the device's *Position in adverts*; with a gateway that does not publish it, the device's
+  Last heard, as before. Make the dashboard again to get it.
+
 ### Fixed
 
 - A stray telemetry fix of a companion that also shares its position in adverts (#177,

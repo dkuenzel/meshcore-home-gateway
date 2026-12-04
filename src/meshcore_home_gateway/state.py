@@ -538,9 +538,10 @@ def _advert_check(key: object, entry: object) -> AdvertCheck | None:
 class CompanionAges:
     """Each contact's presence record (ADR 0035): ages, not times, so that a restart neither
     expires nor revives anything: `companions` = {"saved_at": time, "contacts": {key:
-    {"silence_s": seconds or null, "unanswered": int}}}. No position, no name. `stopped_at`: when
-    the last run stopped, as far as the file tells: the newest `saved_at` of its sections
-    (telemetry, airtime, outbox, companions); None without one."""
+    {"silence_s": seconds or null, "unanswered": int, "advert_age_s": seconds}}}, the last one
+    only for a contact whose advert the gateway heard (`advert_heard_at`). No position, no name.
+    `stopped_at`: when the last run stopped, as far as the file tells: the newest `saved_at` of
+    its sections (telemetry, airtime, outbox, companions); None without one."""
 
     _KEY = "companions"
 
@@ -561,25 +562,58 @@ class CompanionAges:
             for key, entry in (entries.items() if isinstance(entries, dict) else ())
             if (record := _companion(key, entry)) is not None
         }
+        saved = raw.get("saved_at") if isinstance(raw, dict) else None
+        self._saved_at = float(saved) if _finite(saved) else None
+        self._advert_ages = {
+            key: float(age)
+            for key, entry in (entries.items() if isinstance(entries, dict) else ())
+            if key in self._records and _age(age := entry.get("advert_age_s"))
+        }
 
     @property
     def records(self) -> dict[str, companion.Record]:
         return {key: replace(record) for key, record in self._records.items()}
 
-    def save(self, records: Mapping[str, companion.Record], wall_now: float) -> None:
+    def adverts(self, wall_now: float) -> dict[str, float]:
+        """When the gateway heard each contact's newest advert, on its clock, from the ages
+        saved: none once the clock went back behind the save, where the times would lie ahead
+        of it and keep a position current longer."""
+        if self._saved_at is None or wall_now < self._saved_at:
+            return {}
+        return {key: self._saved_at - age for key, age in self._advert_ages.items()}
+
+    def save(
+        self,
+        records: Mapping[str, companion.Record],
+        wall_now: float,
+        adverts: Mapping[str, float] | None = None,
+    ) -> None:
         """Hand the ages to the state file, which writes them with its next flush (the bridge's
-        status tick and its stop)."""
+        status tick and its stop). `adverts`: when the gateway heard each contact's newest
+        advert (`advert_heard_at`), saved as its age for the contacts with a record."""
+        heard = adverts or {}
+
+        def entry(key: str, record: companion.Record) -> dict[str, object]:
+            saved: dict[str, object] = {
+                "silence_s": record.silence_s,
+                "unanswered": record.unanswered,
+            }
+            if key in heard:
+                saved["advert_age_s"] = max(0.0, wall_now - heard[key])
+            return saved
+
         self._store.put(
             self._KEY,
             {
                 "saved_at": wall_now,
-                "contacts": {
-                    key: {"silence_s": record.silence_s, "unanswered": record.unanswered}
-                    for key, record in records.items()
-                },
+                "contacts": {key: entry(key, record) for key, record in records.items()},
             },
         )
         self._records = {key: replace(record) for key, record in records.items()}
+        self._saved_at = wall_now
+        self._advert_ages = {
+            key: max(0.0, wall_now - heard[key]) for key in records if key in heard
+        }
 
 
 def _companion(key: object, entry: object) -> companion.Record | None:

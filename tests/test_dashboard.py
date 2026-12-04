@@ -3480,6 +3480,30 @@ def test_the_status_line_and_its_card_tell_a_silent_companion_alike() -> None:
     assert "_last_heard" not in whole  # the status line reads no device
 
 
+def test_the_card_of_a_position_broadcast_to_everyone_says_how_old_each_advert_is() -> None:
+    """ADR 0035: beside each device whose adverts carry its position, the card shows when the
+    gateway heard its newest advert, from the attribute `advert_heard_at` of the device's
+    Position in adverts; without one (a gateway before 2.3, none heard yet), its Last heard, as
+    before."""
+    (advert,) = [c for c in _cards(shipped()) if c[0] == "{#- problem: advert_position -#}"]
+    block = "\n".join(advert)
+    reading = (
+        "{%- for x in device_entities(d) | select('match', "
+        "'binary_sensor\\\\.\\\\w+_advert_position(_\\\\d+)?$') -%}"
+        "{%- set h.advert = state_attr(x, 'advert_heard_at') or '' -%}{%- endfor -%}"
+    )
+    assert reading in block
+    assert "dict(key=k, at=h.at, advert=h.advert)" in block
+    (line,) = [t for t in advert if t.startswith("<ul>{%- for x in p.heard -%}")]
+    assert (
+        "{% if x.advert | as_datetime(default=none) is not none %} · "
+        '<small>_("advert {time}")</small>'
+        "{% elif x.at | as_datetime(default=none) is not none %} · "
+        '<small>_("heard {heard}")</small>{% endif %}'
+    ) in line
+    assert "{%- set time = when(x.advert) -%}" in line
+
+
 def test_help_names_every_page_and_every_control() -> None:
     """Rule 8: Help names every view and every name and button label of the dashboard:
     Chats, Contacts, Map, Gateway, Settings, Write here, Return, then Send, and the others;

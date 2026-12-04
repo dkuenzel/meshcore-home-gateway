@@ -227,7 +227,10 @@ saved stop it runs to the start, which errs to quiet. Only a contact with none o
 **Positions.** Every published position has a report time, `position_reported_at`: for
 telemetry it is `position_received_at` (the newest answer that carried a position), for adverts
 `advert_heard_at` (the newest heard advert, which carried it); where that key is `null`, the fix's
-own time.
+own time. `advert_heard_at` is kept for every contact, whatever the position's source, and is saved
+as its age with the companions' ages (`CompanionAges`), so a restart keeps an advert position
+current for the rest of its hour; restored at the first table read, unless the contact heard a
+newer one meanwhile, and not at all while the clock is behind the time of the save.
 
 ```mermaid
 stateDiagram-v2

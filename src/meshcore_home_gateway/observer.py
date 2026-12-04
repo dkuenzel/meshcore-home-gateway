@@ -301,14 +301,17 @@ class Observer:
         self._restore()
 
     def _restore(self) -> None:
-        """What earlier runs left: the last checked advert of each companion (the state file),
-        and what the history knows: recent messages, positions, last heard, the readings of each
-        contact's newest answer. An excluded contact gets back neither its readings nor a position
-        from telemetry, and while the exclusions cannot be read no contact does (they may exclude
-        anyone)."""
+        """What earlier runs left: the last checked advert of each companion and when each
+        contact's newest advert was heard (the state file), and what the history knows: recent
+        messages, positions, last heard, the readings of each contact's newest answer. An
+        excluded contact gets back neither its readings nor a position from telemetry, and while
+        the exclusions cannot be read no contact does (they may exclude anyone)."""
         if self._advert_checks is not None:  # also without a history: the first read needs them
             for key, check in self._advert_checks.checks.items():
                 self.mesh.restore_advert(key, check)
+        if self._ages is not None:  # when each contact's newest advert was heard (ADR 0035)
+            for key, at in self._ages.adverts(self._wall()).items():
+                self.mesh.restore_advert_heard(key, at)
         if self._history is None:
             return
         self._recent.extend(reversed(self._history.recent_messages(RECENT_MESSAGES)))
@@ -926,7 +929,7 @@ class Observer:
         """Hand the ages to the state file, which writes them with its next flush."""
         self._ages_saved = self._mono()
         if self._ages is not None:
-            self._ages.save(self.companions.records, self._wall())
+            self._ages.save(self.companions.records, self._wall(), self.mesh.advert_times())
 
     def _take_heard_nodes(self) -> None:
         """Nodes from the history that are not contacts become heard nodes again. One already

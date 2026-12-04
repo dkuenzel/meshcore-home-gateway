@@ -117,7 +117,7 @@ class Tracked:
     # a heard node heard again (a newer advert) or that was a contact: invented keys, each heard
     # once, cannot push it out of the heard nodes (SEC-011)
     heard_again: bool = False
-    # the gateway's clock at the newest advert it heard in this run (ADR 0035, #184)
+    # the gateway's clock at the newest advert it heard, kept across a restart (ADR 0035, #184)
     advert_heard_at: float | None = None
     # a heard node: its adverts heard per day (`advert_day`) on the last ADVERT_DAYS, each once;
     # None while none was counted (one kept by a version before 2.3, or restored with `keys`)
@@ -134,6 +134,7 @@ class _Kept:
     readings: Readings | None = None
     position_received_at: float | None = None
     advert: AdvertCheck | None = None
+    advert_heard_at: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,6 +192,23 @@ class Mesh:
         kept = self._restored.get(key, _Kept())
         self._restored[key] = replace(kept, advert=check)
 
+    def restore_advert_heard(self, key: str, at: float) -> None:
+        """When the gateway heard the contact's newest advert, from the ages saved (ADR 0035):
+        kept for its first table read, or taken at once by a contact that has no newer one."""
+        tracked = self.contacts.get(key)
+        if tracked is None:
+            kept = self._restored.get(key, _Kept())
+            self._restored[key] = replace(kept, advert_heard_at=at)
+        else:
+            tracked.advert_heard_at = _latest(tracked.advert_heard_at, at)
+
+    def advert_times(self) -> dict[str, float]:
+        """When the gateway heard each contact's newest advert (`advert_heard_at`), also of those
+        still waiting for their first table read, to save with the companions' ages."""
+        kept = {k: v.advert_heard_at for k, v in self._restored.items() if v.advert_heard_at}
+        heard = {k: t.advert_heard_at for k, t in self.contacts.items() if t.advert_heard_at}
+        return {**kept, **heard}
+
     def contacts_read(self, nodes: Iterable[Node], at: float) -> TableChange:
         """A complete read of the radio's contact table."""
         current = {node.public_key: node for node in nodes}
@@ -211,6 +229,7 @@ class Mesh:
                 tracked.position_received_at = kept.position_received_at
                 tracked.first_heard = tracked.first_heard or (heard.at if heard else None)
                 tracked.advert = newer_check(tracked.advert, kept.advert)  # heard, stored
+                tracked.advert_heard_at = _latest(tracked.advert_heard_at, kept.advert_heard_at)
                 previous = None
             else:
                 previous = tracked.node
@@ -469,6 +488,11 @@ def reported_at(tracked: Tracked) -> float | None:
         return None
     known = tracked.position_received_at if fix.source == "telemetry" else tracked.advert_heard_at
     return known if known is not None else fix.at
+
+
+def _latest(a: float | None, b: float | None) -> float | None:
+    """The later of two times, either of them unknown."""
+    return b if a is None else a if b is None else max(a, b)
 
 
 def _from_telemetry(fix: Fix | None) -> bool:

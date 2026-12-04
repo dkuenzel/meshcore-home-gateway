@@ -3245,8 +3245,8 @@ def test_after_an_advert_the_gateway_missed_the_value_errs_to_warn(tmp_path: Pat
 def with_checks(
     tmp_path: Path, histories: list[History] | None = None
 ) -> Callable[[FakeBus], Observer]:
-    """The bridge's observer, keeping its checks in the state file; with a history when a list
-    is given to close it."""
+    """The bridge's observer, keeping its checks and the companions' ages in the state file;
+    with a history when a list is given to close it."""
 
     def observer(bus: FakeBus) -> Observer:
         history = None
@@ -3254,8 +3254,15 @@ def with_checks(
             history = History.open(tmp_path / "history.sqlite3")
             assert history is not None
             histories.append(history)
-        checks = AdvertChecks(run_state(tmp_path))
-        return Observer(bus, TOPICS, history=history, advert_checks=checks, wall_clock=lambda: NOW)
+        store = run_state(tmp_path)
+        return Observer(
+            bus,
+            TOPICS,
+            history=history,
+            advert_checks=AdvertChecks(store),
+            companions=CompanionAges(store),
+            wall_clock=lambda: NOW,
+        )
 
     return observer
 
@@ -3754,6 +3761,51 @@ def test_an_advert_position_is_current_for_an_hour_and_a_site_is_fixed() -> None
     observer.tick()
     assert where_of(bus, greenhouse)[0] is None
     assert where_of(bus, carol)[0] == "fixed"
+
+
+def test_a_restart_five_minutes_after_an_advert_keeps_its_position_current(
+    tmp_path: Path,
+) -> None:
+    """ADR 0035: `advert_heard_at` survives a restart, saved as its age with the companions'
+    ages. A companion whose record's advert is two hours old, heard again just before the stop,
+    keeps its advert position current after a restart five minutes later, not last known by the
+    record's older time."""
+    path = tmp_path / "state.json"
+    key = GREENHOUSE.public_key.hex()
+    rested = replace(GREENHOUSE, last_advert=int(NOW) - 7200)
+    store = JsonStateFile(path)
+    observer, bus, clock, _mono = listening(store)
+    observer.last_known_s = WEEK_S
+    observer.radio_event(ContactsRead(table(rested), NOW))
+    observer.radio_event(AdvertHeard(codec.Advert(GREENHOUSE.public_key, False), NOW + 5, 1, 1))
+    clock.now = NOW + 60
+    observer.tick()
+    assert where_of(bus, key)[:2] == ("current", iso(NOW + 5))
+    observer.stopped()
+    assert store.flush()
+    again, bus, _clock, _mono = listening(JsonStateFile(path), wall=NOW + 305)
+    again.last_known_s = WEEK_S
+    again.radio_event(ContactsRead(table(rested), NOW + 305))
+    assert where_of(bus, key)[:2] == ("current", iso(NOW + 5))
+    assert last(bus, f"{ROOT}/contacts/{key}")["advert_heard_at"] == iso(NOW + 5)
+
+
+def test_every_contact_tells_when_its_newest_advert_was_heard() -> None:
+    """ADR 0035: `advert_heard_at` for every contact type and whatever the position's source,
+    so the card of a position broadcast to everyone can say how old the advert is also while
+    the position is from telemetry."""
+    observer, bus, _clock, _mono = listening()
+    alice, carol = ALICE.public_key.hex(), CAROL.public_key.hex()
+    observer.radio_event(ContactsRead(table(ALICE, CAROL), NOW))
+    observer.telemetry(alice, answer(NOW + 10, move="publish"))
+    for contact, at in ((ALICE, NOW + 20), (CAROL, NOW + 30)):
+        observer.radio_event(AdvertHeard(codec.Advert(contact.public_key, False), at, 1, 1))
+    document = last(bus, f"{ROOT}/contacts/{alice}")
+    assert (document["advert_heard_at"], document["position_source"]) == (
+        iso(NOW + 20),
+        "telemetry",
+    )
+    assert last(bus, f"{ROOT}/contacts/{carol}")["advert_heard_at"] == iso(NOW + 30)
 
 
 @pytest.mark.parametrize(
