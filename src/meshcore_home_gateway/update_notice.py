@@ -20,6 +20,7 @@ from meshcore_home_gateway.core.release import (
     ASSET,
     REPOSITORY,
     Release,
+    fixes_security,
     is_update,
     needs_acl,
     needs_home_assistant,
@@ -83,12 +84,13 @@ def read_found(state_dir: Path) -> tuple[Release | None, str | None]:
 
 
 def summary(release: Release, installed: str, firmware: int | None, t: Translator) -> str:
-    """What the update means here, in at most 255 characters: how many new settings its review
-    may ask about, the broker's new lines, the radio's firmware code (`firmware`) when the
-    release takes no contact requests from it, and the dashboard, with the Home Assistant it
-    needs when that is newer. New settings only: release.json does not know the household's
-    values, and the review may also ask again about an earlier recommendation that the
-    configuration differs from without a kept mark (ADR 0039, amended)."""
+    """What the update means here, in at most 255 characters: a security problem it fixes, how
+    many new settings its review may ask about, the broker's new lines, the radio's firmware
+    code (`firmware`) when the release takes no contact requests from it, and the dashboard,
+    with the Home Assistant it needs when that is newer. New settings only: release.json does
+    not know the household's values, and the review may also ask again about an earlier
+    recommendation that the configuration differs from without a kept mark (ADR 0039,
+    amended)."""
 
     def tr(msgid: str, /, **values: object) -> str:
         return t.text(msgid, **values)
@@ -96,19 +98,24 @@ def summary(release: Release, installed: str, firmware: int | None, t: Translato
     def trn(singular: str, plural: str, n: int, /, **values: object) -> str:
         return t.plural(singular, plural, n, **values)
 
+    sentences = []
+    if fixes_security(release, installed):
+        # Translators: security text (docs/translations.md): the summary of the update entity:
+        # a version after the installed one fixed a vulnerability (SECURITY.md)
+        sentences.append(tr("It fixes a security problem."))
     count = questions(release, installed)
     if count:
         # Translators: the summary of the update entity in Home Assistant (ADR 0039)
-        sentences = [
+        sentences.append(
             trn(
                 "The update may ask about {count} new setting.",
                 "The update may ask about {count} new settings.",
                 count,
             )
-        ]
+        )
     else:
         # Translators: the summary of the update entity in Home Assistant (ADR 0039)
-        sentences = [tr("The update asks about no new setting.")]
+        sentences.append(tr("The update asks about no new setting."))
     if needs_acl(release, installed):
         # Translators: the summary of the update entity; the command stays as it is
         sentences.append(

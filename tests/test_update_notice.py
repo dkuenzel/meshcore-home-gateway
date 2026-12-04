@@ -46,6 +46,7 @@ def release(**changes: Any) -> Release:
         "dashboard": True,
         "home_assistant": "2026.10",
         "firmware_codes": (14,),
+        "security_since": (),
     }
     return Release(**(fields | changes))
 
@@ -182,6 +183,17 @@ def test_the_summary_names_the_broker_lines_and_firmware_the_release_is_not_test
     assert summary(plain, "2.2.0", None, ENGLISH) == "The update may ask about 1 new setting."
 
 
+def test_the_summary_opens_with_a_security_fix_after_the_installed_version() -> None:
+    """release.json's `security_since` (ADR 0039, amended): the versions whose changelog names
+    a GitHub advisory. A household on a version before one learns it first."""
+    found = release(security_since=("2.2.1",), settings=(), dashboard=False)
+    assert summary(found, "2.2.0", None, ENGLISH) == (
+        "It fixes a security problem. The update asks about no new setting."
+    )
+    assert summary(found, "2.2.1", None, ENGLISH) == "The update asks about no new setting."
+    assert summary(found, "2.2.1rc1", None, ENGLISH).startswith("It fixes a security problem.")
+
+
 def test_the_summary_counts_the_new_settings_only() -> None:
     """release.json knows what a release brings, not the household's values: the review may
     also ask again about an earlier recommendation the configuration differs from without a
@@ -223,17 +235,18 @@ def test_the_longest_summary_fits_home_assistants_limit(language: str) -> None:
         settings=tuple((key, "9999.9999.9999", "default", "widens") for key in keys),
         acl_since=("9999.9999.9999",),
         home_assistant="9999.99",
+        security_since=("9999.9999.9999",),
     )
     t = i18n.translator(language)
     text = summary(found, "2.2.0", 255, t)
-    assert text.startswith(
-        t.plural(
-            "The update may ask about {count} new setting.",
-            "The update may ask about {count} new settings.",
-            64,
-            count=64,
-        )
+    assert text.startswith(t.text("It fixes a security problem."))
+    count = t.plural(
+        "The update may ask about {count} new setting.",
+        "The update may ask about {count} new settings.",
+        64,
+        count=64,
     )
+    assert count in text
     assert t.text("Give the broker its new lines first: meshcore-home-gateway broker acl.") in text
     assert len(text) <= SUMMARY_LIMIT
     assert not text.endswith("…")

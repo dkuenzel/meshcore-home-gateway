@@ -629,7 +629,9 @@ it passes. `releases/latest` and the installer's default never pick a pre-releas
    installer pins) and the AsyncAPI document (`meshcore-home-gateway-X.Y.Z.asyncapi.yaml`,
    refused unless it is the snapshot's for that version) and `release.json`, what the update to
    this version asks, in codes and numbers for the update check of the versions before it
-   (`tools/release_json.py`, refused unless its schema allows it; ADR 0039), and writes
+   (`tools/release_json.py`, refused unless its schema allows it; ADR 0039; its
+   `security_since` lists the versions whose changelog section names a GitHub advisory,
+   `GHSA-…`, as [SECURITY.md](../SECURITY.md#our-own-findings) has it), and writes
    `SHA256SUMS`. A third job
    builds the files again on an arm64 runner and compares `SHA256SUMS`. After all three, the last
    job attests every file (Sigstore-signed build provenance) and publishes the GitHub release

@@ -39,6 +39,10 @@ format, the command line and Home Assistant discovery are public interfaces
   does, and says what it means: *It is not tested with the radio's firmware: it takes no contact
   requests.* `release.json` carries `firmware_codes` in place of `firmware_tested`, whose
   version tags called a radio with a tested code and another patch version untested (#185).
+- *Gateway update*'s summary opens with *It fixes a security problem.* when a version after the
+  installed one fixed one: `release.json` carries `security_since`, the versions whose changelog
+  section names a GitHub security advisory, as [SECURITY.md](SECURITY.md#our-own-findings) now
+  has the release that ships a fix do (#185).
 - The update check named the program's version in its `User-Agent`, though ADR 0039 says it
   sends nothing about the installation; it now sends `meshcore-home-gateway` alone, and GitHub
   sees only the container's address and the time (#185).

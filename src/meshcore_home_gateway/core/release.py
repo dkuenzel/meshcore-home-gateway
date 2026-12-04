@@ -46,6 +46,8 @@ class Release:
     home_assistant: str
     # the companion firmware codes the release takes contact requests from (core/profile.py)
     firmware_codes: tuple[int, ...]
+    # the versions up to it whose changelog names a GitHub security advisory (SECURITY.md)
+    security_since: tuple[str, ...]
 
 
 def version_key(text: str) -> tuple[int, int, int, int, int] | None:
@@ -99,9 +101,8 @@ def parse_release(document: object) -> Release | None:
     missing, or a value of another form. Within a major version a later release only adds keys
     and codes, which this version passes over or counts as asking (ADR 0039, amended)."""
     fields = {"version", "prerelease", "published", "settings", "acl_since", "dashboard"}
-    if not isinstance(document, dict) or not fields | {"home_assistant", "firmware_codes"} <= set(
-        document
-    ):
+    fields |= {"home_assistant", "firmware_codes", "security_since"}
+    if not isinstance(document, dict) or not fields <= set(document):
         return None
     raw = document["settings"]
     settings = (
@@ -118,6 +119,7 @@ def parse_release(document: object) -> Release | None:
         document["dashboard"],
         _text(document["home_assistant"], _SERIES) or "",
         _codes(document["firmware_codes"]) or (),
+        _versions(document["security_since"]) or (),
     )
     valid = (
         all((release.version, release.published, release.home_assistant))
@@ -126,6 +128,7 @@ def parse_release(document: object) -> Release | None:
         and None not in settings
         and _versions(document["acl_since"]) is not None
         and _codes(document["firmware_codes"]) is not None
+        and _versions(document["security_since"]) is not None
     )
     return release if valid else None
 
@@ -143,6 +146,7 @@ def as_document(release: Release) -> dict[str, Any]:
         "dashboard": release.dashboard,
         "home_assistant": release.home_assistant,
         "firmware_codes": list(release.firmware_codes),
+        "security_since": list(release.security_since),
     }
 
 
@@ -202,9 +206,18 @@ def needs_home_assistant(release: Release) -> bool:
     return release.dashboard and _series(release.home_assistant) > _series(HOME_ASSISTANT)
 
 
-def needs_acl(release: Release, installed: str) -> bool:
-    """Whether Home Assistant's broker user needs lines that came after the installed version."""
+def _after(versions: tuple[str, ...], installed: str) -> bool:
     old = version_key(installed)
     return old is not None and any(
-        (new := version_key(first)) is not None and new > old for first in release.acl_since
+        (new := version_key(first)) is not None and new > old for first in versions
     )
+
+
+def needs_acl(release: Release, installed: str) -> bool:
+    """Whether Home Assistant's broker user needs lines that came after the installed version."""
+    return _after(release.acl_since, installed)
+
+
+def fixes_security(release: Release, installed: str) -> bool:
+    """Whether a version after the installed one fixed a security problem."""
+    return _after(release.security_since, installed)

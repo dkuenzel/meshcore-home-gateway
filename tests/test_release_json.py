@@ -44,6 +44,48 @@ def test_release_json_says_what_the_update_asks_in_codes_and_numbers() -> None:
     assert parse_release(tool().release("2.4.0rc1", 0.0)).prerelease  # type: ignore[union-attr]
 
 
+CHANGELOG = """# Changelog
+
+## [Unreleased]
+
+### Security
+
+- A fix not released yet (GHSA-2222-3333-4444).
+
+## [2.4.0] - 2027-02-01
+
+### Security
+
+- A fix after the release (GHSA-cfgh-jmpq-rvwx).
+
+## [2.3.0] - 2027-01-01
+
+### Fixed
+
+- No advisory; the word GHSA alone, or GHSA-abcd-efgh-ijkl, is none.
+
+## [2.2.1] - 2026-12-01
+
+### Security
+
+- A fix ([GHSA-2345-6789-cfgh](https://github.com/o/r/security/advisories/GHSA-2345-6789-cfgh)).
+
+## [2.2.0] - 2026-11-16
+"""
+
+
+def test_security_since_lists_the_versions_whose_section_names_an_advisory() -> None:
+    """SECURITY.md: the release that ships a fix names its GitHub advisory in its changelog
+    section; release.json lists each such version up to its own (ADR 0039, amended)."""
+    assert tool().security_since(CHANGELOG, "2.3.0") == ["2.2.1"]
+    assert tool().security_since(CHANGELOG, "2.4.0") == ["2.2.1", "2.4.0"]
+    assert tool().security_since(CHANGELOG, "2.2.0") == []
+    release = parse_release(tool().release("2.3.0", 0.0))
+    assert release is not None
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert release.security_since == tuple(tool().security_since(changelog, "2.3.0"))
+
+
 def test_the_release_writes_it_before_the_checksums() -> None:
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     written = makefile.index("tools/release_json.py")

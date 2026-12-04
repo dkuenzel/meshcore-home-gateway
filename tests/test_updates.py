@@ -33,6 +33,7 @@ RELEASE: dict[str, Any] = {
     "dashboard": True,
     "home_assistant": "2026.10",
     "firmware_codes": [14],
+    "security_since": ["2.2.1"],
 }
 BASE = "https://github.com/dkuenzel/meshcore-home-gateway/releases/download"
 
@@ -57,6 +58,7 @@ def test_release_json_is_taken_only_as_its_schema_says() -> None:
         True,
         "2026.10",
         (14,),
+        ("2.2.1",),
     )
     bad = [
         {**RELEASE, "version": "2.3"},
@@ -75,6 +77,8 @@ def test_release_json_is_taken_only_as_its_schema_says() -> None:
         {**RELEASE, "firmware_codes": [256]},
         {**RELEASE, "firmware_codes": [14] * 65},
         {k: v for k, v in RELEASE.items() if k != "firmware_codes"},
+        {**RELEASE, "security_since": ["2.2"]},
+        {k: v for k, v in RELEASE.items() if k != "security_since"},
         {k: v for k, v in RELEASE.items() if k != "dashboard"},
         [RELEASE],
     ]

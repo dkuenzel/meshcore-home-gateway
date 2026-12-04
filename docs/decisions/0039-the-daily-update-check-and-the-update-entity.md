@@ -307,6 +307,14 @@ entity's summary names it when the radio's firmware is not among the release's
   have been. The summary compares the radio's code the same way and says what it means: *It is
   not tested with the radio's firmware: it takes no contact requests.* It names no version, which
   the radio reports and the dashboard shows.
+* Amended on 2026-12-04 (#185), a security fix: `release.json` carries `security_since`, the
+  versions up to the release whose changelog section names a GitHub security advisory
+  (`GHSA-…`), which [SECURITY.md](../../SECURITY.md#our-own-findings) has the release that ships
+  a fix do; `make release` builds it from `CHANGELOG.md` as it builds `acl_since` from the ACL
+  table. When one lies after the installed version, the summary opens with *It fixes a security
+  problem.* The check is recommended for security (ADR 0036), and a household otherwise saw a
+  vulnerability fix like any other update. The key had to come with 2.3.0: a version passes
+  over a key it does not know, so one added later would never reach the 2.3 installations.
 * Amended on 2026-12-04 (#185), the unit: `TimeoutStartSec=120` bounds the check's time.
   systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, whose run is its start, and
   `systemd-analyze verify` only warned of it, which `make unit-check` now refuses

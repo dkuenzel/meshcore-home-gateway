@@ -613,6 +613,7 @@ def _found_update(state_dir: Path) -> None:
         "dashboard": True,
         "home_assistant": "2099.1",
         "firmware_codes": [99],
+        "security_since": ["99.0.0"],
     }
     (directory / "release.json").write_text(json.dumps(release), encoding="utf-8")
     checked = {

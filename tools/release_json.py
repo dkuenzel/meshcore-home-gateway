@@ -1,13 +1,14 @@
 """`release.json`, an asset of each release (ADR 0039): what the update to this version will ask,
 for the update check of the versions before it. Codes and numbers only, from the settings
-registry, the broker ACL table, the dashboard's Home Assistant and the firmware codes the
-gateway takes contact requests from.
+registry, the broker ACL table, the dashboard's Home Assistant, the firmware codes the gateway
+takes contact requests from and the changelog's security advisories.
 `python3 tools/release_json.py X.Y.Z` prints it; `make release` writes it before SHA256SUMS."""
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -18,7 +19,11 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from meshcore_home_gateway.core import settings  # noqa: E402
 from meshcore_home_gateway.core.profile import TESTED_FIRMWARE  # noqa: E402
-from meshcore_home_gateway.core.release import HOME_ASSISTANT, parse_release  # noqa: E402
+from meshcore_home_gateway.core.release import (  # noqa: E402
+    HOME_ASSISTANT,
+    parse_release,
+    version_key,
+)
 from meshcore_home_gateway.core.settings import FIRST, SAME, Effect  # noqa: E402
 from meshcore_home_gateway.mqtt.topics import Topics, home_assistant_acl  # noqa: E402
 
@@ -42,6 +47,27 @@ def _settings() -> list[dict[str, str]]:
     ]
 
 
+CHANGELOG = ROOT / "CHANGELOG.md"
+SECTION = re.compile(r"^## \[([^\]]+)\]", re.MULTILINE)  # ## [2.2.1] - 2026-12-01
+ADVISORY = re.compile(r"\bGHSA(?:-[23456789cfghjmpqrvwx]{4}){3}\b")  # GitHub's advisory ID
+
+
+def security_since(changelog: str, version: str) -> list[str]:
+    """The versions up to `version` whose changelog section names a GitHub security advisory,
+    as SECURITY.md has the release that ships a fix do; *Unreleased* is no version."""
+    parts = SECTION.split(changelog)[1:]  # name, section, name, section, …
+    up_to = version_key(version)
+    found = [
+        name
+        for name, section in zip(parts[::2], parts[1::2], strict=True)
+        if (key := version_key(name)) is not None
+        and up_to is not None
+        and key <= up_to
+        and ADVISORY.search(section)
+    ]
+    return sorted(found, key=lambda name: version_key(name) or (0, 0, 0, 0, 0))
+
+
 def release(version: str, published: float) -> dict[str, Any]:
     acl = {first for _, _, first in home_assistant_acl(Topics("base", "node"), "homeassistant")}
     document = {
@@ -53,6 +79,7 @@ def release(version: str, published: float) -> dict[str, Any]:
         "dashboard": True,  # made again after every release, until #169
         "home_assistant": HOME_ASSISTANT,
         "firmware_codes": sorted(TESTED_FIRMWARE),
+        "security_since": security_since(CHANGELOG.read_text(encoding="utf-8"), version),
     }
     if parse_release(document) is None:
         raise SystemExit(f"release.json of {version} is not what its schema allows")
