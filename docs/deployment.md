@@ -643,7 +643,7 @@ name as `device` in `[radio]` ([Boards](#boards)).
 | Inspect the radio | `systemctl stop meshcore-home-gateway && meshcore-home-gateway probe --serial <device>` |
 | Change the radio's settings | stop the service, use MeshCore's command line client, start the service ([below](#changing-the-radios-settings)) |
 | Back up | `meshcore-home-gateway backup /root/gateway-$(date +%F).tar.gz` (below) |
-| Export the history | `meshcore-home-gateway history export --format csv > messages.csv` |
+| Export the history | `meshcore-home-gateway history export --format csv > messages.csv` for a spreadsheet (Excel may drop the `'` before a text that reads as a formula when it saves the file as CSV and opens it again); programs read the default, `--format jsonl`, which keeps every text exact |
 | Forget a contact | `meshcore-home-gateway history export --contact <key> > contact.jsonl` first if a copy should stay, then `meshcore-home-gateway contacts remove --forget <key>` ([what goes](privacy.md)) |
 | Before the container goes | `systemctl stop meshcore-home-gateway && meshcore-home-gateway retire --yes` |
 

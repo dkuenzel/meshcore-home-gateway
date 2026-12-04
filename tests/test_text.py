@@ -262,16 +262,17 @@ def test_cut_utf8_keeps_whole_characters() -> None:
 
 
 def test_the_limit_of_a_channel_text_leaves_the_radios_name_out() -> None:
-    """The firmware puts "<name>: " before a channel text; without the name, the room of the
-    shortest one, as the outbox limits such a text once more when it sends it."""
-    assert text_limit(160, channel=True, radio_name="Gateway", nonce=True) == 160 - 7 - 2
-    assert text_limit(160, channel=True, radio_name="Gäteway", nonce=False) == 160 - 8 - 2
-    assert text_limit(160, channel=True, radio_name=None, nonce=False) == 158
+    """The firmware puts "<name>: " before a channel text, the name's bytes as the radio holds
+    them; without the name, the room of the shortest one, as the outbox limits such a text once
+    more when it sends it."""
+    assert text_limit(160, channel=True, name_bytes=7, nonce=True) == 160 - 7 - 2
+    assert text_limit(160, channel=True, name_bytes=31, nonce=False) == 160 - 31 - 2
+    assert text_limit(160, channel=True, name_bytes=None, nonce=False) == 158
 
 
 def test_the_limit_of_a_direct_text_leaves_room_for_the_nonce() -> None:
-    assert text_limit(160, channel=False, radio_name="Gateway", nonce=False) == 160
-    assert text_limit(160, channel=False, radio_name="Gateway", nonce=True) == 160 - 10
+    assert text_limit(160, channel=False, name_bytes=7, nonce=False) == 160
+    assert text_limit(160, channel=False, name_bytes=7, nonce=True) == 160 - 10
 
 
 def test_the_room_beside_a_prefix_and_suffix_is_what_prepare_text_fills() -> None:

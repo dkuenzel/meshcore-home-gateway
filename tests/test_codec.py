@@ -12,6 +12,7 @@ from dataclasses import replace
 import pytest
 
 from meshcore_home_gateway.core.model import MessageKind, Position, TextType
+from meshcore_home_gateway.ports import RadioInfo
 from meshcore_home_gateway.protocol import codec
 from meshcore_home_gateway.protocol.codes import ErrorCode, StatsType, TelemetryMode
 from meshcore_home_gateway.protocol.framing import FrameDecoder, encode_frame
@@ -216,6 +217,15 @@ def test_invalid_utf8_in_a_message_is_replaced_not_fatal() -> None:
     assert codec.decode_message(payload(frame), received_at=TS).text == "H�llo!"
 
 
+def test_a_text_cut_inside_a_character_keeps_the_replacement_character() -> None:
+    """ADR 0034 decides only names: a name cut inside a character leaves the sequence out, a
+    message's text shows it as U+FFFD."""
+    legacy = "07 11 22 33 44 55 66 FF 00 00 78 E7 68 " + "Grü".encode().hex() + " C3"
+    channel = "08 01 00 00 00 78 E7 68 " + "Bob: Grü".encode().hex() + " C3"
+    for frame in (legacy, channel):
+        assert codec.decode_message(h(frame), received_at=TS).text.endswith("Grü\ufffd")
+
+
 def test_contacts_stream() -> None:
     assert codec.decode(payload("3E 05 00 02 02 00 00 00")) == codec.ContactsStart(2)
     assert codec.decode(payload("3E 05 00 04 C4 77 E7 68")) == codec.EndOfContacts(TS - 60)
@@ -381,10 +391,29 @@ def test_self_info() -> None:
         spreading_factor=8,
         coding_rate=5,
         manual_add_contacts=False,
+        name_bytes=8,
     )
     assert isinstance(info, codec.SelfInfo)
     assert info.position is None
     assert info.telemetry_base is TelemetryMode.DENY
+
+
+def test_self_info_counts_the_bytes_the_radio_holds_of_its_name() -> None:
+    """The radio keeps 31 bytes of a name another app set, with no UTF-8 check
+    (MyMesh.cpp:1259-1263), and puts all of them before a channel text (:1114, :1192): the name
+    leaves out a sequence cut at the end (ADR 0034), the count of the room keeps it."""
+    stored = "Gartenhaus für Alice und Bob ☀".encode()[:31]
+    frame = (
+        "05 01 16 16 " + SELF.hex() + " 00" * 12 + " F2 44 0D 00 24 F4 00 00 08 05 " + stored.hex()
+    )
+    info = codec.decode(h(frame + " 00 EE"))
+    assert isinstance(info, codec.SelfInfo)
+    assert info.name == "Gartenhaus für Alice und Bob "
+    assert (len(info.name.encode()), info.name_bytes) == (30, 31)
+    device = codec.DeviceInfo(14, 350, 40, "", "", "v1.18.0", 0)
+    assert RadioInfo(info, device).name_bytes == 31
+    unknown = replace(info, name_bytes=None)  # made by hand: the bytes of its name
+    assert RadioInfo(unknown, device).name_bytes == 30
 
 
 def test_self_info_position_policies_and_telemetry_modes() -> None:

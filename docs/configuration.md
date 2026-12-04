@@ -573,7 +573,7 @@ published, kept or sent; *neutral* none of these. Written from the settings regi
 | --- | --- | --- | --- | --- |
 | `[homeassistant] radio_controls` | `true` | `false` before 2.2.0, `true` (2.2.0, grants) | – | – |
 | `[messages] publish_channels` | `"targets"` | – | `"targets"` since 2.0.0 (privacy) | Only the channels of this home's chats: on the Public channel most messages are strangers'. |
-| `[messages] clean_received` | `true` | `false` (2.0.0), `true` (2.3.0) | `true` since 2.3.0 (security) | Removes control, direction and hidden characters from what strangers write; emoji stay. |
+| `[messages] clean_received` | `true` | `false` (2.0.0), `true` (2.3.0) | `true` since 2.3.0 (security) | Removes control, direction and hidden characters from received names and texts; emoji stay. |
 | `[airtime] burst_s` | derived | `10.0` (2.0.0), derived (2.3.0) | derived since 2.3.0 (reliability) | The gateway fits it to the radio's settings, so that an advert and an alert fit in together. |
 | `[contacts] heard_nodes` | `"full"` | `"keys"` (2.0.0), `"full"` (2.2.0, widens) | `"full"` since 2.2.0 (feature) | Keeps the name, signal and time of each radio heard nearby, so Contacts can offer it to add. |
 | `[telemetry] last_known_days` | `7` | `0` before 2.3.0, `7` (2.3.0, widens) | `7` since 2.3.0 (feature) | A device no longer heard stays on the map where it was last, with its age, for a week; every user of Home Assistant sees it. |
