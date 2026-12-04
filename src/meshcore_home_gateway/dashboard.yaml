@@ -2239,11 +2239,7 @@ views:
               {%- else -%}
               <div><ha-alert alert-type="info"><b>_("Set by your administrator.")</b> _("These come from the gateway's configuration file when it starts. Home Assistant cannot change them, on purpose.")</ha-alert></div>
               {%- set review = state_attr('sensor.@gw@_configuration', 'review') -%}
-              {#- the rows below that mark an open recommendation (reviewed); one without a row counts with those this page does not show (ADR 0036) -#}
-              {%- set marked = ['messages.publish_channels', 'messages.clean_received', 'contacts.heard_nodes', 'airtime.burst_s'] -%}
-              {%- set rv = namespace(opened=0, other=(review.get('other_open') if review is mapping else 0) | int(0)) -%}
-              {%- for o in ((review.get('open') or []) if review is mapping else []) if o is mapping -%}{%- if o.get('key') in marked -%}{%- set rv.opened = rv.opened + 1 -%}{%- else -%}{%- set rv.other = rv.other + 1 -%}{%- endif -%}{%- endfor -%}
-              {%- set opened = rv.opened | int(0) -%}{%- set other = rv.other | int(0) -%}
+              {%- set opened = ((review.get('open') or []) if review is mapping else []) | count -%}{%- set other = (review.get('other_open') if review is mapping else 0) | int(0) -%}
               {%- if opened > 0 -%}
               {#- Translators: opened is a whole number #}
               <div><ha-alert alert-type="info">{% if opened == 1 %}_("1 setting differs from what this version recommends."){% else %}_("{opened} settings differ from what this version recommends."){% endif %} _("Nothing is wrong, and nothing changes until your administrator decides.")</ha-alert></div>

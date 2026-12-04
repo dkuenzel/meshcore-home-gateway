@@ -1066,9 +1066,7 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   administrator decides; under such a setting it says what is recommended since which version
   and why, and that the administrator decides at the next update or with the installer's
   `--review`. A value the administrator kept on purpose says so, and a line counts the
-  recommendations for settings the page does not show, such as `[telemetry] last_known_days`
-  and `[updates] check`, which an update without a person keeps off. Home Assistant applies
-  nothing. Under
+  recommendations for settings the page does not show. Home Assistant applies nothing. Under
   the airtime budget, *Settings* says when the gateway fits the bursts to the radio's settings
   (`burst_source` `derived`, #181).
 * *Help*: what the gateway does, the pages, every button and switch, the kinds of messages (with a

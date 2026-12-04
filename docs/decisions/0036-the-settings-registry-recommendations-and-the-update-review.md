@@ -997,15 +997,6 @@ Refinements of this record, for the review of this pull request:
   it", the final screen "taken, not exported", and `--apply` logs each such answer with the
   command for a copy. The answer word and the preselection of rule 1 stay; whether the review
   writes the copy itself is open for the maintainer.
-* Amended on 2026-12-04 (#186): the top line of *Settings* counts as settings that differ only
-  the open recommendations whose row it marks, those of the amendment of 2026-12-01 above
-  (`publish_channels`, `clean_received`, `heard_nodes`, the burst). It counted every open item
-  of the `config` document, which shows `[telemetry] last_known_days` and `[updates] check` too,
-  so after an update without a person, which writes both off, it said that 2 settings differ
-  on a page that marked neither. An open recommendation without a row now counts in the line of
-  `other_open`, "… concern settings this page does not show", which is what it is; the
-  document stays as it is. Marking rows for the two was not chosen: that amendment names the
-  rows with marks, and *Settings* has no row for either key.
 
 ### Open decisions
 
