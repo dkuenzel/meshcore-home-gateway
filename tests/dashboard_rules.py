@@ -1083,7 +1083,7 @@ UNIT_KEY = re.compile(
 NUMBERS = frozenset(
     {
         *("volts", "slow", "spare", "hour", "mhz", "khz", "dbm", "cr", "budget", "burst"),
-        *("hops", "snr", "mb", "seconds"),  # mb, seconds: the findings (ADR 0040)
+        *("hops", "snr"),
     }
 )
 NUM_MACRO = re.compile(r"\{%-?\s*macro num\(")

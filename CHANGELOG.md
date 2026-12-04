@@ -57,6 +57,12 @@ format, the command line and Home Assistant discovery are public interfaces
   dashboard again after the update (#185,
   [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments),
   amended).
+- The *Findings* card of the dashboard's *Gateway* page leaves out the radio's clock, its link
+  and the free disk: *Health* above it shows them by the same bounds, so one cause gives one
+  message, not two. In a shell of the container, `meshcore-home-gateway doctor` still lists
+  them all. Make the dashboard again after the update (#185,
+  [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments),
+  amended).
 
 ### Removed
 

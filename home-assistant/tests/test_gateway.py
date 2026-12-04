@@ -68,6 +68,8 @@ WHO = "Why can't I change this here?"  # the first card of Settings, by its help
 HINT = "set listed"
 WHERE = "Why someone is missing or not current"  # Where everyone is, by its help
 HOME = Position(52.37, 9.73)
+# the findings the parts of Health show, which the findings card leaves out (ADR 0040, amended)
+SHOWN_BY_THE_PARTS = {"radio_clock_ahead", "radio_clock_behind", "radio_link_contested", "disk_low"}
 # what a card that shows the gateway's reports says while it is offline: Home Assistant drops
 # the attributes of an unavailable entity, so its values would read as never reported
 GONE = "<div>The gateway is offline: this shows again when it is back.</div>"
@@ -171,7 +173,9 @@ async def test_the_findings_say_what_was_found_and_where_to_fix_it(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """ADR 0040: each finding in words with where to fix it, a problem in bold; nothing
-    found, a gateway before 2.3 and an offline one each say so; every code has its words."""
+    found, a gateway before 2.3 and an offline one each say so; every code has its words. The
+    radio's clock, its link and the free disk are left to the parts of *Health* above (ADR 0040,
+    amended): one cause, one message."""
     config = make_config()
     loaded = await made(hass, hass_ws_client, config, tmp_path)
     topics = await gateway(hass, config)
@@ -179,16 +183,27 @@ async def test_the_findings_say_what_was_found_and_where_to_fix_it(
     assert render(hass, findings_card).startswith("<div>Findings: none reported yet.</div>")
     board = FindingsBoard(config, lambda _: None, state_dir=None)
     board.restart_waiting(("libssl3",))
+    board.radio({"radio_clock_offset_s": 90.0, "radio_link_contested": True}, None)
     await fire(hass, topics.findings, board.document(), retain=True)
     said = render(hass, findings_card)
     waits = "An update waits: the gateway restarts once no message is on its way."
     assert f"<li>{waits}<br><small>Where to fix it: the container's system</small></li>" in said
+    assert "clock" not in said.split("<details>")[0]
+    assert "link" not in said.split("<details>")[0]
     entry = {"level": "problem", "where": "host", "since": iso(time.time()), "values": {}}
     every = [entry | {"code": code, "values": {"free_mb": 42}} for code in CODES]
     await fire(hass, topics.findings, {"total": len(every), "findings": every})
     said = render(hass, findings_card)
     assert "<code>" not in said  # every code has its words
-    assert "<li><b>Only 42 MB of disk left.</b><br><small>Where to fix it: the container's" in said
+    listed = said.split("<details>")[0]
+    assert listed.count("<li>") == len(CODES) - len(SHOWN_BY_THE_PARTS)
+    replugged = "The radio was plugged in again: the container gets it when it starts again."
+    assert f"<li><b>{replugged}</b><br><small>Where to fix it: the container's system" in said
+    assert "disk" not in listed
+    shown = [entry | {"code": code} for code in sorted(SHOWN_BY_THE_PARTS)]
+    await fire(hass, topics.findings, {"total": len(shown), "findings": shown})
+    said = render(hass, findings_card)
+    assert said.startswith("<div>Findings: nothing beyond the parts above.</div>\n<details>")
     await fire(hass, topics.findings, {"total": 0, "findings": []})
     assert render(hass, findings_card).startswith("<div>Findings: nothing found.</div>")
     await fire(hass, topics.availability, "offline")

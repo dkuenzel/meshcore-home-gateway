@@ -2617,11 +2617,6 @@ msgctxt "dashboard"
 msgid "Another contact's key starts the same, so the radio could not tell them apart. Compare the whole key with the node's own screen."
 msgstr "Der Schlüssel eines anderen Kontakts beginnt genauso, daher konnte das Funkgerät die beiden nicht unterscheiden. Vergleiche den ganzen Schlüssel mit der Anzeige auf dem Knoten selbst."
 
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
-msgid "Another device took the radio's network link."
-msgstr "Ein anderes Gerät hat die Netzwerkverbindung zum Funkgerät übernommen."
-
 #. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3164,6 +3159,11 @@ msgstr "Befunde: noch keine gemeldet."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "Findings: nothing beyond the parts above."
+msgstr "Befunde: nichts über die Teile oben hinaus."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "Findings: nothing found."
 msgstr "Befunde: nichts gefunden."
 
@@ -3501,6 +3501,11 @@ msgstr "Hat das Funkgerät den Kontakt nicht mehr, werden Nachrichten an {name} 
 msgctxt "dashboard"
 msgid "If this lasts more than a few minutes, tell your administrator."
 msgstr "Dauert das länger als ein paar Minuten, sag den Admins Bescheid."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "In a shell of the container, meshcore-home-gateway doctor lists them all, with those of the parts."
+msgstr "In einer Shell im Container listet meshcore-home-gateway doctor alle auf, auch die der Teile."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3953,6 +3958,11 @@ msgctxt "dashboard"
 msgid "Not listed here yet: {names}. Ask your administrator to make the dashboard again."
 msgstr "Hier noch nicht aufgeführt: {names}. Bitte die Admins, das Dashboard neu zu erstellen."
 
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Not listed here: the radio's clock, its link and the free disk, which the parts above show."
+msgstr "Nicht hier aufgeführt: die Uhr des Funkgeräts, die Verbindung zu ihm und der freie Speicherplatz, die die Teile oben zeigen."
+
 #. names are the contacts' names, separated by commas
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
@@ -4179,13 +4189,6 @@ msgstr "Nur die Zeit, in der das Gateway zuhört, zählt: Solange es gestoppt od
 msgctxt "dashboard"
 msgid "Only turn it on for people who agreed."
 msgstr "Schalte die Abfrage nur für Personen ein, die zugestimmt haben."
-
-#. a finding of the gateway (ADR 0040); mb is a whole number of megabytes
-#: src/meshcore_home_gateway/dashboard.yaml
-#, python-brace-format
-msgctxt "dashboard"
-msgid "Only {mb} MB of disk left."
-msgstr "Nur noch {mb} MB Speicherplatz frei."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -5265,20 +5268,6 @@ msgctxt "dashboard"
 msgid "The radio's clock is {d} behind."
 msgstr "Die Uhr des Funkgeräts geht {d} nach."
 
-#. a finding of the gateway (ADR 0040); seconds is a whole number
-#: src/meshcore_home_gateway/dashboard.yaml
-#, python-brace-format
-msgctxt "dashboard"
-msgid "The radio's clock is {seconds} s ahead."
-msgstr "Die Uhr des Funkgeräts geht {seconds} s vor."
-
-#. a finding of the gateway (ADR 0040); seconds is a whole number
-#: src/meshcore_home_gateway/dashboard.yaml
-#, python-brace-format
-msgctxt "dashboard"
-msgid "The radio's clock is {seconds} s behind."
-msgstr "Die Uhr des Funkgeräts geht {seconds} s nach."
-
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The radio's contact list changed: by a request here, in the MeshCore app, or by the radio itself."
@@ -5326,11 +5315,6 @@ msgstr "Die Einstellungen des Funkgeräts ließen sich nicht setzen."
 msgctxt "dashboard"
 msgid "The radio's settings: the words"
 msgstr "Einstellungen des Funkgeräts: die Begriffe"
-
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
-msgid "The same list shows in a shell of the container: meshcore-home-gateway doctor."
-msgstr "Dieselbe Liste zeigt eine Shell im Container: meshcore-home-gateway doctor."
 
 #. the help on writing. Return (↵) is the keyboard's key: the word the phone keyboards of your language show, with the sign ↵, and the same word as in the name beside the Send button (Return, then Send); Send and Write to {name} as their labels are translated. name is the chat's title; minutes, room, window and seconds are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml

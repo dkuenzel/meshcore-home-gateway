@@ -1857,11 +1857,9 @@ views:
           - type: markdown
             content: |-
               {%- macro m(x) -%}{{ (x or '') | string | regex_replace('[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]', '') | regex_replace('[\t\r\n\u2028\u2029]', ' ') | e }}{%- endmacro -%}
-              {%- macro num(v, digits=none) -%}{%- set f = v | float if v | is_number else none -%}{%- set f = f | round(digits) if f is not none and digits is not none else f -%}{%- if f is none -%}{{ m(v) }}{%- elif f % 1 == 0 -%}{{ m(f | int | string) }}{%- else -%}{{ m(f | string | replace('.', '@decimal@')) }}{%- endif -%}{%- endmacro -%}
               {%- macro finding(x) -%}
               {%- set v = x.get('values') if x.get('values') is mapping else {} -%}{%- set c = x.get('code') -%}
               {%- set prefix = m(v.get('key')) -%}{%- set aliases = m(v.get('aliases')) -%}{%- set node_id = m(v.get('node_id')) -%}{%- set setting = m(v.get('setting')) -%}{%- set firmware = m(v.get('firmware')) -%}{%- set error = m(v.get('error')) -%}
-              {%- set mb = num(v.get('free_mb'), 0) -%}{%- set seconds = num(v.get('seconds'), 0) -%}
               {#- Translators: a finding of the gateway (ADR 0040); prefix is the first 12 digits of a contact's key -#}
               {%- if c == 'codes_ignored' -%}_("A code secret is ignored: {prefix}… is no command sender.")
               {#- Translators: a finding of the gateway (ADR 0040); prefix is the first 12 digits of a command sender's key -#}
@@ -1881,8 +1879,6 @@ views:
               {%- elif c == 'radio_over_tcp' -%}_("The radio is reached over the network without a password.")
               {%- elif c == 'update_waits_for_restart' -%}_("An update waits: the gateway restarts once no message is on its way.")
               {%- elif c == 'updates_not_installed' -%}_("Automatic security updates are not installed.")
-              {#- Translators: a finding of the gateway (ADR 0040); mb is a whole number of megabytes -#}
-              {%- elif c == 'disk_low' -%}_("Only {mb} MB of disk left.")
               {#- Translators: a finding of the gateway (ADR 0040); setting is the name of an apt setting, such as APT::Periodic::Unattended-Upgrade -#}
               {%- elif c == 'updates_off' -%}_("Automatic security updates are off ({setting}).")
               {%- elif c == 'updates_unknown' -%}_("Whether security updates install themselves cannot be read.")
@@ -1891,11 +1887,6 @@ views:
               {%- elif c == 'update_check_failing' -%}_("The check for a new version has not succeeded for 3 days ({error}).")
               {#- Translators: a finding of the gateway (ADR 0040); firmware is a version, such as v1.13.0 -#}
               {%- elif c == 'radio_untested_firmware' -%}_("The radio's firmware {firmware} is not tested with the gateway.")
-              {#- Translators: a finding of the gateway (ADR 0040); seconds is a whole number -#}
-              {%- elif c == 'radio_clock_ahead' -%}_("The radio's clock is {seconds} s ahead.")
-              {#- Translators: a finding of the gateway (ADR 0040); seconds is a whole number -#}
-              {%- elif c == 'radio_clock_behind' -%}_("The radio's clock is {seconds} s behind.")
-              {%- elif c == 'radio_link_contested' -%}_("Another device took the radio's network link.")
               {%- elif c == 'radio_replugged' -%}_("The radio was plugged in again: the container gets it when it starts again.")
               {%- elif c == 'radio_download_mode' -%}_("The radio waits for a firmware upload: press its reset button.")
               {%- else -%}<code>{{ m(c) }}</code>
@@ -1913,6 +1904,9 @@ views:
               {%- endmacro -%}
               {%- set f = 'sensor.@gw@_findings' -%}
               {%- set items = state_attr(f, 'findings') -%}
+              {#- the radio's clock, its link and the free disk are the parts' above, by the same bounds: one cause, one message (ADR 0040, amended) -#}
+              {%- set ns = namespace(shown=[]) -%}
+              {%- for x in (items if items is sequence else []) if x is mapping and x.get('code') not in ['radio_clock_ahead', 'radio_clock_behind', 'radio_link_contested', 'disk_low'] -%}{%- set ns.shown = ns.shown + [x] -%}{%- endfor -%}
               {%- if states[f] is none -%}
               <div>_("Findings: this gateway does not report them (before 2.3).")</div>
               {%- elif is_state(f, 'unavailable') -%}
@@ -1921,12 +1915,14 @@ views:
               <div>_("Findings: none reported yet.")</div>
               {%- elif not items -%}
               <div>_("Findings: nothing found.")</div>
+              {%- elif not ns.shown -%}
+              <div>_("Findings: nothing beyond the parts above.")</div>
               {%- else -%}
               <div><b>_("Findings")</b></div>
               {#- Translators: where is where to fix a finding, such as the container's system -#}
-              <ul>{%- for x in items if x is mapping -%}{%- set where = where_to_fix(x.get('where')) -%}<li>{% if x.get('level') == 'problem' %}<b>{{ finding(x) }}</b>{% else %}{{ finding(x) }}{% endif %}<br><small>_("Where to fix it: {where}")</small></li>{%- endfor -%}</ul>
+              <ul>{%- for x in ns.shown -%}{%- set where = where_to_fix(x.get('where')) -%}<li>{% if x.get('level') == 'problem' %}<b>{{ finding(x) }}</b>{% else %}{{ finding(x) }}{% endif %}<br><small>_("Where to fix it: {where}")</small></li>{%- endfor -%}</ul>
               {%- endif %}
-              <details><summary>_("What the findings are")</summary><ul><li>_("Things easily missed that the gateway found: each says what it is and where to fix it.")</li><li>_("The same list shows in a shell of the container: meshcore-home-gateway doctor.")</li><li>_("A finding goes by itself once it is fixed: the host is checked every hour.")</li></ul></details>
+              <details><summary>_("What the findings are")</summary><ul><li>_("Things easily missed that the gateway found: each says what it is and where to fix it.")</li><li>_("Not listed here: the radio's clock, its link and the free disk, which the parts above show.")</li><li>_("In a shell of the container, meshcore-home-gateway doctor lists them all, with those of the parts.")</li><li>_("A finding goes by itself once it is fixed: the host is checked every hour.")</li></ul></details>
       - type: grid
         cards:
           - type: heading

@@ -27,6 +27,7 @@ from meshcore_home_gateway.core.commands import Rejection
 from meshcore_home_gateway.core.mesh import NODE_TYPES
 from meshcore_home_gateway.core.model import DeliveryState, Position
 from meshcore_home_gateway.dashboard import TemplateError
+from meshcore_home_gateway.health import DISK_LOW_MB
 from meshcore_home_gateway.mqtt.discovery import discovery_payload, text_room
 from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.outbox import Delivery
@@ -1175,7 +1176,7 @@ def test_the_shipped_template_keeps_its_rules() -> None:
     } <= names
     assert {line for _, line in _lines(template) if rules.NUM_MACRO.search(line)} == {NUM}
     assert template.count(MACRO) == 44
-    assert template.count(NUM) == 8
+    assert template.count(NUM) == 7
     # the number fields of rule 22: those the template sets through num()
     assert {
         name
@@ -1971,6 +1972,20 @@ def test_the_shipped_template_keeps_the_rules_of_2_1() -> None:
     """The numbered rules on the shipped template: every view of 2.1 keeps every one of them
     (stage 5 wrote the cards of 2.0 again)."""
     assert rules.findings(shipped()) == []
+
+
+def test_the_findings_card_leaves_out_what_the_parts_show() -> None:
+    """ADR 0040, amended: one cause, one message. The findings card of *Gateway* leaves out the
+    codes whose cause the parts of *Health* above it show by the same bounds: the radio's clock
+    (rule 24), its link taken over, and less free disk than health.DISK_LOW_MB."""
+    gateway = rules._view_ranges(shipped())["gateway"]
+    left_out = re.search(r"x\.get\('code'\) not in (\[[^\]]*\])", gateway)
+    assert left_out is not None
+    codes = set(ast.literal_eval(left_out.group(1)))
+    assert codes == {"radio_clock_ahead", "radio_clock_behind", "radio_link_contested", "disk_low"}
+    assert codes <= set(findings.CODES)
+    assert f"disk < {DISK_LOW_MB} " in gateway
+    assert f'_("Below {DISK_LOW_MB} MB: free some space.")' in gateway
 
 
 @pytest.mark.real_catalogs
