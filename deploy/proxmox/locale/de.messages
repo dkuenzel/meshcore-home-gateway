@@ -81,12 +81,13 @@ msg	answers file: targets.channels: expected channel indices, comma-separated	An
 msg	answers file: targets.channels: no channel {channel} (0-255)	Antwortdatei: targets.channels: kein Kanal {channel} (0-255)
 msg	answers file: targets.contacts: expected public keys (64 hex digits), comma-separated	Antwortdatei: targets.contacts: öffentliche Schlüssel erwartet (64 Hex-Ziffern), durch Kommas getrennt
 msg	answers file: unknown answer {key}	Antwortdatei: unbekannte Antwort {key}
-msg	answers file: {key}: expected recommended, keep, later or export	Antwortdatei: {key}: erwartet recommended, keep, later oder export
+msg	answers file: {key}: expected recommended, keep or later	Antwortdatei: {key}: erwartet recommended, keep oder later
 msg	button\x04Cancel	Abbrechen
 msg	button\x04No	Nein
 msg	button\x04Ok	OK
 msg	button\x04Yes	Ja
 msg	cancelled	abgebrochen
+msg	cannot copy the configuration in container {ctid} (see above)	die Konfiguration in Container {ctid} lässt sich nicht kopieren (siehe oben)
 msg	cannot download release {version} into container {ctid} (see above)	Release {version} lässt sich nicht in Container {ctid} herunterladen (siehe oben)
 msg	cannot download the source of {ref} into container {ctid} (see above)	der Quelltext von {ref} lässt sich nicht in Container {ctid} herunterladen (siehe oben)
 msg	cannot get the next free container ID (pvesh)	die nächste freie Container-ID lässt sich nicht ermitteln (pvesh)
@@ -146,6 +147,7 @@ msg	radio with WiFi firmware (TCP, no authentication)	Funkgerät mit WLAN-Firmwa
 msg	radio.profile.name: 1 to 31 bytes, got '{name}'	radio.profile.name: 1 bis 31 Bytes, erhalten: '{name}'
 msg	run as root on the Proxmox host	als root auf dem Proxmox-Host ausführen
 msg	serial device {device} not found	serielles Gerät {device} nicht gefunden
+msg	switching container {ctid} to meshcore-home-gateway {version} stopped part way (see above); run --update again before the service restarts	der Wechsel von Container {ctid} zu meshcore-home-gateway {version} brach mittendrin ab (siehe oben); führe --update erneut aus, bevor der Dienst neu startet
 msg	the answers to the settings review were refused (see above)	die Antworten zur Prüfung der Einstellungen wurden abgelehnt (siehe oben)
 msg	the broker settings were not accepted: {reason}	die Broker-Einstellungen wurden nicht akzeptiert: {reason}
 msg	the configuration was not accepted (see above)	die Konfiguration wurde nicht akzeptiert (siehe oben)

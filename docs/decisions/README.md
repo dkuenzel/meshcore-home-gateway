@@ -43,7 +43,7 @@ or name a later record that supersedes a part of it, and a reversed decision nee
 | [0033](0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md) | A zero-hop advert of the gateway's radio on request | accepted; amended by 0038 (the 10 minutes kept across a restart; the gateway's own adverts) |
 | [0034](0034-untrusted-text-from-the-mesh.md) | Untrusted text from the mesh, canonical where it enters and encoded at every sink | accepted |
 | [0035](0035-the-companion-state-model.md) | The companion state model: presence, positions that age, and confirmed movement, in one module | proposed |
-| [0036](0036-the-settings-registry-recommendations-and-the-update-review.md) | The settings registry, recommendations and the update review by the new version | proposed; amended 2026-12-01 (a pre-release asked again; the unattended rules in the program; the installer's review; the marks of Settings; the derived burst as built); amended 2026-12-03 (a kept mark and the notes after a pre-release) |
+| [0036](0036-the-settings-registry-recommendations-and-the-update-review.md) | The settings registry, recommendations and the update review by the new version | proposed |
 | [0037](0037-forgetting-a-contact.md) | Forgetting a contact | accepted |
 | [0038](0038-enrolling-a-household-mode-that-ends-by-itself.md) | Enrolling: a household mode that ends by itself | accepted |
 | [0039](0039-the-daily-update-check-and-the-update-entity.md) | The daily update check and the update entity | accepted; amended 2026-12-03 (the check's unit keeps its user's groups, `PrivateDevices=` hides the radio; `install switch` installs the units) |

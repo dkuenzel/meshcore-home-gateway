@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from collections.abc import Mapping
 from pathlib import Path
@@ -75,7 +76,58 @@ def test_a_move_that_widens_or_deletes_is_never_preselected() -> None:
     assert (heard.effect, heard.preselected) == (Effect.WIDENS, Answer.KEEP)
     channels = _items({"messages.publish_channels": "all"})["messages.publish_channels"]
     assert (channels.effect, channels.preselected) == (Effect.DELETES, Answer.KEEP)
-    assert Answer.EXPORT in channels.answers
+
+
+def test_an_item_that_deletes_offers_the_answers_of_its_kind() -> None:
+    """ADR 0036: no answer exports. Taking an item that deletes is a choice like the others,
+    with *Keep* preselected, also for a default the release changed; the way to a copy is in
+    configuration.md, behind the item's More link."""
+    channels = _items({"messages.publish_channels": "all"})["messages.publish_channels"]
+    assert channels.answers == (Answer.RECOMMENDED, Answer.KEEP, Answer.LATER)
+    changed = Item(channels.key, Kind.CHANGES_NOW, "all", "targets", Effect.DELETES, "all", "2.3.0")
+    assert changed.answers == (Answer.RECOMMENDED, Answer.KEEP)
+    assert changed.preselected is Answer.KEEP
+    assert "export" not in {answer.value for answer in Answer}
+
+
+def test_export_is_no_answer_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`--apply` and `--plan` refuse `KEY=export`, and an unattended `--apply` refuses
+    `review.KEY=export`: exit 2, and no file is written."""
+    path, output = tmp_path / "config.toml", tmp_path / "new.toml"
+    path.write_text(BASE + '[messages]\npublish_channels = "all"\n', encoding="utf-8")
+    decisions = tmp_path / "decisions"
+    argv = ["config", "review", "--config", str(path), "--from-version", "2.2.1"]
+    decisions.write_text("messages.publish_channels=export\n", encoding="utf-8")
+    assert main([*argv, "--apply", str(decisions), "--output", str(output)]) == EX_USAGE
+    assert main([*argv, "--plan", str(decisions)]) == EX_USAGE
+    decisions.write_text("review.messages.publish_channels=export\n", encoding="utf-8")
+    unattended_apply = [*argv, "--apply", str(decisions), "--unattended", "--output", str(output)]
+    assert main(unattended_apply) == EX_USAGE
+    assert not output.exists()
+    assert "export" not in capsys.readouterr().out
+
+
+def test_the_item_that_deletes_says_how_many_messages_its_start_deletes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """With --state-dir the effect line names the count `deleted_rows` gives."""
+    history = History.open(tmp_path / HISTORY_FILE)
+    assert history is not None
+    for n in range(3):
+        history.add_message(HistoryEntry(T + n, "in", "channel", f"{n}", channel_index=1))
+    history.close()
+    path = tmp_path / "config.toml"
+    path.write_text(BASE + '[messages]\npublish_channels = "all"\n', encoding="utf-8")
+    argv = ["config", "review", "--config", str(path), "--from-version", "2.2.1"]
+    assert main([*argv, "--state-dir", str(tmp_path), "--list"]) == EX_OK
+    (item,) = [
+        line.split("\t")
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("item\tmessages.publish_channels\t")
+    ]
+    assert "Taking it deletes 3 stored messages at the next start." in item[6].replace("\\n", " ")
 
 
 def test_a_kept_mark_hides_its_recommendation_up_to_its_version() -> None:
@@ -85,7 +137,7 @@ def test_a_kept_mark_hides_its_recommendation_up_to_its_version() -> None:
 
 
 def test_a_kept_mark_of_its_release_asks_again_while_a_pre_release_is_installed() -> None:
-    """ADR 0036's amendment: an installed pre-release counts as the release before it for what
+    """ADR 0036, Pre-releases: an installed pre-release counts as the release before it for what
     grants or widens, so *Keep* answered in a pre-release does not end the question at the
     release; a neutral recommendation stays kept, and so does one kept in a release."""
     kept = ("telemetry.last_known_days@2.3.0", "messages.clean_received@2.3.0")
@@ -154,7 +206,7 @@ def test_config_review_reports_and_applies(
     assert main(argv) == EX_OK
     report = capsys.readouterr().out
     assert "[messages] clean_received: the default changes from false to true (neutral)" in report
-    assert "Answer: messages.publish_channels=keep" in report
+    assert "Answer: review.messages.publish_channels=keep" in report
     decisions = tmp_path / "decisions"
     decisions.write_text("messages.publish_channels=keep\nmessages.clean_received=recommended\n")
     assert main([*argv, "--apply", str(decisions), "--output", str(output)]) == EX_OK
@@ -168,6 +220,36 @@ def test_config_review_reports_and_applies(
     assert not output.exists()  # anything else writes nothing
     assert main(["config", "review", "--config", str(tmp_path / "none.toml")]) == EX_CONFIG
     assert main([*argv[:4], "--from-version", "two"]) == EX_USAGE
+
+
+def test_the_reports_answer_lines_are_taken_by_an_answers_file_and_by_apply(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One grammar: the report prints each item's answer as `review.KEY=WORD`, the line an
+    answers file takes; `--plan` and `--apply` take it too, so the report's lines give the
+    same file with and without `--unattended`."""
+    path = tmp_path / "config.toml"
+    file = BASE + '[messages]\nclean_received = false\n[diagnostics]\nlog_level = "debug"\n'
+    path.write_text(file, encoding="utf-8")
+    argv = ["config", "review", "--config", str(path), "--from-version", "2.2.1"]
+    assert main(argv) == EX_OK
+    answers = [
+        line.split("Answer: ", 1)[1].partition(" (or ")[0]
+        for line in capsys.readouterr().out.splitlines()
+        if "Answer: " in line
+    ]
+    assert "review.messages.clean_received=recommended" in answers
+    assert "review.telemetry.last_known_days=keep" in answers
+    decisions = tmp_path / "decisions"
+    decisions.write_text("".join(f"{line}\n" for line in answers), encoding="utf-8")
+    assert main([*argv, "--plan", str(decisions)]) == EX_OK
+    applied, unattended = tmp_path / "applied.toml", tmp_path / "unattended.toml"
+    assert main([*argv, "--apply", str(decisions), "--output", str(applied)]) == EX_OK
+    apply = [*argv, "--apply", str(decisions), "--unattended", "--output", str(unattended)]
+    assert main(apply) == EX_OK
+    assert read_text(applied) == read_text(unattended)
+    written = parse_config(read_text(applied))
+    assert (written.messages.clean_received, written.diagnostics.log_level) == (True, "info")
 
 
 def test_the_derived_burst_is_an_item_only_where_it_changes() -> None:
@@ -298,6 +380,23 @@ def test_every_dialog_text_fits_its_box(language: str) -> None:
         assert "\u2026" not in "".join(cli_review.plan([], {}, notes[:2])), notes  # whole
 
 
+def test_a_widening_item_says_that_it_shares_more_not_whose_data() -> None:
+    """*Widens* counts the household's own data too: the daily update check sends this home's
+    address to GitHub, nobody else's data. The dialog says that taking it keeps, shows or sends
+    more than now, and the menu before many items marks it "(shares more)"; its reason says what
+    goes where."""
+    items = _items({"contacts.heard_nodes": "keys"}, installed="2.2.1")
+    check = items["updates.check"]
+    text = " ".join(cli_review.item_text(check, 1, 1))
+    assert "Taking it keeps, shows or sends more than now." in text
+    assert "other people" not in text
+    widening = [items[k] for k in ("contacts.heard_nodes", "telemetry.last_known_days", CHECK)]
+    lines, _ = cli_review.bulk([*widening, items["messages.clean_received"]])
+    listed = " ".join(lines)
+    assert "[updates] check (shares more)" in listed
+    assert "publishes more" not in listed
+
+
 def test_an_installed_pre_release_is_asked_again_what_grants_or_widens() -> None:
     """The maintainer's decision (2026-11-16, #186): a pre-release counts as its release, but as
     the release before it for a default that grants or widens; unattended, the update keeps the
@@ -309,7 +408,8 @@ def test_an_installed_pre_release_is_asked_again_what_grants_or_widens() -> None
         k.key for k, _ in settings.changed_after("2.3.0rc1")
     }  # neutral: the pre-release had it, nothing to ask
     heard = _items({}, installed="2.2.0rc1")["contacts.heard_nodes"]
-    assert (heard.kind, heard.early, heard.preselected) == (Kind.CHANGES_NOW, True, Answer.KEEP)
+    assert (heard.kind, heard.early) == (Kind.CHANGES_NOW, True)
+    assert heard.preselected is Answer.RECOMMENDED  # rule 1: the value it has
     decisions, unmarked = unattended([heard], None, {})
     assert (decisions, unmarked) == ({"contacts.heard_nodes": Answer.RECOMMENDED}, set())
     later = _items({}, installed="2.1.1")["contacts.heard_nodes"]
@@ -329,6 +429,118 @@ def test_last_known_positions_wait_for_a_persons_answer() -> None:
     values, _ = decided([item], decisions, [], unmarked)
     assert values == {"telemetry.last_known_days": 0}
     assert _items({}, installed="2.3.0a1")["telemetry.last_known_days"].kind is Kind.CHANGES_NOW
+
+
+LAST, CHECK = "telemetry.last_known_days", "updates.check"
+
+
+def test_an_installed_pre_release_had_only_the_defaults_it_brought() -> None:
+    """2.3.0a1 had neither `last_known_days` nor the update check, 2.3.0a2 `last_known_days`
+    alone: unattended, an update keeps the old behaviour of a default the installed pre-release
+    did not have yet (rule 3), and the value of one it had."""
+    for installed, had in (
+        ("2.3.0a1", set()),
+        ("2.3.0a2", {LAST}),
+        ("2.3.0a3", {LAST, CHECK}),
+    ):
+        items = _items({}, installed=installed)
+        both = [items[LAST], items[CHECK]]
+        assert {i.key.key for i in both if i.early} == had, installed
+        decisions, unmarked = unattended(both, None, {})
+        assert unmarked == {LAST, CHECK} - had, installed
+        values, kept = decided(both, decisions, [], unmarked)
+        old = {LAST: 0, CHECK: False}
+        assert values == {k: None if k in had else old[k] for k in (LAST, CHECK)}, installed
+        assert kept == [], installed
+
+
+@pytest.mark.parametrize(
+    ("installed", "answer", "shown"),
+    [
+        ("2.3.0a3", "recommended", {LAST: "Yours: +7", CHECK: "Yours: +true"}),
+        ("2.2.1", "keep", {LAST: "Until now: +0", CHECK: "Until now: +false"}),
+    ],
+)
+def test_the_preselected_answer_leaves_the_value_in_effect(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    installed: str,
+    answer: str,
+    shown: dict[str, str],
+) -> None:
+    """Rule 1: after a pre-release that had the new default already, the dialog shows the value
+    in effect as yours and preselects taking it, so that Enter changes nothing; from 2.2.1 the
+    old value is in effect, shown as until now, and *Keep* is preselected."""
+    path = tmp_path / "config.toml"
+    path.write_text(BASE, encoding="utf-8")
+    argv = ["config", "review", "--config", str(path), "--from-version", installed, "--list"]
+    assert main(argv) == EX_OK
+    lines = [line.split("\t") for line in capsys.readouterr().out.splitlines()]
+    items = {line[1]: line for line in lines if line[0] == "item"}
+    for key, label in shown.items():
+        assert items[key][4] == answer, key
+        text = items[key][6].split("\\n")
+        assert any(re.fullmatch(label, line) for line in text), (key, text)
+
+
+@pytest.mark.parametrize(("installed", "said"), [("2.3.0a3", False), ("2.2.1", True)])
+def test_an_item_the_pre_release_had_does_not_say_that_taking_it_shares_more(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], installed: str, said: bool
+) -> None:
+    """After a pre-release that had the new default already, taking it leaves the value in
+    effect: its dialog has no sentence on what taking it does, and the menu before four or more
+    items lists it without a mark. From 2.2.1 taking it shows and sends more than now, and both
+    say so."""
+    path = tmp_path / "config.toml"
+    path.write_text(
+        BASE + '[contacts]\nheard_nodes = "keys"\n[messages]\nclean_received = false\n'
+        '[diagnostics]\nlog_level = "debug"\n',
+        encoding="utf-8",
+    )
+    argv = ["config", "review", "--config", str(path), "--from-version", installed, "--list"]
+    assert main(argv) == EX_OK
+    lines = [line.split("\t") for line in capsys.readouterr().out.splitlines()]
+    items = {line[1]: line[6].replace("\\n", " ") for line in lines if line[0] == "item"}
+    (listed,) = (
+        " ".join(line[1].replace("\\n", " ").split()) for line in lines if line[0] == "bulk"
+    )
+    for key, written in ((LAST, "[telemetry] last_known_days"), (CHECK, "[updates] check")):
+        assert ("Taking it keeps, shows or sends more than now." in items[key]) is said, key
+        assert (f"{written} (shares more)" in listed) is said, listed
+        assert written in listed
+    assert "[contacts] heard_nodes (shares more)" in listed  # deviates: taking it shares more
+
+
+@pytest.mark.parametrize(
+    ("installed", "written"),
+    [("2.3.0a1", {LAST: 0, CHECK: False}), ("2.3.0a2", {CHECK: False})],
+)
+def test_an_unattended_update_from_a_pre_release_writes_and_logs_what_it_did_not_have(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    installed: str,
+    written: dict[str, object],
+) -> None:
+    """`config review --unattended --apply`: the daily update check stays off after a
+    pre-release that did not have it, and the log names it."""
+    path, output, decisions = tmp_path / "config.toml", tmp_path / "new.toml", tmp_path / "none"
+    path.write_text(BASE, encoding="utf-8")
+    decisions.write_text("", encoding="utf-8")
+    argv = ["config", "review", "--config", str(path), "--from-version", installed]
+    argv += ["--unattended", "--apply", str(decisions), "--output", str(output)]
+    assert main(argv) == EX_OK
+    out = capsys.readouterr().out
+    config = parse_config(read_text(output))
+    assert (config.telemetry.last_known_days, config.updates.check) == (
+        written.get(LAST, 7),
+        written.get(CHECK, True),
+    )
+    assert config.settings.kept == ()
+    assert ("[telemetry] last_known_days stays 0" in out) is (LAST in written)
+    assert (
+        "review: [updates] check stays false, new default true since 2.3.0 (security); the old "
+        "value is written"
+    ) in out
 
 
 def test_an_unattended_run_follows_the_consent_rules() -> None:
@@ -353,10 +565,11 @@ def test_an_unattended_run_follows_the_consent_rules() -> None:
     }
     decisions, _ = unattended(every, Answer.KEEP, {})
     assert set(decisions.values()) == {Answer.KEEP}
-    decisions, _ = unattended(every, Answer.LATER, {"messages.publish_channels": Answer.EXPORT})
+    named = {"messages.publish_channels": Answer.RECOMMENDED}
+    decisions, _ = unattended(every, Answer.LATER, named)
     assert decisions == {
         "messages.clean_received": Answer.RECOMMENDED,
-        "messages.publish_channels": Answer.EXPORT,
+        "messages.publish_channels": Answer.RECOMMENDED,
     }
     with pytest.raises(KeyError):
         unattended(every, None, {"mqtt.host": Answer.KEEP})
@@ -422,7 +635,7 @@ def test_the_installer_reads_the_review_as_lines(
         "[messages] publish_channels",
     ]
     choices = [line[2] for line in lines if line[0] == "choice" and line[1] == items[0][1]]
-    assert choices == ["recommended", "keep", "later", "export"]
+    assert choices == ["recommended", "keep", "later"]
     assert not any(line[0] == "bulk" for line in lines)
     decisions = tmp_path / "decisions"
     decisions.write_text("messages.publish_channels=keep\n", encoding="utf-8")
@@ -445,7 +658,7 @@ def test_the_installer_reads_the_review_as_lines(
     assert "nothing to write" in out
     assert "review.messages.clean_received=recommended in --answers" in out
     assert not output.exists()
-    decisions.write_text("review=recommended\nreview.messages.publish_channels=export\n")
+    decisions.write_text("review=recommended\nreview.messages.publish_channels=recommended\n")
     assert (
         main([*argv, "--apply", str(decisions), "--unattended", "--output", str(output)]) == EX_OK
     )

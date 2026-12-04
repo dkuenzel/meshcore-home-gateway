@@ -71,12 +71,15 @@ def _always(_: Context) -> bool:
 class Default:
     """One value the default has had, oldest first. `effect` is that of the change from the
     behaviour before: the entry before, or for a key's first entry, the version before the key,
-    whose behaviour `before` names when the first entry changes it."""
+    whose behaviour `before` names when the first entry changes it. `pre`: the pre-release of
+    `since` that brought it, where a pre-release before it did not have it; an installed
+    pre-release has the default from `pre` on (all of them without `pre`)."""
 
     since: str
     value: object
     effect: Effect = Effect.NEUTRAL
     before: object = SAME
+    pre: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -285,11 +288,11 @@ REGISTRY: Final[tuple[Key, ...]] = (
     _key("telemetry.ask", str, "household"),
     _key("telemetry.ask_types", list, ["chat"]),
     # ADR 0035: a companion no longer heard shows where it was last, for a week; up to 2.2 no
-    # last known position showed, as 0 does
+    # last known position showed, as 0 does; 2.3.0a1 had no such key
     Key(
         "telemetry.last_known_days",
         int,
-        (Default("2.3.0", 7, Effect.WIDENS, before=0),),
+        (Default("2.3.0", 7, Effect.WIDENS, before=0, pre="2.3.0a2"),),
         title=Text("Days a silent device shows where it was last"),
         recommended=Recommendation(
             7,
@@ -335,7 +338,7 @@ REGISTRY: Final[tuple[Key, ...]] = (
     Key(
         "updates.check",
         bool,
-        (Default("2.3.0", True, Effect.WIDENS, before=False),),
+        (Default("2.3.0", True, Effect.WIDENS, before=False, pre="2.3.0a3"),),
         title=Text("Daily check for a new version"),
         recommended=Recommendation(
             True,

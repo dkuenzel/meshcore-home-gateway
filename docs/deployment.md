@@ -324,9 +324,11 @@ starting with `#` are ignored. There are two kinds of keys:
   with a warning in the log.
 * **Answers to the settings review** of `--update`, `--review` and `--reconfigure`
   ([below](#update-reconfigure-remove)): `review` (`recommended`, `keep` or `later`) for every
-  item, and `review.<key>` (`recommended`, `keep`, `later` or, for an item that deletes stored
-  data, `export`) for one, such as `review.messages.clean_received=recommended`. Another word
-  stops the script; a key that is no item of the review stops it before anything is written.
+  item, and `review.<key>` with the same words for one, such as
+  `review.messages.clean_received=recommended`; `meshcore-home-gateway config review` prints
+  each item's line ([configuration.md](configuration.md#recommended-values-and-changed-defaults)).
+  Another word stops the script before it does anything; a key that is no item of the review
+  stops it before anything is written.
 * **Every other key is a configuration setting** (`radio.host`, `mqtt.host`, `mqtt.password`,
   `airtime.budget_s_per_hour`, `commands.senders`, `commands.words`, …; see configuration.md) and
   goes into the configuration as given. The configuration check refuses unknown settings and
@@ -360,9 +362,12 @@ bash -c "$(wget -qO- $installer)" -- --reconfigure 105
 # an earlier release again (X.Y.Z is its version)
 bash -c "$(wget -qO- $installer)" -- --release X.Y.Z --update 105
 # roll back to an earlier version that is still installed
-pct exec 105 -- ls /usr/local/lib/meshcore-home-gateway/
+pct exec 105 -- ls /usr/local/lib/meshcore-home-gateway/ /etc/meshcore-home-gateway/
 pct exec 105 -- ln -sfn meshcore-home-gateway-<old version>.pyz \
   /usr/local/lib/meshcore-home-gateway/current.pyz
+# only if the update wrote a new configuration: the one before is config.toml.<old version>
+pct exec 105 -- cp -p /etc/meshcore-home-gateway/config.toml.<old version> \
+  /etc/meshcore-home-gateway/config.toml
 pct exec 105 -- systemctl restart meshcore-home-gateway
 # remove: first out of Home Assistant and off the broker, then the container
 pct exec 105 -- systemctl stop meshcore-home-gateway
@@ -390,18 +395,18 @@ pct stop 105 && pct destroy 105
   before the switch, the new version reads the configuration and lists what it changed since the
   installed version and what it recommends otherwise
   ([configuration.md](configuration.md#recommended-values-and-changed-defaults)). In a terminal,
-  each setting whose change gives a right, publishes more or deletes stored data, and each
-  recommendation, gets a menu in the language of `[homeassistant] language`, with *Keep* chosen
-  unless taking it changes none of these; a final screen lists the changes and the answers,
-  with *Update now*, *Go through the changes one by one* and *Cancel*, which leaves the old version
-  running. Without whiptail the same texts come as numbered prompts. Without a terminal, or with
-  `--answers`, a changed default applies unless it gives a right or publishes more (then its old
-  value is written), and only the answers' `review` lines decide the rest; the log names what was
-  left open. A new configuration is checked with the new version and put in place after the
-  program, the old one kept as `config.toml.<old version>`. `--review 105` asks the same with the
-  installed version and keeps the old file as `config.toml.<version>.review`; `--reconfigure` ends
-  with it. Configuration settings in an answers file are ignored by `--update`, with a line in the
-  log.
+  each setting whose change gives a right, shares more or deletes stored data, and each
+  recommendation, gets a menu in the language of `[homeassistant] language`, with the answer chosen
+  that leaves the value in effect, unless taking the recommended one changes none of these; a final
+  screen lists the changes and the answers, with *Update now*, *Go through the changes one by one*
+  and *Cancel*, which leaves the old version running. Without whiptail the same texts come as
+  numbered prompts. Without a terminal, or with `--answers`, a changed default applies unless it
+  gives a right or shares more (then its old value is written), and only the answers' `review`
+  lines decide the rest; the log names what was left open. A new configuration is checked with the
+  new version and put in place after the program, the old one kept as `config.toml.<old version>`.
+  `--review 105` asks the same with the installed version and keeps the old file as
+  `config.toml.<version>.review`; `--reconfigure` ends with it. Configuration settings in an
+  answers file are ignored by `--update`, with a line in the log.
 * **A setting that only the new version knows:** from 1.x to 2.0, a radio over TCP needs
   `tcp_unauthenticated = true` in `[radio]`, and commands over a broker connection without a user
   name, or without TLS to a broker beyond the gateway's host, need `insecure = true` in `[mqtt]`.
@@ -479,21 +484,25 @@ pct stop 105 && pct destroy 105
   offers its values as defaults: an empty password keeps the current one while the user name stays
   the same (with a new user name it means no password, so an answers file that changes
   `mqtt.username` gives `mqtt.password` too; an empty user name removes both), and settings the
-  dialogs do not ask for are kept. The broker login is checked before the service is stopped,
-  with the version installed in the container (one from before the check skips it). Selected targets keep their
-  aliases, all of them when several aliases name the same channel or contact. Targets and command
-  senders that the radio does not offer (a contact that is not a chat contact, a channel slot
-  without a name) are kept as well, and the log names them. Unticking a sender with a code secret
-  leaves the secret in the codes file, where the gateway ignores it: until
-  `meshcore-home-gateway commands revoke <key>` in the container and a restart, the commands of
-  the senders without a secret are refused as `code_missing`, and the self-test's report names
-  them ([configuration.md](configuration.md#commands)). The service is stopped while the script
-  reads the radio and started again afterwards, also when a step fails or the script is interrupted
-  (Ctrl-C, a closed SSH session). Meanwhile the radio keeps up to 16 received messages for the
-  gateway; more are lost, so do not leave the dialogs open for long on a busy mesh. The container and the radio connection stay as installed:
-  answers for them (`radio.choice`, `ct.*`) stop the script. A TCP radio's address changes with
-  the settings `radio.host` and `radio.port` in an answers file; a serial radio under a new name is
-  passed through again by hand (see Troubleshooting).
+  dialogs do not ask for are kept. The broker login is checked before the service is stopped, with
+  the version installed in the container (one from before the check skips it). Selected targets keep
+  their aliases, all of them when several aliases name the same channel or contact. Targets and
+  command senders that the radio does not offer (a contact that is not a chat contact, a channel
+  slot without a name) are kept as well, and the log names them. Unticking a sender with a code
+  secret leaves the secret in the codes file, where the gateway ignores it: until
+  `meshcore-home-gateway commands revoke <key>` in the container and a restart, the commands of the
+  senders without a secret are refused as `code_missing`, and the self-test's report names them
+  ([configuration.md](configuration.md#commands)). The service is stopped while the script reads the
+  radio and started again afterwards, also when a step fails or the script is interrupted (Ctrl-C, a
+  closed SSH session). Until the settings review at its end is done, the configuration and the
+  password file before stay as `config.toml.reconfigure` and `mqtt-password.reconfigure` next to
+  them: a step that fails, *Cancel* on the review's final screen or an interruption puts them back
+  before the service starts again. Meanwhile the radio keeps up to 16 received messages for the
+  gateway; more are lost, so do not leave the dialogs open for long on a busy mesh. The container
+  and the radio connection stay as installed: answers for them (`radio.choice`, `ct.*`) stop the
+  script. A TCP radio's address changes with the settings `radio.host` and `radio.port` in an
+  answers file; a serial radio under a new name is passed through again by hand (see
+  Troubleshooting).
 * **Roll back** works for versions that are still in `/usr/local/lib/meshcore-home-gateway/`.
   An update keeps the files of other versions, but replaces the file of its own version: after an
   update with an unchanged version string (a checkout of `main` between two releases) there is
@@ -502,7 +511,12 @@ pct stop 105 && pct destroy 105
   (`pct exec 105 -- head -2 /etc/systemd/system/meshcore-home-gateway.service`).
   Check the configuration with the old version first (`pct exec 105 -- python3 -I
   /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-<old version>.pyz check-config`):
-  settings added later are refused by older versions.
+  settings added later are refused by older versions, and a refused file keeps the service
+  stopped. Since 2.3 an update that wrote a new configuration kept the one before as
+  `config.toml.<old version>` (the log of the update says so): put it back before the restart,
+  as above, because a version before 2.3 refuses what the review writes (`[settings]`,
+  `[telemetry] last_known_days`, `[updates] check`). Changes made since the update, with
+  `--review` or `--reconfigure`, go with it.
 * **Roll back to 2.1** from 2.2 leaves the retained topic `refused_commands` on the broker, which
   2.1 neither publishes nor clears. Once 2.1 runs, clear it with an empty retained message, as
   the changelog of 2.2 gives it; for node `radio1`, with the broker's address and a user that may

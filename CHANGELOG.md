@@ -8,8 +8,68 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Removed
+
+- The settings review's answer *Export first* (`export`, also `review.<key>=export` in an
+  answers file): it took the item as *Take the recommended* does and exported nothing, and the
+  installer starts the service right after the switch, whose start deletes. The item that
+  deletes, `[messages] publish_channels = "targets"` taken from `"all"`, offers *Take*, *Keep*
+  and *Decide later* with *Keep* preselected and says how many messages the next start
+  deletes; its row in [configuration.md](docs/configuration.md#messages) says how to keep a
+  copy first. An answers file with `export` now stops the installer before it does anything
+  (#186).
+
 ### Fixed
 
+- An update without a person from 2.3.0a1 or 2.3.0a2 turned on what those pre-releases did not
+  have, without a question and without a line in the log: the daily update check (`[updates]
+  check`), and after 2.3.0a1 the last known positions (`[telemetry] last_known_days`). It now
+  writes their old values, `check = false` and `last_known_days = 0`, and logs each, as an
+  update from 2.2 does; a pre-release counts as having a new default only from the pre-release
+  that brought it on (#186,
+  [ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md#pre-releases)).
+- The switch of an update (`install switch`) keeps the old configuration first, then switches
+  the program and the configuration, and installs the units only after them. A step that
+  failed, such as a full disk or `systemctl`, could leave the new version installed with the old
+  configuration, which would have taken at its next start what the review had kept off; and the
+  installer then said that the version was not installed. Now the program and its
+  configuration match wherever the switch stops, and for an update the installer says that the
+  switch stopped part way and to run `--update` again (#186).
+- The roll back by hand in [deployment.md](docs/deployment.md#update-reconfigure-remove) puts
+  back the configuration an update kept, `config.toml.<old version>`, before the restart: a
+  version before 2.3 refuses the file the review wrote, and its service stayed stopped. An
+  update whose self-test finds problems names that command in its log (#186).
+- `--reconfigure` wrote the new configuration and password file before its settings review;
+  when the review's answers were refused, or *Cancel* was chosen on its final screen, the service
+  started again with the new settings while the log said it ran with its previous configuration.
+  Both files are now kept until the review is done and put back before the service starts
+  again, and the log says so only when they were (#186).
+- The settings review of `--update`, `--review` and `--reconfigure` removes a
+  `config.toml.new` that an earlier run left behind, killed between the review and the switch,
+  before it writes its answers: answers that change nothing no longer put that old file in
+  place of the configuration (#186).
+- After a pre-release that already had a new default, `last_known_days` after 2.3.0a2 and the
+  update check after 2.3.0a3, the review's dialog showed the old value as *Until now* and
+  preselected *Keep*, so Enter turned off what was in effect. It now shows the value in effect
+  as *Yours* and preselects taking it, as an update without a person keeps it; neither the
+  dialog nor the menu before many items says that taking it shares more, since it changes
+  nothing now (#186).
+- The review's dialog said of a setting that widens, "Taking it publishes or keeps more of
+  other people's data", also of the daily update check, which sends this home's address and
+  nobody else's data. It now says "Taking it keeps, shows or sends more than now", the menu
+  before many items marks such a setting "(shares more)", and the dashboard's *Settings* says
+  the same under a widening recommendation; each reason says what goes where. Make the
+  dashboard again after the update (#186).
+- `meshcore-home-gateway config review` printed each item's answer as `KEY=WORD`, which an
+  installer's answers file does not take: `--update` ignored such a line as a setting, and its
+  rules then decided the item. The report now prints `review.KEY=WORD`, the answers file's
+  line, and `config review --apply` and `--plan` take it too (#186).
+- The dashboard's *Settings* counted a recommendation for the last known positions
+  (`[telemetry] last_known_days`) or the daily update check (`[updates] check`) in its top line
+  but showed neither setting, so no row said what was recommended. *Privacy* now shows *Where a
+  silent device was last*, for how many days the map shows it (as on *Map*, at most the history's
+  `positions_days`) or not shown, and *Versions* the *Daily check for a new version*, each with
+  its recommendation. Make the dashboard again after the update (#186).
 - Forgetting a contact (#166, ADR 0037): a remove with `forget` whose link to the radio broke
   after the write (`failed` with `outcome_unknown`), or that a stop cut short before the table
   was read back, removed the contact and kept all the gateway had recorded of it. The forget is
