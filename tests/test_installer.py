@@ -561,6 +561,9 @@ def container(tmp_path: Path) -> Container:
     container = Container(root)
     container.stub("python3", f'exec "{sys.executable}" "$@"')
     container.stub("systemctl")
+    # not root, as in CI: as root the switch would call the program, whose path check sees the
+    # real /usr/local/lib and not the one below `root` (tests/test_install_switch.py covers it)
+    container.stub("id", "echo 1000")
     return container
 
 
