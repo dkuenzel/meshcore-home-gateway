@@ -125,9 +125,14 @@ timer, and lets new sources and consumers join without new rules.
   Each tick adds the time that elapsed since the last one, never a fixed minute. Telemetry
   outcomes arrive through the poller's step, as today. No new timer.
 * **Ages, not times, across a restart.** The module saves its ages in the state file, as the
-  schedule does (ADR 0024): a restart neither expires nor revives anything. An age below zero
-  (the clock went back) counts as zero. The state file holds no position beyond what it holds
-  today (a current companion's kept document).
+  schedule does (ADR 0024), and beside them the age of each contact's newest advert
+  (`advert_heard_at`, *Positions*): a restart revives nothing. Presence counts only the time the
+  gateway listens, so a stop expires none of it; a position's currency counts true time (*Which
+  clock counts*, under *Positions*). An age below zero (the clock went back) counts as zero. The
+  state file holds no position beyond what it holds today (a current companion's kept document).
+* **One set of times decides every state, and every front end reads the result.** The cost, a
+  module that grows with each consumer, is held by keeping each rule only in its tables; the
+  module is 261 lines.
 * **A start without saved ages.** A contact without an entry of the module in the state file (the
   first start of 2.3 after 2.2, a state file lost or unreadable, a contact added while the
   gateway was stopped) takes its last report from what the gateway kept before, the newest of:
@@ -158,7 +163,9 @@ timer, and lets new sources and consumers join without new rules.
   2.2.1 ("after a start each companion has a day to be heard", decided for the patch) in the
   gateway, and makes it exact.
 * **Thresholds are fixed.** They reuse ADR 0024's bound and the telemetry day; there is no new
-  setting.
+  setting. So presence and position currency cannot drift apart, and nobody has to tune a knob
+  whose effect only shows after days. Erring to quiet after a start without saved ages never
+  claims a companion is heard that was not.
 * **`recent`** is `true` while a contact is silent for less than 24 h, the telemetry day,
   whether it is asked or not. It is not a presence value: an asked companion is `quiet` from
   W on and still `recent` until the day is over. It is the one fact that decides whether a
@@ -179,11 +186,17 @@ other keys, so that it cannot drift from them:
   newest telemetry answer that carried a position (also when it did not move)" (`views.py:150`,
   [mqtt-api.md](../mqtt-api.md), contact document);
 * for a position from adverts, it equals `advert_heard_at`, a new key: the gateway's time of the
-  newest advert it heard, which carried the position (a checked advert without one ends it).
+  newest advert it heard from the contact, which carried the position (a checked advert without
+  one ends it).
 
-Where that key is `null` (no advert heard yet, or a schedule restored after the clock went back),
-the fix's own time stands in (`Fix.at`, `core/mesh.py:231-251`). `position_received_at` keeps its
-meaning and stays a telemetry time; extending it to adverts would change what it means.
+`advert_heard_at` is published for every contact type and whatever the position's source, so a
+warning can say how old a companion's advert is while its position comes from telemetry, and a
+site's advert says when the site was last heard. It is on the gateway's clock, not the contact's
+(`last_advert`), which an unsynced companion gets wrong. It survives a restart: the state file
+keeps its age beside the module's ages. Where the key a report time needs is `null` (no advert
+heard yet, or ages or a schedule restored after the clock went back), the fix's own time stands in
+(`Fix.at`, `core/mesh.py:231-251`). `position_received_at` keeps its meaning and stays a
+telemetry time; extending it to adverts would change what it means.
 
 | `position_state` | Condition | Map |
 | --- | --- | --- |
@@ -195,13 +208,24 @@ meaning and stays a telemetry time; extending it to adverts would change what it
 
 * **Silence ages a position.** It is ADR 0024's rule for telemetry (two unanswered requests, the
   time bound, telemetry paused, the radio away), and 1 h after its report for a companion's
-  advert position (`CURRENT_MIN_S`, `core/telemetry.py:74`).
+  advert position (`CURRENT_MIN_S`, `core/telemetry.py:74`). An advert is a one-off broadcast with
+  no answer behind it, so it gets ADR 0024's least bound. A household that wants a `person` to
+  follow a companion uses telemetry, and the dashboard flags sharing in adverts as a problem
+  anyway.
 * **Withdrawal ends a position at once, without a last known one.** Withdrawal means a checked
   advert without a position; answers that are current but carry no fix for more than an hour
   (`no_position`, `LOCATED_S`, `core/telemetry.py:76`); an exclusion from telemetry; a removal
   from the radio; or telemetry switched off in the configuration. `position_state` becomes
   `null` at once: the tracker turns unavailable, and *Last known position* carries no
-  coordinates.
+  coordinates. A lost fix withdraws nothing: the firmware keeps reporting the last valid one
+  (`src/helpers/sensors/EnvironmentSensorManager.cpp:927-955` at `companion-v1.18.0`). So
+  withdrawal is the owner's choice, not ageing, and the gateway honours it at once. The fold
+  names the reason (GPS off, location not allowed, excluded), so the end is transparent.
+* **The last known position.** *Last known position* holds a time only while the tracker no
+  longer stands behind the position (`ageing`, `last_known`). So it writes rows per absence, not
+  per answer, and while the position is current the tracker carries it. Its position is the
+  newest the companion reported, with that report's time: an excursion that silence ended
+  included (*Movement*).
 * **The coordinate keys keep their documented rule.** `latitude`, `longitude`, `altitude_m`,
   `position_at` and `position_source` stay "its newest known position", and "a position from
   telemetry expires (`position_current`); the document keeps it" (`docs/mqtt-api.md`, contact
@@ -211,40 +235,75 @@ meaning and stays a telemetry time; extending it to adverts would change what it
   take the coordinates away today (`core/mesh.py:231-239`, `:332-350`; a removed contact has no
   document). `position_state` says whether the gateway still stands behind them; every entity and
   card follows `position_state`, never the bare coordinates. Setting them to `null` would change
-  what a documented key means, which is breaking within 2.x
-  ([compatibility](../development.md#compatibility)); it waits for 3.0 (*Revisit when*).
+  what `latitude` means ("its newest known position"), which is breaking within 2.x
+  ([compatibility](../development.md#compatibility)). The broker is the household's, and every
+  entity follows `position_state`. It waits for 3.0
+  ([#252](https://github.com/dkuenzel/meshcore-home-gateway/issues/252), *Revisit when*).
 * **The horizon** is `[telemetry] last_known_days`, 7 by default, 0 to 30. It bounds how long
   Home Assistant shows a silent companion's last known position: after it, `position_state` is
   `null`, and no entity carries the position. 0 shows no last known position: silence then ends
   a position as withdrawal does. With the history on, the horizon is never longer than
   `[history] positions_days`. The horizon applies with or without the history; without the
   history the gateway also loses the position at a restart, as it loses today's expired values.
+  The horizon is a privacy retention, not part of the ageing: it bounds what the map shows now.
+  The recorder's retention and its documented exclusions bound the past, for the tracker as for
+  the *Last known position* sensor.
 * **The horizon's default is a change for existing installations.** Up to 2.2 no last known
   position shows (as `0` would). The settings registry therefore records the key's first default
   with the effect *widens* against that behaviour
   ([ADR 0036](0036-the-settings-registry-recommendations-and-the-update-review.md)): a new
   installation shows last known positions for 7 days, and the update into 2.3 asks before it
   shows them; an unattended update writes `last_known_days = 0`.
-* **Which clock counts.** Currency follows ADR 0024's ages: a stopped gateway ages nothing, a radio
-  that is away does (a `person` must not stay `home` on a position nobody confirms). The horizon is
-  a retention and follows the wall clock, as the history's purge does. Every time shown is a wall
-  time.
+* **Which clock counts.** Two clocks, each for its own question. Presence counts only the time
+  the gateway listens (*Presence*). A position's currency counts true time, as ADR 0024's saved
+  schedule does (`Scheduler._restore`, `core/telemetry.py`: the age of the last answer plus the
+  time stopped): a short restart expires nothing, since the ages are saved; a radio that is away
+  ages it, and so does a stop longer than the bound, since nobody confirmed the position
+  meanwhile (a `person` must not stay `home` on a position nobody confirms). The first answers
+  confirm it again within minutes. The horizon is a retention and follows the wall clock, as the
+  history's purge does. Every time shown is a wall time.
 
 ### Movement (#177)
 
 One movement rule replaces the two of today (`FIX_MOVED_M`, `MOVED_M`). It applies to telemetry
 fixes only; advert positions follow ADR 0025.
 
+* **The reference** is the telemetry fix the gateway publishes, and nothing else (R1). The poller
+  passes it with every answer (`telemetry_poller.py`, `rest=`), and the scheduler takes it
+  whenever it differs from its own: after a restart the companion rests there, in the class
+  saved; after an advert took its place, or none is published, the next fix is published; after
+  silence settled an excursion (R4, below), the companion is on a trip from it. So the rule and
+  the document never disagree about where a companion rests.
 * **At rest** the published position is the reported fix where the companion came to rest: the
   last fix of its trip, with the accuracy of 15 m (`TELEMETRY_ACCURACY_M`, `views.py:28`). It is
   not a mean. Each answer with a fix refreshes the report time, never the coordinates.
-* **An excursion** is a fix farther than the rest radius R from the rest fix. R is
-  `[telemetry] rest_radius_m`, 50 m by default (today's `MOVED_M`), 25 to 500. The gateway then
-  asks once more after the moving interval (a probe, inside the lanes).
+* **An excursion** is a fix farther than the rest radius R from the reference. R is
+  `[telemetry] rest_radius_m`, 50 m by default (today's `MOVED_M`), 25 to 500. The gateway holds
+  the fix in memory and asks once more after the moving interval (a probe, inside the lanes).
 * **A probe within R drops the excursion.** It is neither published nor stored.
 * **A probe beyond R confirms the move.** The excursion fix and the probe fix are published, so
   the trip starts where the move was seen. Every fix of the trip is then published, and only the
   fixes of a trip draw a line.
+* **An answer changes the published fix only when the rule publishes it** (R2), whatever the
+  source of the position it would replace: a kept, held or dropped fix replaces no position, one
+  from an advert included. Where there is none, the answer's fix is taken; the rule publishes it
+  at any rate, as it has no reference.
+* **Silence settles a held excursion** (R4). When the position turns `last_known` while a fix is
+  held (the probe and its retry went unanswered: a companion that left range right after one
+  far fix), the held fix becomes the published one, with its own time, and is stored. The last
+  known position is then the newest place the companion reported, not where it rested before it
+  left. Silence settles the hold rather than dropping it, because a resting companion within
+  range answers its probe: a probe unanswered right after a far fix is itself evidence of a
+  departure. The rare case, a stray fix, a lost probe and its retry, and then silence, shows the
+  stray place as the last known position, with its own time. While the companion is silent the
+  tracker does not show the settled fix, as it is unavailable in `last_known`, and a `person`
+  never follows the sensor. The companion counts as on a trip from that fix, so its next fix is
+  published at once, and a companion that comes home goes from unknown to home without passing
+  through the far place. An answer without a fix within the hour of it makes it current, as it
+  does for the last fix of a trip (ADR 0024); a companion answers without one only with its GPS
+  off or its location not allowed, since the firmware otherwise reports its last valid fix. A
+  withdrawal (with the horizon at 0, silence itself), or an advert whose position took the place
+  of the fix the excursion was measured from, discards the held fix instead.
 * **A trip ends** with two answers within R of each other (today's `STILL_POLLS`). The interval
   then doubles from the moving interval up to the rest interval (90 s, 3, 6, 12, 15 min next to
   the gateway), instead of jumping.
@@ -254,10 +313,30 @@ fixes only; advert positions follow ADR 0025.
 * **Published**: `motion` (`resting` or `moving`, `null` for a contact without a telemetry
   position) and `motion_since`. A probe counts as resting and the settling as moving: the inner
   states stay private, and a later value is a compatible addition.
-* **Restart**: the class is saved as today; the rest fix is seeded from the kept document's
-  position (in the state file only while current, as today). No new position is stored.
+* **Restart**: the class is saved as today; the reference is the published fix, which the first
+  table read restores from the history (R1). No new position is stored. A held excursion is
+  saved as on a trip: its fix lives in memory only, and the scheduler does not see a settle, so
+  after the restart the next fix is published at once, from the settled fix or from the rest.
+* **A position a companion broadcasts** is its newest report and replaces a telemetry fix
+  (ADR 0025). The rule starts again from the next answer, so such a companion draws a point per
+  advert, one more reason to stop sharing.
+* **Each hold, drop, confirm and settle** writes one debug line with its distance in metres from
+  the published fix, never a coordinate: the measurement of R in the field, without a new
+  interface.
 * **Hints** (a path change, a message over another path) are an extension point of the model,
   off in this increment.
+
+R is twice the cell of the payload plus a receiver's error and half Home Assistant's default home
+zone, so drift at rest stays inside it. The probe delays only the start of a move from rest, since
+trip fixes and an arrival during a trip are published at once. The published fix is what the
+companion reported, with 15 m accuracy, so zones work as before.
+
+Telemetry carries no accuracy or fix age (`src/helpers/sensors/EnvironmentSensorManager.cpp:684-689`
+at `companion-v1.18.0`: latitude, longitude and altitude only), so the gateway can judge a fix only
+by the next answer. The probe guards the start of a move, where a false zone change does the most
+harm. A stray fix during a trip or at its start draws one spike and may touch a zone for one
+interval, as with any GPS tracker in Home Assistant. A speed gate (Traccar's `filter.maxSpeed`)
+would catch only jumps of kilometres within 90 s, a lot of machinery for little.
 
 ### The automatic clear (#184)
 
@@ -297,12 +376,17 @@ So the clear is designed against the race.
      a push for this key (`ADVERT`, `PATH_UPDATED`, `CONTACT_DELETED`) arrived after s0
      (`_command(..., unless=...)`, `radio/session.py:847-875`); it is tried once more after 10 s.
   4. Its `OK` is frame s1. The firmware writes pushes and answers to one link in the order it
-     handles them (`MyMesh::loop`, `MyMesh.cpp:2415-2434`; pushes written at once, `:342-411`)
-     *(inferred from the code; a firmware test confirms it)*. So a push for this key between s0
-     and s1 is a change the radio made between the read and the write. The gateway then undoes
-     its own effect: `CONTACT_DELETED` → `REMOVE_CONTACT`; `PATH_UPDATED` → `RESET_PATH`;
-     `ADVERT` → that newer advert counts as not checked, which errs to warn (ADR 0025) until the
-     next advert. It never writes logged data back.
+     handles them: `MyMesh::loop` handles the link and the radio in one thread
+     (`MyMesh.cpp:2415-2434`), and writes pushes at once (`:342-411`). So a push for this key
+     between s0 and s1 is a change the radio made between the read and the write. The gateway
+     then undoes its own effect: `CONTACT_DELETED` → `REMOVE_CONTACT`; `PATH_UPDATED` →
+     `RESET_PATH`; `ADVERT` → that newer advert counts as not checked, which errs to warn
+     (ADR 0025) until the next advert. It never writes logged data back. The order is inferred
+     from the code; the session's tests show what the gateway does for each order, and a
+     firmware test of it is tracked in
+     [#253](https://github.com/dkuenzel/meshcore-home-gateway/issues/253). A wrong inference
+     costs at most a warning until the next advert, ADR 0025's class of an advert the gateway
+     could not check.
 * **Then** the table read that every contact write triggers shows the record without a position.
   The observer publishes; the `contact` event `position_cleared` (key, prefix and name, never a
   coordinate) and one info line follow. The name is the one the observer keeps, canonical by
@@ -351,7 +435,7 @@ the gateway's radio runs a firmware with U1, from a fork or from an upstream rel
 | *Heard* (`sensor`, new; unique ID `…_presence`, entity ID `sensor.mesh_<slug>_heard`) | device class `enum`, options `heard`, `quiet`, `long_quiet`, `never`; state `presence`; the attribute `recent`; no entity category; unknown for a document of an older version |
 | *Last known position* (`sensor`, new; unique ID `…_last_position`, entity ID `sensor.mesh_<slug>_last_position`) | device class `timestamp`, icon `mdi:map-clock-outline`, no entity category; state `position_reported_at` while the position is `ageing` or `last_known`, else unknown; the attributes `latitude`, `longitude`, `gps_accuracy` (telemetry only) and `position_source` only while `last_known` |
 | *Position* (`device_tracker`) | available while `position_state` is `current`, `ageing` or `fixed`; a document without the key keeps today's rule (`position_current is not false`, `mqtt/contact_devices.py:119-123`); new attributes `motion` and `motion_since` |
-| *Position in adverts* (`binary_sensor`) | new attribute `advert_heard_at`, so a warning can say how old the advert is |
+| *Position in adverts* (`binary_sensor`) | new attribute `advert_heard_at`, so a warning can say how old the advert is: the card of a position broadcast to everyone shows it beside each device |
 | *Last heard* | unchanged; exact once the companion is quiet (above) |
 | *Position in adverts* on the gateway's device | new attributes `recent` and `recent_total`: the companions that carry their position and are `recent` (heard within the last day) |
 
@@ -365,8 +449,10 @@ the gateway's radio runs a firmware with U1, from a fork or from an upstream rel
   no position attributes (core `helpers/entity.py:1124-1130`, 2026.10.2). The rule of
   `mqtt/contact_devices.py:12-14` becomes "at most one entity per contact at a time".
 * **A sensor never moves a `person`**: a `person` reads only `device_tracker` entities and skips
-  unavailable ones (core `components/person/__init__.py:85`, `:93`, 2026.10.2). So the presence
-  trap of ADR 0024 stays closed.
+  unavailable ones (core `components/person/__init__.py:85`, `:93`, 2026.10.2). So a sensor can
+  never put anyone in a zone, and the presence trap of ADR 0024 stays closed. A tracker kept
+  available, or a second tracker, would reopen it; a disabled-by-default entity would clear the
+  device, so both new entities are enabled.
 * **The last known sensor shows its age without a state per minute**: Home Assistant renders a
   timestamp relative ("3 hours ago") in rows, tiles and more-info.
 * **Motion gets no entity of its own** (the maintainer's decision): it is a document key and two
@@ -486,14 +572,33 @@ for telemetry, and a test keeps the two equal. These behaviours change, listed u
   "answering" check (2.3a4), #167's replace candidate ("heard after OLD's last report"), #188's
   "heard again", and pushed reports.
 * Bad, because the gateway now writes contact records on its own initiative, under the managed
-  profile. `manage = "observe"` is the only way to stop it.
+  profile. It writes only what the companion's own newest checked advert says, never a position;
+  `manage = "observe"` is the only way to stop it.
 * Bad, because every Home Assistant user sees each companion's presence, and its last known
   position for up to `last_known_days` (T7). The recorder keeps both for its `purge_keep_days`
   (10 days by default), longer than the horizon.
 * Bad, because a confirmed move shows one probe later: 90 s next to the gateway, up to about
   5 minutes over three repeaters. A zone change waits as long.
-* Bad, because an unconfirmed excursion is data the gateway received and drops. A companion that
-  leaves range right after one far fix shows its last known position where it rested.
+* Bad, because an unconfirmed excursion is data the gateway received and drops when its probe
+  lies within R. A companion that leaves range right after one far fix shows that fix as its last
+  known position once silence settled it (R4), and on the tracker only as the last fix of a trip
+  shows: after an answer without a fix within the hour of it. A stray fix right before a silence
+  shows there as well.
+* Bad, because without fix quality the gateway cannot tell three classes of outlier from a real
+  move: a stray fix during a trip (every fix of a trip is published), a jump that coincides with
+  the start of a real move (the probe confirms both), and an offset that lasts longer than one
+  probe, as GPS indoors can (confirmed as a short trip). Each heals by itself: two answers within
+  R end a false trip, and none can lock a companion out the way a speed filter can.
+* Bad, because a companion that answers again after silence from a place beyond R of its last
+  known position is probed before that place is published: until the probe, the last known
+  position shows as current (90 s next to the gateway). The probe protects the common case, a
+  companion back at home whose first fix after silence, or after its own restart, is an outlier.
+* Bad, because a restarted companion reports the position saved with its settings until its GPS
+  has a fix in this boot (O3: `examples/companion_radio/MyMesh.cpp:981` sets the sensor's position
+  from the settings at start, at `companion-v1.18.0`). Outdoors the probe usually catches it, as a
+  cold fix comes within a minute; indoors it persists and is confirmed, so a companion that
+  rebooted elsewhere within the mesh's range can show at its saved place, often home. Telemetry
+  says nothing about a reboot or a fix's age; the fix is upstream (*Revisit when*).
 * Bad, because a companion's advert position is current for an hour only. A household that shares
   positions in adverts on purpose sees them turn last known.
 * Bad, because two new entities per companion add to the device page and the entity list.
@@ -501,7 +606,8 @@ for telemetry, and a test keeps the two equal. These behaviours change, listed u
   horizon, as 2.2 does: a broker client that reads `contacts/<key>` reads the newest known
   position as long as the gateway keeps it (in memory, and across a restart from the history for
   `positions_days`). The horizon bounds what Home Assistant shows,
-  not what the bus keeps. Ending it in the document is a breaking change and waits for 3.0.
+  not what the bus keeps. Ending it in the document is a breaking change and waits for 3.0
+  ([#252](https://github.com/dkuenzel/meshcore-home-gateway/issues/252)).
 * Neutral, because a push lost on a TCP link during the few milliseconds of a clear can leave the
   older advert's fields in the record until the next advert. It is the class of ADR 0025's
   "an advert the gateway could not check".
@@ -514,8 +620,9 @@ for telemetry, and a test keeps the two equal. These behaviours change, listed u
   record, and never writes one. A forged unflagged copy decides only in ADR 0025's residual case,
   and G0 keeps the adjacent log deciding. Nothing new is transmitted.
 * **B2, the radio's link.** The gateway sends one new read (30) and a contact write (9) outside
-  connect, under ADR 0020's firmware gate. It trusts the firmware's push order; a firmware test
-  pins it.
+  connect, under ADR 0020's firmware gate. It trusts the firmware's push order, inferred from the
+  code; a wrong inference costs at most a warning until the next advert, and a firmware test of
+  the order is tracked in [#253](https://github.com/dkuenzel/meshcore-home-gateway/issues/253).
 * **B3, the broker.** The documents gain keys. No new request is accepted.
 * **B4 and B5, Home Assistant and its users.** Presence and last known positions reach every
   user (T7) and the recorder (T8), and not Assist by default. `privacy.md` describes what the
@@ -524,8 +631,9 @@ for telemetry, and a test keeps the two equal. These behaviours change, listed u
   (10 days by default, longer than the horizon); every Home Assistant user sees last known
   positions on the map for up to `last_known_days`; the retained document keeps the newest
   position as in 2.2; and the recorder exclusions for both sensors.
-* **B6, the container.** The state file gains ages, never a position. The history gets fewer rows
-  at rest, and never an excursion.
+* **B6, the container.** The state file gains ages, the age of each contact's newest advert among
+  them, never a position. The history gets fewer rows at rest, and an unconfirmed excursion only
+  once silence settled it as the last known position.
 * **B7, the project.** Not touched.
 
 The threat model's rows T3 (a bounded clear of its own record) and T7 (presence, and last known
@@ -542,8 +650,15 @@ positions for up to `last_known_days`) say so in this pull request, marked as pr
   saved stop, and one contact without an entry beside others with one.
   Properties (hypothesis): without a new report the states never move towards `heard` or
   `current`; a report with a fix always gives `current`; a withdrawal always gives `null`;
-  `last_known` never follows a withdrawal; noise within R never changes the published fix; an
-  unconfirmed excursion is never published or stored.
+  `last_known` never follows a withdrawal; noise within R never changes the published fix.
+* **The movement rule through the real scheduler and observer** (hypothesis, answers near, far
+  and without a fix, requests unanswered, adverts with a changed position, exclusions and
+  restarts, in any order): after each answer the scheduler's reference is the telemetry fix the
+  observer publishes; a held fix shows as `current` or `ageing` only once its probe confirmed it,
+  and one silence settled only as the last fix of a trip does, after answers without a fix within
+  the hour of it; a last known telemetry position lies within R of the newest fix reported. A
+  companion that comes home after a settled excursion, also across a restart, never shows the far
+  place as current.
 * **The scheduler**: probe timing, the settle doubling, the base on the last report, the lanes
   still bounding, a restart.
 * **Codec**: golden frames for command 30 and for the cleared record (bytes 135–142 zero, no
@@ -556,7 +671,8 @@ positions for up to `last_known_days`) say so in this pull request, marked as pr
   candidates than the queue holds (nine), then a household add and a removal: neither is refused
   `busy`, and both run before the remaining clears.
 * **Views**: `position_reported_at` equals `position_received_at` for every telemetry position
-  and `advert_heard_at` for every advert position; the coordinates of a 2.2 document are kept
+  and `advert_heard_at` for every advert position; `advert_heard_at` for every contact, and its
+  age across a restart in the state file; the coordinates of a 2.2 document are kept
   after `no_position`, with telemetry switched off and past the horizon, while `position_state`
   is `null`.
 * **Advert check (G0)**: the rule table on both firmware behaviours; the harness suites against
@@ -565,7 +681,8 @@ positions for up to `last_known_days`) say so in this pull request, marked as pr
   record 0, 0, one `position_cleared`; the sweep after a restart; states over a set clock in the
   documents and retained topics.
 * **Real firmware** (ADR 0026): command 30 answers the record; the cleared record survives a
-  reboot; `lastmod` moves; an advert delivered while the write is queued arrives before the `OK`.
+  reboot; `lastmod` moves; an advert delivered while the write is queued arrives before the `OK`
+  (not built yet: [#253](https://github.com/dkuenzel/meshcore-home-gateway/issues/253)).
 * **Home Assistant contract tests** on 2026.10.2 and 2026.11.0: the tracker unavailable and the
   sensor with coordinates in `last_known`; a `person` follows only `current` and `ageing`; a 2.2
   document keeps today's behaviour; an advert-only tracker turns unavailable after an hour; the
@@ -581,9 +698,13 @@ positions for up to `last_known_days`) say so in this pull request, marked as pr
   the `position_cleared` event in every shipped language.
 * **Browser check** in every language at 360×800 and 1280×800, light and dark: the blue-grey
   marker at 3:1 against the real map tiles, or another theme colour.
-* **Hardware checklist**: stop sharing, advert nearby, see `position_cleared`; walk out of range
-  and watch `ageing`, `last_known` and the `person`; switch GPS off and see the position end
-  without a marker; 24 h at rest indoors draws one point.
+* **Hardware checklist** ([testing.md](../testing.md#hardware-checklist), steps 31, 38 and 41),
+  before 2.3.0 ([#256](https://github.com/dkuenzel/meshcore-home-gateway/issues/256)): stop
+  sharing, advert nearby, see `position_cleared`; walk out of range and watch *Heard*, `ageing`,
+  `last_known` and the `person`; drive out of range from rest and see the last fix reported as
+  the last known position, with its time; switch GPS off and see the position end without a
+  marker; 24 h at rest indoors draws one point, and the debug lines give the distances of each
+  hold.
 
 ## Pros and Cons of the Options
 
@@ -664,6 +785,11 @@ positions for up to `last_known_days`) say so in this pull request, marked as pr
 
 ## More Information
 
+Rewritten in place on 2026-12-04, while proposed, after the review of 2.3.0a3 (#177): the
+published telemetry fix as the movement rule's only reference, a held excursion settled by
+silence and saved as on a trip, `advert_heard_at` for every contact and across a restart, the two
+clocks, and the reasons for what stays.
+
 ### Amended records
 
 Each carries a dated amendment line of 2026-11-15 that names this record as a proposal for
@@ -723,11 +849,27 @@ Refinements of this record, for the review of this pull request:
   2.3 does not show every companion as `never`.
 * **The horizon's default asks existing installations** (*Positions*), by the consent rules the
   maintainer decided for a default that widens.
+* **The published telemetry fix is the movement rule's only reference** (R1), and an answer
+  changes it only when the rule publishes it (R2): the review of 2.3.0a3 found a held fix
+  published and stored while the position came from an advert, where the scheduler's reference
+  and the published fix had parted (#177). Keeping the rule's verdict and the published fix in
+  one place closes that class, not only the case found.
+* **Silence settles a held excursion** (R4): a last known position is the newest place the
+  companion reported, with its time, as decided for #184, not where it rested before it left.
+  Keeping the drop and only stopping the report time on a hold was considered: true, but it loses
+  the departure and parts `position_reported_at` from `position_received_at`. Keeping a settled
+  fix off the tracker until a probe confirms it was considered too: it needs a second rule of
+  currency for that one fix, kept across a restart, for a departure followed by the GPS switched
+  off within the hour; the settled fix ages as the last fix of a trip instead.
+* **`advert_heard_at` for every contact, across a restart**: an advert position heard minutes
+  before a restart stays current after it, and the advert card can say how old each advert is.
+  The key is new in 2.3, so its meaning is fixed before 2.3.0. The record's `last_advert` was
+  considered instead: it is on the contact's clock, which an unsynced companion gets wrong.
 
 ### As built
 
 The record is built in steps within 2.3.0a2. Each step adds here what it built and where it
-differs from the text above.
+differs from the text above. Each reading below is the simplest that keeps the decided guarantee.
 
 **Presence (#168).** `core/companion.py` keeps the records; the observer feeds them and owns the
 listening clock (the session's connect to its end, monotonic), and the state file keeps the
@@ -766,8 +908,11 @@ the last run. Built as decided, with these readings of the text:
 * **Ageing needs the poller's interval**: while the poller asks nobody (telemetry paused), a
   telemetry position that ADR 0024 still counts as current stays `current`; the scheduler ends it
   at the bound of its answers.
-* **`advert_heard_at` is this run's**: the gateway does not keep it across a restart; until the
-  next advert, the fix's own time stands in, as decided for a missing time.
+* **`advert_heard_at` across a restart** is its age, `advert_age_s`, in the state file's section
+  `companions`, beside the contact's ages. The first table read takes it, unless the contact
+  heard a newer advert in this run; none comes back while the clock is behind the save, and the
+  fix's own time stands in, as decided for a missing time. A saved age that is not valid is left
+  out alone.
 * **The tracker keeps needing a position**: available while `position_state` is `current`,
   `ageing` or `fixed`, and the document has coordinates.
 * **Later steps**: the automatic clear and G0, the tracker of every companion from the start
@@ -804,7 +949,8 @@ Built as decided, with these readings of the text:
 * **The firmware tests** show command 30, the record written back without its position, its
   last-modified time and a reboot, and the clear in the service at step 41; the order of a push
   and the write's `OK` stays inferred from the code, and the session's tests show what the
-  gateway does for each order.
+  gateway does for each order; the firmware test of the order is
+  [#253](https://github.com/dkuenzel/meshcore-home-gateway/issues/253).
 
 **The tracker from the start (#184, #169 step 1).** Every companion's device, and that of a
 contact of a type the gateway asks, announces its tracker with the device; it is unavailable
@@ -838,18 +984,25 @@ map's help read the positions, as decided, with these readings of the text:
 **One movement rule (#177).** `core/companion.py` holds the rule (`moved()`, `pace_s()`). The
 scheduler keeps each contact's `Movement` and says with each answer what its fix does: `keep`,
 `hold`, `drop`, `confirm` or `publish`. The observer holds an excursion's fix in memory and
-publishes and stores it only on `confirm`, right before the probe's. `[telemetry] rest_radius_m`
-is R. Built as decided, with these readings of the text:
+publishes and stores it only on `confirm`, right before the probe's, or when silence settles it,
+at the publish that finds the position `last_known`. `[telemetry] rest_radius_m` is R. Built as
+decided, with these readings of the text:
 
 * **Beyond R** is farther than R; a fix exactly R away is within it.
 * **A trip ends** with two answers in a row within R of the fix before. While settling, a fix
   beyond R of the rest fix is an excursion again, probed as at rest, so a stop at a crossing
   costs at most one probe and loses no point.
 * **A probe without a fix** decides nothing: the excursion stays held until an answer with one.
-* **The seed after a restart** is the telemetry fix the gateway publishes, which the first table
-  read restores from the history; without one, the first fix is published.
-* **The class kept** in the state file is the trip's (`still`); a probe and the settling start
-  again at rest after a restart.
+* **The reference** is the telemetry fix the observer publishes (`Observer.telemetry_fix`),
+  passed with every answer (`Scheduler.answered(..., rest=)`). In memory none (a restart): the
+  companion rests at the one restored from the history, in the class saved. None published (an
+  advert took its place, or there was none): the next fix is published, the class kept. Another
+  fix (silence settled an excursion): on a trip from it.
+* **The class kept** in the state file is the trip's (`still`); the settling starts again at
+  rest after a restart. A contact with a held fix is saved as on a trip (`still` 0): the held fix
+  is lost with the restart, and silence may have settled it, so the next fix is published
+  whichever reference the history restored. Resting there would hold a companion's arrival home
+  and show the settled far fix as current until the probe.
 * **Due from the answer**: from when it came, as its age counts. A sign of life still brings the
   next request to an interval after the last request.
 * **`motion` and `motion_since`** come from the scheduler, which keeps the value published and
@@ -873,7 +1026,8 @@ depends on neither.
   small contributions in order: U1 the advert clear, U3 push subscriptions after an issue, U4 a motion
   wake later. G0 lands in 2.3 whatever is decided: it is right on stock firmware, and it is needed
   before the gateway's radio runs any firmware with U1. The source `pushed` and a subscription
-  manager wait for a protocol shape upstream agrees to. Polling stays the default.
+  manager wait for a protocol shape upstream agrees to. Polling stays the default. A fourth item
+  joins the list: GPS in telemetry only after a fix in this boot, or with the fix's age (O3).
 
 ### Revisit when
 
@@ -883,11 +1037,15 @@ depends on neither.
   until the firmware floor passes it;
 * MeshCore offers pushed telemetry for companions (ADR 0018's own revisit clause);
 * the firmware gains a command that writes only the position, or reports an advert's content;
-* noise measurements show 50 m too small or too large, or the telemetry carries a fix age or an
-  accuracy;
+* noise measurements show 50 m too small or too large (the debug lines of each hold give the
+  distances), or the telemetry carries a fix age or an accuracy;
+* MeshCore reports GPS in telemetry only after a fix in this boot, or with the fix's age (O3,
+  proposed upstream on #189): a restarted companion's saved position then no longer reaches the
+  gateway as a fix;
 * Home Assistant changes how a `person`, the map's entity options or availability work;
-* 3.0 is planned: whether the coordinates of a withdrawn position, and of one past the horizon,
-  become `null` in the document.
+* 3.0 is planned ([#252](https://github.com/dkuenzel/meshcore-home-gateway/issues/252)): whether the
+  coordinates of a withdrawn position, and of one past the horizon, become `null` in the
+  document.
 
 ### Sources
 

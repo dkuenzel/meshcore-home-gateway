@@ -162,7 +162,6 @@ def contact_document(
     node, fix, readings = tracked.node, tracked.fix, tracked.readings
     check = tracked.advert if node.node_type == NodeType.CHAT else None  # companions only
     from_telemetry = fix is not None and fix.source == "telemetry"
-    from_adverts = fix is not None and fix.source == "advert"
     telemetry_current, position_current = _current(telemetry_state, from_telemetry)
     named = readings.named if readings else None
     moving = motion if from_telemetry else None
@@ -196,7 +195,7 @@ def contact_document(
         # `position_received_at` for telemetry, `advert_heard_at` for adverts (ADR 0035)
         "position_state": position_state,
         "position_reported_at": iso(reported_at(tracked)),
-        "advert_heard_at": iso(tracked.advert_heard_at) if from_adverts else None,
+        "advert_heard_at": iso(tracked.advert_heard_at),  # the newest advert, whatever the source
         # whether a companion rests or moves, by the movement rule's telemetry fixes (ADR 0035)
         "motion": moving[0] if moving else None,
         "motion_since": iso(moving[1]) if moving else None,

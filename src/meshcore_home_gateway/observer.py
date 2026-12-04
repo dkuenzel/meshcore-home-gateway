@@ -64,6 +64,7 @@ from meshcore_home_gateway.core.model import (
     MessageKind,
     Position,
     Target,
+    distance_m,
     split_sender_name,
 )
 from meshcore_home_gateway.core.profile import ProfileReport
@@ -127,6 +128,12 @@ from meshcore_home_gateway.views import (
 
 log = logging.getLogger(__name__)
 log.addFilter(FAILURES)  # caught bugs counted, their tracebacks thinned out
+# what the movement rule did with a held fix: a debug line with the distance, never a place
+_HOLDS = {
+    "hold": "telemetry %s: fix held for its probe, %.0f m from the published fix",
+    "drop": "telemetry %s: held fix dropped, its probe %.0f m from the published fix",
+    "confirm": "telemetry %s: held fix confirmed, its probe %.0f m from the published fix",
+}
 
 RECENT_MESSAGES = 50  # kept in memory for the history document
 LOGGED_ADVERT_S = 10.0  # a logged advert is matched to the radio's push this long
@@ -310,18 +317,21 @@ class Observer:
         self._restore()
 
     def _restore(self) -> None:
-        """What earlier runs left: the last checked advert of each companion (the state file),
-        and what the history knows: recent messages, positions, last heard, the readings of each
-        contact's newest answer. An excluded contact gets back neither its readings nor a position
-        from telemetry, and while the exclusions cannot be read no contact does (they may exclude
-        anyone). A contact whose forget an earlier run did not end has neither its messages among
-        the recent ones nor its heard node: its forget goes on at the first table read, or is
-        dropped there (ADR 0037)."""
+        """What earlier runs left: the last checked advert of each companion and when each
+        contact's newest advert was heard (the state file), and what the history knows: recent
+        messages, positions, last heard, the readings of each contact's newest answer. An
+        excluded contact gets back neither its readings nor a position from telemetry, and while
+        the exclusions cannot be read no contact does (they may exclude anyone). A contact whose
+        forget an earlier run did not end has neither its messages among the recent ones nor its
+        heard node: its forget goes on at the first table read, or is dropped there (ADR 0037)."""
         journal = self._journal.entries if self._journal is not None else ()
         self._withheld = {key for key, _ in journal}
         if self._advert_checks is not None:  # also without a history: the first read needs them
             for key, check in self._advert_checks.checks.items():
                 self.mesh.restore_advert(key, check)
+        if self._ages is not None:  # when each contact's newest advert was heard (ADR 0035)
+            for key, at in self._ages.adverts(self._wall()).items():
+                self.mesh.restore_advert_heard(key, at)
         if self._history is None:
             return
         self._recent.extend(
@@ -489,9 +499,13 @@ class Observer:
         had_fix, had = tracked.fix is not None, _values(tracked.readings)
         position, altitude = (found.position, found.altitude_m) if found else (None, None)
         move = answer.move if position is not None else "keep"
+        published = self.telemetry_fix(key)  # the rule's reference (R1)
+        if move in _HOLDS and position is not None and published is not None:
+            log.debug(_HOLDS[move], key[:12], distance_m(published, position))
         if move == "hold" and position is not None:
             self._held_fixes[key] = Fix(position, at, "telemetry", altitude)
-        held = self._held_fixes.pop(key, None) if move in ("drop", "confirm") else None
+        # the probe's answer ends a hold; after an advert took the place the rule starts again
+        held = self._held_fixes.pop(key, None) if move in ("drop", "confirm", "publish") else None
         if held is not None and move == "confirm":  # where the move was seen, first
             self.mesh.telemetry_fix(key, held)
             self._store_fix(key, held)
@@ -574,8 +588,9 @@ class Observer:
         return True
 
     def telemetry_fix(self, key: str) -> Position | None:
-        """The position the contact's document carries when it is from telemetry: the reference
-        of the movement rule after a restart (ADR 0035), restored from the history."""
+        """The position the contact's document carries when it is from telemetry: the movement
+        rule's only reference, passed with every answer (ADR 0035, R1); after a restart restored
+        from the history."""
         tracked = self.mesh.contacts.get(key)
         fix = tracked.fix if tracked is not None else None
         return fix.position if fix is not None and fix.source == "telemetry" else None
@@ -957,7 +972,7 @@ class Observer:
         """Hand the ages to the state file, which writes them with its next flush."""
         self._ages_saved = self._mono()
         if self._ages is not None:
-            self._ages.save(self.companions.records, self._wall())
+            self._ages.save(self.companions.records, self._wall(), self.mesh.advert_times())
 
     def _take_heard_nodes(self) -> None:
         """Nodes from the history that are not contacts become heard nodes again. One already
@@ -1520,6 +1535,8 @@ class Observer:
         tracked = self.mesh.contacts.get(key)
         if tracked is not None:
             presence, recent, position = self._shown[key] = self._status(key)
+            if self._settled(key, tracked, position):
+                presence, recent, position = self._shown[key] = self._status(key)
             if presence in ("quiet", "long_quiet"):
                 self._catch_up(key, tracked)
             document = contact_document(
@@ -1537,6 +1554,28 @@ class Observer:
             self._keep(key, document)
         elif key in self._current:  # before the first table read: later each kept is a contact
             self._restate(key)
+
+    def _settled(self, key: str, tracked: Tracked, position: PositionState | None) -> bool:
+        """A held excursion once the gateway no longer stands behind the published position
+        (ADR 0035, R4). Silence (`last_known`) settles it: the held fix, the newest place the
+        companion reported, becomes the published one with its own time and is stored; the
+        tracker does not show it while the companion is silent. Anything else ends it
+        unpublished: a withdrawal or the horizon (`None`), or an advert whose position took the
+        place of the fix it was measured from. True when it settled."""
+        if position in ("current", "ageing") or key not in self._held_fixes:
+            return False
+        held = self._held_fixes.pop(key)
+        fix = tracked.fix
+        if position != "last_known" or fix is None or fix.source != "telemetry":
+            return False
+        log.debug(
+            "telemetry %s: held fix settled by silence, %.0f m from the published fix",
+            key[:12],
+            distance_m(fix.position, held.position),
+        )
+        self.mesh.telemetry_fix(key, held)
+        self._store_fix(key, held)
+        return True
 
     def _restate_all(self, *, connect: bool = False) -> None:
         """Before the first table read: each document of the last run follows its state."""

@@ -229,6 +229,34 @@ def test_an_age_that_is_not_valid_is_left_out(tmp_path: Path, entry: object) -> 
     assert CompanionAges(JsonStateFile(path)).records == {"b2" * 32: Record(5.0, 0)}
 
 
+def test_the_age_of_each_contacts_newest_advert_survives_a_restart(tmp_path: Path) -> None:
+    """ADR 0035: `advert_heard_at`, the gateway's time of a contact's newest advert, is saved as
+    its age with the companions' ages, and comes back as the same time on the next start. An age
+    that is not valid is left out, and the contact's ages stay. Restored after the clock went
+    back, the times would lie ahead of it: none come back, so a position is never current
+    longer."""
+    path = tmp_path / "state.json"
+    store = JsonStateFile(path)
+    heard, never = "a1" * 32, "b2" * 32
+    records = {heard: Record(90.5, 1), never: Record()}
+    CompanionAges(store).save(records, 1_800_000_100.0, {heard: 1_800_000_040.0, "c3" * 32: 1.0})
+    assert store.flush()
+    contacts = json.loads(path.read_text(encoding="utf-8"))["companions"]["contacts"]
+    assert contacts == {
+        heard: {"silence_s": 90.5, "unanswered": 1, "advert_age_s": 60.0},
+        never: {"silence_s": None, "unanswered": 0},
+    }
+    again = CompanionAges(JsonStateFile(path))
+    assert again.records == records
+    assert again.adverts(1_800_000_400.0) == {heard: 1_800_000_040.0}
+    assert again.adverts(1_800_000_099.0) == {}  # the clock went back
+    for bad in (-1, float("inf"), "60", True, None):
+        contacts[heard]["advert_age_s"] = bad
+        JsonStateFile(path).save({"companions": {"saved_at": 1.0, "contacts": contacts}})
+        kept = CompanionAges(JsonStateFile(path))
+        assert (kept.records, kept.adverts(2.0)) == (records, {}), bad
+
+
 def test_ledger_remembers_the_newest_timestamp_per_sender(tmp_path: Path) -> None:
     path = tmp_path / "state.json"
     ledger = CommandLedger(JsonStateFile(path))

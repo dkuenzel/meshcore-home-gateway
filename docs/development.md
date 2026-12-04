@@ -368,7 +368,10 @@ line and Home Assistant discovery
 ([ADR 0023](decisions/0023-public-interfaces-kept-by-a-snapshot.md)). Within a major version
 each one only grows: what works with X.0.0 works the same with every X.Y.Z. An incompatible
 change waits for the next major version, and its changelog entry starts with `**Breaking:**` and
-says what users must change. Pre-releases promise nothing beyond the last release.
+says what users must change. Pre-releases promise nothing beyond the last release. The changes
+that wait for 3.0 are listed, each with its record, in
+[#252](https://github.com/dkuenzel/meshcore-home-gateway/issues/252); a record that defers one
+adds it there.
 
 **MQTT API** ([mqtt-api.md](mqtt-api.md))
 

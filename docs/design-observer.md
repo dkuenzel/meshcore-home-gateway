@@ -48,11 +48,13 @@ flowchart LR
   telemetry ([design §6.11](design.md#611-telemetry)). A position from adverts exists only while the record holds one and the
   contact's last checked advert, if any, carried one (next item); a record without a position
   drops an advert position of any contact, and a telemetry position is never touched. A telemetry
-  position replaces the fix on a confirmed move and with each fix of the trip (since 2.3,
-  *The companion state*, below; from 20 m before), or when the fix came from an advert; its
-  time is when it changed, so a companion at rest writes nothing per answer, neither in the
-  history nor in Home Assistant's recorder. It carries an accuracy of 15 m (the cell of 0.0001°
-  the encoder truncates to, and the receiver's own error). A changed advert position replaces a
+  position replaces the fix only when the movement rule publishes it (since 2.3, *The companion
+  state*, below; from 20 m before): on a confirmed move, with each fix of a trip, and where there
+  is none. The rule measures from the published telemetry fix, so the next fix after an advert
+  took its place is published at once, and a fix the rule holds replaces no position, one from
+  adverts neither. Its time is when it changed, so a companion at rest writes nothing per
+  answer, neither in the history nor in Home Assistant's recorder. It carries an accuracy of
+  15 m (the cell of 0.0001° the encoder truncates to, and the receiver's own error). A changed advert position replaces a
   telemetry fix, also at the check that shows a companion shares it again; an unchanged one does
   not. A position from telemetry expires ([design §6.11](design.md#611-telemetry)):
   `position_current` says whether it is current, and since 2.3 `position_state` how it ages; the
@@ -225,7 +227,10 @@ saved stop it runs to the start, which errs to quiet. Only a contact with none o
 **Positions.** Every published position has a report time, `position_reported_at`: for
 telemetry it is `position_received_at` (the newest answer that carried a position), for adverts
 `advert_heard_at` (the newest heard advert, which carried it); where that key is `null`, the fix's
-own time.
+own time. `advert_heard_at` is kept for every contact, whatever the position's source, and is saved
+as its age with the companions' ages (`CompanionAges`), so a restart keeps an advert position
+current for the rest of its hour; restored at the first table read, unless the contact heard a
+newer one meanwhile, and not at all while the clock is behind the time of the save.
 
 ```mermaid
 stateDiagram-v2
@@ -256,21 +261,36 @@ stateDiagram-v2
   long Home Assistant shows a last known position, with or without the history; without the
   history the gateway also loses the position at a restart.
 * `fixed`: the advert position of a repeater, room server or sensor, a site that does not expire.
-* Currency follows the schedule's saved ages, so a restart neither expires nor revives a
-  position; a radio that is away ages it (ADR 0024). The horizon follows the wall clock, as the
-  history's purge does.
+* Two clocks: presence counts only the time the gateway listens; a position's currency counts
+  true time, as the schedule's saved ages do (ADR 0024). A short restart expires nothing, a radio
+  that is away ages a position, and so does a stop longer than the bound, since nobody confirmed
+  the position meanwhile. The horizon follows the wall clock, as the history's purge does.
 
 **Motion** (telemetry fixes only). One rule replaces the observer's 20 m and the scheduler's 50 m
 ([design-telemetry.md](design-telemetry.md#611-telemetry), *Movement*):
 
+* the reference is the telemetry fix the observer publishes, passed to the scheduler with every
+  answer: restored from the history after a restart, none after an advert took its place (the
+  next fix is published), the settled fix after silence (below);
 * at rest, the published position is the fix where the companion came to rest; each answer with
   a fix refreshes its report time, never its coordinates;
-* a fix farther than `[telemetry] rest_radius_m` (50 m; 25 to 500) from it is an excursion; the
-  scheduler asks again after the moving interval;
+* a fix farther than `[telemetry] rest_radius_m` (50 m; 25 to 500) from it is an excursion: the
+  observer holds it in memory, and the scheduler asks again after the moving interval;
 * a second answer within the radius drops the excursion: it is neither published nor written to
   the history;
 * a second answer beyond the radius confirms the move: both fixes are published, then every fix
   of the trip;
+* an answer changes the published fix only when the rule publishes it, so a held fix replaces no
+  position, one from adverts neither;
+* silence settles a held excursion: once the position turns `last_known`, the held fix is the
+  published one, with its own time, and is stored, so the last known position is the newest
+  place the companion reported. The tracker does not show it while the companion is silent. The
+  companion counts as on a trip from it (also across a restart: a contact with a held fix is
+  saved as on a trip), so its next fix is published at once; an answer without a fix within the
+  hour of it makes it current, as for the last fix of a trip. A withdrawal, or an advert whose
+  position took the place of the fix it was measured from, discards it;
+* each hold, drop, confirm and settle writes one debug line with its distance in metres from the
+  published fix, never a coordinate;
 * two answers within the radius of each other end the trip; the interval then doubles back up to
   the resting one;
 * `motion` is `resting` (a probe included) or `moving` (the settling included), with

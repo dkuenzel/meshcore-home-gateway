@@ -8,6 +8,19 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Changed
+
+- `advert_heard_at` in the contact document, the gateway's time of the newest advert it heard
+  from the contact, is published for every contact type and whatever the position's source, not
+  only for a position from adverts, and is kept across a restart, saved as its age with the
+  companions' ages ([ADR 0035](docs/decisions/0035-the-companion-state-model.md)). An advert
+  position heard shortly before a restart stays current after it, rather than turning last known
+  by the older time of the advert in the radio's record.
+- The dashboard's card of a position broadcast to everyone shows beside each device when the
+  gateway heard its newest advert ("advert" and the time), from the attribute `advert_heard_at`
+  of the device's *Position in adverts*; with a gateway that does not publish it, the device's
+  Last heard, as before. Make the dashboard again to get it.
+
 ### Removed
 
 - The settings review's answer *Export first* (`export`, also `review.<key>=export` in an
@@ -21,6 +34,20 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ### Fixed
 
+- A stray telemetry fix of a companion that also shares its position in adverts (#177,
+  [ADR 0035](docs/decisions/0035-the-companion-state-model.md)): while its position came from an
+  advert, the movement rule still measured from its last telemetry fix, so a fix farther than
+  `[telemetry] rest_radius_m` from where it rested was held for a probe but published and stored
+  at once, and stayed after the probe dropped it. The rule now measures from the position the
+  gateway publishes: the next fix after an advert took its place is published, and a fix the
+  rule holds never replaces a position.
+- A companion that left range right after one far fix showed, once silent, the last known
+  position where it had rested, though it had reported the far one (#177,
+  [ADR 0035](docs/decisions/0035-the-companion-state-model.md)). Silence now settles the held
+  fix as its last known position, with the time it was reported, and the companion's next fix
+  is published at once, also after a restart of the gateway, so it comes home without passing
+  through the far place. A held fix whose position is withdrawn, or whose place an advert takes,
+  is discarded.
 - An update without a person from 2.3.0a1 or 2.3.0a2 turned on what those pre-releases did not
   have, without a question and without a line in the log: the daily update check (`[updates]
   check`), and after 2.3.0a1 the last known positions (`[telemetry] last_known_days`). It now

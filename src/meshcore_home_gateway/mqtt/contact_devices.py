@@ -144,7 +144,7 @@ PRESENCE_ATTRIBUTES = (
     "{{ {'recent': value_json.recent if value_json is defined "
     "and value_json.recent is boolean else None} | tojson }}"
 )
-ADVERT_HEARD = (  # when the advert with the position was heard, for its age (ADR 0035)
+ADVERT_HEARD = (  # when the gateway heard the contact's newest advert, for its age (ADR 0035)
     "{{ {'advert_heard_at': value_json.advert_heard_at if value_json is defined "
     "and value_json.advert_heard_at is string else None} | tojson }}"
 )
