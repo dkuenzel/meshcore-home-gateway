@@ -4,7 +4,8 @@
 
 Pure parsing. Name and type of a link or card are claims: a card's signature is not checked
 (the standard library has no Ed25519), and the radio replaces both with the node's next signed
-advert.
+advert. The name is text from the bus on its way to the radio: it is made what an add writes
+(`contact_name`) here, once, whatever `clean_received` says (ADR 0034).
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from dataclasses import dataclass
 from urllib.parse import parse_qs, urlencode
 
 from meshcore_home_gateway.core.contacts import NODE_TYPES_ADDED
+from meshcore_home_gateway.core.text import contact_name
 from meshcore_home_gateway.core.untrusted import COPY_INVISIBLE
 from meshcore_home_gateway.protocol.packet import parse_advert, parse_packet
 from meshcore_home_gateway.texts import TextError
@@ -40,7 +42,7 @@ class LinkError(TextError):
 @dataclass(frozen=True, slots=True)
 class LinkContact:
     public_key: str  # 64 lower-case hex digits
-    name: str | None  # claimed; None: none given
+    name: str | None  # claimed, as an add writes it (contact_name); None: none, or none shows
     node_type: int  # claimed; 1 for a bare key
     source: str  # "key", "link" or "card"; "heard" for a heard node picked by its label
 
@@ -90,7 +92,7 @@ def _link(query: str) -> LinkContact:
         raise LinkError(
             "unsupported_type", "the contact link has type {kind!r}, not 1 to 4", kind=kind
         )
-    return LinkContact(key.lower(), name or None, node_type, "link")
+    return LinkContact(key.lower(), _claimed(name), node_type, "link")
 
 
 def _card(raw: bytes) -> LinkContact:
@@ -102,4 +104,10 @@ def _card(raw: bytes) -> LinkContact:
         raise LinkError(
             "unsupported_type", "the contact card has type {node_type}", node_type=advert.node_type
         )
-    return LinkContact(advert.public_key.hex(), advert.name, advert.node_type, "card")
+    return LinkContact(advert.public_key.hex(), _claimed(advert.name), advert.node_type, "card")
+
+
+def _claimed(name: str | None) -> str | None:
+    """A claimed name as an add writes it: canonical, at most 31 bytes (`contact_name`, applied
+    once: it is not idempotent); None for none, or for one drawn as nothing alone."""
+    return contact_name(name or "") or None

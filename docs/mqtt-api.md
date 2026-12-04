@@ -1066,14 +1066,16 @@ request is written at most once and never repeated; then the table is read back.
 
 **Names.** A node the gateway heard advertising is added with its name, type and advert time as
 the radio checked them (a later replay of an older advert is then dropped by the radio). A link
-or card only claims name and type: they are written as given (on one line, at most 31 bytes),
-the time as 0, and the node's first advert replaces them (`verified` turns `true`). A contact card's
-signature is not checked. A bare key without a name gets its first 12 digits.
+or card only claims name and type: they are written as given, the name as the gateway reads it
+from the link or card (canonical, on one line, at most 31 bytes, whatever `clean_received`
+says), the time as 0, and the node's first advert replaces them (`verified` turns `true`). A
+contact card's signature is not checked. A bare key, or a claimed name drawn as nothing alone,
+gets the key's first 12 digits.
 
-**Results.** A request ends in one `contact` event (for the exceptions see below) that carries `request` (`add`, `remove`),
-`id`, `key` (`null` if the request named no valid key), `prefix`, and `name` and `type` as known.
-A name that only the request's link or card claims is given as the add writes it, also when
-nothing was written: on one line, canonical, at most 31 bytes, whatever `clean_received` says.
+**Results.** A request ends in one `contact` event (for the exceptions see below) that carries
+`request` (`add`, `remove`), `id`, `key` (`null` if the request named no valid key), `prefix`, and
+`name` and `type` as known. A name that only the request's link or card claims is given as it is
+read, also when nothing was written; a claim drawn as nothing alone is `null`.
 
 | `event_type` | Meaning |
 | --- | --- |

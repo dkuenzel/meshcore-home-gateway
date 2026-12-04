@@ -24,6 +24,7 @@ from meshcore_home_gateway.core import lpp
 from meshcore_home_gateway.core.contacts import HeardNodes
 from meshcore_home_gateway.core.mesh import AdvertCheck, Heard, Node
 from meshcore_home_gateway.core.telemetry import Answer
+from meshcore_home_gateway.core.text import CONTACT_NAME_BYTES, contact_name
 from meshcore_home_gateway.history import History
 from meshcore_home_gateway.mqtt import manage_entities
 from meshcore_home_gateway.mqtt.topics import Topics
@@ -328,29 +329,30 @@ def test_management_off_refuses_and_names_the_key(tmp_path: Path) -> None:
     scenario(main)
 
 
-# a stranger's link: escape, override, a run of zero-width spaces, far more than 31 bytes
-HOSTILE_NAME = "\x1b[31mEvil\u202eecilA" + "\u200b" * 5 + "X" * 200
-HOSTILE_LINK = (
-    "meshcore://contact/add?name="
-    + quote(HOSTILE_NAME)
-    + f"&public_key={DAVE.public_key.hex()}&type=1"
-)
-# the name as an add writes it (`contact_name`): canonical, at most 31 bytes
-HOSTILE_WRITTEN = "[31mEvilecilA\u200b" + "X" * 15
+# a stranger's claims: an escape, an override, zero-width spaces, far more than 31 bytes; and one
+# drawn as nothing alone, which an add writes as the key's first digits
+CLAIMED = {
+    "hostile": "\x1b[31mEvil\u202eecilA" + "\u200b" * 5 + "X" * 200,
+    "invisible": "\u200b\u3164\u200b",
+}
 
 
 @pytest.mark.parametrize("clean", [True, False])
+@pytest.mark.parametrize("claimed", list(CLAIMED))
 @pytest.mark.parametrize(
     "cause", ["management_off", "retained", "look_alike", "internal_error", "bug_in_the_write"]
 )
 def test_a_request_that_ends_unwritten_names_its_claim_as_an_add_writes_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cause: str, clean: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cause: str, claimed: str, clean: bool
 ) -> None:
-    """ADR 0034: a link's or card's name is a stranger's claim; the `contact` event of a request
-    that wrote nothing carries it as an add would write it, whatever `clean_received` says,
-    refused at once, by the worker or ended by a bug before or in the write."""
+    """ADR 0034: a link's or card's name is a stranger's claim, made what an add writes where it
+    is parsed (`contact_name`); the `contact` event of a request that wrote nothing carries it so,
+    whatever `clean_received` says, refused at once, by the worker or ended by a bug before or in
+    the write. A claim drawn as nothing alone is none."""
     radio = EmulatedRadio(contacts=[ALICE, BOB])
-    link = HOSTILE_LINK.replace(DAVE.public_key.hex(), ALICE_TWIN.hex())
+    name = CLAIMED[claimed]
+    key = ALICE_TWIN.hex() if cause == "look_alike" else DAVE.public_key.hex()
+    link = f"meshcore://contact/add?name={quote(name)}&public_key={key}&type=1"
 
     def broken(*_: object, **__: object) -> None:
         raise RuntimeError("a bug")
@@ -367,12 +369,11 @@ def test_a_request_that_ends_unwritten_names_its_claim_as_an_add_writes_it(
 
     async def main() -> None:
         async with running(config, radio, tmp_path) as (_, bus, _n):
-            body = {"contact": link if cause == "look_alike" else HOSTILE_LINK, "id": "x"}
-            request(bus, "add", body, retained=cause == "retained")
+            request(bus, "add", {"contact": link, "id": "x"}, retained=cause == "retained")
             event = await result(bus, "x")
             reason = "internal_error" if cause == "bug_in_the_write" else cause
-            assert (event["reason"], event["name"]) == (reason, HOSTILE_WRITTEN)
-            assert len(event["name"].encode()) <= 31
+            assert (event["reason"], event["name"]) == (reason, contact_name(name) or None)
+            assert event["name"] is None or len(event["name"].encode()) <= CONTACT_NAME_BYTES
 
     scenario(main)
 

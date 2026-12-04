@@ -920,10 +920,13 @@ Where text enters the core: the radio's records and adverts, the heard nodes and
 messages restored from the history (the stored rows stay as they are; what is published from them
 is canonical), and the documents the state file kept (the observer); a message's text after its
 command is judged, its sender's name and the name a channel message claims (the inbox); the
-refusals the state file kept; a removal's result. The codec stays faithful, except that a name
-cut inside a UTF-8 sequence loses that sequence instead of ending in U+FFFD, and that the radio's
-own name, a contact's, an advert's and the sender a channel text claims are cut to the 31 bytes
-the radio keeps of a name (#199). The room of a channel text counts the bytes the radio holds of
+refusals the state file kept; a removal's result. A name a contact link or card claims is on its
+way to the radio: it is read as an add writes it (`contact_name`, at most 31 bytes) where the link
+is parsed, whatever the setting says, so a request's every result names it so. The codec stays
+faithful, except that a name cut inside a UTF-8 sequence loses that sequence instead of ending in
+U+FFFD, and that the radio's own name, a contact's, an advert's and the sender a channel text
+claims are cut to the 31 bytes the radio keeps of a name (#199); a claim with no whole character
+within them claims none. The room of a channel text counts the bytes the radio holds of
 its own name, a sequence cut at the end included: the firmware puts all of them before the text.
 
 Who sent a text decides what it may do, never how it is escaped:

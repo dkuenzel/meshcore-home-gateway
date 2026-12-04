@@ -248,7 +248,8 @@ class ContactManager:
         tracked = (mesh.nodes.get(key) or mesh.contacts.get(key)) if key else None
         if key is None or tracked is None:
             return None
-        return LinkContact(key, tracked.node.name, tracked.node.node_type, "heard")
+        name = contact_name(tracked.node.name) or None  # as a link's: as an add writes it
+        return LinkContact(key, name, tracked.node.node_type, "heard")
 
     def _job(
         self,
@@ -388,7 +389,6 @@ class ContactManager:
                 raise
             except Exception:  # a bug: the request still ends, the worker goes on
                 log.exception("contact request %s failed", job.request_id)
-                job = _as_written(job)
                 try:
                     if self._writing:
                         await self._done(job, "failed", "internal_error")
@@ -540,10 +540,11 @@ class ContactManager:
     async def _add(self, session: RadioPort, own_key: str, limit: int, job: Job) -> None:
         heard = job.heard or _node(self._observer.mesh.nodes.get(job.key))
         if heard is not None:  # its own signed advert: name, type and time are the node's
-            name, node_type, advert = heard.name, heard.node_type, heard.last_advert
-        else:  # a claim: the node's first advert replaces name and type (ADR 0017)
+            name, node_type, advert = contact_name(heard.name), heard.node_type, heard.last_advert
+        else:  # a claim, parsed as an add writes it (protocol.links); the node's first advert
+            # replaces its name and type (ADR 0017)
             name, node_type, advert = job.name or "", job.node_type or 1, 0
-        name = contact_name(name) or job.key[:12]
+        name = name or job.key[:12]
         reason = add_refusal(
             job.key,
             node_type,
@@ -645,7 +646,7 @@ class ContactManager:
             self._unpublished += 1
             self.report_unpublished()
             return
-        name = _claimed(claim.name) if claim is not None else None
+        name = claim.name if claim is not None else None
         node_type = claim.node_type if claim is not None else None
         mesh = self._observer.mesh
         tracked = (
@@ -690,18 +691,6 @@ class ContactManager:
             )
             self._unpublished = 0
             self._next_report = now + REFUSED_REPORT_INTERVAL_S
-
-
-def _claimed(name: str | None) -> str | None:
-    """A name a request claims, a stranger's in a link or card, as an add writes it
-    (`contact_name`): so a result that wrote nothing carries it too, whatever `clean_received`
-    says (ADR 0034)."""
-    return None if name is None else contact_name(name)
-
-
-def _as_written(job: Job) -> Job:
-    """An add's job with its claimed name as the add writes it; a remove's has no name yet."""
-    return replace(job, name=_claimed(job.name)) if job.kind == "add" else job
 
 
 def _node(tracked: Any) -> Node | None:

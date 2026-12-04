@@ -28,8 +28,10 @@ format, the command line and Home Assistant discovery are public interfaces
 - The `contact` event of an add request that wrote nothing, refused or ended by a bug, carried
   the name its link or card claimed as it came, also with `[messages] clean_received`: control,
   escape and direction characters, hidden tags and any length, also in the attributes of Home
-  Assistant's `event.meshcore_home_gateway_radio1_contact` and its logbook. It now carries the
-  name as the add would write it: canonical, on one line, at most 31 bytes
+  Assistant's `event.meshcore_home_gateway_radio1_contact` and its logbook. The gateway now reads
+  a claimed name as the add writes it, canonical, on one line and at most 31 bytes, where it
+  parses the link or card, so every result of the request and `contacts add` on the command line
+  name it so; a claim drawn as nothing alone, such as zero-width spaces, is `null`
   ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #179).
 - A channel text that claimed a name whose first character alone takes more than 31 bytes, such
   as a long joined emoji or a letter with many marks, gave that name uncut in `sender_name`, up
