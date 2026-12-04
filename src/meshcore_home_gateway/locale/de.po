@@ -4087,8 +4087,8 @@ msgstr "Ist"
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "On: control and direction characters are removed from received texts."
-msgstr "An: Steuer- und Richtungszeichen werden aus empfangenen Texten entfernt."
+msgid "On: control, direction and hidden characters are removed from received names and texts; emoji stay."
+msgstr "An: Steuer-, Richtungs- und versteckte Zeichen werden aus empfangenen Namen und Texten entfernt; Emoji bleiben."
 
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml

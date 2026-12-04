@@ -54,6 +54,12 @@ format, the command line and Home Assistant discovery are public interfaces
   set reached the terminal or the journal as an escape. They are printed quoted and escaped now,
   as every name in the log is, and so is the firmware version in the warning about untested
   firmware (#179).
+- The explanation of *Received texts cleaned* on the dashboard's *Settings* page said only that
+  control and direction characters are removed from received texts. It now says that hidden
+  characters go too, from names as well as texts, and that emoji stay, as
+  [ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md) planned (de *An: Steuer-,
+  Richtungs- und versteckte Zeichen werden aus empfangenen Namen und Texten entfernt; Emoji
+  bleiben.*). Make the dashboard again to get it (#179).
 
 ## [2.3.0a3] - 2026-12-03
 
