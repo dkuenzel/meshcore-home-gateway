@@ -318,13 +318,14 @@ entity's summary names it when the radio's firmware is not among the release's
 * Amended on 2026-12-04 (#185), a security fix: `release.json` carries `security_since`, the
   versions up to the release whose changelog section links a GitHub security advisory of this
   repository (`…/security/advisories/GHSA-…`), which
-  [SECURITY.md](../../SECURITY.md#our-own-findings) has the release that ships a fix do; `make
-  release` builds it from `CHANGELOG.md` as it builds `acl_since` from the ACL table. Only the
-  link counts, not an advisory's ID alone: a section may cite another project's advisory, such
-  as one of the firmware's, which fixed nothing of the gateway's. When one lies after the installed version, the summary opens with *It fixes a security
-  problem.* The check is recommended for security (ADR 0036), and a household otherwise saw a
-  vulnerability fix like any other update. The key had to come with 2.3.0: a version passes
-  over a key it does not know, so one added later would never reach the 2.3 installations.
+  [SECURITY.md](../../SECURITY.md#our-own-findings) has the release that ships a fix do;
+  `make release` builds it from `CHANGELOG.md` as it builds `acl_since` from the ACL table. Only
+  the link counts, not an advisory's ID alone: a section may cite another project's advisory, such
+  as one of the firmware's, which fixed nothing of the gateway's. When a version it lists lies
+  after the installed one, the summary opens with *It fixes a security problem.* The check is
+  recommended for security (ADR 0036), and a household otherwise saw a vulnerability fix like any
+  other update. The key had to come with 2.3.0: a version passes over a key it does not know, so
+  one added later would never reach the 2.3 installations.
 * Amended on 2026-12-04 (#185), the command: `update check` run by hand as root wrote
   `update/` as root, whose files the service's user cannot read, outside the sandbox the check
   runs in. As root it now refuses and names `systemctl start

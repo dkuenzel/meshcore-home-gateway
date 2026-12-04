@@ -697,9 +697,10 @@ for three days.
   exists, which the gateway writes at its start while `[updates] check` is on, in its runtime
   directory, which systemd removes when the gateway stops: a stopped gateway checks nothing
   ([configuration.md](configuration.md#updates)). It runs as the gateway's user, without the
-  radio, the devices and the configuration, and writes only `update/` of the state directory. `systemctl
-  list-timers meshcore-home-gateway-update-check.timer` shows the next run, `journalctl -u
-  meshcore-home-gateway-update-check` why a check failed (`update check failed: network`).
+  radio, the devices and the configuration, and writes only `update/` of the state directory.
+  `systemctl list-timers meshcore-home-gateway-update-check.timer` shows the next run,
+  `journalctl -u meshcore-home-gateway-update-check` why a check failed (`update check failed:
+  network`).
 * **Updates of the container:** the container is a Debian system and needs Debian's updates;
   `--update` updates only the gateway. The installer installs `unattended-upgrades`, which
   installs the updates of Debian's security archive and point releases every day, as its
