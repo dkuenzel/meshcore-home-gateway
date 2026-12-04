@@ -314,6 +314,7 @@ class Mesh:
         readings: Readings | None = None,
         *,
         moved: bool = True,
+        held: bool = False,
     ) -> bool:
         """A telemetry answer of the contact (ADR 0018); True when `heard` moved. Its readings,
         when given, replace those of the answer before.
@@ -322,8 +323,9 @@ class Mesh:
         the signal of the last advert or message (an answer reports none). The fix changes when
         the movement rule publishes the position (`moved`, ADR 0035: else only its report time
         changes), or when the fix before is not from telemetry: its time is when it changed,
-        not when it was last confirmed. Answers come in the order the poller took them (by
-        frame, not by the wall clock, which may be set back)."""
+        not when it was last confirmed. A position the rule holds (`held`, an excursion until
+        its probe) changes no fix, from adverts or none either. Answers come in the order the
+        poller took them (by frame, not by the wall clock, which may be set back)."""
         tracked = self.contacts.get(key)
         if tracked is None:
             return False
@@ -343,7 +345,7 @@ class Mesh:
         if position is not None:
             tracked.position_received_at = at
             fix = tracked.fix
-            if moved or fix is None or fix.source != "telemetry":
+            if moved or not (held or _from_telemetry(fix)):
                 tracked.fix = Fix(position, at, "telemetry", altitude_m)
         return moved_heard
 

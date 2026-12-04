@@ -905,3 +905,17 @@ Related: [ADR 0014](0014-the-gateway-as-the-households-mesh-observer.md),
 [ADR 0017](0017-contacts-on-the-radio-each-with-its-own-device.md),
 [ADR 0029](0029-what-a-contact-is-trusted-with.md),
 [ADR 0031](0031-household-chat-problems-and-settings-on-the-generated-dashboard.md).
+
+### Amendments
+
+* Amended on 2026-12-04 (#177): *As built* says that the observer publishes and stores an
+  excursion's fix only on `confirm`. Up to 2.3.0a3 this was true only while the published
+  position was from telemetry. While it was from an advert, or none after an advert withdrew it,
+  the fix the rule held took its place at once, as every telemetry fix then did, was stored, and
+  stayed after its probe dropped it. A held fix now changes no position, whatever its source
+  (`Mesh.contact_answered(..., held=True)`), so an unconfirmed excursion is never published or
+  stored, as *Movement* and *Confirmation* say. An answer the rule keeps, the probe that drops
+  an excursion among them, still takes the place of a position from adverts, or of none: it
+  lies within R of the rest fix. Confirmed by `tests/test_observer.py`
+  (`test_an_excursion_is_held_also_while_the_position_is_from_adverts`) and
+  `tests/test_mesh.py`.

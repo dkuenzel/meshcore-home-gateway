@@ -1222,6 +1222,52 @@ def test_an_excursion_is_held_until_its_probe_drops_or_confirms_it(tmp_path: Pat
     history.close()
 
 
+def test_an_excursion_is_held_also_while_the_position_is_from_adverts(tmp_path: Path) -> None:
+    """ADR 0035, *Movement*, #177: a companion that shares its position in adverts and answers
+    telemetry. A held fix is neither published nor stored whatever the position before: one
+    from adverts stays, and so does none; a probe within R takes its place as any answer the
+    rule keeps, and the dropped fix never shows."""
+    history = History.open(tmp_path / "history.sqlite3")
+    assert history is not None
+    observer, bus, air = checking(tmp_path, ALICE, history=history)
+    key = ALICE.public_key.hex()
+    air.advert(ALICE, (50_123_450, 8_567_750))  # where it rests, as its answers say
+    air.read()
+    observer.telemetry(key, answer(NOW + 10, move="publish"))  # the rest fix
+    air.clock.now = NOW + 50
+    air.advert(ALICE, (50_123_480, 8_567_750))  # 3 m further: a changed advert position
+    air.read()
+    assert checked(bus, key)[2:] == (50.12348, "advert")
+    sent = len(bus.published)
+    observer.telemetry(key, answer(NOW + 100, gps(501_244), "hold"))  # 111 m north
+    assert checked(bus, key)[2:] == (50.12348, "advert")
+    observer.telemetry(key, answer(NOW + 190, gps(501_235), "drop"))  # 11 m: within R
+    document = last(bus, f"{ROOT}/contacts/{key}")
+    assert (document["latitude"], document["position_source"]) == (50.12355, "telemetry")
+    assert document["position_at"] == iso(NOW + 190)
+    air.clock.now = NOW + 250
+    air.advert(ALICE, (50_123_470, 8_567_750))  # changed again, then withdrawn
+    air.read()
+    air.clock.now = NOW + 300
+    air.advert(ALICE)
+    air.read()
+    assert checked(bus, key)[2:] == (None, None)
+    observer.telemetry(key, answer(NOW + 400, gps(501_244), "hold"))
+    assert checked(bus, key)[2:] == (None, None)
+    observer.telemetry(key, answer(NOW + 490, gps(501_236), "drop"))
+    assert checked(bus, key)[2:] == (50.12365, "telemetry")
+    latitudes = {
+        json.loads(payload)["latitude"]
+        for topic, payload, _ in bus.published[sent:]
+        if topic == f"{ROOT}/contacts/{key}"
+    }
+    assert 50.12445 not in latitudes
+    stored = [(row.at, row.position.latitude) for row in history.trace(key, 0)]
+    assert not {NOW + 100, NOW + 400} & {at for at, _ in stored}
+    assert 50.12445 not in {latitude for _, latitude in stored}
+    history.close()
+
+
 def test_telemetry_answers_publish_the_position_and_store_only_changes(tmp_path: Path) -> None:
     """ADR 0018: the position goes to the contact's document (and its tracker); the history
     gets a position row when it moved and a node row at most hourly from answers alone."""

@@ -472,6 +472,7 @@ class Observer:
             altitude,
             Readings(at, named),
             moved=move in ("confirm", "publish"),
+            held=move == "hold",
         )
         self._report(key, at, "telemetry")
         values = _values(tracked.readings)

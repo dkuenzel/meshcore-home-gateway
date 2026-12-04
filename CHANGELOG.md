@@ -8,6 +8,15 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Fixed
+
+- A stray telemetry fix of a companion that also shares its position in adverts (#177,
+  [ADR 0035](docs/decisions/0035-the-companion-state-model.md)): while its position came from an
+  advert, or after an advert withdrew it, a fix beyond `[telemetry] rest_radius_m` was published
+  and stored at once, and stayed after the next answer dropped it. It is now held until that
+  answer confirms it, as for a position from telemetry: the advert position, or none, stays
+  meanwhile, and a dropped fix never reaches the documents, Home Assistant or the history.
+
 ## [2.3.0a3] - 2026-12-03
 
 The third pre-release of 2.3: the daily update check and findings as codes (#185,
