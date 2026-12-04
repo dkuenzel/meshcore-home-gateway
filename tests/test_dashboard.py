@@ -3084,9 +3084,11 @@ def test_contacts_lists_people_then_asks_adds_and_removes() -> None:
     listed = next(t for t in rules.texts(contacts) if "Battery: " in t)
     assert "<table>" not in listed  # a phone has no room for four columns (#195)
     assert "<li><b><bdi>{% if r.path %}" in listed
-    # the Heard fact follows the contact's presence (ADR 0035): not yet, or how long not heard
-    assert "<small>Heard: {% if r.presence == 'never' %}not yet{% else %}{{ when(r.heard) }}" in (
-        listed
+    # the Last heard fact follows the contact's presence (ADR 0035): not yet, or how long not
+    # heard; it says when, as the device's own Last heard in Home Assistant does
+    assert (
+        "<small>Last heard: {% if r.presence == 'never' %}not yet{% else %}{{ when(r.heard) }}"
+        in listed
     )
     assert "{% if r.presence in ['quiet', 'long_quiet'] and t is not none %} · " in listed
     assert "{%- elif 'long_quiet' in (state_attr(e, 'options') or []) -%}" in listed

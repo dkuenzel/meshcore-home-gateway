@@ -998,8 +998,9 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   how to get the contact back.
 * *Contacts*: buttons to *Gateway*, *Settings* and *Help* at the top; *People and devices*,
   this gateway's contacts by their devices, heard newest
-  first, each with its type (person, repeater, room or sensor), its battery and the column
-  *Asking*: whether the gateway asks its device for its position and battery and how it answers,
+  first, each with its type (person, repeater, room or sensor), *Last heard* (when, as the
+  device's sensor of that name says, and how long not heard while it is quiet), its battery and
+  the column *Asking*: whether the gateway asks its device for its position and battery and how it answers,
   in the words of a chat's page;
   *Sensors*, the readings of the contacts that report some; *Ask for position and battery*, a
   switch for each person, and for each sensor asked for readings (`[telemetry] ask_types`);

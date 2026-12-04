@@ -69,6 +69,9 @@ format, the command line and Home Assistant discovery are public interfaces
   Make the dashboard again after the update (#185,
   [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments),
   amended).
+- The dashboard's *Contacts* labels the time a device was last heard *Last heard*, as the
+  device's sensor in Home Assistant names it, not *Heard*, the name of the sensor that says
+  whether the device was heard lately. Make the dashboard again after the update.
 
 ### Removed
 
