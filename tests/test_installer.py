@@ -747,19 +747,34 @@ def test_the_summary_names_how_the_broker_connection_is_secured(
     assert "After re-plugging the radio: pct reboot 105" in result.stderr
 
 
+UPDATE_CHECK_NOTE = (
+    "Once a day the container asks GitHub for a new version, which Home Assistant shows; "
+    f"GitHub sees its public address. Off: [updates] check = false in {CONFIG}, then restart "
+    "the service."
+)
+
+
 @pytest.mark.parametrize("check", ["1", ""])
 def test_the_summary_says_what_the_daily_update_check_shows_github(host: Host, check: str) -> None:
-    """ADR 0039: while the started service has switched the check on, the last screen says that
-    GitHub sees the container's address once a day, and how to switch it off; a version that
-    has no check, or a configuration with it off, gets no such line."""
+    """ADR 0039: while the started service has switched the check on, the last screen of a new
+    installation says that GitHub sees the container's address once a day, and how to switch it
+    off; a version that has no check, or a configuration with it off, gets no such line."""
     result = run_installer(host, "--answers", str(answers_file(host)), env={"CHECK_MARKER": check})
     assert result.returncode == 0, result.stderr
-    note = (
-        "Once a day the container asks GitHub for a new version, which Home Assistant shows; "
-        f"GitHub sees its public address. Off: [updates] check = false in {CONFIG}."
-    )
-    assert (note in " ".join(result.stderr.split())) is bool(check)
+    assert (UPDATE_CHECK_NOTE in " ".join(result.stderr.split())) is bool(check)
     assert "test -f /run/meshcore-home-gateway/update-check" in host.inside()
+
+
+def test_a_reconfigure_does_not_name_the_update_check_again(host: Host) -> None:
+    """The installation named it; a reconfigure, which never asks for it, does not again."""
+    existing_container(host)
+    answers = answers_file(host, "mqtt.host=new.example.org\n")
+    result = run_installer(
+        host, "--reconfigure", "105", "--answers", str(answers), env={"CHECK_MARKER": "1"}
+    )
+    assert result.returncode == 0, result.stderr
+    assert "Once a day the container asks GitHub" not in result.stderr
+    assert "test -f /run/meshcore-home-gateway/update-check" not in host.inside()
 
 
 def doctor_runs(host: Host) -> int:

@@ -180,8 +180,8 @@ msgstr "Knoten-ID (in Topics und Entitäts-IDs)"
 
 #. what leaves the container (ADR 0039): translate all of it, add nothing.
 #, python-brace-format
-msgid "Once a day the container asks GitHub for a new version, which Home Assistant shows; GitHub sees its public address. Off: [updates] check = false in {config}."
-msgstr "Einmal am Tag fragt der Container GitHub nach einer neuen Version, die Home Assistant anzeigt; GitHub sieht dabei seine öffentliche Adresse. Abschalten: [updates] check = false in {config}."
+msgid "Once a day the container asks GitHub for a new version, which Home Assistant shows; GitHub sees its public address. Off: [updates] check = false in {config}, then restart the service."
+msgstr "Einmal am Tag fragt der Container GitHub nach einer neuen Version, die Home Assistant anzeigt; GitHub sieht dabei seine öffentliche Adresse. Abschalten: [updates] check = false in {config}, dann den Dienst neu starten."
 
 #. security text (docs/translations.md): asks for the broker's password.
 #, python-brace-format

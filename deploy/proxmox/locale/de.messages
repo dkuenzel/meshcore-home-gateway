@@ -40,7 +40,7 @@ msg	Name of the radio in the mesh (1-31 bytes; empty: keep the radio's)	Name des
 msg	Network bridge	Netzwerk-Bridge
 msg	No user name: unless the broker refuses clients without one, anyone who reaches it can read the messages and the positions and send commands to the gateway. Continue without a user name?	Kein Benutzername: Sofern der Broker Clients ohne Benutzernamen nicht abweist, können alle, die ihn erreichen, die Nachrichten und die Positionen lesen und dem Gateway Befehle senden. Ohne Benutzernamen fortfahren?
 msg	Node id (in topics and entity IDs)	Knoten-ID (in Topics und Entitäts-IDs)
-msg	Once a day the container asks GitHub for a new version, which Home Assistant shows; GitHub sees its public address. Off: [updates] check = false in {config}.	Einmal am Tag fragt der Container GitHub nach einer neuen Version, die Home Assistant anzeigt; GitHub sieht dabei seine öffentliche Adresse. Abschalten: [updates] check = false in {config}.
+msg	Once a day the container asks GitHub for a new version, which Home Assistant shows; GitHub sees its public address. Off: [updates] check = false in {config}, then restart the service.	Einmal am Tag fragt der Container GitHub nach einer neuen Version, die Home Assistant anzeigt; GitHub sieht dabei seine öffentliche Adresse. Abschalten: [updates] check = false in {config}, dann den Dienst neu starten.
 msg	Password of MQTT user '{user}' (empty: keep the current one)	Passwort des MQTT-Benutzers '{user}' (leer: das aktuelle behalten)
 msg	Password of MQTT user '{user}' (empty: keep the installed one)	Passwort des MQTT-Benutzers '{user}' (leer: das installierte behalten)
 msg	Password of MQTT user '{user}' (empty: none)	Passwort des MQTT-Benutzers '{user}' (leer: kein Passwort)

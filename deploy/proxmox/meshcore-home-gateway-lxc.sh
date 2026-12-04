@@ -30,7 +30,7 @@ OWN_PROGRAM=0  # 1: the program to configure is this checkout's own (not on --re
 TITLE="meshcore-home-gateway"
 BROKER_LOGIN=""   # check_broker's result for the final message: accepted, unchecked, failed
 SELF_TEST=""      # self_test's result for the final message: passed, problems, unchecked, skipped
-UPDATE_CHECK=0    # 1: the started service switched the daily update check on (ADR 0039)
+UPDATE_CHECK=0    # 1: a new installation's service switched the daily update check on (ADR 0039)
 SELF_TEST_TRIES=8   # the gateway reports its radio some seconds after the start: about a minute
 SELF_TEST_WAIT_S=${MESHCORE_HOME_GATEWAY_SELF_TEST_WAIT_S:-5}   # tests shorten it
 SERIAL_DIR=${MESHCORE_HOME_GATEWAY_SERIAL_DIR:-/dev/serial/by-id}   # tests point this elsewhere
@@ -60,7 +60,7 @@ ct.gateway ct.template_storage radio.choice targets.channels targets.contacts re
 # --- language packs: written by `make translations` from deploy/proxmox/locale/*.po; do not edit
 L10N_ORDER=(en de)
 declare -A L10N_NAME=([en]=English [de]=Deutsch)
-declare -A L10N_SHA256=([de]=dc5152a90dd23e357d1320f0389cc4920f585ff30f6f5f4f17470236df79fd1b)
+declare -A L10N_SHA256=([de]=c90a556daf7ec800b59432a35e84f410ee03269919200f73a64f3da6ea265f2c)
 # --- end of language packs
 L10N_MENU=()   # code, name, code, name, ...: the items of the language menus
 for code in "${L10N_ORDER[@]}"; do L10N_MENU+=("$code" "${L10N_NAME[$code]}"); done
@@ -1474,11 +1474,7 @@ start_service() {  # Type=notify: "active" means the service has reported readin
     || die 'the service did not start; see: {command}' \
       command "pct exec $ctid -- journalctl -u meshcore-home-gateway"
   for (( attempt = 0; attempt < 15; attempt++ )); do
-    if in_ct "$ctid" systemctl is-active --quiet meshcore-home-gateway; then
-      # written at the service's start while [updates] check is on; before 2.3 there is none
-      if in_ct "$ctid" test -f /run/meshcore-home-gateway/update-check; then UPDATE_CHECK=1; fi
-      return 0
-    fi
+    if in_ct "$ctid" systemctl is-active --quiet meshcore-home-gateway; then return 0; fi
     sleep 1
   done
   die 'the service did not start; see: {command}' \
@@ -1498,11 +1494,11 @@ summary() {  # summary CTID: the final message, in the log and in a box
   fi
 }
 
-update_note() {  # update_note SAY: what the daily update check shows GitHub (ADR 0039), while
-  # the started service has switched it on
+update_note() {  # update_note SAY: what the daily update check shows GitHub (ADR 0039), at a
+  # new installation whose service has switched it on
   local say=$1
   # Translators: what leaves the container (ADR 0039): translate all of it, add nothing.
-  $say 'Once a day the container asks GitHub for a new version, which Home Assistant shows; GitHub sees its public address. Off: [updates] check = false in {config}.' \
+  $say 'Once a day the container asks GitHub for a new version, which Home Assistant shows; GitHub sees its public address. Off: [updates] check = false in {config}, then restart the service.' \
     config "$CONFIG"
 }
 
@@ -1738,6 +1734,8 @@ install() {
   configure "${CT[id]}"
   start_service "${CT[id]}"
   CREATED=""
+  # written at the service's start while [updates] check is on; before 2.3 there is none
+  if in_ct "${CT[id]}" test -f /run/meshcore-home-gateway/update-check; then UPDATE_CHECK=1; fi
   self_test "${CT[id]}"
   summary "${CT[id]}"
 }

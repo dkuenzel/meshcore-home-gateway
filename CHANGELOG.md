@@ -341,6 +341,12 @@ format, the command line and Home Assistant discovery are public interfaces
   characters from received names and texts; emoji stay.* (de *Entfernt Steuer-, Richtungs- und
   versteckte Zeichen aus empfangenen Namen und Texten; Emoji bleiben.*). Make the dashboard again
   to get it ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #179).
+- The installer's note on the daily update check said to switch it off with `[updates] check =
+  false` but not that the service reads it at its start; it now ends with *then restart the
+  service*. It is shown at a new installation only: a reconfigure, which never asks about the
+  check, showed it again
+  ([ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments),
+  amended).
 
 ## [2.3.0a3] - 2026-12-03
 

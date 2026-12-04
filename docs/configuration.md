@@ -550,7 +550,7 @@ last check's error ([mqtt-api.md](mqtt-api.md#findings-findings)).
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `check` | `true` | check once a day; `false`: no request leaves the container for it. Since 2.3.0; an update from 2.2 asks before it turns the check on |
+| `check` | `true` | check once a day; `false`: no request leaves the container for it from the gateway's next start (`systemctl restart meshcore-home-gateway`). Since 2.3.0; an update from 2.2 asks before it turns the check on |
 
 ## `[settings]`
 
