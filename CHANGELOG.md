@@ -49,6 +49,11 @@ format, the command line and Home Assistant discovery are public interfaces
 - The entry of 2.3.0a1 that says "A name or text that a sender cut inside a character ends
   without that character" holds for names only, as ADR 0034 decides: a message's text cut inside
   a character still ends with the replacement character U+FFFD (#179).
+- The log line of each connect printed the radio's name, firmware version and model as the radio
+  sent them, so a terminal escape in a name that another app or a client of the radio's TCP link
+  set reached the terminal or the journal as an escape. They are printed quoted and escaped now,
+  as every name in the log is, and so is the firmware version in the warning about untested
+  firmware (#179).
 
 ## [2.3.0a3] - 2026-12-03
 
