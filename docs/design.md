@@ -1422,8 +1422,8 @@ version, like the CI matrix, and fails if one is missing.
 | What a contact of the radio is trusted with | [0029](decisions/0029-what-a-contact-is-trusted-with.md) |
 | A release checked by CI, the installer's self-test and the maintainer's use | [0030](decisions/0030-release-checked-by-ci-self-test-and-use.md) |
 | Untrusted text: canonical where it enters, encoded at every sink | [0034](decisions/0034-untrusted-text-from-the-mesh.md) |
-| The companion state model: presence, positions that age, confirmed movement (proposed) | [0035](decisions/0035-the-companion-state-model.md) |
-| The settings registry, recommendations and the update review by the new version (proposed) | [0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md) |
+| The companion state model: presence, positions that age, confirmed movement | [0035](decisions/0035-the-companion-state-model.md) |
+| The settings registry, recommendations and the update review by the new version | [0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md) |
 
 
 ### 11.1 Choices without a record of their own

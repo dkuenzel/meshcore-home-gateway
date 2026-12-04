@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-11-15
+status: accepted
+date: 2026-12-04
 decision-makers: maintainers
 ---
 
@@ -637,7 +637,7 @@ for telemetry, and a test keeps the two equal. These behaviours change, listed u
 * **B7, the project.** Not touched.
 
 The threat model's rows T3 (a bounded clear of its own record) and T7 (presence, and last known
-positions for up to `last_known_days`) say so in this pull request, marked as proposed for 2.3.
+positions for up to `last_known_days`) say so, from 2.3 on.
 
 ### Confirmation
 
@@ -785,10 +785,10 @@ positions for up to `last_known_days`) say so in this pull request, marked as pr
 
 ## More Information
 
-Rewritten in place on 2026-12-04, while proposed, after the review of 2.3.0a3 (#177): the
+Rewritten in place before acceptance on 2026-12-04, after the review of 2.3.0a3 (#177): the
 published telemetry fix as the movement rule's only reference, a held excursion settled by
 silence and saved as on a trip, `advert_heard_at` for every contact and across a restart, the two
-clocks, and the reasons for what stays.
+clocks, and the reasons for what stays. Accepted on 2026-12-04.
 
 ### Amended records
 

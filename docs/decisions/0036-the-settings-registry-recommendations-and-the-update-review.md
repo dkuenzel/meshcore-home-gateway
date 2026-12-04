@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-11-15
+status: accepted
+date: 2026-12-04
 decision-makers: maintainers
 ---
 
@@ -890,10 +890,9 @@ terminal behave as today, plus log lines and the rules above.
 * **B1 and B2, the air and the radio.** The review never talks to the radio. The derived burst
   changes only the gateway's own short-term peaks.
 
-The threat model's B6 and its residual risks say so in this pull request, marked as proposed for
-2.3: the staged program reviews, an unattended run without a review answer changes nothing the
-file sets, and what grants, widens or deletes needs an answer naming it; a kept security
-recommendation keeps the weaker setting.
+The threat model's B6 and its residual risks say so, from 2.3 on: the staged program reviews, an
+unattended run without a review answer changes nothing the file sets, and what grants, widens or
+deletes needs an answer naming it; a kept security recommendation keeps the weaker setting.
 
 ### Confirmation
 
@@ -1000,11 +999,12 @@ The draft of #185 (`zerotouch.md` §6.1).
 
 ## More Information
 
-Rewritten in place on 2026-12-04, while proposed, after the review of 2.3.0a3 (#186): the
+Rewritten in place before acceptance on 2026-12-04, after the review of 2.3.0a3 (#186): the
 amendments of 2026-12-01, 2026-12-03 and 2026-12-04 folded into the text, the answer *Export
 first* removed, the preselected answer the one that leaves the value in effect, the parts not
 built named, and the registry's missing guards left to #255; then the radio's plan and the notes
 after every update given by the program, and the installer's budget with a reserve for fixes.
+Accepted on 2026-12-04.
 
 ### Amended records
 
