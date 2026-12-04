@@ -64,7 +64,7 @@ flowchart LR
   document generated from the code and attached to each release
   ([`docs/mqtt-api.asyncapi.yaml`](docs/mqtt-api.asyncapi.yaml)).
 - **In English and German:** the command line, the installer, the names in Home Assistant and
-  the dashboard, since 2.1.0, from gettext catalogs; more languages by contribution
+  the dashboard, from gettext catalogs; more languages by contribution
   ([`docs/translations.md`](docs/translations.md)). The guides stay English, and machine output
   never changes with the language.
 - **Small supply chain:** Python standard library plus `paho-mqtt` from the Linux distribution; no
@@ -73,16 +73,22 @@ flowchart LR
   that read the radio's channels and contacts.
 - **Operations:** systemd notify and watchdog, sandboxed service, retained state document, journal
   logs without message texts at info level.
+- **Updates that ask:** an update reviews the settings whose default changed since the installed
+  version and asks before a change gives a right, shares more or deletes data; a daily check shows
+  a new version in Home Assistant as *Gateway update*, and the gateway reports what is easily
+  missed as findings ([`docs/deployment.md`](docs/deployment.md#update-reconfigure-remove)).
 
 ## Status
 
-Version 2.2. Developed against MeshCore companion firmware 1.18.0 (protocol version 3) and Home
-Assistant 2026.10 (2026.8 or newer is required); tested on hardware with a LilyGo T-Echo Lite on
-companion firmware 1.18.0 over USB, in a Proxmox container. Its four public interfaces follow
-Semantic Versioning: the MQTT API, the configuration format, the command line and Home Assistant
-discovery ([compatibility](docs/development.md#compatibility)); see [`CHANGELOG.md`](CHANGELOG.md).
-Every finished step is published as a signed pre-release on the repository's releases page, every
-release after a [release check](docs/testing.md#release-check) on a real installation.
+[`CHANGELOG.md`](CHANGELOG.md) names the current release and what each one changed. Developed
+against MeshCore companion firmware 1.18.0 (protocol version 3); tested on hardware with a LilyGo
+T-Echo Lite on companion firmware 1.18.0 over USB, in a Proxmox container. The gateway needs Home
+Assistant 2026.8 or newer, its generated dashboard 2026.10 or newer
+([requirements](docs/home-assistant.md#requirements)). Its four public interfaces follow Semantic
+Versioning: the MQTT API, the configuration format, the command line and Home Assistant discovery
+([compatibility](docs/development.md#compatibility)). Every finished step is published as a signed
+pre-release on the repository's releases page, every release after a
+[release check](docs/testing.md#release-check) on a real installation.
 
 ## Quick start
 
