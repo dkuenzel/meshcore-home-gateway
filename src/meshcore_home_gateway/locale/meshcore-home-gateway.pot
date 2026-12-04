@@ -1709,10 +1709,22 @@ msgstr ""
 msgid "the daily check for a new version"
 msgstr ""
 
+#. two versions, such as 2.3.0 and 2.2.1: the newest release offered to the
+#. installed one, which a pre-release is only to a pre-release
+#: src/meshcore_home_gateway/cli/update.py
+#, python-brace-format
+msgid "the newest release is {newest}, the installed version {installed}"
+msgstr ""
+
 #. {code} is a short code such as network or http_404
 #: src/meshcore_home_gateway/cli/update.py
 #, python-brace-format
 msgid "update check failed: {code}"
+msgstr ""
+
+#. the command stays as it is
+#: src/meshcore_home_gateway/cli/update.py
+msgid "update check runs as the gateway's user, not as root: systemctl start meshcore-home-gateway-update-check"
 msgstr ""
 
 #. the rule of node IDs and target aliases, after "use" or "alias must be".

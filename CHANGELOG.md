@@ -43,6 +43,10 @@ format, the command line and Home Assistant discovery are public interfaces
   installed one fixed one: `release.json` carries `security_since`, the versions whose changelog
   section names a GitHub security advisory, as [SECURITY.md](SECURITY.md#our-own-findings) now
   has the release that ships a fix do (#185).
+- `meshcore-home-gateway update check` run as root refuses and names `systemctl start
+  meshcore-home-gateway-update-check`: as root it wrote files in `update/` that the gateway's
+  user cannot read. A check that succeeded names the newest release and the installed version;
+  it printed nothing (#185).
 - The update check named the program's version in its `User-Agent`, though ADR 0039 says it
   sends nothing about the installation; it now sends `meshcore-home-gateway` alone, and GitHub
   sees only the container's address and the time (#185).

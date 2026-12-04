@@ -315,6 +315,11 @@ entity's summary names it when the radio's firmware is not among the release's
   problem.* The check is recommended for security (ADR 0036), and a household otherwise saw a
   vulnerability fix like any other update. The key had to come with 2.3.0: a version passes
   over a key it does not know, so one added later would never reach the 2.3 installations.
+* Amended on 2026-12-04 (#185), the command: `update check` run by hand as root wrote
+  `update/` as root, whose files the service's user cannot read, outside the sandbox the check
+  runs in. As root it now refuses and names `systemctl start
+  meshcore-home-gateway-update-check`, which runs the unit; a check that succeeded names the
+  newest release and the installed version.
 * Amended on 2026-12-04 (#185), the unit: `TimeoutStartSec=120` bounds the check's time.
   systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, whose run is its start, and
   `systemd-analyze verify` only warned of it, which `make unit-check` now refuses

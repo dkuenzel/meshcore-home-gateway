@@ -4,6 +4,7 @@ schema, and the files the check leaves in the state directory for the service.""
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import ssl
 import subprocess
@@ -18,6 +19,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from meshcore_home_gateway import updates
+from meshcore_home_gateway.cli import update as cli_update
 from meshcore_home_gateway.core.release import REPOSITORY, Release, as_document, parse_release
 from meshcore_home_gateway.units import CHECK_SERVICE, CHECK_UNITS
 from meshcore_home_gateway.updates import FetchError
@@ -152,7 +154,7 @@ def test_a_check_keeps_the_release_and_says_when_and_how_it_went(tmp_path: Path)
             f"{BASE}/v2.3.0/release.json": json.dumps(RELEASE).encode(),
         }
     )
-    assert updates.check(tmp_path, "2.3.0a2", fetch, now=1_765_000_000.0) is None
+    assert updates.check(tmp_path, "2.3.0a2", fetch, now=1_765_000_000.0) == parse_release(RELEASE)
     assert fetch.asked == [
         (updates.RELEASES_URL, updates.LIST_LIMIT),
         (f"{BASE}/v2.3.0/release.json", updates.RELEASE_LIMIT),
@@ -234,7 +236,7 @@ def test_a_stable_installation_fetches_the_latest_releases_file_and_a_pre_releas
     documented update command installs. Only a pre-release asks the API for the newest ten,
     then fetches the newest one's file."""
     stable = Fetcher({updates.LATEST_URL: json.dumps(RELEASE).encode()})
-    assert updates.check(tmp_path, "2.2.0", stable, now=1_765_000_000.0) is None
+    assert updates.check(tmp_path, "2.2.0", stable, now=1_765_000_000.0) == parse_release(RELEASE)
     assert stable.asked == [(updates.LATEST_URL, updates.RELEASE_LIMIT)]
     pre = Fetcher(
         {
@@ -242,7 +244,7 @@ def test_a_stable_installation_fetches_the_latest_releases_file_and_a_pre_releas
             f"{BASE}/v2.3.0/release.json": json.dumps(RELEASE).encode(),
         }
     )
-    assert updates.check(tmp_path, "2.3.0a2", pre, now=1_765_000_000.0) is None
+    assert updates.check(tmp_path, "2.3.0a2", pre, now=1_765_000_000.0) == parse_release(RELEASE)
     assert pre.asked == [
         (updates.RELEASES_URL, updates.LIST_LIMIT),
         (f"{BASE}/v2.3.0/release.json", updates.RELEASE_LIMIT),
@@ -440,10 +442,11 @@ def test_a_check_takes_the_answers_github_gives(tmp_path: Path, installed: str, 
     from a stable installation the latest full one in one request, from a pre-release the
     newest of all in two."""
     github = GitHub(github_releases())
-    assert updates.check(tmp_path, installed, github, now=1_765_000_000.0) is None
+    found = updates.check(tmp_path, installed, github, now=1_765_000_000.0)
     kept = parse_release(json.loads((tmp_path / "update" / "release.json").read_text()))
     assert kept is not None
     assert kept.version == shown
+    assert found == kept
     assert len(github.asked) == (2 if "a" in installed or "rc" in installed else 1)
 
 
@@ -631,6 +634,36 @@ def test_the_command_runs_the_check(
         url: FetchError("network") for url in (updates.LATEST_URL, updates.RELEASES_URL)
     }
     monkeypatch.setattr(updates, "https_fetch", lambda: Fetcher(failing))
+    monkeypatch.setattr(os, "geteuid", lambda: 999)  # the gateway's user
     assert main(["update", "check", "--state-dir", str(tmp_path)]) == 1
     assert capsys.readouterr().out == "update check failed: network\n"
     assert checked(tmp_path)["error"] == "network"
+
+
+def test_the_command_says_what_it_found(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Run by hand, a check that succeeded names both versions; the entity shows the rest."""
+    from meshcore_home_gateway.cli import main
+
+    answers: dict[str, bytes | FetchError] = {updates.LATEST_URL: json.dumps(RELEASE).encode()}
+    monkeypatch.setattr(updates, "https_fetch", lambda: Fetcher(answers))
+    monkeypatch.setattr(cli_update, "__version__", "2.2.1")
+    monkeypatch.setattr(os, "geteuid", lambda: 999)
+    assert main(["update", "check", "--state-dir", str(tmp_path)]) == 0
+    assert capsys.readouterr().out == "the newest release is 2.3.0, the installed version 2.2.1\n"
+
+
+def test_the_command_refuses_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """As root it would leave files in `update/` that the gateway's user cannot read, and it
+    would not be the sandbox the check runs in: it names the unit instead and fetches nothing."""
+    from meshcore_home_gateway.cli import main
+
+    monkeypatch.setattr(updates, "https_fetch", lambda: Fetcher({}))
+    monkeypatch.setattr(os, "geteuid", lambda: 0)
+    assert main(["update", "check", "--state-dir", str(tmp_path)]) == 2
+    err = capsys.readouterr().err
+    assert "systemctl start meshcore-home-gateway-update-check" in err
+    assert not (tmp_path / "update").exists()

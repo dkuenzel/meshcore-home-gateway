@@ -167,18 +167,22 @@ def _fetch_release(installed: str, fetch: Fetch) -> Release:
     return release
 
 
-def check(state_dir: Path, installed: str, fetch: Fetch, *, now: float | None = None) -> str | None:
-    """Fetch the newest release's `release.json` into `update/`; the error's code, or None. A
-    failed check keeps the last good file; `checked.json` says when the check ran, when one
-    last succeeded and how this one failed."""
+def check(
+    state_dir: Path, installed: str, fetch: Fetch, *, now: float | None = None
+) -> Release | str:
+    """Fetch the newest release's `release.json` into `update/`: the release, or the error's
+    code. A failed check keeps the last good file; `checked.json` says when the check ran, when
+    one last succeeded and how this one failed."""
     directory = state_dir / DIRECTORY
     directory.mkdir(mode=0o700, exist_ok=True)
-    error = None
+    found: Release | str
     try:
-        _write(directory / ASSET, as_document(_fetch_release(installed, fetch)))
+        found = _fetch_release(installed, fetch)
+        _write(directory / ASSET, as_document(found))
     except FetchError as exc:
-        error = str(exc)
+        found = str(exc)
+    error = found if isinstance(found, str) else None
     at = datetime.fromtimestamp(time.time() if now is None else now, UTC).isoformat()
     succeeded_at = at if error is None else read_checked(state_dir)[0]
     _write(directory / CHECKED, {"checked_at": at, "succeeded_at": succeeded_at, "error": error})
-    return error
+    return found
