@@ -704,6 +704,22 @@ def test_a_plain_remove_after_one_with_forget_forgets_nothing(tmp_path: Path) ->
     assert (events(bus)[-1]["id"], events(bus)[-1]["forgotten"]) == ("rm2", False)
 
 
+def test_an_add_after_a_remove_with_forget_forgets_nothing(tmp_path: Path) -> None:
+    """The latest request counts for an add too: an add after a remove with forget whose outcome
+    was unknown drops the forget, and a read that then shows the contact gone deletes nothing."""
+    clock = Clock(NOW)
+    observer, bus = filled(tmp_path, clock)
+    before = rows(tmp_path / "history.sqlite3", KEY)
+    observer.expect("removed", KEY, "remove", "rm", forget=True)
+    unknown = {"event_type": "failed", "key": KEY, "id": "rm", "reason": "outcome_unknown"}
+    observer.request_done("removed", KEY, unknown)
+    observer.expect("added", KEY, "add", "a1")
+    assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ()
+    observer.radio_event(ContactsRead(table(BOB), clock.now))
+    assert (events(bus)[-1]["event_type"], events(bus)[-1]["forgotten"]) == ("removed", False)
+    assert rows(tmp_path / "history.sqlite3", KEY) == before
+
+
 class Stop(BaseException):
     """The process ends here: nothing after it runs, and what was not written is lost."""
 
