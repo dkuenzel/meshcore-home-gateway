@@ -540,8 +540,8 @@ telemetry slices 6a, 6b and 6c as `1.1.0a1`, `1.1.0a2`, `1.1.0a3`), fixes as `X.
 release candidate `X.Y.ZrcN` is what the [release check](testing.md#release-check) runs with
 ([ADR 0030](decisions/0030-release-checked-by-ci-self-test-and-use.md)); the release follows when
 it passes. `releases/latest` and the installer's default never pick a pre-release
-([deployment.md](deployment.md)). Nobody tags by hand
-([ADR 0022](decisions/0022-releases-tagged-by-ci-on-main.md)):
+([deployment.md](deployment.md)), nor an older release published later (step 4). Nobody tags by
+hand ([ADR 0022](decisions/0022-releases-tagged-by-ci-on-main.md)):
 
 1. For a release (not a pre-release): the release check with the release candidate. CI passed on
    it; the maintainer updates their installation with the candidate's installer, its self-test
@@ -647,12 +647,15 @@ it passes. `releases/latest` and the installer's default never pick a pre-releas
    `SHA256SUMS`. A third job
    builds the files again on an arm64 runner and compares `SHA256SUMS`. After all three, the last
    job attests every file (Sigstore-signed build provenance) and publishes the GitHub release
-   with the changelog section as notes (its relative links point at the files of the tag). In a
-   private repository it attests nothing, as GitHub attests in a private repository of a
-   personal account only on Enterprise Cloud (#201): the job asks the repository's visibility,
-   and then publishes the files without an attestation and adds to the notes that the release
-   has none and to check its files against `SHA256SUMS` (2.2.1, made while the repository was
-   private from 2026-11-22 to 2026-12-01).
+   with the changelog section as notes (its relative links point at the files of the tag). It
+   marks a release as the latest one, which `releases/latest` serves to the documented install
+   and update command, unless a release of a higher version is out when it publishes, as when a
+   failed publication is run again after a newer release (GitHub would make every new release
+   the latest one); a pre-release, never. In a private repository it attests nothing, as GitHub
+   attests in a private repository of a personal account only on Enterprise Cloud (#201): the
+   job asks the repository's visibility, and then publishes the files without an attestation and
+   adds to the notes that the release has none and to check its files against `SHA256SUMS`
+   (2.2.1, made while the repository was private from 2026-11-22 to 2026-12-01).
 5. Check the result like a user: download a file and run (not for a release made while the
    repository was private, which has no attestation)
 

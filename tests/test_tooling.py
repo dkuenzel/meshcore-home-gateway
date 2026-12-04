@@ -954,6 +954,8 @@ def test_release_due_asks_its_other_questions_again_while_githubs_api_fails(
 
 VISIBILITY = "api repos/owner/repo --jq .visibility"
 ATTEST = "Attest the build provenance of every file"
+RELEASES = "api repos/owner/repo/releases?per_page=100 --paginate"
+FINALS = "--jq .[] | select((.draft or .prerelease) | not) | .tag_name"
 
 
 @pytest.mark.parametrize(("visibility", "public"), [("public", "true"), ("private", "false")])
@@ -991,13 +993,14 @@ def test_release_yml_says_in_the_notes_that_a_release_has_no_attestation(
     notes.write_text("Notes.\n", encoding="utf-8")
     env = {"GH_REPO": "owner/repo", "GH_TOKEN": "token", "TAG": tag, "BUNDLE": ""}
     version = tag.removeprefix("v")
-    ran = run_step(tmp_path, script, {"release create": ("", 0)}, **env)
+    answers: dict[str, Reply | list[Reply]] = {"release create": ("", 0), RELEASES: ("v2.2.0", 0)}
+    ran = run_step(tmp_path, script, answers, **env)
     assert ran.status == 0, ran.output
     assert notes.read_text(encoding="utf-8") == (
         "Notes.\n\nThis release was made while the repository was private: it has no attestation"
         " of its build provenance. Check its files against `SHA256SUMS`.\n"
     )
-    [call] = ran.calls
+    [call] = [call for call in ran.calls if call.startswith("release create")]
     title = f"--title meshcore-home-gateway {version} --notes-file release-notes.md"
     assert call.startswith(f"release create {tag} --verify-tag {title}"), call
     assert ("--prerelease" in call) is (tag != "v2.2.1")
@@ -1006,11 +1009,56 @@ def test_release_yml_says_in_the_notes_that_a_release_has_no_attestation(
     bundle.write_text("{}", encoding="utf-8")
     notes.write_text("Notes.\n", encoding="utf-8")
     env["BUNDLE"] = str(bundle)
-    attested = run_step(tmp_path, script, {"release create": ("", 0)}, **env)
+    attested = run_step(tmp_path, script, answers, **env)
     assert attested.status == 0, attested.output
     assert notes.read_text(encoding="utf-8") == "Notes.\n"
     published = tmp_path / "release" / f"meshcore-home-gateway-{version}.sigstore.json"
     assert published.read_text(encoding="utf-8") == "{}"
+
+
+@pytest.mark.parametrize(
+    ("tag", "published", "latest"),
+    [
+        ("v2.3.1", "v2.3.0\nv2.2.1", "true"),
+        ("v2.10.0", "v2.9.0\nv2.8.1", "true"),  # by version, not by text
+        ("v1.0.0", "", "true"),  # the first release
+        ("v2.2.2", "v2.3.0\nv2.2.1", "false"),  # a fix of an older line, beside a newer release
+        ("v2.3.0", "v2.3.1\nv2.2.1", "false"),  # an older release's failed publication run again
+    ],
+)
+def test_release_yml_makes_a_release_the_latest_unless_a_newer_one_is_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tag: str, published: str, latest: str
+) -> None:
+    """The latest release is what `releases/latest` serves, the address of the documented install
+    and update command. GitHub makes a newly published release the latest one unless told, so a
+    release published after one of a higher version would have become what every update installs.
+    The step passes --latest with each publication: true unless a release of a higher version is
+    out, which it asks GitHub when it publishes, and false for a pre-release."""
+    script = step_script("release.yml", "publish", "Publish the release")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "release").mkdir()
+    (tmp_path / "release" / "SHA256SUMS").write_text("sums\n", encoding="utf-8")
+    (tmp_path / "release-notes.md").write_text("Notes.\n", encoding="utf-8")
+    bundle = tmp_path / "bundle.json"
+    bundle.write_text("{}", encoding="utf-8")
+    env = {"GH_REPO": "owner/repo", "GH_TOKEN": "token", "TAG": tag, "BUNDLE": str(bundle)}
+    answers: dict[str, Reply | list[Reply]] = {"release create": ("", 0), RELEASES: (published, 0)}
+    ran = run_step(tmp_path, script, answers, **env)
+    assert ran.status == 0, ran.output
+    asked, created = ran.calls
+    assert asked == f"{RELEASES} {FINALS}"
+    assert created.startswith(f"release create {tag} --verify-tag "), created
+    assert f" --notes-file release-notes.md --latest={latest} -- release/" in created, created
+    # a failing question stops the release, which a re-run then publishes
+    failed = run_step(tmp_path, script, {**answers, RELEASES: SERVER_ERROR}, **env)
+    assert failed.status != 0
+    assert failed.calls == [f"{RELEASES} {FINALS}"]
+    # a pre-release is never the latest: nothing to ask
+    env["TAG"] = f"{tag}rc1"
+    pre = run_step(tmp_path, script, answers, **env)
+    assert pre.status == 0, pre.output
+    [created] = pre.calls
+    assert " --notes-file release-notes.md --prerelease --latest=false -- release/" in created
 
 
 REACH = ("ci.yml", "firmware", "Whether the change reaches the firmware tests")

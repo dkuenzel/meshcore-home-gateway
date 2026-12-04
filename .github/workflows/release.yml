@@ -13,7 +13,8 @@
 # release files in an environment of the build tools alone (requirements/release.txt), so that no
 # test or lint tool runs where they are made; rebuild makes them again on another runner image
 # (arm64) and compares them byte for byte; publish, on a tag and after all three, attests and
-# releases. Only publish gets the permissions to sign and to release. SLSA Build Level 2
+# releases, the latest release unless one of a higher version is out (a pre-release never is).
+# Only publish gets the permissions to sign and to release. SLSA Build Level 2
 # (docs/development.md). In a private repository nothing is attested (#201): the release notes
 # say so, and the files keep SHA256SUMS (2.2.1, made while the repository was private).
 name: Release
@@ -201,6 +202,18 @@ jobs:
           # admits only version forms for which the end of the tag tells (tools/release_notes.py)
           prerelease=()
           if [[ $TAG =~ (a|b|rc|dev)[0-9]+$ ]]; then prerelease=(--prerelease); fi
+          # releases/latest, the documented update command's address, serves the latest release,
+          # and GitHub makes each new release the latest one unless told otherwise. A release is
+          # the latest unless one of a higher version is out, as when a failed publication is run
+          # again after a newer release; a pre-release never is. A failing gh stops the release
+          latest=false
+          if ((${#prerelease[@]} == 0)); then
+            newest=$(gh api "repos/$GH_REPO/releases?per_page=100" --paginate \
+              --jq '.[] | select((.draft or .prerelease) | not) | .tag_name' | sort -V | tail -n 1)
+            if [[ $(printf '%s\n' "$newest" "$TAG" | sort -V | tail -n 1) == "$TAG" ]]; then
+              latest=true
+            fi
+          fi
           if [[ -n $BUNDLE ]]; then
             # the attestation itself, for verification with any Sigstore client
             cp -- "$BUNDLE" "release/meshcore-home-gateway-${TAG#v}.sigstore.json"
@@ -210,4 +223,4 @@ jobs:
             printf '\n%s\n' "$note" >>release-notes.md
           fi
           gh release create "$TAG" --verify-tag --title "meshcore-home-gateway ${TAG#v}" \
-            --notes-file release-notes.md "${prerelease[@]}" -- release/*
+            --notes-file release-notes.md "${prerelease[@]}" --latest="$latest" -- release/*

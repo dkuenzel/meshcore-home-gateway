@@ -31,6 +31,11 @@ format, the command line and Home Assistant discovery are public interfaces
 - The development guide says how to export the rulesets of `main` and of the release tags from
   GitHub's API, so that `.github/rulesets/`, which the tests read, stays the export of the
   settings ([development.md](docs/development.md#release)).
+- The release workflow marks a release as the latest one only while no release of a higher
+  version is out, and a pre-release never. GitHub makes each newly published release the latest
+  one, so a failed publication run again after a newer release would have made the documented
+  install and update command install the older one
+  ([development.md](docs/development.md#release)).
 
 ## [2.3.0a3] - 2026-12-03
 

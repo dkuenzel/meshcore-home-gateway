@@ -666,8 +666,11 @@ One line per fact, by section.
   `releases/latest/download/meshcore-home-gateway-lxc.sh` answered 404. A repository with only
   pre-releases and a fix release for an older version line were not tested. *Here:*
   `invocation()` names a pre-release's own installer (`releases/download/vX.Y.Zrc1/...`) instead
-  of the latest address; `release.yml` passes `--prerelease` for `a`, `b`, `rc` and `dev` tags
-  and no `--latest`; see [deployment.md](deployment.md#update-reconfigure-remove), *Update*.
+  of the latest address; `release.yml` passes `--prerelease` for `a`, `b`, `rc` and `dev` tags,
+  and `--latest` with each publication, so that neither default decides: `false` for a
+  pre-release and for a release older than one published, `true` otherwise
+  ([development.md](development.md#release), step 4); see
+  [deployment.md](deployment.md#update-reconfigure-remove), *Update*.
   *Check:*
   `curl -s -o /dev/null -w '%{http_code}\n' https://github.com/OWNER/REPO/releases/latest/download/FILE`
   prints 404 while there is no full release, 302 otherwise.
