@@ -1332,9 +1332,8 @@ msgstr ""
 msgid "Decide later: ask again at the next update"
 msgstr ""
 
-#. the answer word stays "export"; the person exports the history by hand
 #: src/meshcore_home_gateway/cli/review.py
-msgid "Export by hand first (history export), then take it"
+msgid "Export the history first, then take it"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1395,13 +1394,13 @@ msgid "Take the {count} recommended values, then ask about the other {others}"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
-msgid "Taking it deletes stored data at the next start; nothing exports it first."
+msgid "Taking it deletes stored data at the next start."
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "Taking it deletes {count} stored message at the next start; nothing exports it first."
-msgid_plural "Taking it deletes {count} stored messages at the next start; nothing exports them first."
+msgid "Taking it deletes {count} stored message at the next start."
+msgid_plural "Taking it deletes {count} stored messages at the next start."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -1459,6 +1458,10 @@ msgid "deletes data"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
+msgid "exported, then taken"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
 msgid "feature"
 msgstr ""
 
@@ -1511,10 +1514,6 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 msgid "taken"
-msgstr ""
-
-#: src/meshcore_home_gateway/cli/review.py
-msgid "taken, not exported"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py

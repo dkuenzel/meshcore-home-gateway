@@ -1334,10 +1334,9 @@ msgstr "Später entscheiden (beim nächsten Update erneut gefragt)"
 msgid "Decide later: ask again at the next update"
 msgstr "Später entscheiden: beim nächsten Update erneut fragen"
 
-#. the answer word stays "export"; the person exports the history by hand
 #: src/meshcore_home_gateway/cli/review.py
-msgid "Export by hand first (history export), then take it"
-msgstr "Zuerst von Hand exportieren (history export), dann übernehmen"
+msgid "Export the history first, then take it"
+msgstr "Zuerst den Verlauf exportieren, dann übernehmen"
 
 #: src/meshcore_home_gateway/cli/review.py
 msgid "Home Assistant's MQTT user needs this line (not its Mosquitto app):"
@@ -1397,15 +1396,15 @@ msgid "Take the {count} recommended values, then ask about the other {others}"
 msgstr "Die {count} empfohlenen Werte übernehmen, dann nach den {others} anderen fragen"
 
 #: src/meshcore_home_gateway/cli/review.py
-msgid "Taking it deletes stored data at the next start; nothing exports it first."
-msgstr "Übernehmen löscht beim nächsten Start gespeicherte Daten; nichts exportiert sie vorher."
+msgid "Taking it deletes stored data at the next start."
+msgstr "Übernehmen löscht beim nächsten Start gespeicherte Daten."
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "Taking it deletes {count} stored message at the next start; nothing exports it first."
-msgid_plural "Taking it deletes {count} stored messages at the next start; nothing exports them first."
-msgstr[0] "Übernehmen löscht beim nächsten Start {count} gespeicherte Nachricht; nichts exportiert sie vorher."
-msgstr[1] "Übernehmen löscht beim nächsten Start {count} gespeicherte Nachrichten; nichts exportiert sie vorher."
+msgid "Taking it deletes {count} stored message at the next start."
+msgid_plural "Taking it deletes {count} stored messages at the next start."
+msgstr[0] "Übernehmen löscht beim nächsten Start {count} gespeicherte Nachricht."
+msgstr[1] "Übernehmen löscht beim nächsten Start {count} gespeicherte Nachrichten."
 
 #: src/meshcore_home_gateway/cli/review.py
 msgid "Taking it gives someone a right."
@@ -1461,6 +1460,10 @@ msgid "deletes data"
 msgstr "löscht Daten"
 
 #: src/meshcore_home_gateway/cli/review.py
+msgid "exported, then taken"
+msgstr "exportiert, dann übernommen"
+
+#: src/meshcore_home_gateway/cli/review.py
 msgid "feature"
 msgstr "Funktion"
 
@@ -1514,10 +1517,6 @@ msgstr "seit {version}"
 #: src/meshcore_home_gateway/cli/review.py
 msgid "taken"
 msgstr "übernommen"
-
-#: src/meshcore_home_gateway/cli/review.py
-msgid "taken, not exported"
-msgstr "übernommen, nicht exportiert"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format

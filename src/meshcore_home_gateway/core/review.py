@@ -22,7 +22,7 @@ class Answer(StrEnum):
     RECOMMENDED = "recommended"  # take the recommended value, or the new behaviour
     KEEP = "keep"  # keep mine (marked kept), or the old behaviour (written)
     LATER = "later"  # ask again at the next review
-    EXPORT = "export"  # take it, the data exported by hand first: nothing exports it (#186)
+    EXPORT = "export"  # export the data first, then take it (an item that deletes)
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,8 +49,7 @@ class Item:
     @property
     def preselected(self) -> Answer:
         """Rule 1: the recommended value only when taking it is neutral; before a deletion the
-        release decided, *Export first* (by hand: the review exports nothing); otherwise
-        *Keep*."""
+        release decided, *Export first*; otherwise *Keep*."""
         if self.effect is Effect.NEUTRAL:
             return Answer.RECOMMENDED
         if self.effect is Effect.DELETES and self.kind is Kind.CHANGES_NOW:
