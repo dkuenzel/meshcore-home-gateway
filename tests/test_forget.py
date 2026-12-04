@@ -23,6 +23,7 @@ from meshcore_home_gateway.core.model import (
     Target,
 )
 from meshcore_home_gateway.history import History
+from meshcore_home_gateway.mqtt.contact_devices import ContactDevices
 from meshcore_home_gateway.observer import Observer
 from meshcore_home_gateway.ports import ContactsRead
 from meshcore_home_gateway.protocol.codes import Command
@@ -31,6 +32,7 @@ from meshcore_home_gateway.state import (
     AdvertChecks,
     CommandLedger,
     CompanionAges,
+    ContactDeviceRecords,
     CurrentDocuments,
     ForgetJournal,
     JsonStateFile,
@@ -155,11 +157,18 @@ def test_a_forget_leaves_the_key_only_where_adr_0037_lists_it(tmp_path: Path) ->
     """The record's confirmation: after the radio confirmed the removal, the history, the
     recent messages, the heard node, the state file and the marks no longer name Dave; Bob's
     stay as they were. The listeners hear of it (the outbox, the poller, the contact manager,
-    the devices, the refused commands), and the event says it ran."""
+    the devices, the refused commands), and the event says it ran. Of his device only its
+    removal stays, until Home Assistant's next start takes it, as the record lists."""
     clock = Clock(NOW)
     observer, bus = filled(tmp_path, clock)
+    records = ContactDeviceRecords(run_state(tmp_path))
+    devices = ContactDevices(make_config(), TOPICS, bus, records, wall_clock=clock)
+    observer.on_contacts.append(devices.update)
+    devices.update(observer.mesh)  # Home Assistant has their devices
+    assert records.slugs.keys() == {KEY, OTHER}
     heard: list[str] = []
     observer.on_forget.append(heard.append)
+    observer.on_forget.append(devices.forgotten)
     history = tmp_path / "history.sqlite3"
     kept = rows(history, OTHER)
     observer.expect("removed", KEY, "remove", "rm", forget=True)
@@ -182,9 +191,19 @@ def test_a_forget_leaves_the_key_only_where_adr_0037_lists_it(tmp_path: Path) ->
     assert {m["contact_key"] for m in shown} == {OTHER}
     assert all(n["key"] != KEY for n in last(bus, f"{ROOT}/nodes")["nodes"])
     assert KEY not in observer.mesh.nodes
-    assert everywhere(tmp_path, KEY) == []
+    assert everywhere(tmp_path, KEY) == ["state.json"]
+    data = JsonStateFile(tmp_path / "state.json").load()
+    assert [section for section, value in data.items() if KEY in repr(value)] == [
+        "ha_contact_devices"
+    ]
+    devices_kept = data["ha_contact_devices"]
+    assert [part for part, value in devices_kept.items() if KEY in repr(value)] == ["removed"]
+    assert set(devices_kept["removed"]) == {KEY}
     assert everywhere(tmp_path, OTHER) == ["state.json", EXCLUSIONS_FILE]
     assert observer.exclusions.included == {OTHER}
+    devices.announce_all(birth=True)  # Home Assistant starts and takes the removal
+    assert run_state(tmp_path).flush()
+    assert everywhere(tmp_path, KEY) == []
     # a late result of a message that was on the air writes nothing back
     late = DeliveryEvent("late", KEY, DeliveryState.FAILED, text="on the air", attempt=3)
     observer.delivery(late, Target(KEY, MessageKind.CONTACT, public_key=KEY))

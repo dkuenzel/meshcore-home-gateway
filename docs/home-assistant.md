@@ -1683,12 +1683,14 @@ text and no command word, but who sent each of the latest refused commands and w
 recorder stores again with every refusal: add `sensor.meshcore_home_gateway_*_refused_commands*`
 to keep it out too.
 
-After *Remove and delete* the gateway keeps nothing of the contact, but Home Assistant's recorder
-keeps what it stored until it is older than `purge_keep_days`: the states of the contact's
-entities, its tracker's positions among them, and its messages in the attributes of *Message
-history* and in the gateway's *Message* and *Delivery* events. An administrator deletes the
-history of the contact's own entities at once with the action `recorder.purge_entities`
-(*Developer tools › Actions*), here for Bob, whose entity IDs begin with `mesh_bob`:
+After *Remove and delete* the gateway keeps of the contact only what [privacy.md](privacy.md)
+lists as staying, such as an exclusion from telemetry and the removal of its device until Home
+Assistant's next start. Home Assistant's recorder keeps what it stored until it is older than
+`purge_keep_days`: the states of the contact's entities, its tracker's positions among them, and
+its messages in the attributes of *Message history* and in the gateway's *Message* and
+*Delivery* events. An administrator deletes the history of the contact's own entities at once
+with the action `recorder.purge_entities` (*Developer tools › Actions*), here for Bob, whose
+entity IDs begin with `mesh_bob`:
 
 ```yaml
 action: recorder.purge_entities

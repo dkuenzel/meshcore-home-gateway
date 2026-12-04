@@ -40,6 +40,10 @@ format, the command line and Home Assistant discovery are public interfaces
   question before *Remove* and the guides now name one export for each of `--table messages`,
   `positions` and `readings`, and say that the node row has none. Make the dashboard again after
   the update (#166).
+- What a forget keeps: privacy.md and the entry of 2.3.0a3 said that it deletes the contact's
+  state in `state.json`, and the Home Assistant guide that the gateway keeps nothing of it. A
+  removal of its device that waits for Home Assistant's next start (at most 30 days) stays, as
+  the MQTT API and ADR 0037 list; both guides now say so (#166).
 
 ## [2.3.0a3] - 2026-12-03
 
