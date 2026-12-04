@@ -505,13 +505,14 @@ pct stop 105 && pct destroy 105
   settings added later are refused by older versions.
 * **Roll back to 2.2** from 2.3: check the configuration with 2.2 first, as above; it refuses
   the settings 2.3 added, such as the table `[updates]`. The daily update check's timer stays
-  and does nothing: its unit runs only while the gateway's runtime directory holds
+  and stops checking: its unit runs only while the gateway's runtime directory holds
   `/run/meshcore-home-gateway/update-check`, which 2.2 never writes and systemd removes when the
-  gateway stops (after `--release 2.2.1 --update`, which installs 2.2's unit, at the latest once
-  the container restarted). The roll back leaves three retained topics on the broker that 2.2
-  neither publishes nor clears: `counts`, `update` and `findings`. Once 2.2 runs, clear them with an empty retained message on
-  each; for node `radio1`, with the broker's address and a user that may write them (`-h`, `-u`,
-  `-P`):
+  gateway stops; after `--release 2.2.1 --update`, which installs 2.2's unit before the restart,
+  only once the container restarted, and until then 2.2's program fails the check each day
+  without sending anything. The roll back leaves three retained topics on the broker that 2.2
+  neither publishes nor clears: `counts`, `update` and `findings`. Once 2.2 runs, clear them with
+  an empty retained message on each; for node `radio1`, with the broker's address and a user
+  that may write them (`-h`, `-u`, `-P`):
 
   ```sh
   mosquitto_pub -r -n -t meshcore/radio1/counts
