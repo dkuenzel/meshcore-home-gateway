@@ -282,6 +282,15 @@ entity's summary names it when the radio's firmware is not among the release's
   keeps, and the `update` document's `checked_at` is that time: when what it shows was learned.
   The service looks hourly, with the host's findings; `doctor` reads the finding from the
   service's document, as it reads the others only the service can find.
+* Amended on 2026-12-04 (#185), the entity: Home Assistant shows an update entity without
+  *Install* only under *Settings → System → Updates*; the Settings page and the sidebar's badge
+  count installable updates only, and such an entity's own category is *diagnostic*
+  ([platform notes](../platform-notes.md#home-assistant-mqtt)). *Settings → Updates* in the
+  context above is that page. *Gateway update* is announced as `diagnostic`, no longer
+  `config`, and only while `[updates] check` is `true`: with the check off no check confirms
+  what it would show, so the gateway announces no entity, which removes the one of an earlier
+  run, and clears the retained `update` document once. *While `[updates] check` is `false`,
+  `latest_version` equals `installed_version`* no longer holds: there is no document.
 * Amended on 2026-12-04 (#185), the unit: `TimeoutStartSec=120` bounds the check's time.
   systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, whose run is its start, and
   `systemd-analyze verify` only warned of it, which `make unit-check` now refuses

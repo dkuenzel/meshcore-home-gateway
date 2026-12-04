@@ -217,6 +217,13 @@ class Clock:
         return self.now
 
 
+def shown(notice: UpdateNotice) -> dict[str, Any]:
+    """The document of a notice whose check is on."""
+    update = notice()
+    assert update is not None
+    return update
+
+
 def test_the_files_are_read_at_the_start_and_then_each_hour(tmp_path: Path) -> None:
     clock, firmware = Clock(), ["v1.13.0"]
     notice = UpdateNotice(
@@ -227,14 +234,14 @@ def test_the_files_are_read_at_the_start_and_then_each_hour(tmp_path: Path) -> N
         installed="2.2.0",
         monotonic=clock,
     )
-    assert notice()["latest_version"] == "2.2.0"
+    assert shown(notice)["latest_version"] == "2.2.0"
     write(tmp_path, release(), SUCCEEDED)
     clock.now += READ_INTERVAL_S - 1
-    assert notice()["latest_version"] == "2.2.0"
+    assert shown(notice)["latest_version"] == "2.2.0"
     clock.now += 1
-    assert notice()["latest_version"] == "2.3.0"
+    assert shown(notice)["latest_version"] == "2.3.0"
     firmware[0] = "v1.12.0"  # the radio, as it reports itself now
-    assert "1.12.0" in notice()["release_summary"]
+    assert "1.12.0" in shown(notice)["release_summary"]
 
 
 def test_the_update_says_when_a_check_last_succeeded(tmp_path: Path) -> None:
@@ -243,13 +250,13 @@ def test_the_update_says_when_a_check_last_succeeded(tmp_path: Path) -> None:
     amended)."""
     notice = UpdateNotice(tmp_path, "en", check=True, firmware=lambda: None, installed="2.2.0")
     write(tmp_path, release(), {"checked_at": LATER, "succeeded_at": CHECKED, "error": "network"})
-    assert notice()["checked_at"] == CHECKED
+    assert shown(notice)["checked_at"] == CHECKED
 
 
 def test_with_the_check_off_nothing_is_read_and_no_update_shown(tmp_path: Path) -> None:
     write(tmp_path, release(), SUCCEEDED)
     notice = UpdateNotice(tmp_path, "en", check=False, firmware=lambda: None, installed="2.2.0")
-    assert notice() == document("2.2.0", (None, None), None, ENGLISH)
+    assert notice() is None  # the observer clears the topic (test_discovery)
 
 
 def test_the_observer_publishes_the_document_retained_when_it_changes(tmp_path: Path) -> None:

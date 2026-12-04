@@ -153,7 +153,8 @@ def document(
 class UpdateNotice:
     """The `update` document as it is now: the files read at the first call and then each
     hour, the radio's firmware as the radio last reported it. While `[updates] check` is off
-    nothing is read, and no update is shown."""
+    nothing is read and there is no document: discovery announces no entity, and the observer
+    clears the topic."""
 
     def __init__(
         self,
@@ -171,8 +172,10 @@ class UpdateNotice:
         self._found: tuple[Release | None, str | None] = (None, None)
         self._read_at: float | None = None
 
-    def __call__(self) -> dict[str, Any]:
+    def __call__(self) -> dict[str, Any] | None:
+        if not self._check:
+            return None
         now = self._mono()
-        if self._check and (self._read_at is None or now - self._read_at >= READ_INTERVAL_S):
+        if self._read_at is None or now - self._read_at >= READ_INTERVAL_S:
             self._found, self._read_at = read_found(self._state_dir), now
         return document(self._installed, self._found, self._firmware(), self._t)

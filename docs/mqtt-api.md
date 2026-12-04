@@ -482,7 +482,8 @@ Retained; what the daily update check found
 unit of its own and writes `update/` in the state directory; the gateway reads that at its start
 and each hour, and publishes the document at the minute's tick when it changed, and with every
 document after a connect to the broker. The gateway itself fetches nothing. Home Assistant's
-update entity *Gateway update* reads it.
+update entity *Gateway update* reads it. While `[updates] check` is `false` the gateway publishes
+none, and clears the document an earlier run left.
 
 ```json
 {"installed_version": "2.3.0a2", "latest_version": "2.3.0", "title": "meshcore-home-gateway",
@@ -494,11 +495,11 @@ update entity *Gateway update* reads it.
 | Key | Meaning |
 | --- | --- |
 | `installed_version` | the version that runs |
-| `latest_version` | the newest release the check found, when it comes after the installed version; a pre-release only while a pre-release is installed. Otherwise the installed version: no update. Also while `[updates] check` is `false` and before a first check ([configuration](configuration.md#updates)) |
+| `latest_version` | the newest release the check found, when it comes after the installed version; a pre-release only while a pre-release is installed. Otherwise the installed version: no update. Also before a first check ([configuration](configuration.md#updates)) |
 | `title` | `meshcore-home-gateway` |
 | `release_url` | the release page of `latest_version`, made from the version, never taken from what the check fetched |
 | `release_summary` | `null` without an update; else at most 255 characters in `[homeassistant] language`: how many new settings the update's review may ask about, those the release brings after the installed version (a recommendation the configuration follows or kept is not asked; the review may also ask again about an earlier recommendation the configuration differs from, which the count leaves out), the broker's new lines when Home Assistant's broker user needs them (`meshcore-home-gateway broker acl`), the radio's firmware when the release is not tested with it, and the dashboard to make again |
-| `checked_at` | when a check last succeeded: when what the document shows was learned; `null` before a first success and while `[updates] check` is `false` |
+| `checked_at` | when a check last succeeded: when what the document shows was learned; `null` before a first success |
 
 A failed check keeps the release it found last; the check's own journal says why it failed
 (`journalctl -u meshcore-home-gateway-update-check`). When no check succeeds for 72 hours of the

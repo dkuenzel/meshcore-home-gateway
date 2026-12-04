@@ -518,8 +518,8 @@ async def test_the_update_document_shows_a_new_version_without_an_install_button
     hass: HomeAssistant, mqtt: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
     """ADR 0039: the update entity shows the newer version with its summary and page, and
-    offers no install (no `command_topic`); with the installed version as the latest it shows
-    none."""
+    offers no install (no `command_topic`), so it is diagnostic, as Home Assistant's own are
+    (amended); with the installed version as the latest it shows none."""
     await announce(hass, discovery_payload(CONFIG, TOPICS))
     await fire(hass, TOPICS.availability, "online", retain=True)
     found = Release("2.4.0", False, "2027-01-10", (), (), True, "2026.10", ())
@@ -536,7 +536,7 @@ async def test_the_update_document_shows_a_new_version_without_an_install_button
     features = UpdateEntityFeature(state.attributes["supported_features"])
     assert UpdateEntityFeature.INSTALL not in features  # no install before 2.5
     entry = er.async_get(hass).async_get(entity)
-    assert entry.entity_category is const.EntityCategory.CONFIG
+    assert entry.entity_category is const.EntityCategory.DIAGNOSTIC
     none = update_document("2.3.0", (None, None), None, i18n.ENGLISH)
     await fire(hass, TOPICS.update, none)  # live: the next message after the retained one
     assert hass.states.get(entity).state == "off"

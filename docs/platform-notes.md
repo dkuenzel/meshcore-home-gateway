@@ -192,6 +192,7 @@ One line per fact, by section.
 * Home Assistant's MQTT integration speaks MQTT 3.1, 3.1.1 and 5, and connects with 5 unless its broker options say otherwise.
 * paho keeps a QoS 1 publish made while it is disconnected and sends it after the reconnect, while Home Assistant raises on the publish's result: the user sees an error for a message that still goes out later. A QoS 0 publish is not kept.
 * A broker passes the messages of one client on to a subscriber in the order it received them only for the same topic and QoS; messages on two topics may arrive in another order.
+* Home Assistant shows an update entity without *Install* only under *Settings → System → Updates*, in a card of its own; the Settings page and the sidebar's badge count only updates that can be installed. Such an entity's own category is *diagnostic*.
 * Home Assistant exposes a new entity to its conversation agent by default when it is a switch (or of another listed domain), a binary sensor of a listed class (door, motion, presence …) or a sensor of temperature, humidity, CO, CO₂, PM, VOC or air quality, unless it has an entity category or is hidden.
 
 **[Home Assistant dashboards](#home-assistant-dashboards)**
@@ -1885,6 +1886,20 @@ src() { curl -s "https://raw.githubusercontent.com/home-assistant/core/$1/homeas
   a message ends, `history` goes out before `pending`, and the cards skip an entry on its way that
   the history holds, so a swap of the two loses the message for one render and never shows it
   twice. *Check:* `make ha-test`.
+
+* **Home Assistant shows an update entity without *Install* only under *Settings → System →
+  Updates*, in a card of its own; the Settings page and the sidebar's badge count only updates
+  that can be installed. Such an entity's own category is *diagnostic*.** *Verified:* read only,
+  Home Assistant 2026.10.2, `homeassistant/components/update/__init__.py` lines 206-214
+  (`entity_category`: `config` with `INSTALL`, else `diagnostic`); its frontend 20260930.4,
+  `src/data/update.ts` lines 54-67 and 140-150 (`updateCanInstall`,
+  `filterUpdateEntitiesParameterized`), `src/panels/config/dashboard/ha-config-dashboard.ts`
+  lines 389-393 (the Settings page: installable only), `src/components/ha-sidebar.ts` lines
+  317-327 (the badge: installable only) and `src/panels/config/core/ha-config-section-updates.ts`
+  line 386 (the not installable ones). *Here:* *Gateway update* is diagnostic and offers no
+  *Install* until 2.5, so Home Assistant shows it on that page only
+  ([home-assistant.md](home-assistant.md#entities)). *Check:* the files above, or *Settings →
+  System → Updates* while the gateway shows a newer version.
 
 * **Home Assistant exposes a new entity to its conversation agent by default when it is a switch
   (or of another listed domain), a binary sensor of a listed class (door, motion, presence …) or a

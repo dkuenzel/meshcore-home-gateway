@@ -181,8 +181,9 @@ class Observer:
     on_forget: list[Callable[[str], None]]
     # which recent messages the `history` document shows (show_channels); None: all
     _channel_shown: Callable[[HistoryEntry], bool] | None = None
-    # the `update` document as it is now (update_notice, ADR 0039); None: not published
-    update_notice: Callable[[], dict[str, Any]] | None = None
+    # the `update` document as it is now (update_notice, ADR 0039), None while the check is off,
+    # which clears the topic; no notice: not published
+    update_notice: Callable[[], dict[str, Any] | None] | None = None
 
     def __init__(
         self,
@@ -725,7 +726,11 @@ class Observer:
         self.flush()
         self._publish_counts()
         if self.update_notice is not None:  # when it changed: a check, or the radio's firmware
-            self._publish(self._topics.update, self.update_notice())
+            update = self.update_notice()
+            if update is not None:
+                self._publish(self._topics.update, update)
+            elif self._published.get(self._topics.update) != b"":  # an earlier run's, once
+                self._clear(self._topics.update)
 
     def _publish_counts(self) -> None:
         """The counters (#170): published when they changed, and handed to the state file."""

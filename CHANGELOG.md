@@ -26,6 +26,10 @@ format, the command line and Home Assistant discovery are public interfaces
   document's `checked_at` is now when a check last succeeded, no longer when one last ran (#185,
   [ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments),
   amended).
+- *Gateway update* is a diagnostic entity, Home Assistant's own category for an update without
+  *Install*, which Home Assistant lists only under *Settings → System → Updates*. With
+  `[updates] check = false` the gateway no longer announces it and clears its retained `update`
+  document; it showed the installed version as the latest, which no check confirmed (#185).
 - The update check named the program's version in its `User-Agent`, though ADR 0039 says it
   sends nothing about the installation; it now sends `meshcore-home-gateway` alone, and GitHub
   sees only the container's address and the time (#185).
