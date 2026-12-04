@@ -86,6 +86,7 @@ WORK=""                 # an empty directory on the host: marks errors already r
 # escapes. Without a pack, every text is English.
 declare -A L10N=()      # msgid, or CONTEXT<EOT>msgid -> translation, from the loaded pack
 L10N_LANG=en            # the dialogs' language; never exported (host tools keep the caller's)
+FILE_LANG=en            # the configuration's [homeassistant] language, as its review names it
 declare -a BUTTONS=()   # whiptail's button labels, only while a pack is loaded
 
 load_messages() {  # load_messages TEXT SHA256: check the digest, then read "msg<TAB>KEY<TAB>TEXT"
@@ -391,6 +392,14 @@ use_language() {  # use_language LANG: the dialogs in LANG from here on
     log "the language pack $lang was not loaded: the dialogs stay in English"
     whiptail --title "$TITLE" --msgbox -- "${L10N_NAME[$lang]}: the language pack could not be \
 loaded; the installer continues in English." 12 72 >&2 || true
+  fi
+}
+
+file_language() {  # in a terminal, English dialogs in the configuration's language from here
+  # on (ADR 0036): for a review that asks, and for the update's last box
+  if (( INTERACTIVE )) && [[ -t 0 && $L10N_LANG == en && $FILE_LANG =~ ^[a-z]{2}$ ]] \
+    && [[ -v "L10N_NAME[$FILE_LANG]" ]]; then
+    use_language "$FILE_LANG"
   fi
 }
 
@@ -1649,13 +1658,10 @@ review() {
       bulk_choice) bulk_menu+=("$a" "$(printf '%b' "$b")") ;;
     esac
   done <<<"$lines"
-  # the dialogs in the file's language, also the update's last box when nothing is asked
-  if (( INTERACTIVE )) && [[ -t 0 && $L10N_LANG == en && $language =~ ^[a-z]{2}$ ]] \
-    && [[ -v "L10N_NAME[$language]" ]]; then
-    use_language "$language"
-  fi
+  FILE_LANG=$language   # also for the update's last box (update_notes)
   (( ${#keys[@]} )) || return 0
   if (( INTERACTIVE )) && [[ -t 0 ]]; then
+    file_language
     if [[ -n $bulk ]]; then
       answer=$(review_menu 20 "$(printf '%b' "$bulk")" recommended "${bulk_menu[@]}")
       for key in "${asked[@]}"; do
@@ -1775,6 +1781,7 @@ update() {
 update_notes() {  # update_notes CTID: the new version's notes for after the update (ADR 0036),
   # in the log and, in a terminal, in the update's last box with the self-test's result
   local ctid=$1 lines="" form text notes="" box=""
+  file_language   # before the program writes the box's notes, through LANGUAGE
   if [[ -n $FROM ]]; then   # a version before the notes has none: an error, nothing printed
     lines=$(in_ct "$ctid" meshcore-home-gateway config review --config "$CONFIG" \
       --from-version "$FROM" --notes 2>/dev/null) || lines=""

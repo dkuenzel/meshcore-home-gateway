@@ -1975,6 +1975,23 @@ def test_an_update_in_a_terminal_ends_with_a_box(tmp_path: Path) -> None:
     assert "LANGUAGE=de" in notes[: notes.index("meshcore-home-gateway")]
 
 
+def test_a_reconfigure_keeps_the_language_chosen_when_the_review_asks_nothing(
+    tmp_path: Path,
+) -> None:
+    """The menu chose English for a configuration whose names are German: a review with no item
+    shows nothing, so the run stays English to its end, the program's messages and the summary
+    included. Only a review that asks, and the update's last box, speak the file's language."""
+    host = install_stubs(tmp_path)  # the script with its languages, its packs next to it
+    existing_container(host)
+    dialog = ["en", "default", "old.example.org", "no", "bridge", "", "1", ALICE, ALICE, "status"]
+    (host.root / "dialog").write_text("\n".join(dialog) + "\n", encoding="utf-8")
+    env = {"REVIEW_LIST": "header\\t2.3.0\\t2.3.0\\tde\\t0\\t0\\n"}
+    assert run_in_a_terminal(host, "--reconfigure", "105", env=env) == 0
+    summary = [c for c in host.calls("whiptail") if "--msgbox" in c][-1][-3]
+    assert "Self-test:    passed" in summary, summary
+    assert not [c for c in host.pct("exec") if "LANGUAGE=de" in c]
+
+
 def review_commands(host: Host, action: str) -> list[str]:
     return [c for c in host.inside() if "config review" in c and action in c]
 
