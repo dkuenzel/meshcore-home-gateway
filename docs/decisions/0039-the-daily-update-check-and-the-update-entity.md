@@ -224,3 +224,20 @@ entity's summary names it when the radio's firmware is not among the release's
   of `release.json` and what it means for the installed version are a module of their own
   (`core.release`), which the service and the check share; the service never imports the
   module that fetches.
+* Amended on 2026-12-04 (#185), what the check fetches: the list of releases without `per_page`
+  holds 30 releases, each with its notes and every asset with its uploader. On 2026-12-04 this
+  repository's 26 releases were 618,968 bytes, about 24 KB a release and 57 KB the largest, so
+  every check failed with `too_large` under the bound of 256 KiB, and Home Assistant showed a
+  recent check and no update. An installed release now asks for
+  `https://api.github.com/repos/dkuenzel/meshcore-home-gateway/releases/latest`, the newest full
+  release, which GitHub never makes a pre-release or a draft; an installed pre-release asks for
+  the newest ten, `…/releases?per_page=10`, since its next version may be a pre-release. The
+  bounds are 256 KiB for one release, more than four times the largest so far, and 1 MiB for the
+  ten, four times the 236 KB the newest ten took; `release.json` stays at 64 KiB
+  ([platform notes](../platform-notes.md#github)). A test gives the check answers of the size
+  GitHub sends. The unit's `MemoryMax=64M` holds what GitHub sends: measured as the peak of a
+  control group with Python 3.13, the check took 22 MiB with the newest ten, and 48 MiB with a
+  list of 1 MiB of empty objects. It does not hold every JSON of 1 MiB: lists nested in lists
+  took 71 MiB. Only GitHub's API over TLS can send such an answer; systemd would then stop the
+  check, its unit would fail, and `checked.json` would keep the last check's time. A bound that
+  holds every JSON, 512 KiB, would leave room for only twice the newest ten.

@@ -71,6 +71,7 @@ One line per fact, by section.
 **[GitHub](#github)**
 
 * `releases/latest` never serves a pre-release or a draft; without a full release, its download address answers 404.
+* The REST list of releases holds 30 releases unless `per_page` (at most 100) asks for another number, each with its notes and every asset with its uploader: about 24 KB a release here.
 * `gh attestation verify` with only the repository given accepts an attestation from any workflow and any ref of that repository.
 * `actions/attest-build-provenance` v4 is only a wrapper around `actions/attest`, and `actions/attest` needs `artifact-metadata: write` only for registry storage records.
 * `github.com/OWNER/REPO/archive/REF.tar.gz` serves the source of a branch, tag or commit under one top-level directory; a missing release file or raw path answers 404.
@@ -671,6 +672,16 @@ One line per fact, by section.
   *Check:*
   `curl -s -o /dev/null -w '%{http_code}\n' https://github.com/OWNER/REPO/releases/latest/download/FILE`
   prints 404 while there is no full release, 302 otherwise.
+* **The REST list of releases holds 30 releases unless `per_page` (at most 100) asks for
+  another number, each with its notes and every asset with its uploader: about 24 KB a release
+  here.** The newest come first, and `releases/latest` answers one release in the same form.
+  *Verified:* GitHub REST API, *List releases* (`per_page`, default 30, at most 100) and *Get
+  the latest release* (<https://docs.github.com/en/rest/releases/releases>); on 2026-12-04 the
+  list of this repository's 26 releases was 618,968 bytes, a release 15 to 57 KB: its notes 1 to
+  39 KB and each of its 7 to 10 assets about 1.7 KB with its uploader. *Here:* the update check
+  asks a release's `releases/latest` and a pre-release's `?per_page=10`, at most 256 KiB a
+  release ([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments)).
+  *Check:* `curl -s https://api.github.com/repos/OWNER/REPO/releases | wc -c`.
 * **`gh attestation verify` with only the repository given accepts an attestation from any
   workflow and any ref of that repository.** `--repo OWNER/REPO` alone pins neither;
   `--signer-workflow`, `--source-ref` and `--deny-self-hosted-runners` do. See

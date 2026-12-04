@@ -8,6 +8,16 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Fixed
+
+- The daily update check failed every time with `too_large`, so *Gateway update* never showed a
+  new version while its `checked_at` moved on each day: GitHub lists 30 releases, each with its
+  notes and every asset, about 24 KB a release, more than the check's bound of 256 KiB. An
+  installed release now asks GitHub for the latest release, an installed pre-release for the ten
+  newest; the bounds are 256 KiB a release and 1 MiB for the ten (#185,
+  [ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments),
+  amended).
+
 ## [2.3.0a3] - 2026-12-03
 
 The third pre-release of 2.3: the daily update check and findings as codes (#185,

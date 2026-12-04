@@ -8,15 +8,18 @@ import shutil
 import ssl
 import subprocess
 import threading
+import tracemalloc
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
 from meshcore_home_gateway import updates
 from meshcore_home_gateway.core.release import Release, parse_release
+from meshcore_home_gateway.units import CHECK_SERVICE, CHECK_UNITS
 from meshcore_home_gateway.updates import FetchError
 
 RELEASE: dict[str, Any] = {
@@ -181,6 +184,217 @@ def test_a_failed_check_keeps_the_last_good_release(
     assert updates.check(tmp_path, "2.3.0a2", Fetcher(answers), now=1_765_086_400.0) == error
     assert (tmp_path / "update" / "release.json").read_bytes() == before
     assert checked(tmp_path) == {"checked_at": "2025-12-07T05:46:40+00:00", "error": error}
+
+
+def test_a_stable_installation_asks_for_the_latest_release_and_a_pre_release_for_a_page(
+    tmp_path: Path,
+) -> None:
+    """GitHub's `releases/latest` is the newest full release, never a pre-release or a draft
+    (docs/platform-notes.md); a pre-release asks for the newest releases, a page of ten."""
+    for installed, asked in (("2.2.0", updates.LATEST_URL), ("2.3.0a2", updates.RELEASES_URL)):
+        answer = listed("v2.3.0") if asked == updates.LATEST_URL else [listed("v2.3.0")]
+        fetch = Fetcher(
+            {
+                asked: json.dumps(answer).encode(),
+                f"{BASE}/v2.3.0/release.json": json.dumps(RELEASE).encode(),
+            }
+        )
+        assert updates.check(tmp_path, installed, fetch, now=1_765_000_000.0) is None
+        limit = updates.LATEST_LIMIT if asked == updates.LATEST_URL else updates.LIST_LIMIT
+        assert fetch.asked[0] == (asked, limit)
+    assert f"{API}/latest" == updates.LATEST_URL
+    assert f"{API}?per_page=10" == updates.RELEASES_URL
+
+
+@pytest.mark.parametrize(
+    ("answer", "error"),
+    [
+        (FetchError("http_404"), "http_404"),  # no full release yet
+        (b"[]", "no_release"),  # a list where one release belongs
+        (json.dumps(listed("v2.4.0a1", prerelease=True)).encode(), "no_release"),
+        (json.dumps(listed("v2.4.0", draft=True)).encode(), "no_release"),
+        (b"not json", "invalid"),
+    ],
+)
+def test_what_the_latest_release_may_not_be(
+    tmp_path: Path, answer: bytes | FetchError, error: str
+) -> None:
+    fetch = Fetcher({updates.LATEST_URL: answer})
+    assert updates.check(tmp_path, "2.3.0", fetch, now=1_765_000_000.0) == error
+
+
+# --- GitHub's answers as large as they are --------------------------------------------------------
+
+REPO = "https://api.github.com/repos/dkuenzel/meshcore-home-gateway"
+API = f"{REPO}/releases"
+_ACCOUNT = "https://api.github.com/users/release-bot"
+
+
+def _account() -> dict[str, Any]:
+    """An account as GitHub's API describes the author of a release and the uploader of each
+    of its assets (an invented one)."""
+    return {
+        "login": "release-bot",
+        "id": 1_000_001,
+        "node_id": "MDQ6VXNlcjEwMDAwMDE=",
+        "avatar_url": "https://avatars.githubusercontent.com/u/1000001?v=4",
+        "gravatar_id": "",
+        "url": _ACCOUNT,
+        "html_url": "https://github.com/release-bot",
+        "followers_url": f"{_ACCOUNT}/followers",
+        "following_url": f"{_ACCOUNT}/following{{/other_user}}",
+        "gists_url": f"{_ACCOUNT}/gists{{/gist_id}}",
+        "starred_url": f"{_ACCOUNT}/starred{{/owner}}{{/repo}}",
+        "subscriptions_url": f"{_ACCOUNT}/subscriptions",
+        "organizations_url": f"{_ACCOUNT}/orgs",
+        "repos_url": f"{_ACCOUNT}/repos",
+        "events_url": f"{_ACCOUNT}/events{{/privacy}}",
+        "received_events_url": f"{_ACCOUNT}/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": False,
+    }
+
+
+def github_release(number: int, tag: str, *, notes: int) -> dict[str, Any]:
+    """A release as GitHub's REST API lists it: its notes (`body`, `notes` bytes of Markdown)
+    and its nine assets, each with its uploader."""
+    rid = 400_000_000 + number
+    names = [
+        "release.json",
+        "SHA256SUMS",
+        f"meshcore-home-gateway-{tag[1:]}.pyz",
+        f"meshcore_home_gateway-{tag[1:]}-py3-none-any.whl",
+        f"meshcore_home_gateway-{tag[1:]}.tar.gz",
+        "meshcore-home-gateway-lxc.sh",
+        "meshcore-home-gateway-lxc.sh.sha256",
+        "meshcore-home-gateway.service",
+        "mqtt-api.asyncapi.yaml",
+    ]
+    assets = [
+        {
+            "url": f"{API}/assets/{rid}{n}",
+            "id": rid * 10 + n,
+            "node_id": f"RA_kwDOQExampleZM4{rid:010d}{n}",
+            "name": name,
+            "label": "",
+            "uploader": _account(),
+            "content_type": "application/octet-stream",
+            "state": "uploaded",
+            "size": 123_456 + n,
+            "digest": "sha256:" + f"{rid:x}{n}".rjust(64, "0"),
+            "download_count": 12,
+            "created_at": "2026-12-03T09:00:00Z",
+            "updated_at": "2026-12-03T09:00:01Z",
+            "browser_download_url": f"{BASE}/{tag}/{name}",
+        }
+        for n, name in enumerate(names)
+    ]
+    line = "- A change of the release, as the changelog describes it, in a sentence or two.\n"
+    uploads = "https://uploads.github.com/repos/dkuenzel/meshcore-home-gateway/releases"
+    return {
+        "url": f"{API}/{rid}",
+        "assets_url": f"{API}/{rid}/assets",
+        "upload_url": f"{uploads}/{rid}/assets{{?name,label}}",
+        "html_url": f"https://github.com/dkuenzel/meshcore-home-gateway/releases/tag/{tag}",
+        "id": rid,
+        "author": _account(),
+        "node_id": f"RE_kwDOQExampleM4{rid:010d}",
+        "tag_name": tag,
+        "target_commitish": "main",
+        "name": tag,
+        "draft": False,
+        "immutable": True,
+        "prerelease": "a" in tag or "rc" in tag,
+        "created_at": "2026-12-03T09:00:00Z",
+        "updated_at": "2026-12-03T09:00:02Z",
+        "published_at": "2026-12-03T09:00:02Z",
+        "assets": assets,
+        "tarball_url": f"{REPO}/tarball/{tag}",
+        "zipball_url": f"{REPO}/zipball/{tag}",
+        "body": (line * (notes // len(line) + 1))[:notes],
+    }
+
+
+def github_releases() -> list[dict[str, Any]]:
+    """A repository's releases, the newest first, as large as this one's were on 2026-12-04:
+    about 24 KB a release with its notes and assets, the largest 57 KB."""
+    tags = [
+        f"v{minor}{stage}"
+        for minor in ("3.0.0", "2.9.0", "2.8.0", "2.7.0", "2.6.0", "2.5.0", "2.4.0", "2.3.0")
+        for stage in ("", "rc1", "a2", "a1")
+    ][2:32]  # the newest is a pre-release: 3.0.0a2
+    notes = [40_500 if n == 13 else 2_000 + 1_500 * (n % 7) for n in range(len(tags))]
+    return [github_release(n, tag, notes=notes[n]) for n, tag in enumerate(tags)]
+
+
+class GitHub:
+    """GitHub's REST answers about the releases, and the downloads of their `release.json`:
+    a list holds 30 releases unless `per_page` asks for others, the newest first;
+    `releases/latest` is the newest full release. An answer above the limit fails as
+    `https_fetch` fails it."""
+
+    def __init__(self, releases: list[dict[str, Any]]) -> None:
+        self.releases, self.asked = releases, list[str]()
+
+    def __call__(self, url: str, limit: int) -> bytes:
+        self.asked.append(url)
+        address = urlsplit(url)
+        path = f"{address.scheme}://{address.netloc}{address.path}"
+        answer: object
+        if path == f"{API}/latest":
+            answer = next(r for r in self.releases if not r["prerelease"] and not r["draft"])
+        elif path == API:
+            query = {name: values[0] for name, values in parse_qs(address.query).items()}
+            answer = self.releases[: int(query.get("per_page", 30))]
+        else:
+            tag = path.removeprefix(f"{BASE}/").removesuffix("/release.json")
+            answer = {**RELEASE, "version": tag[1:], "prerelease": "a" in tag or "rc" in tag}
+        body = json.dumps(answer, separators=(",", ":")).encode()
+        if len(body) > limit:
+            raise FetchError("too_large")
+        return body
+
+
+def test_the_github_answers_are_as_large_as_this_repositorys() -> None:
+    sizes = [len(json.dumps(r, separators=(",", ":")).encode()) for r in github_releases()]
+    assert 20_000 <= sum(sizes) / len(sizes) <= 30_000
+    assert 56_000 <= max(sizes) <= 60_000
+    assert sum(sizes) > 256 * 1024  # a whole page, as GitHub sends it without per_page
+
+
+def test_the_lists_bound_holds_githubs_ten_four_times_and_fits_in_the_units_memory() -> None:
+    """ADR 0039, amended: the bound of the newest ten is four times what GitHub sends for them,
+    and the longest list within it, of objects as short as JSON writes them, takes at most half
+    of the unit's memory; the program itself takes about a third. Lists nested in lists take
+    more, which the amendment names."""
+    ten = len(json.dumps(github_releases()[: updates.PER_PAGE], separators=(",", ":")).encode())
+    assert 4 * ten <= updates.LIST_LIMIT
+    assert "\nMemoryMax=64M\n" in CHECK_UNITS[CHECK_SERVICE]
+    answer = b"[" + b"{}," * ((updates.LIST_LIMIT - 2) // 3 - 1) + b"{}]"
+    assert len(answer) <= updates.LIST_LIMIT
+    tracemalloc.start()
+    try:
+        json.loads(answer)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak <= 32 * 1024 * 1024
+
+
+@pytest.mark.parametrize(
+    ("installed", "shown"),
+    [("2.8.0", "2.9.0"), ("2.9.0rc1", "3.0.0a2"), ("2.4.0a1", "3.0.0a2")],
+)
+def test_a_check_takes_the_answers_github_gives(tmp_path: Path, installed: str, shown: str) -> None:
+    """The check passes with answers of the size GitHub sends: the newest release is found,
+    from a stable installation the latest full one, from a pre-release the newest of all."""
+    github = GitHub(github_releases())
+    assert updates.check(tmp_path, installed, github, now=1_765_000_000.0) is None
+    kept = parse_release(json.loads((tmp_path / "update" / "release.json").read_text()))
+    assert kept is not None
+    assert kept.version == shown
+    assert len(github.asked) == 2
 
 
 @pytest.fixture
