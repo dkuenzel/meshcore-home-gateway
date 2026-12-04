@@ -74,19 +74,23 @@ def closed_histories() -> Iterator[None]:
 
 
 def gateway_on(
-    tmp_path: Path, clock: Clock, *, history: bool = True, crash: bool = False
+    tmp_path: Path, clock: Clock, *, history: bool = True, off: bool = False, crash: bool = False
 ) -> tuple[Observer, FakeBus]:
     """An observer with every store the service gives it, on the state directory `tmp_path`
-    (a run after the last one there stopped, or `crash`ed), after the radio connected."""
+    (a run after the last one there stopped, or `crash`ed), after the radio connected. Without
+    `history` it has none that works (enabled, but its file could not be opened); with `off`,
+    `[history] enabled = false`: no history, and the file's path for a forget, as the wiring
+    gives it."""
     store = new_run(tmp_path, crash=crash)
     bus = FakeBus()
-    opened = History.open(tmp_path / "history.sqlite3") if history else None
+    opened = History.open(tmp_path / "history.sqlite3") if history and not off else None
     if opened is not None:
         _OPENED.append(opened)
     observer = Observer(
         bus,
         TOPICS,
         history=opened,
+        history_file=tmp_path / "history.sqlite3" if off else None,
         retained=RetainedKeys(store, "contacts"),
         exclusions=TelemetryExclusions(tmp_path / EXCLUSIONS_FILE, household=True),
         current=CurrentDocuments(store),
@@ -260,9 +264,9 @@ def test_a_former_contact_is_only_forgotten(tmp_path: Path) -> None:
 def test_without_a_working_history_the_next_start_finishes_the_forget(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """The history is off for a run: every other step runs, the event says `not_forgotten`,
-    and the journal keeps the key. The next start with the history deletes its rows at the
-    first table read, and the journal entry goes."""
+    """The history cannot be opened for a run: every other step runs, the event says
+    `not_forgotten`, and the journal keeps the key. The next start with the history deletes its
+    rows at the first table read, and the journal entry goes."""
     clock = Clock(NOW)
     observer, _bus = filled(tmp_path, clock)
     assert observer.history is not None
@@ -283,6 +287,81 @@ def test_without_a_working_history_the_next_start_finishes_the_forget(
     assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ()
     assert f"contact {KEY[:12]}: the forget begun at" in caplog.text
     assert all(m["contact_key"] != KEY for m in last(bus, f"{ROOT}/history")["messages"])
+
+
+def test_with_the_history_off_and_no_file_a_forget_is_done(tmp_path: Path) -> None:
+    """`[history] enabled = false` and no file: there is nothing to delete, so the forget is
+    done: `removed` without a reason, no journal entry left, and no file made."""
+    clock = Clock(NOW)
+    observer, bus = gateway_on(tmp_path, clock, off=True)
+    observer.radio_event(ContactsRead(table(DAVE, BOB), clock.now))
+    observer.expect("removed", KEY, "remove", "rm", forget=True)
+    observer.radio_event(ContactsRead(table(BOB), clock.now))
+    event = events(bus)[-1]
+    assert (event["event_type"], event["forgotten"], event["reason"]) == ("removed", True, None)
+    assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ()
+    assert not list(tmp_path.glob("history.sqlite3*"))
+
+
+def test_with_the_history_off_a_forget_deletes_the_rows_of_a_file_left(tmp_path: Path) -> None:
+    """A run with the history on left its file: with the history off now, the forget deletes
+    Dave's rows from it, Bob's stay, and the journal entry goes."""
+    clock = Clock(NOW)
+    observer, _bus = filled(tmp_path, clock)
+    history = tmp_path / "history.sqlite3"
+    kept = rows(history, OTHER)
+    assert observer.history is not None
+    observer.history.close()
+    observer, bus = gateway_on(tmp_path, clock, off=True)
+    observer.radio_event(ContactsRead(table(DAVE, BOB), clock.now))
+    observer.expect("removed", KEY, "remove", "rm", forget=True)
+    observer.radio_event(ContactsRead(table(BOB), clock.now))
+    assert (events(bus)[-1]["forgotten"], events(bus)[-1]["reason"]) == (True, None)
+    assert rows(history, KEY) == NONE_LEFT
+    assert rows(history, OTHER) == kept
+    assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ()
+
+
+def test_with_the_history_off_a_file_of_a_newer_version_keeps_the_forget(tmp_path: Path) -> None:
+    """The file left is of a newer version: it cannot be used, so the forget ends
+    `not_forgotten`, and the journal keeps the key until a start that can delete the rows."""
+    clock = Clock(NOW)
+    observer, _bus = filled(tmp_path, clock)
+    history = tmp_path / "history.sqlite3"
+    assert observer.history is not None
+    observer.history.close()
+    db = sqlite3.connect(history)
+    db.execute("PRAGMA user_version = 99")
+    db.close()
+    observer, bus = gateway_on(tmp_path, clock, off=True)
+    observer.radio_event(ContactsRead(table(DAVE, BOB), clock.now))
+    observer.expect("removed", KEY, "remove", "rm", forget=True)
+    observer.radio_event(ContactsRead(table(BOB), clock.now))
+    assert (events(bus)[-1]["forgotten"], events(bus)[-1]["reason"]) == (True, "not_forgotten")
+    assert ForgetJournal(JsonStateFile(tmp_path / "state.json")).entries == ((KEY, clock.now),)
+    assert rows(history, KEY)["message"] == 2
+
+
+def test_with_the_history_off_excluding_with_forget_deletes_from_a_file_left(
+    tmp_path: Path,
+) -> None:
+    """`contacts telemetry --forget KEY off` with the history off: Dave's readings and
+    positions from telemetry go from the file an earlier run left, his messages stay; without
+    a file there is nothing to delete, and the forget is done as well."""
+    clock = Clock(NOW)
+    observer, _bus = filled(tmp_path, clock)
+    history = tmp_path / "history.sqlite3"
+    assert observer.history is not None
+    observer.history.close()
+    before = rows(history, KEY)
+    assert before["reading"] > 0
+    assert before["position"] > 0
+    observer, _bus = gateway_on(tmp_path, clock, off=True)
+    assert observer.telemetry_excluded(KEY, True, forget=True) is True
+    assert rows(history, KEY) == {**before, "reading": 0, "position": 0}
+    history.unlink()
+    assert observer.telemetry_excluded(OTHER, True, forget=True) is True
+    assert not history.exists()
 
 
 def test_a_start_shows_nothing_of_a_contact_whose_forget_is_unfinished(tmp_path: Path) -> None:

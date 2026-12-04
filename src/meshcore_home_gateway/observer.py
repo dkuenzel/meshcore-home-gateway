@@ -26,6 +26,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
+from pathlib import Path
 from typing import Any, Protocol
 
 from meshcore_home_gateway.core import adverts, lpp
@@ -69,7 +70,12 @@ from meshcore_home_gateway.core.profile import ProfileReport
 from meshcore_home_gateway.core.telemetry import Answer, TelemetryEvent, TelemetryState
 from meshcore_home_gateway.core.untrusted import canonical_name, canonical_text
 from meshcore_home_gateway.health import FAILURES
-from meshcore_home_gateway.history import History, NodeRow
+from meshcore_home_gateway.history import (
+    History,
+    NodeRow,
+    forget_contact_in,
+    forget_telemetry_in,
+)
 from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.ports import (
     AdvertHeard,
@@ -197,6 +203,7 @@ class Observer:
         topics: Topics,
         *,
         history: History | None = None,
+        history_file: Path | None = None,
         retained: RetainedKeys | None = None,
         protected: frozenset[str] = frozenset(),
         manage: bool = False,
@@ -210,7 +217,9 @@ class Observer:
         journal: ForgetJournal | None = None,
         counts: CountsRecord | None = None,
     ) -> None:
-        """`manage`: contact add and remove requests are taken (ADR 0017). `names`: those the
+        """`history_file`: the history's file while `[history]` is off, whose rows of a contact a
+        forget deletes should an earlier run have left it (ADR 0037); None while it is on.
+        `manage`: contact add and remove requests are taken (ADR 0017). `names`: those the
         gateway goes by, which a heard node's name is compared with (SEC-007). `exclusions`: the
         contacts excluded from telemetry; the contact manager and the poller read these.
         `current`: the documents of the companions whose answers are current, kept across a
@@ -243,7 +252,7 @@ class Observer:
         # manager and the documents read it here
         self.telemetry_types: frozenset[int] = frozenset({NodeType.CHAT})
         self._bus, self._topics = bus, topics
-        self._history, self._retained = history, retained
+        self._history, self._history_file, self._retained = history, history_file, retained
         # the activity counters (#170), as the last run left them
         self._counts_store, self.counts = (
             counts,
@@ -550,10 +559,15 @@ class Observer:
         return forgotten
 
     def _forget_history(self, key: str) -> bool:
-        """Delete the contact's readings and telemetry positions; False without a history. The
-        stored fix it remembers may name a deleted row: harmless, a fix from an answer never
-        comes back equal (it carries the answer's time)."""
-        rows = self._history.forget_telemetry(key) if self._history is not None else None
+        """Delete the contact's readings and telemetry positions, also from the file a history
+        off left; False without a history that can be written. The stored fix it remembers may
+        name a deleted row: harmless, a fix from an answer never comes back equal (it carries
+        the answer's time)."""
+        rows = (
+            self._history.forget_telemetry(key)
+            if self._history is not None
+            else self._forget_in_file(forget_telemetry_in, key)
+        )
         if rows is None:
             return False
         log.info("telemetry %s: %d rows deleted from the history", key[:12], rows)
@@ -1242,9 +1256,10 @@ class Observer:
         and `history`; the heard node; its presence, kept document and advert check; `included`
         (`excluded` stays); its retained topic. The key stays in memory until it is added
         again: a late result of a message records nothing. True once the history's rows are
-        gone, and the journal entry goes; False without a working history: the entry stays,
-        and the next start runs every step again (each is idempotent), unless the contact is
-        on the radio again before, which drops the entry (`_void_forgets`)."""
+        gone (with the history off, those of a file an earlier run left), and the journal entry
+        goes; False when they could not be deleted: the entry stays, and the next start runs
+        every step again (each is idempotent), unless the contact is on the radio again
+        before, which drops the entry (`_void_forgets`)."""
         if self._journal is not None:
             self._journal.begin(key, self._wall())
         self._forgotten.add(key)
@@ -1253,15 +1268,19 @@ class Observer:
                 listener(key)
             except Exception:  # the other steps still run
                 log.exception("forget listener failed")
-        rows = self._history.forget_contact(key) if self._history is not None else None
+        rows = (
+            self._history.forget_contact(key)
+            if self._history is not None
+            else self._forget_in_file(forget_contact_in, key)
+        )
         self._forget_recent(key, refill=rows is not None)
         if self.mesh.forget(key):
             self._publish_nodes(read=True)
         self._forget_state(key)
         if rows is None:
             log.warning(
-                "contact %s forgotten, but not in the history (off, or it cannot be written): "
-                "the next start tries again",
+                "contact %s forgotten, but not in the history, which cannot be written: the "
+                "next start tries again",
                 key[:12],
             )
             if self._journal is not None:
@@ -1271,6 +1290,11 @@ class Observer:
         if self._journal is not None:
             self._journal.done(key)
         return True
+
+    def _forget_in_file(self, forget: Callable[[Path, str], int | None], key: str) -> int | None:
+        """A forget in the file a history off by configuration left: 0 without one, so that
+        the forget is done; None without the file's path (a history on that cannot be used)."""
+        return forget(self._history_file, key) if self._history_file is not None else None
 
     def forget_former(self, key: str, request_id: str) -> None:
         """A remove request with `forget` for a key the radio does not hold, a former contact:

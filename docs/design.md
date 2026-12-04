@@ -1264,7 +1264,7 @@ command's packet first, so a replay costs at most one answer per rate-limit toke
 | 1024 keys excluded | count | `off` for a further key refused; `on` removes keys | `contact`: `refused`, `too_many` |
 | An exclusion while the request waits for the radio's lock | the request's last check | withdrawn before the write | log debug |
 | An answer of a contact excluded meanwhile | after the table wait, and in the observer | dropped; a silence counts as nothing learned | log debug |
-| History broken, off, or of a newer version | open or write error | readings neither stored nor restored; `forget` cannot delete; documents and Home Assistant go on | log warning; `excluded` with `not_forgotten` |
+| History broken, off, or of a newer version | open or write error | readings neither stored nor restored; `forget` cannot delete, except with the history off, which deletes from a file an earlier run left (none: nothing to delete); documents and Home Assistant go on | log warning; `excluded` with `not_forgotten` |
 | More than 16 reading keys of one contact | count | the rest only in the document | log info, once per key and run |
 | An unpublished CayenneLPP type | decoder | not published | log debug |
 | A bug while the states are evaluated | exception | logged at most once a minute; the step goes on | log error |

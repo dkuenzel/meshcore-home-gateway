@@ -146,13 +146,13 @@ async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> int:
         units.mark(state_dir, check=config.updates.check)
     except OSError as exc:
         log.warning("update check: the marker in %s cannot be set: %s", state_dir, exc)
-    history = None
+    history, history_file = None, state_dir / "history.sqlite3"
     if config.history.enabled:
         days = config.history
         retention = Retention(
             days.messages_days, days.positions_days, readings_days=days.readings_days
         )
-        history = History.open(state_dir / "history.sqlite3", retention)
+        history = History.open(history_file, retention)
     protected = protected_keys(config)
     exclusions = TelemetryExclusions(  # also while telemetry is off
         state_dir / EXCLUSIONS_FILE,
@@ -163,6 +163,8 @@ async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> int:
         bus,
         topics,
         history=history,
+        # off: a forget still deletes a contact's rows from a file an earlier run left (ADR 0037)
+        history_file=None if config.history.enabled else history_file,
         retained=RetainedKeys(store, "contacts"),
         protected=protected,
         exclusions=exclusions,
