@@ -136,10 +136,10 @@ apt install python3 python3-paho-mqtt            # Debian 13 or newer
 install -d /usr/local/lib/meshcore-home-gateway
 python3 tools/build_pyz.py --interpreter '/usr/bin/python3 -I' \
   --output /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-X.Y.Z.pyz
-python3 -I /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-X.Y.Z.pyz install switch \
-  --unit deploy/systemd/meshcore-home-gateway.service
 useradd --system --user-group --groups dialout --no-create-home --home-dir /nonexistent \
   --shell /usr/sbin/nologin meshcore-home-gateway
+python3 -I /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-X.Y.Z.pyz install switch \
+  --unit deploy/systemd/meshcore-home-gateway.service
 install -D -m 0640 -g meshcore-home-gateway deploy/config.example.toml \
   /etc/meshcore-home-gateway/config.toml
 editor /etc/meshcore-home-gateway/config.toml && meshcore-home-gateway check-config
