@@ -583,25 +583,26 @@ published, kept or sent; *neutral* none of these. Written from the settings regi
 <!-- end of the recommendations -->
 
 `meshcore-home-gateway config review [--config FILE] [--from-version X.Y.Z] [--state-dir DIR]`
-reports each such key where the file differs, with the answer line that settles it; it never
-connects to the radio or the broker. `--from-version` names the installed version, so that the
-defaults changed since then are reported too; a pre-release counts as its release, but as the
-release before it for a default that grants or widens, so that such a change is asked about
-again. `--state-dir` (read only) adds how many stored messages taking `publish_channels =
-"targets"` deletes at the next start. `--json` prints the items for other tools. `--apply
-DECISIONS --output FILE` writes the answers of `KEY=recommended|keep|later` lines (`-`
-reads them from the standard input) through the same round trip as `config answers` and `config
-render`: *keep* records the key in `[settings] kept`, and for a changed default also writes its
-old value; taking a value equal to the default removes the line. Only keys of the review's open
-items are taken; anything else writes nothing, and answers that change nothing write no file.
-With `--unattended`, DECISIONS holds an answers file's `review=recommended|keep|later` and
+reports each such key where the file differs, with the line that settles it, such as
+`review.messages.clean_received=recommended`: the line the installer's answers file takes
+([deployment.md](deployment.md#unattended-installation)) and `--apply` too. It never connects to
+the radio or the broker. `--from-version` names the installed version, so that the defaults changed
+since then are reported too; a pre-release counts as its release, but as the release before it for
+a default that grants or widens, so that such a change is asked about again. `--state-dir` (read
+only) adds how many stored messages taking `publish_channels = "targets"` deletes at the next
+start. `--json` prints the items for other tools. `--apply DECISIONS --output FILE` writes the
+answers of `review.KEY=recommended|keep|later` lines (`review.` may be left out; `-` reads them
+from the standard input) through the same round trip as `config answers` and `config render`:
+*keep* records the key in `[settings] kept`, and for a changed default also writes its old value;
+taking a value equal to the default removes the line. Only keys of the review's open items are
+taken; anything else writes nothing, and answers that change nothing write no file. With
+`--unattended`, DECISIONS holds an answers file's `review=recommended|keep|later` and
 `review.KEY=…` lines, and the rules of an update without a person decide the rest: a changed
-default applies, except one that grants or widens, whose old value is written (after a
-pre-release that already had the new default, it stays); `review=recommended` takes only the
-items that grant, widen and delete nothing; the log names each item left open.
-`--list` and `--plan DECISIONS` print the Proxmox installer's dialogs and its final screen, in
-the language of `[homeassistant] language`. It exits with 0 when done, 2 on a usage error and 78
-for a file it cannot review.
+default applies, except one that grants or widens, whose old value is written (after a pre-release
+that already had the new default, it stays); `review=recommended` takes only the items that grant,
+widen and delete nothing; the log names each item left open. `--list` and `--plan DECISIONS` print
+the Proxmox installer's dialogs and its final screen, in the language of `[homeassistant]
+language`. It exits with 0 when done, 2 on a usage error and 78 for a file it cannot review.
 
 ## Installer answers
 

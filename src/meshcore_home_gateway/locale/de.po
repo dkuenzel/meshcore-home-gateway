@@ -1443,8 +1443,8 @@ msgstr "beim nächsten Update erneut gefragt"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "decisions line {number}: expected KEY=recommended|keep|later"
-msgstr "Entscheidungen, Zeile {number}: erwartet KEY=recommended|keep|later"
+msgid "decisions line {number}: expected review.KEY=recommended|keep|later"
+msgstr "Entscheidungen, Zeile {number}: erwartet review.KEY=recommended|keep|later"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
@@ -1512,8 +1512,8 @@ msgstr "übernommen"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
-msgid "the final screen for a file of KEY=answer lines (- for stdin); writes nothing"
-msgstr "der Schlussbildschirm für eine Datei mit Zeilen KEY=answer (- für stdin); schreibt nichts"
+msgid "the final screen for a file of review.KEY=answer lines (- for stdin); writes nothing"
+msgstr "der Schlussbildschirm für eine Datei mit Zeilen review.KEY=answer (- für stdin); schreibt nichts"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
@@ -1557,8 +1557,8 @@ msgstr "mit --apply: Die Datei enthält Antworten review= und review.KEY=, niema
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
-msgid "write the answers of a file of KEY=recommended|keep|later lines (- for stdin)"
-msgstr "die Antworten einer Datei mit Zeilen KEY=recommended|keep|later schreiben (- für stdin)"
+msgid "write the answers of a file of review.KEY=recommended|keep|later lines (- for stdin)"
+msgstr "die Antworten einer Datei mit Zeilen review.KEY=recommended|keep|later schreiben (- für stdin)"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format

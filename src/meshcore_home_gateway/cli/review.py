@@ -102,7 +102,8 @@ def _item_json(item: Item) -> dict[str, object]:
 
 
 def _report(items: list[Item]) -> list[str]:
-    """The review for people: each item with its exact answer line."""
+    """The review for people: each item with its exact answer line, as an answers file takes it
+    and `--apply` too."""
     if not items:
         return [tr("Nothing to review: every setting is as this version recommends.")]
     lines: list[str] = []
@@ -136,7 +137,7 @@ def _report(items: list[Item]) -> list[str]:
             "  "
             + tr(
                 "Answer: {key}={answer} (or {answers})",
-                key=item.key.key,
+                key=f"review.{item.key.key}",
                 answer=item.preselected,
                 answers=answers,
             )
@@ -471,6 +472,8 @@ def _list(items: list[Item], installed: str | None, language: str, deleted: int 
 
 
 def _decisions(text: str) -> dict[str, Answer]:
+    """`--apply` and `--plan`: `review.KEY=WORD` lines, as the report prints them and an answers
+    file holds them; the installer sends them without `review.`."""
     found: dict[str, Answer] = {}
     for number, line in enumerate(text.split("\n"), start=1):
         if not line.strip():
@@ -479,11 +482,11 @@ def _decisions(text: str) -> dict[str, Answer]:
         if not sep or word not in WORDS:
             raise ValueError(
                 tr(
-                    "decisions line {number}: expected KEY=recommended|keep|later",
+                    "decisions line {number}: expected review.KEY=recommended|keep|later",
                     number=number,
                 )
             )
-        found[key] = Answer(word)
+        found[key.removeprefix("review.")] = Answer(word)
     return found
 
 
@@ -763,7 +766,7 @@ def add_parser(
         type=Path,
         default=None,
         help=tr_help(
-            "the final screen for a file of KEY=answer lines (- for stdin); writes nothing"
+            "the final screen for a file of review.KEY=answer lines (- for stdin); writes nothing"
         ),
     )
     mode.add_argument(
@@ -771,7 +774,7 @@ def add_parser(
         type=Path,
         default=None,
         help=tr_help(
-            "write the answers of a file of KEY=recommended|keep|later lines (- for stdin)"
+            "write the answers of a file of review.KEY=recommended|keep|later lines (- for stdin)"
         ),
     )
     parser.add_argument(

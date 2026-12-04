@@ -206,7 +206,7 @@ def test_config_review_reports_and_applies(
     assert main(argv) == EX_OK
     report = capsys.readouterr().out
     assert "[messages] clean_received: the default changes from false to true (neutral)" in report
-    assert "Answer: messages.publish_channels=keep" in report
+    assert "Answer: review.messages.publish_channels=keep" in report
     decisions = tmp_path / "decisions"
     decisions.write_text("messages.publish_channels=keep\nmessages.clean_received=recommended\n")
     assert main([*argv, "--apply", str(decisions), "--output", str(output)]) == EX_OK
@@ -220,6 +220,36 @@ def test_config_review_reports_and_applies(
     assert not output.exists()  # anything else writes nothing
     assert main(["config", "review", "--config", str(tmp_path / "none.toml")]) == EX_CONFIG
     assert main([*argv[:4], "--from-version", "two"]) == EX_USAGE
+
+
+def test_the_reports_answer_lines_are_taken_by_an_answers_file_and_by_apply(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One grammar: the report prints each item's answer as `review.KEY=WORD`, the line an
+    answers file takes; `--plan` and `--apply` take it too, so the report's lines give the
+    same file with and without `--unattended`."""
+    path = tmp_path / "config.toml"
+    file = BASE + '[messages]\nclean_received = false\n[diagnostics]\nlog_level = "debug"\n'
+    path.write_text(file, encoding="utf-8")
+    argv = ["config", "review", "--config", str(path), "--from-version", "2.2.1"]
+    assert main(argv) == EX_OK
+    answers = [
+        line.split("Answer: ", 1)[1].partition(" (or ")[0]
+        for line in capsys.readouterr().out.splitlines()
+        if "Answer: " in line
+    ]
+    assert "review.messages.clean_received=recommended" in answers
+    assert "review.telemetry.last_known_days=keep" in answers
+    decisions = tmp_path / "decisions"
+    decisions.write_text("".join(f"{line}\n" for line in answers), encoding="utf-8")
+    assert main([*argv, "--plan", str(decisions)]) == EX_OK
+    applied, unattended = tmp_path / "applied.toml", tmp_path / "unattended.toml"
+    assert main([*argv, "--apply", str(decisions), "--output", str(applied)]) == EX_OK
+    apply = [*argv, "--apply", str(decisions), "--unattended", "--output", str(unattended)]
+    assert main(apply) == EX_OK
+    assert read_text(applied) == read_text(unattended)
+    written = parse_config(read_text(applied))
+    assert (written.messages.clean_received, written.diagnostics.log_level) == (True, "info")
 
 
 def test_the_derived_burst_is_an_item_only_where_it_changes() -> None:

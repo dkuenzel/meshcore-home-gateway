@@ -325,8 +325,10 @@ starting with `#` are ignored. There are two kinds of keys:
 * **Answers to the settings review** of `--update`, `--review` and `--reconfigure`
   ([below](#update-reconfigure-remove)): `review` (`recommended`, `keep` or `later`) for every
   item, and `review.<key>` with the same words for one, such as
-  `review.messages.clean_received=recommended`. Another word stops the script before it does
-  anything; a key that is no item of the review stops it before anything is written.
+  `review.messages.clean_received=recommended`; `meshcore-home-gateway config review` prints
+  each item's line ([configuration.md](configuration.md#recommended-values-and-changed-defaults)).
+  Another word stops the script before it does anything; a key that is no item of the review
+  stops it before anything is written.
 * **Every other key is a configuration setting** (`radio.host`, `mqtt.host`, `mqtt.password`,
   `airtime.budget_s_per_hour`, `commands.senders`, `commands.words`, …; see configuration.md) and
   goes into the configuration as given. The configuration check refuses unknown settings and

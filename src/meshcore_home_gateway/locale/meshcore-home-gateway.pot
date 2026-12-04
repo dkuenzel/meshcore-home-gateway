@@ -1441,7 +1441,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "decisions line {number}: expected KEY=recommended|keep|later"
+msgid "decisions line {number}: expected review.KEY=recommended|keep|later"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1510,7 +1510,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
-msgid "the final screen for a file of KEY=answer lines (- for stdin); writes nothing"
+msgid "the final screen for a file of review.KEY=answer lines (- for stdin); writes nothing"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1555,7 +1555,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
-msgid "write the answers of a file of KEY=recommended|keep|later lines (- for stdin)"
+msgid "write the answers of a file of review.KEY=recommended|keep|later lines (- for stdin)"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
