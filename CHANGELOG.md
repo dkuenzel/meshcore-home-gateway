@@ -28,6 +28,11 @@ format, the command line and Home Assistant discovery are public interfaces
   back the configuration an update kept, `config.toml.<old version>`, before the restart: a
   version before 2.3 refuses the file the review wrote, and its service stayed stopped. An
   update whose self-test finds problems names that command in its log (#186).
+- `--reconfigure` wrote the new configuration and password file before its settings review;
+  when the review's answers were refused, or *Cancel* was chosen on its final screen, the service
+  started again with the new settings while the log said it ran with its previous configuration.
+  Both files are now kept until the review is done and put back before the service starts
+  again, and the log says so only when they were (#186).
 
 ## [2.3.0a3] - 2026-12-03
 

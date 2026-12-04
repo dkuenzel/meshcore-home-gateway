@@ -87,6 +87,7 @@ msg	button\x04No	Nein
 msg	button\x04Ok	OK
 msg	button\x04Yes	Ja
 msg	cancelled	abgebrochen
+msg	cannot copy the configuration in container {ctid} (see above)	die Konfiguration in Container {ctid} lässt sich nicht kopieren (siehe oben)
 msg	cannot download release {version} into container {ctid} (see above)	Release {version} lässt sich nicht in Container {ctid} herunterladen (siehe oben)
 msg	cannot download the source of {ref} into container {ctid} (see above)	der Quelltext von {ref} lässt sich nicht in Container {ctid} herunterladen (siehe oben)
 msg	cannot get the next free container ID (pvesh)	die nächste freie Container-ID lässt sich nicht ermitteln (pvesh)

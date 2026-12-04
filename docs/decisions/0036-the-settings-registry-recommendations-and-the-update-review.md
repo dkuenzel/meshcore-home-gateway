@@ -978,6 +978,14 @@ Refinements of this record, for the review of this pull request:
   file matching but for the two renames between them. The program still switches first, for
   the reason above. The installer's message for a failed switch says that it stopped part way
   and to run `--update` again, not that the version was not installed.
+* Amended on 2026-12-04 (#186): `--reconfigure` writes the configuration and the password
+  file before its review, while the service is stopped. *Nothing is written before the final
+  answer* did not hold there: a refused answer or *Cancel* started the service with the new
+  file. The installer now copies both files (`config.toml.reconfigure`,
+  `mqtt-password.reconfigure`) before it writes them, and until the review is done an error,
+  *Cancel* or an interruption puts them back, a password file that was not there removed, before
+  the service starts again; the copies go once the review is done. Rendering both into `.new`
+  files was not chosen: the file names the password file's path, which `config render` writes.
 
 ### Open decisions
 

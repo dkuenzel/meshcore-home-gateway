@@ -60,7 +60,7 @@ ct.gateway ct.template_storage radio.choice targets.channels targets.contacts re
 # --- language packs: written by `make translations` from deploy/proxmox/locale/*.po; do not edit
 L10N_ORDER=(en de)
 declare -A L10N_NAME=([en]=English [de]=Deutsch)
-declare -A L10N_SHA256=([de]=25cdf197a7f8d49a6b71c4c05f0cc0d8a29402e0cfddb0a70731eb172f398131)
+declare -A L10N_SHA256=([de]=ba43f1a43cd4789e5622c73412864e254bdc347e2a0fe325f983f687f8a9d711)
 # --- end of language packs
 L10N_MENU=()   # code, name, code, name, ...: the items of the language menus
 for code in "${L10N_ORDER[@]}"; do L10N_MENU+=("$code" "${L10N_NAME[$code]}"); done
@@ -75,6 +75,7 @@ ADVANCED=0
 CREATED=""              # container created by this run, named in error messages
 STOPPED=""              # container whose service this run stopped, started again on errors
 STAGED=""               # container with a staged program (and review), removed on errors
+RESTORE=""              # container whose configuration before die puts back (--reconfigure)
 FROM=""                 # --update: the installed version, which the review compares with
 KEEP=""                 # where the configuration before goes when the review wrote a new one
 WORK=""                 # an empty directory on the host: marks errors already reported
@@ -140,16 +141,23 @@ tp() { local key=$1$'\x04'$2; printf '%s' "${L10N[$key]-$2}"; }  # tp CONTEXT MS
 log() { printf '%s\n' "meshcore-home-gateway: $*" >&2 || true; }
 
 die() {  # die MSGID [NAME VALUE]...: the English text in the log, the dialogs' language in a box
-  local english
+  local english before=" with its previous configuration"
   english=$(_fill "$@")
   if [[ -n $WORK ]]; then : >"$WORK/failed"; fi   # a parent shell's ERR trap stays quiet
   log "error: $english"
   if [[ -n $STAGED ]]; then
     in_ct "$STAGED" rm -rf "$STAGE" "$STAGE.tar.gz" "$NEW" "$CONFIG.new" >&2 || true
   fi
+  if [[ -n $RESTORE ]]; then   # the files configure wrote, back as they were
+    in_ct "$RESTORE" bash -c "set -e
+      mv -f $CONFIG.reconfigure $CONFIG
+      if [ -e $PASSWORD_FILE.reconfigure ]; then mv -f $PASSWORD_FILE.reconfigure $PASSWORD_FILE
+      else rm -f $PASSWORD_FILE; fi" >&2 \
+      || before=", but its previous configuration could not be put back (see above)"
+  fi
   if [[ -n $STOPPED ]]; then
     in_ct "$STOPPED" systemctl start meshcore-home-gateway >&2 \
-      && log "the service in container $STOPPED runs again with its previous configuration"
+      && log "the service in container $STOPPED runs again$before"
   fi
   if [[ -n $CREATED ]]; then
     log "container $CREATED was created but is not finished; remove it with" \
@@ -1892,9 +1900,17 @@ reconfigure() {
   in_ct "$ctid" systemctl stop meshcore-home-gateway >&2   # the radio accepts a single client
   choose_targets "$ctid"
   choose_profile "$ctid"
+  # configure writes both files: die puts them back until the review is done
+  in_ct "$ctid" bash -c "set -e
+    rm -f $CONFIG.reconfigure $PASSWORD_FILE.reconfigure
+    cp -p $CONFIG $CONFIG.reconfigure
+    if [ -e $PASSWORD_FILE ]; then cp -p $PASSWORD_FILE $PASSWORD_FILE.reconfigure; fi" >&2 \
+    || die 'cannot copy the configuration in container {ctid} (see above)' ctid "$ctid"
+  RESTORE=$ctid
   configure "$ctid"
   review_switch "$ctid" "$version"   # the file is written again anyway (ADR 0036)
-  STOPPED=""
+  STOPPED="" RESTORE=""
+  in_ct "$ctid" rm -f "$CONFIG.reconfigure" "$PASSWORD_FILE.reconfigure" >&2 || true
   start_service "$ctid"
   self_test "$ctid"
   summary "$ctid"

@@ -340,6 +340,10 @@ msgid "cancelled"
 msgstr ""
 
 #, python-brace-format
+msgid "cannot copy the configuration in container {ctid} (see above)"
+msgstr ""
+
+#, python-brace-format
 msgid "cannot download release {version} into container {ctid} (see above)"
 msgstr ""
 

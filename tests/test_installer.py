@@ -134,6 +134,9 @@ STUBS = {
                 [[ -z ${REVIEW_REFUSES-} ]] || exit 2
                 [[ -z ${REVIEW_WRITES-} ]] || : >"$STUB/config-new" ;;
               "test -f /etc/meshcore-home-gateway/config.toml.new") [[ -e $STUB/config-new ]] ;;
+              *"install switch --config-new"*) [[ -z ${SWITCH_FAILS-} ]] || exit 1 ;;
+              *"mv -f /etc/meshcore-home-gateway/config.toml.reconfigure "*)  # put back by die
+                [[ -z ${RESTORE_FAILS-} ]] || exit 1 ;;
               *"daemon-reload"*)  # the installation step: the switch
                 [[ -z ${SWITCH_FAILS-} ]] || exit 1
                 echo "${STUB_VERSION:-0.0.0}" ;;
@@ -2283,6 +2286,99 @@ def test_failed_reconfigure_starts_the_service_again(host: Host) -> None:
     result = run_installer(host, "--reconfigure", "105", "--answers", str(answers), env=env)
     assert result.returncode == 1
     assert host.inside()[-1] == "systemctl start meshcore-home-gateway"
+
+
+RESTORE = f"mv -f {CONFIG}.reconfigure {CONFIG}"  # the script die runs to put it back
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {**REVIEW_ENV, "REVIEW_REFUSES": "1"},  # answers the program refuses
+        {**REVIEW_ENV, "SWITCH_FAILS": "1"},  # the reviewed file not put in place
+    ],
+)
+def test_a_reconfigure_that_fails_after_writing_runs_the_previous_configuration_again(
+    host: Host, env: dict[str, str]
+) -> None:
+    """The configuration and the password file before are kept until the review is done; a
+    refused or cancelled review puts both back before the service starts again, as the log
+    says."""
+    existing_container(host)
+    answers = "mqtt.host=new.example.org\nreview.messages.clean_received=recommended\n"
+    result = run_installer(
+        host, "--reconfigure", "105", "--answers", str(answers_file(host, answers)), env=env
+    )
+    assert result.returncode == 1
+    inside = host.inside()
+    rendered = next(n for n, c in enumerate(inside) if f"--output {CONFIG}" in c)
+    keep = host.script(f"cp -p {CONFIG} {CONFIG}.reconfigure")
+    assert inside.index(f"bash -c {keep}") < rendered
+    assert RESTORE in inside[-2]
+    assert inside[-1] == "systemctl start meshcore-home-gateway"
+    assert "runs again with its previous configuration" in result.stderr
+
+
+def test_a_configuration_not_put_back_is_not_called_the_previous_one(host: Host) -> None:
+    existing_container(host)
+    answers = answers_file(host, "mqtt.host=new.example.org\n")
+    env = {**REVIEW_ENV, "REVIEW_REFUSES": "1", "RESTORE_FAILS": "1"}
+    result = run_installer(host, "--reconfigure", "105", "--answers", str(answers), env=env)
+    assert result.returncode == 1
+    assert host.inside()[-1] == "systemctl start meshcore-home-gateway"
+    assert "runs again with its previous configuration" not in result.stderr
+    assert (
+        "the service in container 105 runs again, but its previous configuration could not be "
+        "put back (see above)"
+    ) in result.stderr
+
+
+def test_a_successful_reconfigure_keeps_no_copy(host: Host) -> None:
+    existing_container(host)
+    answers = answers_file(host, "mqtt.host=new.example.org\n")
+    result = run_installer(host, "--reconfigure", "105", "--answers", str(answers))
+    assert result.returncode == 0, result.stderr
+    inside = host.inside()
+    dropped = inside.index(
+        f"rm -f {CONFIG}.reconfigure /etc/meshcore-home-gateway/mqtt-password.reconfigure"
+    )
+    assert dropped < inside.index("systemctl enable --now meshcore-home-gateway")
+    assert not any(RESTORE in c for c in inside)
+
+
+@pytest.mark.parametrize("password", [True, False])
+def test_the_configuration_and_password_before_are_put_back_as_they_were(
+    host: Host, container: Container, password: bool
+) -> None:
+    """In the container: what `configure` wrote over both files, or the password file it made,
+    goes; the kept copies take their place with their modes."""
+    existing_container(host)
+    answers = answers_file(host, "mqtt.host=new.example.org\n")
+    env = {**REVIEW_ENV, "REVIEW_REFUSES": "1"}
+    assert run_installer(host, "--reconfigure", "105", "--answers", str(answers), env=env).stderr
+    config = container.path(CONFIG)
+    secret = container.path("/etc/meshcore-home-gateway/mqtt-password")
+    config.write_text("old\n", encoding="utf-8")
+    config.chmod(0o640)
+    if password:
+        secret.write_text("old-secret\n", encoding="utf-8")
+        secret.chmod(0o640)
+    keep = container.run(host.script(f"cp -p {CONFIG} {CONFIG}.reconfigure"))
+    assert keep.returncode == 0, keep.stderr
+    config.write_text("new\n", encoding="utf-8")  # what configure writes
+    secret.write_text("new-secret\n", encoding="utf-8")
+    restore = container.run(host.script(RESTORE))
+    assert restore.returncode == 0, restore.stderr
+    assert config.read_text(encoding="utf-8") == "old\n"
+    assert stat.S_IMODE(config.stat().st_mode) == 0o640
+    if password:
+        assert secret.read_text(encoding="utf-8") == "old-secret\n"
+        assert stat.S_IMODE(secret.stat().st_mode) == 0o640
+    else:
+        assert not secret.exists()
+    assert sorted(p.name for p in config.parent.iterdir()) == sorted(
+        ["config.toml", *(["mqtt-password"] if password else [])]
+    )
 
 
 @pytest.mark.parametrize(

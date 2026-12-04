@@ -492,7 +492,10 @@ pct stop 105 && pct destroy 105
   the senders without a secret are refused as `code_missing`, and the self-test's report names
   them ([configuration.md](configuration.md#commands)). The service is stopped while the script
   reads the radio and started again afterwards, also when a step fails or the script is interrupted
-  (Ctrl-C, a closed SSH session). Meanwhile the radio keeps up to 16 received messages for the
+  (Ctrl-C, a closed SSH session). Until the settings review at its end is done, the configuration
+  and the password file before stay as `config.toml.reconfigure` and `mqtt-password.reconfigure`
+  next to them: a step that fails, *Cancel* on the review's final screen or an interruption puts
+  them back before the service starts again. Meanwhile the radio keeps up to 16 received messages for the
   gateway; more are lost, so do not leave the dialogs open for long on a busy mesh. The container and the radio connection stay as installed:
   answers for them (`radio.choice`, `ct.*`) stop the script. A TCP radio's address changes with
   the settings `radio.host` and `radio.port` in an answers file; a serial radio under a new name is
