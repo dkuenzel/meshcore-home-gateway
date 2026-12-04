@@ -84,13 +84,11 @@ request. The Home Assistant releases tested with are listed in
 Since 2026.11 Home Assistant publishes its own test plugin, `pytest-homeassistant`, and the suite
 runs on that series too: `make ha-test HA_SERIES=2026.11` installs the series' own lock,
 `home-assistant/requirements-2026.11.txt`, into `.venv-homeassistant-2026.11`. The tests take the
-plugin's helpers from `home-assistant/tests/ha_plugin.py`, which imports them from whichever
-plugin is installed. `make ha-lock HA_SERIES=2026.11` writes the lock from
-`requirements-2026.11.in` under the same cooldown; the CI job *Home Assistant contract (2026.11)*
-runs the suite from it (since 2.3.0; before, the job only noted that the lock was missing). Where
-the series differ, a test expects each one's behaviour: since 2026.11 Home Assistant clears a
-device's discovery topic once for each entity it removes (`CLEARS_PER_ENTITY` in
-`test_contract.py`).
+plugin's helpers from `home-assistant/tests/ha_plugin.py`, which imports them from whichever plugin
+is installed. `make ha-lock HA_SERIES=2026.11` writes the lock from `requirements-2026.11.in` under
+the same cooldown; the CI job *Home Assistant contract (2026.11)* runs the suite from it. Where the
+series differ, a test expects each one's behaviour: since 2026.11 Home Assistant clears a device's
+discovery topic once for each entity it removes (`CLEARS_PER_ENTITY` in `test_contract.py`).
 
 | Suite | Files | Needs |
 | --- | --- | --- |
@@ -108,7 +106,7 @@ device's discovery topic once for each entity it removes (`CLEARS_PER_ENTITY` in
 | systemd | `tests/test_systemd.py` (notification protocol on a local socket) | Linux |
 | Service manager | `tests/test_unit_run.py` (`make unit-run` after `make dist`: the zipapp and the unit installed as an installation has them and run under systemd as the service user, with an emulated radio over TCP and a private broker: readiness, the unit's sandbox, `doctor`, a broker restart, the watchdog fed and firing on `SIGSTOP`) | root, systemd, `mosquitto`, the distribution's `python3` with paho-mqtt 2; it installs into the system, so only on a machine to throw away: CI's job *unit check* |
 | System | `tests/test_system.py` (the service as a process with an emulated radio and a broker; a broker restart, without its retained messages), `test_emulated_radio.py` (the browser check's gateway on the emulated radio, [above](#the-dashboard-in-a-browser): the household it fills, a draft sent once, the stuck messages, and the round trip against a stand-in for Home Assistant's REST API) | `mosquitto` |
-| Documentation, tooling | `tests/test_docs.py` (relative links and headings in every Markdown file), `test_tooling.py`, `test_public_interface.py` (the snapshot of the public interfaces, [development.md](development.md#compatibility)), `test_release_plan.py`, `test_fetch_firmware.py` (the pinned fetch of the firmware, from a local repository) | git |
+| Documentation, tooling | `tests/test_docs.py` (relative links and headings in every Markdown file), `test_tooling.py`, `test_public_interface.py` (the snapshot of the public interfaces, [development.md](development.md#compatibility)), `test_release_plan.py`, `test_release_notes.py` (the release notes, and the form of a release's section), `test_fetch_firmware.py` (the pinned fetch of the firmware, from a local repository) | git |
 | Home Assistant contract | `home-assistant/tests/test_contract.py`, `test_contact_devices.py`, `test_manage_contacts.py`, `test_telemetry.py`, `test_adverts.py`, `test_traces.py`, `test_drafts.py`, `test_languages.py`, `test_dashboard.py`, `test_overview.py`, `test_chats.py`, `test_contacts.py`, `test_gateway.py` (the dashboard's pages, above), `test_advert_nearby.py` (*Send advert nearby* and *Advert nearby* with each setting, any user can press it), `test_numbers.py` (above), `test_helpers.py` (above) | `make ha-test`: Python 3.14.2 or newer |
 | Firmware | `tests/firmware/test_smoke.py` (the companion and the repeater start on the simulated air, all on EU/UK Narrow with CR 4/8; a channel message crosses the air; the gateway's probe reads the companion through its serial transport, twice; the port is exclusive and opens again right after a close), `test_air.py` (the air with stand-in nodes: time on air, collisions, half duplex, one-way links, loss, delay, radio settings), the scenarios of checklist steps 3–6 and 10 (`test_messages.py`: to a channel and to B, a text cut to 160 bytes, B out of reach, what B sends), 11–13, 55 and 56 (`test_commands.py`: commands of a sender and of another contact, one that waited in the radio, codes and replies) and 14 (`test_radio_profile.py`: the profile set back and kept), of steps 29, 30, 33, 34, 35 and 39 (`test_first_start.py`, `test_permissions.py`, `test_paths.py`, `test_answer_sizes.py`, `test_message_order.py`), the parts of steps 41 and 43 on the check for positions in adverts (`test_advert_check.py`), and `test_adverts_and_positions.py`, the firmware's part of step 31 ([below](#scenarios-of-the-hardware-checklist)), `test_clock.py`, a radio clock ahead set back by a restart (the firmware starts at its newest contact time plus a second, the next connect sets it forward), also one a jump of MeshCore's nRF52 clock ahead whose contact time an advert stamped ahead, `test_advert_nearby.py`, the gateway's advert on request: zero hop, no position, no repeater passes it on, none while the radio would share its position, and `test_acknowledgements.py`, forged acknowledgements (SEC-001): a stand-in beside A who knows the text confirms a message B never received, not with `confirm_nonce`, and one that answers sooner than a repeater allows is `suspect` while B's genuine one is not | `make firmware-test`: git, `g++`, `libssl-dev`, `patch`, `mosquitto` |
 | Installer | `tests/test_installer.py` (stub `pct`, `pveam`, `pvesm`, `pvesh`, `pveversion`, `dpkg-query`, `whiptail`; a copy of the script that offers English only), `test_installer_language.py` (the messages block cut out and run alone, packs and their pins, the language menu with a pseudo-language, where a pack comes from, the program's messages in the dialogs' language, the size of the published script) | bash |
@@ -517,10 +515,10 @@ A release is checked in three places, none of them a procedure by hand
    | R4 | A companion's switch *Telemetry* | it switches; battery and position follow within the companion's interval |
    | R5 | The map | the household's companions with a position |
 
-   The features they use besides are checked by using them, and what they find goes into
-   issues.
-   The pull request of the release names the Home Assistant version in the table of
-   [home-assistant.md](home-assistant.md#requirements).
+   The features they use besides are checked by using them, and what they find goes into issues. The
+   release's changelog section names the Home Assistant version it was used with
+   ([development.md](development.md#release), step 2), and its row in the table of
+   [home-assistant.md](home-assistant.md#requirements) too.
 
 Not checked before a release: real radio propagation and timing, real GPS fixes, a USB cable
 pulled out of a real host, a host switched off, the telemetry intervals in real time (hours),

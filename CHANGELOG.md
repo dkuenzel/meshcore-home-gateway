@@ -110,6 +110,14 @@ format, the command line and Home Assistant discovery are public interfaces
   it runs is the fix. *Help*, the fold of *Versions*,
   [home-assistant.md](docs/home-assistant.md#dashboard) and
   [deployment.md](docs/deployment.md) state the rule alike (#185).
+- The guides and the design describe the current version: what earlier versions did is in this
+  changelog and the decision records, and the update steps from 1.x are in the guide of 2.2.1. An
+  installation of 1.x updates to 2.2.1 first
+  ([deployment.md](docs/deployment.md#update-reconfigure-remove)). The table of Home Assistant
+  releases tested with lists the current minor series; the guide at each release's tag keeps its
+  rows ([home-assistant.md](docs/home-assistant.md#requirements)). A release's changelog section
+  opens with what changes for the household, then *For the administrator*, then *Known limits*,
+  then where its pre-releases' sections are ([development.md](docs/development.md#release)).
 
 ### Removed
 
