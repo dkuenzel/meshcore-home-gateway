@@ -315,8 +315,9 @@ class Observer:
                 self.mesh.restore_advert(key, check)
         if self._history is None:
             return
-        recent = reversed(self._history.recent_messages(RECENT_MESSAGES))
-        self._recent.extend(e for e in recent if e.contact_key not in self._withheld)
+        self._recent.extend(
+            reversed(self._history.recent_messages(RECENT_MESSAGES, self._shown_entry))
+        )
         self._stored_fixes = self._history.last_fixes()
         fixes = dict(self._stored_fixes)
         readings = self._history.last_readings()
@@ -355,10 +356,18 @@ class Observer:
             return not channel or own or published(entry.channel_index)
 
         self._channel_shown = shown
-        recent: Iterable[HistoryEntry] = filter(shown, self._recent)
+        recent: Iterable[HistoryEntry] = filter(self._shown_entry, self._recent)
         if self._history is not None and not self._history.broken:  # also from further back
-            recent = reversed(self._history.recent_messages(RECENT_MESSAGES, shown))
+            recent = reversed(self._history.recent_messages(RECENT_MESSAGES, self._shown_entry))
         self._recent = deque(recent, maxlen=RECENT_MESSAGES)
+
+    def _shown_entry(self, entry: HistoryEntry) -> bool:
+        """Whether `history` shows a message the history holds: of a channel only if it is
+        published (show_channels), and none of a contact whose forget waits for the first table
+        read of the run (ADR 0037)."""
+        if entry.contact_key in self._withheld:
+            return False
+        return self._channel_shown is None or self._channel_shown(entry)
 
     def _restore_contact(
         self, key: str, heard: Heard | None, fix: Fix | None, readings: Readings | None
@@ -831,6 +840,9 @@ class Observer:
             self._event(self._topics.contact_event, event)
         if first:
             self._finish_forgets({key for key, *_ in forgetting})
+            # each entry of the start is decided, or left to the read of a removal on its way:
+            # no message is held back any more
+            self._withheld.clear()
 
     def _contacts_changed(self) -> None:
         for listener in self.on_contacts:
@@ -1186,11 +1198,13 @@ class Observer:
         """Before the events of a table read: a forget whose contact is on the radio, with no
         removal on its way, is dropped with a warning, and nothing is deleted: the contact was
         added again, or its removal did not happen. At the first read of a run the journal's
-        entries are such forgets too (ADR 0037)."""
+        entries are such forgets too (ADR 0037): the messages the start held back of their
+        contacts come back, once all are dropped, and those of the other entries stay held back
+        until this read decided them."""
         began = dict(self._journal.entries) if self._journal is not None else {}
         if first:
             self._to_forget |= began.keys()
-        withheld, self._withheld = self._withheld, set()
+        shown_again = False
         for key in sorted(self._to_forget | began.keys()):
             if key not in self.mesh.contacts or ("removed", key) in self._expected:
                 continue
@@ -1203,8 +1217,11 @@ class Observer:
             self._to_forget.discard(key)
             if self._journal is not None:
                 self._journal.done(key)
-            if key in withheld:  # its messages are shown again
-                self._refill_recent()
+            shown_again |= key in self._withheld
+            self._withheld.discard(key)
+        if shown_again:
+            self._refill_recent()
+            self._publish(self._topics.history, history_document(self._published_recent()))
 
     def count(self, name: Counter) -> None:
         """One more of an activity counter (#170), for the inbox's commands; it goes out with
@@ -1274,19 +1291,20 @@ class Observer:
     def _forget_recent(self, key: str, *, refill: bool) -> None:
         """Its entries leave the recent messages; the newest the history holds take their
         place."""
-        if refill and self._history is not None:
-            self._refill_recent()
-            return
         recent = (e for e in self._recent if e.contact_key != key)
         self._recent = deque(recent, maxlen=RECENT_MESSAGES)
+        if refill:
+            self._refill_recent()
         self._publish(self._topics.history, history_document(self._published_recent()))
 
     def _refill_recent(self) -> None:
-        """The recent messages are the newest the history holds, and `history` goes out."""
-        if self._history is not None:
-            newest = self._history.recent_messages(RECENT_MESSAGES, self._channel_shown)
+        """The recent messages are the newest the history holds that `history` shows; while the
+        history cannot be read, they stay as they are."""
+        if self._history is None:
+            return
+        newest = self._history.recent_messages(RECENT_MESSAGES, self._shown_entry)
+        if not self._history.broken:  # also when this read broke it
             self._recent = deque(reversed(newest), maxlen=RECENT_MESSAGES)
-        self._publish(self._topics.history, history_document(self._published_recent()))
 
     def _forget_state(self, key: str) -> None:
         """Its presence, kept document, advert check and the memories of it; `included`; its

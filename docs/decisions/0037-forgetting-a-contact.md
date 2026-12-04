@@ -253,8 +253,11 @@ entities; the gateway's entities hold the messages of many contacts and go only 
   it a heard node again after the forget.
 * Amended on 2026-12-04 (#166), a start with an entry: the history's recent messages and node
   row of its contact are not restored into `history` and the heard nodes before the first
-  table read, which decides the entry; nothing is deleted before it. An entry that read drops
-  (the contact on the radio again) gives the recent messages back from the history.
+  table read, which decides the entry; nothing is deleted before it. That holds wherever the
+  recent messages are read from the history before that read, also when the start applies the
+  channels shown. An entry that read drops (the contact on the radio again) gives the recent
+  messages back from the history, without those of the entries the same read forgets; while
+  the history cannot be read, the recent messages stay as they are.
 * Amended on 2026-12-04 (#166), the ledger of commands: step 9 also deletes, of a former
   command sender, the time step of its newest accepted code (`command_code_steps`) and the
   times of its wrong codes (`command_code_failures`), which kept its full key in the state file

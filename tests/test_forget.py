@@ -95,6 +95,7 @@ def gateway_on(
         journal=ForgetJournal(store),
         wall_clock=clock,
     )
+    observer.show_channels(lambda _index: True)  # as the wiring does at every start
     observer.radio_connected(100, None)
     return observer, bus
 
@@ -321,6 +322,50 @@ def test_a_start_that_drops_an_unfinished_forget_shows_the_chat_again(tmp_path: 
     shown = last(bus, f"{ROOT}/history")["messages"]
     assert {m["contact_key"] for m in shown} == {KEY, OTHER}
     assert len(shown) == 4
+
+
+def test_a_start_with_two_unfinished_forgets_shows_neither_chat_before_its_own_is_decided(
+    tmp_path: Path,
+) -> None:
+    """Two entries at a start: Dave is on the radio again, Bob is gone. The first table read
+    drops Dave's forget and shows his chat again, and no `history` document of that read
+    carries Bob's, held back until his forget ran at the same read."""
+    clock = Clock(NOW)
+    observer, _bus = filled(tmp_path, clock)
+    journal = ForgetJournal(run_state(tmp_path))
+    journal.begin(KEY, clock.now)
+    journal.begin(OTHER, clock.now)
+    assert observer.history is not None
+    observer.history.close()
+    observer, bus = gateway_on(tmp_path, clock)
+    observer.publish_all()
+    assert last(bus, f"{ROOT}/history")["messages"] == []
+    before = len(bus.payloads(f"{ROOT}/history"))
+    observer.radio_event(ContactsRead(table(DAVE), clock.now))
+    published = bus.payloads(f"{ROOT}/history")[before:]
+    assert [{m["contact_key"] for m in d["messages"]} for d in published] == [{KEY}]
+    assert rows(tmp_path / "history.sqlite3", OTHER) == NONE_LEFT
+
+
+def test_a_dropped_forget_keeps_the_recent_messages_while_the_history_cannot_be_read(
+    tmp_path: Path,
+) -> None:
+    """The history broke before the first table read, which finds the contact on the radio
+    again: its forget is dropped, and the recent messages stay as they were, not emptied by a
+    read of the history that returns nothing."""
+    clock = Clock(NOW)
+    observer, _bus = filled(tmp_path, clock)
+    ForgetJournal(run_state(tmp_path)).begin(KEY, clock.now)
+    assert observer.history is not None
+    observer.history.close()
+    observer, bus = gateway_on(tmp_path, clock)
+    observer.publish_all()
+    assert observer.history is not None
+    observer.history.close()  # every read from now on fails
+    observer.radio_event(ContactsRead(table(DAVE, BOB), clock.now))
+    assert observer.history.broken
+    shown = last(bus, f"{ROOT}/history")["messages"]
+    assert [m["contact_key"] for m in shown] == [OTHER, OTHER]
 
 
 def test_a_crash_in_the_middle_is_finished_at_the_next_start(tmp_path: Path) -> None:
@@ -741,7 +786,7 @@ def test_a_former_contact_is_forgotten_on_untested_firmware(tmp_path: Path) -> N
     """The firmware gate keeps writes from firmware the gateway is not tested with; forgetting
     a former contact writes nothing to the radio. A contact still on the radio is refused."""
     radio = EmulatedRadio(contacts=[ALICE, BOB, DAVE], firmware_code=15)
-    former = bytes.fromhex("c3" * 32).hex()
+    former = "c3" * 32
 
     async def main() -> None:
         observer = forgetting_observer(tmp_path)
