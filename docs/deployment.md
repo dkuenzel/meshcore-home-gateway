@@ -259,10 +259,8 @@ mkdir -p /root/src /usr/local/lib/meshcore-home-gateway
 tar -C /root/src -xzf /root/meshcore-home-gateway-src.tar.gz
 python3 /root/src/tools/build_pyz.py --source /root/src/src --interpreter '/usr/bin/python3 -I' \
   --output /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-<version>.pyz
-ln -sfn meshcore-home-gateway-<version>.pyz /usr/local/lib/meshcore-home-gateway/current.pyz
-ln -sfn /usr/local/lib/meshcore-home-gateway/current.pyz /usr/local/bin/meshcore-home-gateway
-install -m 0644 /root/src/deploy/systemd/meshcore-home-gateway.service /etc/systemd/system/
-systemctl daemon-reload
+python3 -I /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-<version>.pyz install switch \
+  --unit /root/src/deploy/systemd/meshcore-home-gateway.service
 meshcore-home-gateway probe --serial /dev/serial/by-id/usb-<radio>-if00
 install -D -m 0640 -g meshcore-home-gateway /root/src/deploy/config.example.toml \
   /etc/meshcore-home-gateway/config.toml
@@ -272,7 +270,9 @@ systemctl enable --now meshcore-home-gateway
 
 The script writes the configuration from its answers instead (`meshcore-home-gateway config render
 --answers FILE --output /etc/meshcore-home-gateway/config.toml --group meshcore-home-gateway`, with
-the keys of the next section), which gives the same file with the same mode.
+the keys of the next section), which gives the same file with the same mode. `install switch`
+links the program, installs the units and starts the update check's timer, as
+[Other Linux systems](#3-other-linux-systems) describes.
 
 * **Unprivileged and with nesting, both set explicitly:** on Proxmox VE 8, `pct create` makes a
   privileged container unless `--unprivileged 1` is given, and on both versions only the web

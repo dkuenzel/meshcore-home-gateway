@@ -395,6 +395,9 @@ format, the command line and Home Assistant discovery are public interfaces
   dashboard again after the update (#185,
   [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments),
   amended).
+- The manual installation of the README and of deployment.md's *What the script does* linked the
+  program and installed the unit by hand, without the daily update check's units, so
+  `update_check_failing` (`not_run`) followed after three days; they use `install switch` now.
 
 ## [2.3.0a3] - 2026-12-03
 

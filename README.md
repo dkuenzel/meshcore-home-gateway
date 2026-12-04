@@ -130,15 +130,14 @@ apt install python3 python3-paho-mqtt            # Debian 13 or newer
 install -d /usr/local/lib/meshcore-home-gateway
 python3 tools/build_pyz.py --interpreter '/usr/bin/python3 -I' \
   --output /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-X.Y.Z.pyz
-ln -sfn meshcore-home-gateway-X.Y.Z.pyz /usr/local/lib/meshcore-home-gateway/current.pyz
-ln -sfn /usr/local/lib/meshcore-home-gateway/current.pyz /usr/local/bin/meshcore-home-gateway
+python3 -I /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-X.Y.Z.pyz install switch \
+  --unit deploy/systemd/meshcore-home-gateway.service
 useradd --system --user-group --groups dialout --no-create-home --home-dir /nonexistent \
   --shell /usr/sbin/nologin meshcore-home-gateway
 install -D -m 0640 -g meshcore-home-gateway deploy/config.example.toml \
   /etc/meshcore-home-gateway/config.toml
-install -m 0644 deploy/systemd/meshcore-home-gateway.service /etc/systemd/system/
 editor /etc/meshcore-home-gateway/config.toml && meshcore-home-gateway check-config
-systemctl daemon-reload && systemctl enable --now meshcore-home-gateway
+systemctl enable --now meshcore-home-gateway
 ```
 
 Instead of building the zipapp, you can download it from a
