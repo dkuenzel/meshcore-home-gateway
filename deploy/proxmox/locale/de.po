@@ -211,6 +211,10 @@ msgstr "Adresse des Funkgeräts (Hostname oder IP-Adresse)"
 msgid "Radio connection"
 msgstr "Verbindung zum Funkgerät"
 
+#, python-brace-format
+msgid "Self-test: {selftest}"
+msgstr "Selbsttest: {selftest}"
+
 msgid "Send ASCII only (for handhelds without Unicode fonts)?"
 msgstr "Nur ASCII senden (für Handgeräte ohne Unicode-Schriften)?"
 

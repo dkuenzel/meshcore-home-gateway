@@ -389,7 +389,12 @@ pct stop 105 && pct destroy 105
   and the journal limit of [What the script does](#what-the-script-does) again, so an older
   installation gets `unattended-upgrades` with it. After the restart it runs the same self-test
   as an installation; with problems the new version keeps running, and the log shows the report
-  and points to [Roll back](#update-reconfigure-remove).
+  and points to [Roll back](#update-reconfigure-remove). Last, every update names what to do
+  after it, whether or not its review asked anything: with a topic ACL on the broker, the lines
+  Home Assistant's user needs since the old version (`meshcore-home-gateway broker acl --since
+  <old version>` prints them), and the dashboard to make again. The log lists them; in a
+  terminal a last box shows the version that runs, the self-test's result and these notes, in the
+  language of `[homeassistant] language` (the new version's `config review --notes`).
 * **The settings review** (from 2.3.0,
   [ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)):
   before the switch, the new version reads the configuration and lists what it changed since the

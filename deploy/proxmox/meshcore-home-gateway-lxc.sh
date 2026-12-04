@@ -60,7 +60,7 @@ ct.gateway ct.template_storage radio.choice targets.channels targets.contacts re
 # --- language packs: written by `make translations` from deploy/proxmox/locale/*.po; do not edit
 L10N_ORDER=(en de)
 declare -A L10N_NAME=([en]=English [de]=Deutsch)
-declare -A L10N_SHA256=([de]=84819b70e32072992a77e6ce0542871cb1a82451dd3eb9c6109fe9e84fef1a99)
+declare -A L10N_SHA256=([de]=dc5152a90dd23e357d1320f0389cc4920f585ff30f6f5f4f17470236df79fd1b)
 # --- end of language packs
 L10N_MENU=()   # code, name, code, name, ...: the items of the language menus
 for code in "${L10N_ORDER[@]}"; do L10N_MENU+=("$code" "${L10N_NAME[$code]}"); done
@@ -1506,18 +1506,23 @@ update_note() {  # update_note SAY: what the daily update check shows GitHub (AD
     config "$CONFIG"
 }
 
+selftest_text() {  # selftest_text SAY CTID: self_test's result, for summary_text and update_notes
+  local say=$1 ctid=$2
+  case $SELF_TEST in
+    passed) $say 'passed' ;;
+    problems)
+      $say 'problems found (see above): {command}' \
+        command "pct exec $ctid -- /usr/local/bin/meshcore-home-gateway doctor" ;;
+    unchecked) $say 'not run (version {version} has no doctor command)' version "$VERSION" ;;
+    *) $say 'not run (the broker login failed)' ;;
+  esac
+}
+
 summary_text() {  # summary_text SAY CTID: the final message, in English (SAY _fill, the log) or
   # in the dialogs' language (SAY t, the box): one set of texts. Commands for the user: pct exec
   # takes the host's PATH, which may lack /usr/local/bin
   local say=$1 ctid=$2 login posture selftest update head radio rows user=${OUT[mqtt.username]-}
-  case $SELF_TEST in  # self_test's result
-    passed) selftest=$($say 'passed') ;;
-    problems)
-      selftest=$($say 'problems found (see above): {command}' \
-        command "pct exec $ctid -- /usr/local/bin/meshcore-home-gateway doctor") ;;
-    unchecked) selftest=$($say 'not run (version {version} has no doctor command)' version "$VERSION") ;;
-    *) selftest=$($say 'not run (the broker login failed)') ;;
-  esac
+  selftest=$(selftest_text "$say" "$ctid")
   case $BROKER_LOGIN in  # check_broker's result
     accepted) login=$($say 'login accepted') ;;
     unchecked)
@@ -1648,11 +1653,13 @@ review() {
       bulk_choice) bulk_menu+=("$a" "$(printf '%b' "$b")") ;;
     esac
   done <<<"$lines"
+  # the dialogs in the file's language, also the update's last box when nothing is asked
+  if (( INTERACTIVE )) && [[ -t 0 && $L10N_LANG == en && $language =~ ^[a-z]{2}$ ]] \
+    && [[ -v "L10N_NAME[$language]" ]]; then
+    use_language "$language"
+  fi
   (( ${#keys[@]} )) || return 0
   if (( INTERACTIVE )) && [[ -t 0 ]]; then
-    if [[ $L10N_LANG == en && $language =~ ^[a-z]{2}$ && -v "L10N_NAME[$language]" ]]; then
-      use_language "$language"
-    fi
     if [[ -n $bulk ]]; then
       answer=$(review_menu 20 "$(printf '%b' "$bulk")" recommended "${bulk_menu[@]}")
       for key in "${asked[@]}"; do
@@ -1763,6 +1770,31 @@ update() {
       log "with that roll back, put the configuration before back first:" \
         "pct exec $ctid -- cp -p $KEEP $CONFIG"
     fi
+  fi
+  update_notes "$ctid"
+}
+
+update_notes() {  # update_notes CTID: the new version's notes for after the update (ADR 0036),
+  # in the log and, in a terminal, in the update's last box with the self-test's result
+  local ctid=$1 lines="" form text notes="" box=""
+  if [[ -n $FROM ]]; then   # a version before the notes has none: an error, nothing printed
+    lines=$(in_ct "$ctid" meshcore-home-gateway config review --config "$CONFIG" \
+      --from-version "$FROM" --notes 2>/dev/null) || lines=""
+  fi
+  while IFS=$'\t' read -r form text; do
+    case $form in
+      log) notes+=$'\n'$text ;;
+      box) box+=$'\n'$text ;;
+    esac
+  done <<<"$lines"
+  notes=${notes#$'\n'}
+  if [[ -n $notes ]]; then log "${notes//$'\n'/$'\n'  }"; fi
+  if (( INTERACTIVE )) && [[ -t 0 ]] && type -P whiptail >/dev/null; then
+    # the program fits its notes to the lines below the first two (cli/review.py NOTES)
+    whiptail --title "$TITLE" --msgbox -- "$(t 'meshcore-home-gateway {version} runs in container {ctid}.' \
+      version "$VERSION" ctid "$ctid")
+$(t 'Self-test: {selftest}' selftest "$(selftest_text t "$ctid")")
+$box" 24 78 >&2 || true
   fi
 }
 

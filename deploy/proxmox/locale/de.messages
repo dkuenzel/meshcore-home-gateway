@@ -48,6 +48,7 @@ msg	Proxmox VE {version} is too old: 8 with current updates, or 9, is needed	Pro
 msg	Radio TCP port	TCP-Port des Funkgeräts
 msg	Radio address (host name or IP address)	Adresse des Funkgeräts (Hostname oder IP-Adresse)
 msg	Radio connection	Verbindung zum Funkgerät
+msg	Self-test: {selftest}	Selbsttest: {selftest}
 msg	Send ASCII only (for handhelds without Unicode fonts)?	Nur ASCII senden (für Handgeräte ohne Unicode-Schriften)?
 msg	Settings of container {ctid}, meshcore-home-gateway {version}.	Einstellungen von Container {ctid}, meshcore-home-gateway {version}.
 msg	Setup	Einrichtung

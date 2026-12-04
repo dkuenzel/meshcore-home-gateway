@@ -142,6 +142,7 @@ STUBS = {
                 echo "${STUB_VERSION:-0.0.0}" ;;
               *"config review"*"--list"*) printf '%b' "${REVIEW_LIST-}" ;;
               *"config review"*"--plan"*) printf '%b' "${REVIEW_PLAN-}" ;;
+              *"config review"*"--notes") printf '%b' "${REVIEW_NOTES-}" ;;
               *"config review"*"--apply"*)  # the answers in $STUB/input
                 [[ -z ${REVIEW_REFUSES-} ]] || exit 2
                 [[ -z ${REVIEW_WRITES-} ]] || : >"$STUB/config-new" ;;
@@ -1714,9 +1715,10 @@ def test_update_installs_this_checkout_and_restarts_the_service(
     existing_container(host)
     result = run_installer(host, "--update", "105")
     assert result.returncode == 0, result.stderr
-    assert host.inside()[-2:] == [
+    assert host.inside()[-3:] == [
         "systemctl restart meshcore-home-gateway",
         f"bash -c {host.script(SELF_TEST)}",
+        NOTES_COMMAND,
     ]
     assert not host.pct("create")
 
@@ -1770,7 +1772,7 @@ def test_update_checks_the_gateway_after_the_restart(host: Host) -> None:
     assert result.returncode == 0, result.stderr
     inside = host.inside()
     restart = inside.index("systemctl restart meshcore-home-gateway")
-    after = inside[restart + 1 :]
+    after = inside[restart + 1 : -1]  # then the notes
     assert len(after) == 2
     assert all(c.startswith("bash -c ") and SELF_TEST in c for c in after)
     assert "self-test passed" in result.stderr
@@ -1896,6 +1898,66 @@ REVIEW_LIST = "\\n".join(
     ]
 )
 REVIEW_ENV = {"REVIEW_LIST": REVIEW_LIST, "REVIEW_WRITES": "1", "REVIEW_PLAN": "Your answers:"}
+
+
+# the update's last step: the notes of the version installed, for an update from it (the stub's)
+NOTES_COMMAND = (
+    f"meshcore-home-gateway config review --config {CONFIG} --from-version {__version__} --notes"
+)
+# `config review --notes` as the stub prints it with printf %b: the log's lines, the box's
+REVIEW_NOTES = "\\n".join(
+    [
+        "log\\tAfter the update:",
+        "log\\t  Make the dashboard again: docs/home-assistant.md#dashboard",
+        "box\\tNach dem Update:",
+        "box\\t  Das Dashboard neu erstellen: docs/home-assistant.md#dashboard",
+        "",
+    ]
+)
+
+
+def test_every_update_ends_with_the_notes_of_the_new_version(host: Host) -> None:
+    """ADR 0036: after the restart and the self-test, the new version's notes for after the
+    update, whether or not its review had items (here none): in the log, and no box without a
+    terminal."""
+    existing_container(host)
+    result = run_installer(host, "--update", "105", env={"REVIEW_NOTES": REVIEW_NOTES})
+    assert result.returncode == 0, result.stderr
+    assert host.inside()[-2:] == [
+        f"bash -c {host.script(SELF_TEST)}",
+        NOTES_COMMAND,
+    ]
+    logged = (
+        "meshcore-home-gateway: After the update:\n"
+        "    Make the dashboard again: docs/home-assistant.md#dashboard\n"
+    )
+    assert logged in result.stderr
+    assert result.stderr.index("self-test passed") < result.stderr.index(logged)
+    assert not host.calls("whiptail")
+
+
+def test_an_update_in_a_terminal_ends_with_a_box(tmp_path: Path) -> None:
+    """In a terminal the update's last box says which version runs, the self-test's result and
+    the notes, in the configuration's language as the review speaks it, also when the review
+    had no item (ADR 0036): the program writes its notes in it through LANGUAGE."""
+    host = install_stubs(tmp_path)  # the script with its languages, its packs next to it
+    existing_container(host)
+    env = {"REVIEW_LIST": "header\\t2.3.0\\t0.0.0\\tde\\t0\\t0\\n", "REVIEW_NOTES": REVIEW_NOTES}
+    assert run_in_a_terminal(host, "--update", "105", env=env) == 0
+    (box,) = [c for c in host.calls("whiptail") if "--msgbox" in c]
+    assert box[-3:] == [
+        (
+            f"meshcore-home-gateway {__version__} läuft in Container 105.\n"
+            "Selbsttest: bestanden\n"
+            "\n"
+            "Nach dem Update:\n"
+            "  Das Dashboard neu erstellen: docs/home-assistant.md#dashboard"
+        ),
+        "24",
+        "78",
+    ]
+    (notes,) = [c for c in host.pct("exec") if "--notes" in c]
+    assert "LANGUAGE=de" in notes[: notes.index("meshcore-home-gateway")]
 
 
 def review_commands(host: Host, action: str) -> list[str]:
@@ -2768,7 +2830,7 @@ def test_update_from_a_url_downloads_into_the_container(host: Host) -> None:
     result = run_from_url(host, "--update", "105", release="1.2.3")
     assert result.returncode == 0, result.stderr
     assert fetches(host)[0][:3] == ["release", fetches(host)[0][1], "1.2.3"]
-    assert host.inside()[-2] == "systemctl restart meshcore-home-gateway"
+    assert host.inside()[-3] == "systemctl restart meshcore-home-gateway"  # self-test, notes
 
 
 PYZ_PIN, UNIT_PIN = "a1" * 32, "b2" * 32

@@ -39,6 +39,7 @@ from meshcore_home_gateway import i18n
 from meshcore_home_gateway.catalog import read_po
 from meshcore_home_gateway.cli import common as cli_common
 from meshcore_home_gateway.cli import probe as cli_probe
+from meshcore_home_gateway.cli import review as cli_review
 from meshcore_home_gateway.cli.common import _json_text
 from meshcore_home_gateway.config import parse_config
 from meshcore_home_gateway.config_checks import start_warnings
@@ -1121,6 +1122,10 @@ def _paired(rows: Expr) -> Expr:
 
 
 def _options(expr: Expr) -> tuple[Expr, ...]:
+    """The texts one of which an expression gives: a function's output (selftest_text) is one of
+    the texts of its calls."""
+    if isinstance(expr, Output):
+        return tuple(Output(option) for option in _options(expr.inner))
     return expr.options if isinstance(expr, Alt) else (expr,)
 
 
@@ -1244,10 +1249,27 @@ def worst_plan(program: i18n.Translator) -> list[str]:
     return texts
 
 
+# --- the notes after an update (update_notes, `config review --notes`) ------------------------
+
+
+def worst_notes(program: i18n.Translator) -> list[str]:
+    """update_notes' box at its worst: every broker line new, an update from 0.0.1, under a long
+    base topic and node ID, as many lines as the program shows (cli/review.py NOTES); each line
+    of `box` that `config review --notes` prints, with a line break before it."""
+    config = parse_config(
+        '[radio]\ntransport = "serial"\ndevice = "/dev/ttyACM0"\n[mqtt]\nhost = "h"\n'
+        f'node_id = "{"n" * 32}"\nbase_topic = "{"b" * 32}"\n'
+    )
+    with cli_common._speaking(program):
+        lines = cli_review.notes_box(cli_review.after_update(config, "0.0.1"))
+    return ["".join(f"\n{line}" for line in lines)]
+
+
 # A variable that holds what the program printed for a dialog, in the dialogs' language: the
 # function and the variable's name
 PROGRAM_TEXTS: Final[Mapping[tuple[str, str], Expr]] = {
     ("choose_profile", "box"): Program(worst_plan),
+    ("update_notes", "box"): Program(worst_notes),
 }
 
 

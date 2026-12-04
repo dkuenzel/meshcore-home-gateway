@@ -374,10 +374,10 @@ def test_every_dialog_text_fits_its_box(language: str) -> None:
             assert len(lines) <= cli_review.PLAN_LINES, lines
             assert all(text_width(line) <= cli_review.WIDTH for line in lines), lines
         notes = cli_review.after_update(parse_config(BASE), "0.0.1")  # every ACL line is new
-        lines = cli_review.plan(items, {}, notes)
-        assert len(lines) <= cli_review.PLAN_LINES, lines
+        lines = cli_review.notes_box(notes)
+        assert len(lines) == cli_review.NOTES, lines
         assert all(text_width(line) <= cli_review.WIDTH for line in lines), lines
-        assert "\u2026" not in "".join(cli_review.plan([], {}, notes[:2])), notes  # whole
+        assert "\u2026" not in "".join(cli_review.notes_box(notes[:3])), notes  # whole
 
 
 def test_a_widening_item_says_that_it_shares_more_not_whose_data() -> None:
@@ -640,14 +640,11 @@ def test_the_installer_reads_the_review_as_lines(
     decisions = tmp_path / "decisions"
     decisions.write_text("messages.publish_channels=keep\n", encoding="utf-8")
     assert main([*argv, "--plan", str(decisions)]) == EX_OK
-    notes = cli_review.after_update(parse_config(read_text(path)), "2.2.1")
-    after = ["After the update:", *(f"  {note}" for note in notes)] if notes else []
-    assert capsys.readouterr().out.splitlines() == [
+    assert capsys.readouterr().out.splitlines() == [  # the notes come after the update
         "Your answers:",
         '  [messages] publish_channels  "all"  kept, not asked again',
         "  [messages] clean_received  false  asked again at the next update",
         '  [diagnostics] log_level  "debug"  asked again at the next update',
-        *after,
     ]
     output = tmp_path / "new.toml"
     decisions.write_text("review=later\n", encoding="utf-8")
@@ -657,6 +654,8 @@ def test_the_installer_reads_the_review_as_lines(
     out = capsys.readouterr().out
     assert "nothing to write" in out
     assert "review.messages.clean_received=recommended in --answers" in out
+    assert "After the update" not in out
+    assert "Make the dashboard again" not in out
     assert not output.exists()
     decisions.write_text("review=recommended\nreview.messages.publish_channels=recommended\n")
     assert (
@@ -727,17 +726,60 @@ def test_broker_acl_is_the_documented_one_and_says_what_an_update_needs(
     assert cli_review.after_update(config, None) == []
     notes = cli_review.after_update(config, "2.0.0")
     assert notes == [
-        "Home Assistant's MQTT user needs these lines (not its Mosquitto app):",
+        "With a topic ACL on the broker, Home Assistant's user needs these lines:",
         "  topic write meshcore/radio1/homeassistant/draft/+/+/request",
         "  topic write meshcore/radio1/advert/send",
         "Make the dashboard again: docs/home-assistant.md#dashboard",
     ]
-    assert cli_review.plan([], {}, notes) == [
+
+
+def test_the_notes_after_an_update_are_lines_for_the_installer(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0036: the installer ends every update with the new version's notes, whether or not
+    its review had items: `--notes` prints them for its log in English (`log`) and for its last
+    box in the command line's language, the installer's through LANGUAGE (`box`), each line
+    within the box's width and at most NOTES lines, the rest counted. No update, no notes."""
+    path = tmp_path / "config.toml"
+    path.write_text(BASE, encoding="utf-8")
+    argv = ["config", "review", "--config", str(path), "--notes", "--from-version"]
+
+    def printed(installed: str) -> dict[str, list[str]]:
+        assert main([*argv, installed]) == EX_OK
+        lines: dict[str, list[str]] = {}
+        for line in capsys.readouterr().out.splitlines():
+            form, text = line.split("\t")
+            lines.setdefault(form, []).append(text)
+        return lines
+
+    english = [
         "After the update:",
-        "  Home Assistant's MQTT user needs these lines (not its Mosquitto app):",
+        "  With a topic ACL on the broker, Home Assistant's user needs these lines:",
         "    topic write meshcore/radio1/homeassistant/draft/+/+/request",
-        "  and 2 more (in the log)",
+        "    topic write meshcore/radio1/advert/send",
+        "  Make the dashboard again: docs/home-assistant.md#dashboard",
     ]
+    assert printed("2.0.0") == {"log": english, "box": english}
+    monkeypatch.setenv("LANGUAGE", "de")
+    assert printed("2.0.0") == {
+        "log": english,  # the installer's log is English
+        "box": [
+            "Nach dem Update:",
+            "  Mit Topic-ACL am Broker braucht Home Assistants Benutzer diese Zeilen:",
+            "    topic write meshcore/radio1/homeassistant/draft/+/+/request",
+            "    topic write meshcore/radio1/advert/send",
+            "  Das Dashboard neu erstellen: docs/home-assistant.md#dashboard",
+        ],
+    }
+    monkeypatch.delenv("LANGUAGE")
+    every = printed("0.0.1")  # every broker line is new
+    config = parse_config(BASE)
+    assert every["log"][2:-1] == [f"    {line}" for line in cli_review.acl_lines(config)]
+    assert len(every["box"]) == cli_review.NOTES
+    left = len(every["log"]) - cli_review.NOTES + 1  # in place of the box's last line
+    assert every["box"][-1] == f"  and {left} more (in the log)"
+    assert every["box"][:-1] == every["log"][: cli_review.NOTES - 1]
+    assert printed(_version()) == {}
 
 
 def test_an_update_from_a_pre_release_of_its_release_has_its_notes(
@@ -750,7 +792,7 @@ def test_an_update_from_a_pre_release_of_its_release_has_its_notes(
     monkeypatch.setattr(cli_review, "_version", lambda: "2.2.0a2")
     notes = cli_review.after_update(config, "2.2.0a1")
     assert notes == [
-        "Home Assistant's MQTT user needs this line (not its Mosquitto app):",
+        "With a topic ACL on the broker, Home Assistant's user needs this line:",
         "  topic write meshcore/radio1/advert/send",
         "Make the dashboard again: docs/home-assistant.md#dashboard",
     ]

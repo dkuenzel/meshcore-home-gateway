@@ -348,12 +348,15 @@ meshcore-home-gateway config review [--config FILE] [--from-version X.Y.Z] [--st
   kind, the preselected answer, the text), `choice` (key, word, label), the menu before many
   items (`bulk`, its choices `bulk_choice`). New line kinds stay compatible. The texts arrive
   finished, translated, numbered ("1 of 3") and wrapped to 74 cells, for `printf %b`.
-* `--plan DECISIONS`: the final screen's part on the settings and the notes for after the update
-  (at most 4 lines). The installer adds the first line and the line on the kept file in its own
-  language. It writes nothing.
+* `--plan DECISIONS`: the final screen's part on the settings. The installer adds the first line
+  and the line on the kept file in its own language. It writes nothing.
+* `--notes`: the notes for after the update from `--from-version` (below), as tab-separated
+  lines: `log` with all of them in English, `box` with them in the command line's language, the
+  installer's through `LANGUAGE`, at most 13 lines for the update's last box. Nothing when the
+  version is not newer.
 * `--apply DECISIONS --output FILE`: writes the new file through the same `config answers` and
-  `render_config` round trip as `--reconfigure` (mode 0640, `--group`), and prints the notes in
-  full, for the log. DECISIONS is `-` or a file of `review.KEY=recommended|keep|later` lines
+  `render_config` round trip as `--reconfigure` (mode 0640, `--group`). DECISIONS is `-` or a
+  file of `review.KEY=recommended|keep|later` lines
   (`review.` may be left out). Only keys that are open items of this review are accepted; any
   other key or word is a usage error and writes nothing. Answers that change nothing write no
   file.
@@ -492,7 +495,7 @@ final answer.
 | 4 | host | **ask** (below), only with a terminal and something to show |
 | 5 | container | `--plan`, the final screen, then `--apply` into `config.toml.new` and `check-config` of it with the staged program. A `config.toml.new` that an earlier run left behind goes first, so that answers which change nothing never put it in place |
 | 6 | container | **switch**, by the staged program: `install switch` (below). If step 5 wrote a file, the old one is kept first as `config.toml.<old version>` (0640, the same owner and group); then the program, then the new file; the units last |
-| 7 | container | restart, self-test, the final log: what was taken, kept and left for later, and the notes |
+| 7 | container | restart, self-test, the final log: what was taken, kept and left for later; then the notes, from the new program's `config review --notes`, in the log and, in a terminal, in the update's last box with the self-test's result. Every update has this step, whether or not steps 3–5 asked anything |
 
 * **The program switches before the file.** The other order could leave the old program with a
   `[settings]` table it refuses at its next start. The units, systemd's reload and the check's
@@ -513,12 +516,14 @@ final answer.
   any case: rule 3 writes keys that 2.2 refuses (`telemetry.last_known_days` is an unknown setting
   there), so the roll back of `docs/deployment.md` puts `config.toml.<old version>` back before
   the restart.
-* **Notes for after the update** come from the new version: a broker ACL line Home Assistant's
-  user needs, from one table of Home Assistant's topics with the version each appeared
-  (`meshcore-home-gateway broker acl` prints it; `docs/mqtt-api.md`'s example comes from the same
-  table), "not needed with Home Assistant's Mosquitto app"; and "make the dashboard again" until
-  the strategy of #169. `config review --plan` gives them for the final screen and `--apply` for
-  the log.
+* **Notes for after the update** come from the new version: with a topic ACL on the broker, the
+  lines Home Assistant's user needs, from one table of Home Assistant's topics with the version
+  each appeared (`meshcore-home-gateway broker acl` prints it; `docs/mqtt-api.md`'s example
+  comes from the same table); and "make the dashboard again" until the strategy of #169. Every
+  update ends with them, also one whose review asked nothing: after the self-test the installer
+  runs `config review --notes` with the new program and logs them, and in a terminal shows a last
+  box with the version that runs, the self-test's result and the notes (below). An update to a
+  version before them has no notes, and its box the first two lines alone.
 * **`--review CTID`** (new): the same loop against the *installed* version, without packages,
   staging or switch. When an answer writes, the old file is kept as
   `config.toml.<version>.review` and the service restarts. *Settings* points to it for "decide
@@ -622,10 +627,6 @@ each, so `--plan` has 9; `test_the_review_screens_fit` checks it.
 │ Your answers:                                                                │
 │   [contacts] heard_nodes        "keys"   kept, not asked again               │
 │   [diagnostics] log_level       "info"   taken                               │
-│ After the update:                                                            │
-│   Home Assistant's broker user needs one more line (not with the             │
-│   Mosquitto app): topic write meshcore/radio1/situation/set                  │
-│   Make the dashboard again: docs/home-assistant.md#dashboard                 │
 │ If anything changes, the configuration before is kept as config.toml.2.2.0.  │
 │                                                                              │
 │          Update now                                                          │
@@ -637,6 +638,26 @@ each, so `--plan` has 9; `test_the_review_screens_fit` checks it.
 
 A longer list ends in "and 3 more (in the log)". *Go through the changes one by one* is offered
 only while neutral changed defaults were not asked.
+
+**The update's last box** (a message box of 24x78, 18 lines), after the restart and the
+self-test, also when nothing was asked. The installer's first line and the self-test's take up to
+two lines each, so `--notes` has 13, a longer list ending in "and 3 more (in the log)";
+`tests/test_dialog_texts.py` lays out its worst case, every broker line new under a long base
+topic, in every language.
+
+```text
+┌──────────────────────── meshcore-home-gateway 2.3.0 ────────────────────────┐
+│ meshcore-home-gateway 2.3.0 runs in container 105.                           │
+│ Self-test: passed                                                            │
+│                                                                              │
+│ After the update:                                                            │
+│   With a topic ACL on the broker, Home Assistant's user needs this line:     │
+│     topic write meshcore/radio1/advert/send                                  │
+│   Make the dashboard again: docs/home-assistant.md#dashboard                 │
+│                                                                              │
+│                                    <Ok>                                      │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
 
 **Plain prompts**, without whiptail, show the same texts:
 
@@ -847,8 +868,8 @@ terminal behave as today, plus log lines and the rules above.
 * **B4 and B5, Home Assistant and its users.** The `review` section adds allowlisted keys and codes
   to a document every user reads, and nothing they could change. Home Assistant controls nothing
   new (ADR 0031).
-* **B3, the broker.** No new topic or subscription. A new ACL line is named in the final screen,
-  never written.
+* **B3, the broker.** No new topic or subscription. A new ACL line is named in the update's last
+  box and its log, never written.
 * **B1 and B2, the air and the radio.** The review never talks to the radio. The derived burst
   changes only the gateway's own short-term peaks.
 

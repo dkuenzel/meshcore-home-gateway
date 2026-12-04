@@ -117,9 +117,13 @@ def summary(release: Release, installed: str, firmware: int | None, t: Translato
         # Translators: the summary of the update entity in Home Assistant (ADR 0039)
         sentences.append(tr("The update asks about no new setting."))
     if needs_acl(release, installed):
-        # Translators: the summary of the update entity; the command stays as it is
+        # Translators: the summary of the update entity; the command stays as it is. A broker
+        # without a topic ACL needs no new lines
         sentences.append(
-            tr("Give the broker its new lines first: meshcore-home-gateway broker acl.")
+            tr(
+                "With a topic ACL on the broker, give it the new lines first: "
+                "meshcore-home-gateway broker acl."
+            )
         )
     if firmware is not None and firmware not in release.firmware_codes:
         # Translators: the summary of the update entity: the new version refuses requests to add

@@ -348,6 +348,24 @@ def test_the_plan_box_holds_its_worst_case(dialogs: list[model.Dialog]) -> None:
 LANGUAGES: Final = model.catalogs()
 
 
+def test_the_update_box_holds_the_notes_at_their_worst(dialogs: list[model.Dialog]) -> None:
+    """ADR 0036: the update's last box shows which version runs, the self-test's result and the
+    program's notes for after the update, which `config review --notes` fits to the lines left
+    (cli/review.py NOTES): at their worst, every broker line new under a long base topic, they
+    take all of them, and the box holds the text in every language with each self-test result
+    (test_every_text_fits_its_box)."""
+    (dialog,) = [d for d in dialogs if d.function == "update_notes"]
+    assert dialog.box == Box("msgbox", 24, 78)
+    for language, catalog in LANGUAGES.items():
+        translate = model.translator(catalog, language)
+        texts = dialog.text.render(translate)
+        assert len(texts) == 4, texts  # passed, problems, no doctor, not run
+        for text in texts:
+            notes = text.split("\n\n", 1)[1]
+            assert len(notes.split("\n")) == cli_review.NOTES, notes
+            assert len(dialog.box.layout(text)) <= dialog.box.lines, (language, text)
+
+
 def test_the_plan_box_shows_no_value_of_the_radios_name() -> None:
     """The radio holds any name of up to 31 bytes, and probe prints one in up to 188 columns
     (\\\\ for a backslash, \\" for a quote, a \\u escape for each control or format

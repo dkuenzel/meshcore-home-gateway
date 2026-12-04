@@ -193,6 +193,10 @@ msgstr ""
 msgid "Radio connection"
 msgstr ""
 
+#, python-brace-format
+msgid "Self-test: {selftest}"
+msgstr ""
+
 msgid "Send ASCII only (for handhelds without Unicode fonts)?"
 msgstr ""
 
