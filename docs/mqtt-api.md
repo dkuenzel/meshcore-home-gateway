@@ -1134,12 +1134,15 @@ or at once for a key the table lacks (a former contact, `forgotten`):
 * of a former command sender, the time step of its newest accepted code and the times of its
   wrong codes in `state.json`.
 
-What stays: the `excluded` mark, the look-alike memory of 24 hours, the newest accepted command
-time of a former command sender, channel messages (they name no key), direct messages the
-gateway could not attribute to a key, a removal of its device that waits for Home Assistant's
-next start, and the copies outside the gateway: backups, the broker's persistence, the journal
-and Home Assistant's recorder ([privacy](privacy.md)). A forget cannot be undone. Should the
-contact advertise again, it is a heard node as any other; added again, it starts afresh.
+What stays protects someone, cannot be told apart from other people's, carries the removal out,
+or is outside the gateway's reach: the `excluded` mark, the look-alike memory of 24 hours, the
+newest accepted command time of a former command sender and the key prefix in
+`refused_commands`; channel messages (they name no key) and direct messages the gateway could not
+attribute to a key; its `forget` entry in `state.json` until the forget is done, and a removal of
+its device that waits for Home Assistant's next start; and the copies outside the gateway:
+backups, the broker's persistence, the system log, Home Assistant's recorder and its device and
+entity registries ([privacy](privacy.md)). A forget cannot be undone. Should the contact
+advertise again, it is a heard node as any other; added again, it starts afresh.
 
 The forget is journaled in `state.json` (`forget`), for a remove before the radio's write. A
 lost link or a stop before the table read-back (`failed` with `outcome_unknown`, or no result),

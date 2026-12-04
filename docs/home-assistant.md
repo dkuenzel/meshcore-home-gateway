@@ -1685,7 +1685,11 @@ to keep it out too.
 
 After *Remove and delete* the gateway keeps of the contact only what [privacy.md](privacy.md)
 lists as staying, such as an exclusion from telemetry and the removal of its device until Home
-Assistant's next start. Home Assistant's recorder keeps what it stored until it is older than
+Assistant's next start. Home Assistant's device and entity registries keep the IDs of the
+contact's device and entities, which hold its full key, with the name, area and labels you gave
+it; adding the contact again gives them back
+([platform notes](platform-notes.md#home-assistant-mqtt)), and the gateway cannot clear them.
+Home Assistant's recorder keeps what it stored until it is older than
 `purge_keep_days`: the states of the contact's entities, its tracker's positions among them, and
 its messages in the attributes of *Message history* and in the gateway's *Message* and
 *Delivery* events. An administrator deletes the history of the contact's own entities at once

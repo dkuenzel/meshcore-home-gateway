@@ -22,8 +22,10 @@ from meshcore_home_gateway.core.model import (
     MessageKind,
     Target,
 )
+from meshcore_home_gateway.drafts import Drafts
 from meshcore_home_gateway.history import History
 from meshcore_home_gateway.mqtt.contact_devices import ContactDevices
+from meshcore_home_gateway.mqtt.homie import HomieDevice
 from meshcore_home_gateway.observer import Observer
 from meshcore_home_gateway.ports import ContactsRead
 from meshcore_home_gateway.protocol.codes import Command
@@ -53,6 +55,7 @@ from tests.bridge_harness import (
 )
 from tests.radio_emulator import LPP_FULL, EmulatedRadio
 from tests.test_contact_manager import contact_writes, request, result
+from tests.test_homie import Timers
 from tests.test_observer import DAVE, ROOT, TOPICS, Clock, answer, last, table
 
 KEY, OTHER = DAVE.public_key.hex(), BOB.public_key.hex()
@@ -129,13 +132,25 @@ def rows(path: Path, key: str) -> dict[str, int]:
     return counts
 
 
-def everywhere(tmp_path: Path, key: str) -> list[str]:
-    """The files of the state directory that name the key."""
-    return sorted(
+def everywhere(tmp_path: Path, key: str, bus: FakeBus | None = None) -> list[str]:
+    """The files of the state directory that name the key; with `bus`, also the topics whose
+    retained message, as the broker holds it, names it in the topic or the payload."""
+    files = sorted(
         path.name
         for path in tmp_path.iterdir()
         if path.suffix == ".json" and key in path.read_text(encoding="utf-8")
     )
+    if bus is None:
+        return files
+    held = {topic: payload for topic, payload, retained in bus.published if retained}
+    return files + sorted(t for t, p in held.items() if p and (key in t or key.encode() in p))
+
+
+# The sections of state.json that may name a forgotten key, by the rules of ADR 0037: the
+# newest accepted command time of a former command sender protects someone (a replay), and the
+# removal of its device carries the removal out, until Home Assistant's next start takes it.
+# Any other section that keeps the key fails the fixture test.
+STAYS = ["command_timestamps", "ha_contact_devices"]
 
 
 def events(bus: FakeBus) -> list[dict[str, Any]]:
@@ -146,6 +161,12 @@ def filled(tmp_path: Path, clock: Clock) -> tuple[Observer, FakeBus]:
     """Dave and Bob on the radio, included for telemetry, both with messages, positions and
     readings, heard, their presence and current documents stored."""
     observer, bus = gateway_on(tmp_path, clock)
+    fill(tmp_path, observer, clock)
+    return observer, bus
+
+
+def fill(tmp_path: Path, observer: Observer, clock: Clock) -> None:
+    """filled() on an observer the test has wired."""
     for key in (KEY, OTHER):
         assert observer.exclusions.include(key)
     observer.radio_event(ContactsRead(table(DAVE, BOB), clock.now))
@@ -155,29 +176,71 @@ def filled(tmp_path: Path, clock: Clock) -> tuple[Observer, FakeBus]:
     observer.tick()
     assert run_state(tmp_path).flush()
     assert everywhere(tmp_path, KEY) == ["state.json", EXCLUSIONS_FILE]
-    return observer, bus
 
 
 def test_a_forget_leaves_the_key_only_where_adr_0037_lists_it(tmp_path: Path) -> None:
     """The record's confirmation: after the radio confirmed the removal, the history, the
-    recent messages, the heard node, the state file and the marks no longer name Dave; Bob's
-    stay as they were. The listeners hear of it (the outbox, the poller, the contact manager,
-    the devices, the refused commands), and the event says it ran. Of his device only its
-    removal stays, until Home Assistant's next start takes it, as the record lists."""
+    recent messages, the heard node, the state file, the marks and the retained topics no
+    longer name Dave; Bob's stay as they were. The listeners hear of it (the outbox, the poller,
+    the contact manager, the devices, the refused commands), and the event says it ran. In the
+    state file only the sections of STAYS name him: of his device only its removal, until Home
+    Assistant's next start takes it, and of the ledger of commands only his newest command
+    time. His device, his Homie node and his draft are cleared on the broker."""
     clock = Clock(NOW)
-    observer, bus = filled(tmp_path, clock)
-    records = ContactDeviceRecords(run_state(tmp_path))
-    devices = ContactDevices(make_config(), TOPICS, bus, records, wall_clock=clock)
+    observer, bus = gateway_on(tmp_path, clock)
+    store = run_state(tmp_path)
+    ledger = CommandLedger(store)  # both sent commands, one of them with a wrong code
+    for key, name in ((KEY, "Dave"), (OTHER, "Bob")):
+        ledger.record(key, int(NOW) - 60, code_step=int(NOW) // 30 - 2)
+        ledger.code_failure(key, NOW - 30)
+        ledger.refusal(Refusal(NOW - 20, "wrong_code", key[:12], key, name))
+    # Home Assistant's devices and drafts and the Homie device, as the wiring connects them
+    config, timers = make_config(), Timers()
+    records = ContactDeviceRecords(store)
+    devices = ContactDevices(config, TOPICS, bus, records, wall_clock=clock)
+    drafts = Drafts(
+        config,
+        TOPICS,
+        bus,
+        lambda _request: DeliveryState.QUEUED,
+        monotonic=lambda: clock.now,
+        call_later=timers.call_later,
+    )
+    homie = HomieDevice(
+        "radio1",
+        "MeshCore radio",
+        50,
+        TOPICS,
+        publish=bus.publish,
+        send=lambda _request: None,
+        call_later=timers.call_later,
+    )
+    devices.on_writable.append(drafts.contacts)
     observer.on_contacts.append(devices.update)
-    devices.update(observer.mesh)  # Home Assistant has their devices
+    observer.on_contacts.append(lambda _mesh: homie.contacts_read())
+    observer.on_document.append(homie.document)
+    homie.connected()
+    fill(tmp_path, observer, clock)
+    timers.fire()
+    drafts.request("contact", KEY, b'{"text": "see you, Dave"}', False)
     assert records.slugs.keys() == {KEY, OTHER}
+    named = everywhere(tmp_path, KEY, bus)
+    assert TOPICS.contact(KEY) in named
+    assert f"{TOPICS.draft_subscription.removesuffix('+/+')}contact/{KEY}" in named
+    assert f"homie/meshcore-radio1/{KEY}/$name" in named
     heard: list[str] = []
     observer.on_forget.append(heard.append)
     observer.on_forget.append(devices.forgotten)
+
+    def commands_forgotten(key: str) -> None:  # as the inbox does
+        ledger.forget(key)
+
+    observer.on_forget.append(commands_forgotten)
     history = tmp_path / "history.sqlite3"
     kept = rows(history, OTHER)
     observer.expect("removed", KEY, "remove", "rm", forget=True)
     observer.radio_event(ContactsRead(table(BOB), clock.now))
+    timers.fire()
     assert events(bus)[-1] == {
         "event_type": "removed",
         "key": KEY,
@@ -196,19 +259,19 @@ def test_a_forget_leaves_the_key_only_where_adr_0037_lists_it(tmp_path: Path) ->
     assert {m["contact_key"] for m in shown} == {OTHER}
     assert all(n["key"] != KEY for n in last(bus, f"{ROOT}/nodes")["nodes"])
     assert KEY not in observer.mesh.nodes
-    assert everywhere(tmp_path, KEY) == ["state.json"]
+    assert everywhere(tmp_path, KEY, bus) == ["state.json"]
     data = JsonStateFile(tmp_path / "state.json").load()
-    assert [section for section, value in data.items() if KEY in repr(value)] == [
-        "ha_contact_devices"
-    ]
+    assert [section for section, value in data.items() if KEY in repr(value)] == STAYS
     devices_kept = data["ha_contact_devices"]
     assert [part for part, value in devices_kept.items() if KEY in repr(value)] == ["removed"]
     assert set(devices_kept["removed"]) == {KEY}
+    assert set(data["command_timestamps"]) == {KEY, OTHER}
     assert everywhere(tmp_path, OTHER) == ["state.json", EXCLUSIONS_FILE]
     assert observer.exclusions.included == {OTHER}
     devices.announce_all(birth=True)  # Home Assistant starts and takes the removal
-    assert run_state(tmp_path).flush()
-    assert everywhere(tmp_path, KEY) == []
+    assert store.flush()
+    data = JsonStateFile(tmp_path / "state.json").load()
+    assert [section for section, value in data.items() if KEY in repr(value)] == STAYS[:1]
     # a late result of a message that was on the air writes nothing back
     late = DeliveryEvent("late", KEY, DeliveryState.FAILED, text="on the air", attempt=3)
     observer.delivery(late, Target(KEY, MessageKind.CONTACT, public_key=KEY))

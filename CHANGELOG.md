@@ -55,7 +55,12 @@ format, the command line and Home Assistant discovery are public interfaces
 - What a forget keeps: privacy.md and the entry of 2.3.0a3 said that it deletes the contact's
   state in `state.json`, and the Home Assistant guide that the gateway keeps nothing of it. A
   removal of its device that waits for Home Assistant's next start (at most 30 days) stays, as
-  the MQTT API and ADR 0037 list; both guides now say so (#166).
+  the MQTT API and ADR 0037 list; both guides now say so. The guides also state the rule of what
+  stays (it protects someone, cannot be told apart from other people's, carries the removal out,
+  or is outside the gateway's reach) and name what their lists left out: the key prefix of its
+  refused commands, the forget's entry in `state.json` until it is done, Home Assistant's device
+  and entity registries, which keep its full key, name, area and labels and give them back when
+  it is added again, and the system log (journald), which they called the journal (#166).
 
 ## [2.3.0a3] - 2026-12-03
 
