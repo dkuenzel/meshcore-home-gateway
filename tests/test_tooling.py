@@ -662,6 +662,11 @@ def step_script(workflow: str, job: str, name: str) -> str:
     raise AssertionError(f"{workflow}, {job}: no step {name!r}")
 
 
+# How a Linux runner runs a step without `shell:`, as all of ours are: `bash -e {0}`, without
+# pipefail, so a failure within a pipeline stops a step only by its own `set -euo pipefail`.
+STEP_SHELL = (BASH, "-e")
+
+
 @dataclass
 class Ran:
     status: int
@@ -691,7 +696,7 @@ def _replies(path: Path, replies: list[Reply]) -> str:
 def run_step(
     tmp_path: Path, script: str, answers: dict[str, Reply | list[Reply]], **env: str
 ) -> Ran:
-    """Runs a step's script as a GitHub runner does (bash -eo pipefail) with the step's `env`.
+    """Runs a step's script as a GitHub runner does (STEP_SHELL) with the step's `env`.
     The `gh` it calls answers arguments that start with a key of `answers` with its reply, or
     with the n-th of a list of replies at the n-th such call and the last one after that. A reply
     with status 0 prints its text (what gh prints after --jq); any other fails as gh does on an
@@ -718,7 +723,7 @@ def run_step(
     executable(tools / "sleep", f'#!/bin/bash\necho "$1" >>{shlex.quote(str(naps))}\n')
     (tmp_path / "step.sh").write_text(script, encoding="utf-8")
     ran = subprocess.run(  # noqa: S603 - our workflow's own script with a stub gh
-        [BASH, "--noprofile", "--norc", "-eo", "pipefail", str(tmp_path / "step.sh")],
+        [*STEP_SHELL, str(tmp_path / "step.sh")],
         env={"PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", **env},
         capture_output=True,
         text=True,
@@ -773,7 +778,7 @@ def test_release_yml_admits_a_release_once_the_ci_run_that_started_it_passed(
     executable(tools / "sleep", "#!/bin/bash\n")
     (tmp_path / "step.sh").write_text(script, encoding="utf-8")
     ran = subprocess.run(  # noqa: S603 - our workflow's own script with a stub gh
-        [BASH, "--noprofile", "--norc", "-eo", "pipefail", str(tmp_path / "step.sh")],
+        [*STEP_SHELL, str(tmp_path / "step.sh")],
         env={"PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", "SHA": SHA},
         capture_output=True,
         text=True,
@@ -1113,7 +1118,7 @@ def test_a_pull_request_runs_the_firmware_tests_where_it_reaches_them(
     for event, runs in (("pull_request", reached), ("push", True), ("workflow_dispatch", True)):
         output = tmp_path / f"{event}.output"
         ran = subprocess.run(  # noqa: S603 - our workflow's own script in a temporary repository
-            [BASH, "--noprofile", "--norc", "-eo", "pipefail", str(tmp_path / "step.sh")],
+            [*STEP_SHELL, str(tmp_path / "step.sh")],
             cwd=work,
             env=env | {"EVENT": event, "GITHUB_OUTPUT": str(output)},
             capture_output=True,
