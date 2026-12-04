@@ -38,7 +38,7 @@ def test_the_check_runs_in_the_gateways_sandbox_and_more() -> None:
         "PrivateDevices=yes",
         "RestrictAddressFamilies=AF_INET AF_INET6",
         "MemoryMax=64M",
-        "RuntimeMaxSec=120",
+        "TimeoutStartSec=120",
         "Type=oneshot",
         (
             "ExecStart=/usr/local/bin/meshcore-home-gateway update check "
@@ -46,6 +46,16 @@ def test_the_check_runs_in_the_gateways_sandbox_and_more() -> None:
         ),
     } <= set(lines)
     assert not any(line.startswith(("SupplementaryGroups", "StateDirectory")) for line in lines)
+
+
+def test_the_check_is_bounded_in_time_as_a_oneshot_unit_is() -> None:
+    """systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, whose run is its start: its time is
+    bounded by `TimeoutStartSec=`, which is off by default for such a unit
+    (docs/platform-notes.md). `make unit-check` fails on the warning of `systemd-analyze verify`."""
+    lines = directives(units.CHECK_UNITS[units.CHECK_SERVICE])
+    assert "Type=oneshot" in lines
+    assert "TimeoutStartSec=120" in lines
+    assert not any(line.startswith("RuntimeMaxSec=") for line in lines)
 
 
 def test_the_timer_runs_it_once_a_day_spread_over_twelve_hours() -> None:

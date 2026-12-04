@@ -245,3 +245,7 @@ entity's summary names it when the radio's firmware is not among the release's
   for JSON nested deeper than Python reads and for a `kind` or `effect` that is no text, and
   assets that are no list give `no_asset`: the check records the code in `checked.json` instead
   of ending with a traceback.
+* Amended on 2026-12-04 (#185), the unit: `TimeoutStartSec=120` bounds the check's time.
+  systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, whose run is its start, and
+  `systemd-analyze verify` only warned of it, which `make unit-check` now refuses
+  ([platform notes](../platform-notes.md#debian-systemd-and-linux)).

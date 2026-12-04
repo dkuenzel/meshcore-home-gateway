@@ -181,16 +181,23 @@ interface: venv ## Write tests/public_interface.json from the code and docs/mqtt
 translations: venv ## Write the translation templates, merge the catalogs, write the installer's packs and pins
 	$(BIN)/python tools/i18n.py update
 
-unit-check: dist ## systemd-analyze: verify the unit, exposure score at most 2.0
-	tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
+# `systemd-analyze verify` exits with 0 after a warning, such as for a setting systemd ignores
+# (docs/platform-notes.md): `verify` fails on any line it prints about the gateway's units
+VERIFY := verify() { local out status=0; out=$$(systemd-analyze verify "$$@" 2>&1) || status=$$?; \
+  [ -z "$$out" ] || printf '%s\n' "$$out"; \
+  if grep -q meshcore-home-gateway <<<"$$out"; then echo "unit-check: warnings above" >&2; \
+  return 1; fi; return "$$status"; }
+
+unit-check: dist ## systemd-analyze: verify the units without a warning, exposure score at most 2.0
+	$(VERIFY) && tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
 	  sed 's|^ExecStart=/usr/local/bin/meshcore-home-gateway |ExecStart=$(CURDIR)/dist/$(PYZ) |' \
 	    deploy/systemd/$(UNIT) >"$$tmp/$(UNIT)" && \
-	  systemd-analyze verify "$$tmp/$(UNIT)" && \
+	  verify "$$tmp/$(UNIT)" && \
 	  systemd-analyze security --offline=true --threshold=20 "$$tmp/$(UNIT)" | tail -n 1 && \
 	  $(BIN)/python -c 'import pathlib, sys; from meshcore_home_gateway import units; \
 	    [pathlib.Path(sys.argv[1], n).write_text(t.replace("/usr/local/bin/meshcore-home-gateway ", \
 	    sys.argv[2] + " ")) for n, t in units.CHECK_UNITS.items()]' "$$tmp" "$(CURDIR)/dist/$(PYZ)" && \
-	  systemd-analyze verify "$$tmp/meshcore-home-gateway-update-check.service" \
+	  verify "$$tmp/meshcore-home-gateway-update-check.service" \
 	    "$$tmp/meshcore-home-gateway-update-check.timer" && \
 	  systemd-analyze security --offline=true --threshold=20 \
 	    "$$tmp/meshcore-home-gateway-update-check.service" | tail -n 1

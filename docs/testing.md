@@ -8,11 +8,13 @@ the automated tests and how a release is checked ([Release check](#release-check
 ```sh
 make test        # pytest with branch coverage (service subprocesses included); fails below 90 %
 make matrix      # make test with each Python of 3.11 to 3.14 (all installed), like the CI matrix
-make unit-check  # systemd-analyze verify and exposure score of the unit
+make unit-check  # systemd-analyze verify of the units, without a warning, and their exposure
 make check       # lint, types, shellcheck, workflow audit, tests, build, unit check: what CI runs
 ```
 
-`make unit-check` needs `systemd-analyze` (any systemd-based Linux).
+`make unit-check` needs `systemd-analyze` (any systemd-based Linux). It checks the service's unit
+and the two units of the daily update check, and fails on any warning `verify` prints about them,
+such as a setting systemd ignores, though `verify` itself exits with 0 then.
 
 The property tests (`tests/test_properties.py`) let Hypothesis make up frames, packets, links,
 catalogs and configurations for the parsers that read them, 100 per test and run; a failure

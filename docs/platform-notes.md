@@ -51,6 +51,7 @@ One line per fact, by section.
 * Debian's `dialout` group has the fixed GID 20.
 * Root on the host can open a serial port that another process locked with `TIOCEXCL`; root in an unprivileged container cannot.
 * With `StartLimitIntervalSec=0`, `RestartSteps=` and `RestartMaxDelaySec=`, systemd 257 restarts a failing service for ever, each automatic restart later than the one before; only a start by hand counts from the beginning again.
+* systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, and `systemd-analyze verify` only warns about it, with exit status 0.
 * `time-sync.target` waits for a synchronised clock only where a service that waits for one is enabled and orders itself before the target: `systemd-time-wait-sync`, or chrony's `chrony-wait`.
 * journald keeps up to a tenth of the file system and drops a service's lines above 10,000 in 30 s.
 * `unattended-upgrades` in Debian 13 switches itself on when it is installed without dialogs, and installs the updates of the release and of the security archive, without a reboot.
@@ -528,6 +529,19 @@ One line per fact, by section.
   container. *Here:* the unit (5 s, 5 min from the seventh restart), [deployment.md](deployment.md#4-operations),
   *Service*. *Check:* in the container, `systemctl show -p NRestarts,RestartUSecNext
   meshcore-home-gateway` (`RestartUSecNext`: `src/core/dbus-service.c:332`).
+* **systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, and `systemd-analyze verify` only warns
+  about it, with exit status 0.** A oneshot service's run is its start, which
+  `TimeoutStartSec=` bounds; for `Type=oneshot` that timeout is off by default. `verify` exits
+  with 0 after an unknown key too. *Verified:* systemd 255 (Ubuntu 24.04): `systemd-analyze
+  verify` of a oneshot unit with `RuntimeMaxSec=120` printed `RuntimeMaxSec= has no effect in
+  combination with Type=oneshot. Ignoring.` and exited with 0, and so it did for an unknown key;
+  systemd `v257` `src/core/service.c:722-723` (the warning), `man/systemd.service.xml:731-734`
+  (`RuntimeMaxSec=`: "use `TimeoutStartSec=` to limit their activation") and `:608-609`
+  (`TimeoutStartSec=`: "disabled by default" for `Type=oneshot`). Not run under systemd 257.
+  *Here:* the update check's unit sets `TimeoutStartSec=120`
+  ([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments)), and
+  `make unit-check` fails on any line `systemd-analyze verify` prints about the gateway's units.
+  *Check:* `systemd-analyze verify` of such a unit.
 * **`time-sync.target` waits for a synchronised clock only where a service that waits for one is
   enabled and orders itself before the target: `systemd-time-wait-sync`, or chrony's
   `chrony-wait`.** The target itself is ordered only after `time-set.target`; a unit with
