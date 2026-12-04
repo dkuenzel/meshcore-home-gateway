@@ -7387,7 +7387,7 @@ msgctxt "dashboard"
 msgid "{names} may control this home's radio over the air."
 msgstr ""
 
-#. name is a contact's name; Home Assistant's own history is its recorder
+#. name is a contact's name; Home Assistant's own history is its recorder; Remove from radio is the name of the button on the contact's device page, as Home Assistant shows it
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"

@@ -2760,6 +2760,12 @@ def test_a_quoted_label_is_quoted_in_every_catalog() -> None:
     ]
     plain = {"Type, then Send.": ("Send",)}  # the word in its plain sense
     assert rules.quote_findings(bare, {}, [i18n.ENGLISH], plain) == []
+    elsewhere = "Use Send later on the device page."  # a whole value: a control elsewhere
+    value = bare + f'    text: _("{elsewhere}")\n'
+    assert rules.quote_findings(value, {}, [i18n.ENGLISH], plain) == [
+        f"rule 16: {elsewhere!r} names 'Send', not in QUOTES"
+    ]
+    assert rules.quote_findings(value, {}, [i18n.ENGLISH], {**plain, elsewhere: ("Send",)}) == []
     other = bare.replace('_("Send")', '_("Close")').replace("then Send", "then Close")
     assert rules.quote_findings(other, {}, [i18n.ENGLISH]) == []  # Close is not of NAMED
     named = other + '    name: _("Tap \\"Help\\" first")\n'  # a quote in a whole value
