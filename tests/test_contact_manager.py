@@ -378,6 +378,45 @@ def test_a_request_that_ends_unwritten_names_its_claim_as_an_add_writes_it(
     scenario(main)
 
 
+@pytest.mark.parametrize("via", ["key", "label", "label, ended by a bug"])
+def test_a_heard_nodes_name_is_written_as_an_add_writes_it_whatever_the_setting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, via: str
+) -> None:
+    """ADR 0034: what the gateway writes to the radio follows `contact_name` whatever
+    `clean_received` says. With `false` a heard node keeps the escape and the override of its
+    advert, as heard; added by its key or its label, its record holds the name as an add writes
+    it, and so does the result, also of a label's add ended by a bug before the write."""
+    hostile = EmulatedContact(
+        DAVE.public_key, "\x1b[31mEvil\u202eecilA", last_advert=DAVE.last_advert
+    )
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+    dave = DAVE.public_key.hex()
+    config = make_config('[contacts]\nheard_nodes = "full"', messages="clean_received = false")
+
+    def broken(*_: object, **__: object) -> None:
+        raise RuntimeError("a bug")
+
+    if via == "label, ended by a bug":
+        monkeypatch.setattr(manager_module, "add_refusal", broken)
+
+    async def main() -> None:
+        async with running(config, radio, tmp_path) as (_, bus, _n):
+            await heard(bus, radio, hostile)
+            node = next(n for n in bus.payloads(f"{ROOT}/nodes")[-1]["nodes"] if n["key"] == dave)
+            assert node["name"] == hostile.name  # as heard, with `false`
+            body = dave if via == "key" else label(hostile)
+            request(bus, "add", {"contact": body, "id": "h"}, node_label=via != "key")
+            event = await result(bus, "h")
+            assert event["name"] == contact_name(hostile.name) == "[31mEvilecilA"
+            if via == "label, ended by a bug":
+                assert (event["event_type"], contact_writes(radio)) == ("failed", [])
+                return
+            (frame,) = contact_writes(radio)
+            assert frame[100:132].rstrip(b"\x00").decode() == contact_name(hostile.name)
+
+    scenario(main)
+
+
 def test_a_full_table_is_never_made_room_in(tmp_path: Path) -> None:
     radio = EmulatedRadio(contacts=[ALICE, BOB], max_contacts=2)
 

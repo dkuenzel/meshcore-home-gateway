@@ -431,6 +431,7 @@ the decoder, `st.binary()`. Each rule has a test of its own:
 | The `history` document canonical in both directions; rows unchanged | `tests/test_observer.py::test_the_history_document_shows_the_messages_kept_before_canonical_both_ways` |
 | A link's or card's claim as an add writes it | `tests/test_links.py::test_a_claimed_name_is_parsed_as_an_add_writes_it` |
 | An add that wrote nothing names that claim | `tests/test_contact_manager.py::test_a_request_that_ends_unwritten_names_its_claim_as_an_add_writes_it` |
+| A heard node's name written as an add writes it, with `false` too | `tests/test_contact_manager.py::test_a_heard_nodes_name_is_written_as_an_add_writes_it_whatever_the_setting` |
 | `name_key` starts with `canonical_name` | `tests/test_untrusted.py::test_a_name_compares_as_canonical_text_shows_it` |
 | The skeleton table is the tool's, by its digest | `tests/test_untrusted.py::test_the_skeleton_table_is_the_one_the_tool_makes` |
 | Each entry of the table reads as its prototype | `tests/test_untrusted.py::test_each_entry_of_the_skeleton_table_reads_as_its_prototype` |
@@ -467,15 +468,16 @@ keep the legitimate emoji; `AIice`, `A1ice` and `B0b` get key digits; with `fals
 holds U+202E gets key digits too. Until then the contract tests render hostile names and texts
 of their own in every card. A new sink joins the scan.
 
-Mutation checks, by hand at acceptance. Each of these changes fails a test: the direction
-formatting characters left out of `DROPPED`; no mark cap; an entry of the skeleton table edited;
-no fold of `i` and `l`; NFKC before the skeleton; the CSV guard without NFKC or without its strip;
-no mark for a name that reorders, among device names or heard nodes; the sent messages of the
-`history` document as kept; the room of a channel text from the decoded name; a link's claim as it
-came; the uncut claim when no whole character fits; the claimed name not canonical after its cut;
-a command's arguments as they came; `%s` for the radio's name or version; `LINE_UNSAFE` without
-format characters, or either command-line encoder with controls only; the *Settings* row with a
-text of its own; a run of tags kept. The run at acceptance is in its pull request.
+Mutation checks, by hand at acceptance. Each of these changes fails a test: the direction formatting
+characters left out of `DROPPED`; no mark cap; an entry of the skeleton table edited; no fold of `i`
+and `l`; NFKC before the skeleton; the CSV guard without NFKC or without its strip; no mark for a
+name that reorders, among device names or heard nodes; the sent messages of the `history` document
+as kept; the room of a channel text from the decoded name; a link's claim, a label's or a heard
+node's name as it came; the uncut claim when no whole character fits; the claimed name not canonical
+after its cut; a command's arguments as they came; `%s` for the radio's name or version;
+`LINE_UNSAFE` without format characters, or either command-line encoder with controls only; the
+*Settings* row with a text of its own; a run of tags kept. The run at acceptance is in its pull
+request.
 
 ## Pros and Cons of the Options
 
