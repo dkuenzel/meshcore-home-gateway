@@ -954,13 +954,13 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   with their time and ✓ (sent) or ✓✓ (delivered, which the person's radio confirmed);
   a message not delivered, not sent or maybe forged in yellow, with the reason in words; one on
   its way in italics. The newest stay open as far as they fit above the field on a phone, at
-  most six, the older ones in a fold. The delivery code that `[messages] confirm_nonce` adds to every direct message is
-  hidden: the gateway publishes it only in the final delivery event and the history (#87), and
-  since 2.2 each sent message of the history says whether the gateway added it (`nonce`, #142).
-  The cards cut ` #` and 8 hex digits where it did, whatever the setting is now, and nowhere
-  else: a text of the household's that ends that way shows whole, also one sent while the
-  setting was off and still in the history after it was switched on. A message sent by 2.1 does
-  not say; for it the cards follow the setting of now, as 2.1 did: they cut while
+  most six, the older ones in a fold. The delivery code that `[messages] confirm_nonce` adds to
+  every direct message is hidden: the gateway publishes it only in the final delivery event and the
+  history (#87), and each sent message of the history says whether the gateway added it
+  (`nonce`, #142). The cards cut ` #` and 8 hex digits where it did, whatever the setting is now,
+  and nowhere else: a text of the household's that ends that way shows whole, also one sent while
+  the setting was off and still in the history after it was switched on. A message kept from a
+  version before 2.2 does not say; for it the cards follow the setting of now: they cut while
   *Configuration* says the setting is on, or while the gateway is offline and Home Assistant has
   dropped *Configuration*'s attributes, so such a message can show the other way until it leaves
   the history.

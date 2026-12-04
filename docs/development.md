@@ -673,10 +673,10 @@ passes. `releases/latest` and the installer's default never pick a pre-release
    the latest one); a pre-release, never. In a private repository it attests nothing, as GitHub
    attests in a private repository of a personal account only on Enterprise Cloud (#201): the
    job asks the repository's visibility, and then publishes the files without an attestation and
-   adds to the notes that the release has none and to check its files against `SHA256SUMS`
-   (2.2.1, made while the repository was private from 2026-11-22 to 2026-12-01).
-5. Check the result like a user: download a file and run (not for a release made while the
-   repository was private, which has no attestation)
+   adds to the notes that the release has none and to check its files against `SHA256SUMS`, as
+   for 2.2.1, made while the repository was private.
+5. Check the result like a user: download a file and run (not for a release without an
+   attestation)
 
    ```sh
    gh attestation verify meshcore-home-gateway-X.Y.Z.pyz --repo dkuenzel/meshcore-home-gateway \

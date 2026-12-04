@@ -1220,23 +1220,22 @@ command's packet first, so a replay costs at most one answer per rate-limit toke
   contacts* unavailable in Home Assistant, which then leaves them out of service calls; every
   Home Assistant user still sees every entity, the map included (home-assistant.md, *Shared
   households*).
-* The check for positions in adverts cannot read every advert: a report the radio dropped over
-  TCP, a log too long for a frame (non-default repeaters), an advert made while the gateway was
-  stopped, a companion added from a key or a link before the gateway heard it. Until the newest
-  advert is checked the radio's record decides: a companion that stopped sharing warns again after
-  an unchecked advert, until its next checked advert; one that starts sharing while unchecked is
-  missed only if its record holds no position, until its next advert: it never had one (0, 0); the
-  gateway added it before 1.1.0a3, or after a restart between hearing and adding it; or it was
-  added from a key or a link before the gateway heard it. A second advert during the table read
-  that the first one started goes unchecked when no log of its own is directly before its push (a
-  receive delay above 0 or not known, or a log too long for a frame): the read shows the first,
-  and the gateway cannot tell that it is old. Two adverts between two table reads, sharing switched
-  off in between, read as sharing when the first one changed the record's position; another
-  client of the radio that writes a contact with a newer advert time and another position does
-  the same.
-  A forged copy without the flag decides only when the real advert's log was too long for a frame
-  and the forgery is the adjacent or only copy, or when another client raised the receive delay
-  during a session (the gateway reads it at connect): a wrong "no position" until the next advert.
+* The check for positions in adverts cannot read every advert: a report the radio dropped over TCP,
+  a log too long for a frame (non-default repeaters), an advert made while the gateway was stopped,
+  a companion added from a key or a link before the gateway heard it. Until the newest advert is
+  checked the radio's record decides: a companion that stopped sharing warns again after an
+  unchecked advert, until its next checked advert; one that starts sharing while unchecked is missed
+  only if its record holds no position, until its next advert: it never had one (0, 0); the gateway
+  added it after a restart between hearing and adding it; or it was added from a key or a link
+  before the gateway heard it. A second advert during the table read that the first one started goes
+  unchecked when no log of its own is directly before its push (a receive delay above 0 or not
+  known, or a log too long for a frame): the read shows the first, and the gateway cannot tell that
+  it is old. Two adverts between two table reads, sharing switched off in between, read as sharing
+  when the first one changed the record's position; another client of the radio that writes a
+  contact with a newer advert time and another position does the same. A forged copy without the
+  flag decides only when the real advert's log was too long for a frame and the forgery is the
+  adjacent or only copy, or when another client raised the receive delay during a session (the
+  gateway reads it at connect): a wrong "no position" until the next advert.
 * Excluding a contact does not purge Home Assistant's own history: its recorder keeps the states
   until it purges them, and the long-term statistics of `measurement` sensors until they are
   deleted by hand (home-assistant.md, *Privacy*). The gateway's history of the contact goes with
@@ -1441,12 +1440,12 @@ version, like the CI matrix, and fails if one is missing.
 Decided in the design and the code; each paragraph says why, so that a change starts from the
 reasons (security review 2026-11, ARC-017).
 
-* **Telemetry is on by default, with a first-start hour.** It reversed ADR 0018's "off by default
-  for now" in 1.1.0a2: telemetry is the reason most households run the gateway. An update to it
-  has no moment of opt-in, so the first start asks nobody for an hour and says whom it will ask
-  (§6.11). Who is asked is the household's choice since `[telemetry] ask = "household"`, the
-  default since 2.0.0 ([ADR 0029](decisions/0029-what-a-contact-is-trusted-with.md)); the
-  first-start hour remains for `ask = "all"`.
+* **Telemetry is on by default, with a first-start hour.** Telemetry is the reason most households
+  run the gateway. Neither an installation nor an update has a moment of opt-in, so the first start
+  asks nobody for an hour and says whom it will ask (§6.11). Who is asked is the household's choice
+  with `[telemetry] ask = "household"`, the default
+  ([ADR 0029](decisions/0029-what-a-contact-is-trusted-with.md)); the first-start hour remains for
+  `ask = "all"`.
 * **The contact table is read again after adverts, paths and table changes.** A full read is the
   only list of the table the protocol offers, and the look-alike memory of §7.3 relies on it; a
   read costs about 150 bytes per contact (4.6 s for 350 over USB). Adverts of nodes the radio did
