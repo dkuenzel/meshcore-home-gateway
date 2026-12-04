@@ -333,3 +333,14 @@ entity's summary names it when the radio's firmware is not among the release's
 * Amended on 2026-12-04 (#185), the service: it never imports the module that fetches. The
   command line, which the service starts through, imported it with every command's module; it
   now imports it only when `update check` runs, which a test in a fresh interpreter holds.
+* Amended on 2026-12-04 (#185), *Confirmation*: every test passed while the check failed on
+  every installation of 2.3.0a1 to a3, since a stub showed the answers as the tests imagined
+  them, not as GitHub sends them. The tests now take answers of the size GitHub sends, and the
+  check is confirmed by use as [ADR 0030](0030-release-checked-by-ci-self-test-and-use.md)
+  confirms a release: the maintainer's installation on the pre-release that brings these
+  amendments shows the next pre-release in *Gateway update*, with its summary, before 2.3.0 is
+  tagged; its `checked.json` has `succeeded_at` and no `error`, and `update_check_failing`
+  does not show. Until then 2.3.0 is not tagged. Every installation confirms its own check from
+  then on: the finding says when none succeeded for 72 hours. A side effect the record did not
+  name: GitHub's public download count of `release.json` counts the checks of the installations
+  on a release, in sum and without who made them ([privacy](../privacy.md)).
