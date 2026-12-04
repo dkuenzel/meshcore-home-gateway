@@ -1786,9 +1786,13 @@ update() {
 }
 
 update_notes() {  # update_notes CTID: the new version's notes for after the update (ADR 0036),
-  # in the log and, in a terminal, in the update's last box with the self-test's result
-  local ctid=$1 lines="" form text notes="" box=""
-  file_language   # before the program writes the box's notes, through LANGUAGE
+  # in the log and, in a terminal with whiptail, in the update's last box with the self-test's
+  # result
+  local ctid=$1 lines="" form text notes="" box="" shown=""
+  if (( INTERACTIVE )) && [[ -t 0 ]] && type -P whiptail >/dev/null; then
+    shown=1
+    file_language   # before the program writes the box's notes, through LANGUAGE
+  fi
   if [[ -n $FROM ]]; then   # a version before the notes has none: a usage error (2)
     lines=$(in_ct "$ctid" meshcore-home-gateway config review --config "$CONFIG" \
       --from-version "$FROM" --notes 2>"$WORK/notes") || {
@@ -1807,7 +1811,7 @@ update_notes() {  # update_notes CTID: the new version's notes for after the upd
   done <<<"$lines"
   notes=${notes#$'\n'}
   if [[ -n $notes ]]; then log "${notes//$'\n'/$'\n'  }"; fi
-  if (( INTERACTIVE )) && [[ -t 0 ]] && type -P whiptail >/dev/null; then
+  if [[ -n $shown ]]; then
     # the program fits its notes to the lines below the first two (cli/review.py NOTES)
     whiptail --title "$TITLE" --msgbox -- "$(t 'meshcore-home-gateway {version} runs in container {ctid}.' \
       version "$VERSION" ctid "$ctid")

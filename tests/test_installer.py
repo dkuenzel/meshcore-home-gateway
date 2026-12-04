@@ -2053,6 +2053,23 @@ def test_a_review_that_asks_has_its_first_line_and_label_in_the_files_language(
     ]
 
 
+def test_an_update_without_whiptail_loads_no_pack_for_a_box_it_cannot_show(
+    tmp_path: Path,
+) -> None:
+    """In a terminal without whiptail the update shows no last box, so no pack is loaded for it:
+    the notes come in the log, as without a terminal."""
+    host = install_stubs(tmp_path)  # the script with its languages, its packs next to it
+    existing_container(host)
+    env = {
+        "REVIEW_LIST": "header\\t2.3.0\\t0.0.0\\tde\\t0\\t0\\n",
+        "REVIEW_NOTES": REVIEW_NOTES,
+        "PATH": path_without(host, "whiptail"),
+    }
+    assert run_in_a_terminal(host, "--update", "105", env=env) == 0
+    assert [c for c in host.pct("exec") if "--notes" in c]
+    assert not [c for c in host.pct("exec") if "LANGUAGE=de" in c]
+
+
 def test_a_reconfigure_keeps_the_language_chosen_when_the_review_asks_nothing(
     tmp_path: Path,
 ) -> None:

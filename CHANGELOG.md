@@ -60,11 +60,11 @@ format, the command line and Home Assistant discovery are public interfaces
 - Every update by the installer ends with what to do after it, also when the settings review asked
   nothing: the new version's `config review --notes --from-version FROM` prints the notes as
   tab-separated `log` lines in English and `box` lines in the command line's language, which the
-  installer logs after the self-test and, in a terminal, shows in the update's last box below the
-  version and the self-test's result, the dashboard's note always and broker lines that do not fit
-  counted. The notes left the review's final screen and `--apply`'s output, and an update to a
-  version without them, or one without notes, shows the box with the version and the self-test
-  only
+  installer logs after the self-test and, in a terminal with whiptail, shows in the update's last
+  box below the version and the self-test's result, the dashboard's note always and broker lines
+  that do not fit counted. The notes left the review's final screen and `--apply`'s output, and
+  an update to a version without them, or one without notes, shows the box with the version and
+  the self-test only
   ([deployment.md](docs/deployment.md#update-reconfigure-remove),
   [ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)).
 - The note after an update and *Gateway update*'s summary name the broker's new lines for a

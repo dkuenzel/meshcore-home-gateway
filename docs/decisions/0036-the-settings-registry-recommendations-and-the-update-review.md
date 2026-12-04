@@ -496,7 +496,7 @@ final answer.
 | 4 | host | **ask** (below), only with a terminal and something to show |
 | 5 | container | `--plan`, the final screen, then `--apply` into `config.toml.new` and `check-config` of it with the staged program. A `config.toml.new` that an earlier run left behind goes first, so that answers which change nothing never put it in place |
 | 6 | container | **switch**, by the staged program: `install switch` (below). If step 5 wrote a file, the old one is kept first as `config.toml.<old version>` (0640, the same owner and group); then the program, then the new file; the units last |
-| 7 | container | restart, self-test, the final log: what was taken, kept and left for later; then the notes, from the new program's `config review --notes`, in the log and, in a terminal, in the update's last box with the self-test's result. Every update has this step, whether or not steps 3–5 asked anything |
+| 7 | container | restart, self-test, the final log: what was taken, kept and left for later; then the notes, from the new program's `config review --notes`, in the log and, in a terminal with whiptail, in the update's last box with the self-test's result. Every update has this step, whether or not steps 3–5 asked anything |
 
 * **The program switches before the file.** The other order could leave the old program with a
   `[settings]` table it refuses at its next start. The units, systemd's reload and the check's
@@ -640,14 +640,15 @@ each, so `--plan` has 9; `test_the_review_screens_fit` checks it.
 A longer list ends in "and 3 more (in the log)". *Go through the changes one by one* is offered
 only while neutral changed defaults were not asked.
 
-**The update's last box** (a message box of 24x78, 18 lines), after the restart and the self-test,
-also when nothing was asked, in the file's language too: the installer keeps the language the
-review's header line named and loads its pack before it runs `--notes`, whose `box` lines follow
-`LANGUAGE`. A review that asks nothing loads none, so a `--reconfigure` stays in the language its
-menu chose. The installer's first line and the self-test's take up to two lines each, so `--notes`
-has 13. The dashboard's note, which every household needs, is always the last; broker lines that do
-not fit above it end in "and 3 more (in the log)"; `tests/test_dialog_texts.py` lays out its worst
-case, every broker line new under a long base topic, in every language.
+**The update's last box** (a message box of 24x78, 18 lines), in a terminal with whiptail after
+the restart and the self-test, also when nothing was asked, in the file's language too: the
+installer keeps the language the review's header line named and loads its pack, only for a box it
+can show, before it runs `--notes`, whose `box` lines follow `LANGUAGE`. A review that asks nothing
+loads none, so a `--reconfigure` stays in the language its menu chose. The installer's first line
+and the self-test's take up to two lines each, so `--notes` has 13. The dashboard's note, which
+every household needs, is always the last; broker lines that do not fit above it end in "and 3
+more (in the log)"; `tests/test_dialog_texts.py` lays out its worst case, every broker line new
+under a long base topic, in every language.
 
 ```text
 ┌──────────────────────── meshcore-home-gateway 2.3.0 ────────────────────────┐

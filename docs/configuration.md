@@ -610,9 +610,9 @@ widen and delete nothing; the log names each item left open. `--list` and `--pla
 the Proxmox installer's dialogs and its final screen, in the language of `[homeassistant]
 language`. `--notes` prints what to do after the update from `--from-version`, the broker lines
 Home Assistant's user needs with a topic ACL and the dashboard to make again: `log` lines in
-English and `box` lines in the command line's language, at most 13, which the installer shows
-after every update. It exits with 0 when done, 2 on a usage error and 78 for a file it cannot
-review.
+English, which the installer logs after every update, and `box` lines in the command line's
+language, at most 13, which it shows in the update's last box in a terminal with whiptail. It
+exits with 0 when done, 2 on a usage error and 78 for a file it cannot review.
 
 ## Installer answers
 
