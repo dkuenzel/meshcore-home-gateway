@@ -420,12 +420,10 @@ came from, and whether it was included in telemetry; queued messages to it end `
 (`contact_forgotten`). An exclusion from telemetry stays, so adding it again does not ask it.
 Home Assistant keeps what its recorder stored ([Privacy](#privacy)). Should the link to the
 radio break during it, the gateway forgets the contact once it reads the radio's table again and
-finds it gone, also after a restart. It cannot be undone: to keep a copy, an administrator runs
-`meshcore-home-gateway history export --contact KEY` first, once each with `--table messages`,
-`--table positions` and `--table readings` (the record of when its node was heard has no
-export); the question says so. `meshcore-home-gateway contacts remove --forget KEY` forgets a
-contact removed before ([privacy.md](privacy.md),
-[ADR 0037](decisions/0037-forgetting-a-contact.md)).
+finds it gone, also after a restart. It cannot be undone; *Remove from radio* instead keeps the
+chat until it ages out (below), as the question says. `meshcore-home-gateway contacts remove
+--forget KEY` forgets a contact removed before
+([privacy.md](privacy.md), [ADR 0037](decisions/0037-forgetting-a-contact.md)).
 
 **What *Remove from radio* keeps.** It takes the contact off the radio and out of Home Assistant;
 it deletes nothing the gateway recorded. The chat stays in *Message history*, so in *Chats* and

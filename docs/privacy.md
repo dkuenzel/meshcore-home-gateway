@@ -79,9 +79,9 @@ that waits in `state.json` for Home Assistant's next start, at most 30 days, whi
 the device away; channel messages, which name no key; direct messages the gateway could not
 attribute to a key; and the copies outside the gateway: backups, the broker's persistence, the
 journal and Home Assistant's recorder ([Home Assistant](home-assistant.md#privacy)). Should the
-contact advertise again, it is a heard node as any other. A forget cannot be undone: to keep a
-copy, run `history export --contact KEY` once for each table first, with `--table messages`,
-`--table positions` and `--table readings`; the node row has no export.
+contact advertise again, it is a heard node as any other. A forget cannot be undone: to keep the
+chat, positions and readings until they age out, remove the contact without `forget` (*Remove
+from radio* on its device page, or `contacts remove` without `--forget`).
 
 A look-alike, a node with the first 6 bytes of a contact's key, is kept even with `heard_nodes =
 "off"`: it is the warning that someone could pass for that contact

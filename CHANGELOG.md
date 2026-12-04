@@ -34,12 +34,13 @@ format, the command line and Home Assistant discovery are public interfaces
 - Forgetting a former command sender also deletes the time step of its newest accepted code and
   the times of its wrong codes (`command_code_steps`, `command_code_failures` in `state.json`),
   which kept its full key. Its newest accepted command time stays, as listed (#166).
-- The advice to keep a copy before a forget named one `history export --contact KEY`, which
-  exports only the messages; the forget then deleted the positions and readings for good. The
-  warning of `contacts remove --forget`, the help of `history export --contact`, the dashboard's
-  question before *Remove* and the guides now name one export for each of `--table messages`,
-  `positions` and `readings`, and say that the node row has none. Make the dashboard again after
-  the update (#166).
+- The advice to keep a copy before a forget with `history export --contact KEY` is gone: that
+  exports one table, the messages by default, so the forget still deleted the positions, the
+  readings and the node row for good. The warning of `contacts remove --forget`, the dashboard's
+  question before *Remove* and the guides now name the way to keep a contact's chat, positions
+  and readings until they age out: a removal without forget (*Remove from radio* on its device
+  page, or `contacts remove` without `--forget`). `history export --contact KEY` stays a filter
+  of the table it exports. Make the dashboard again after the update (#166).
 - What a forget keeps: privacy.md and the entry of 2.3.0a3 said that it deletes the contact's
   state in `state.json`, and the Home Assistant guide that the gateway keeps nothing of it. A
   removal of its device that waits for Home Assistant's next start (at most 30 days) stays, as

@@ -344,10 +344,7 @@ def _operations_parser(
         type=contact_key,
         default=None,
         metavar="KEY",
-        help=tr_help(
-            "only the rows of this contact (its full key) in the table: before it is forgotten, "
-            "export each of the three tables"
-        ),
+        help=tr_help("only the rows of this contact (its full key)"),
     )
     export.add_argument("--state-dir", type=Path, default=None, help=state_dir_help)
 

@@ -90,6 +90,14 @@ QUOTES: dict[str, tuple[str, ...]] = {
     "Remove a contact": ("Remove",),
     "Remove {name} and delete the chat?": ("Remove",),
     "Remove and delete": ("Remove",),  # the question's button names the row's
+    # the question's text names Remove from radio of the device page, which says the row's verb
+    (
+        "{name} can then no longer write to this home, and nobody here can write to {name}. The "
+        "gateway deletes the chat with {name} and the positions and readings it kept; it keeps "
+        "only whether {name} may be asked for a position. Home Assistant's own history keeps them "
+        "for a few days. This cannot be undone; you can add {name} again later. To keep the chat "
+        "until it ages out, use Remove from radio on {name}'s device page instead."
+    ): ("Remove",),
     (
         "Type in the field “Write here” at the bottom, tap Return (↵), then tap Send. "
         "Return only keeps the text; Send sends it."
