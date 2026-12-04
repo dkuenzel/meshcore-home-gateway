@@ -393,13 +393,13 @@ pct stop 105 && pct destroy 105
   before the switch, the new version reads the configuration and lists what it changed since the
   installed version and what it recommends otherwise
   ([configuration.md](configuration.md#recommended-values-and-changed-defaults)). In a terminal,
-  each setting whose change gives a right, publishes more or deletes stored data, and each
+  each setting whose change gives a right, shares more or deletes stored data, and each
   recommendation, gets a menu in the language of `[homeassistant] language`, with the answer chosen
   that leaves the value in effect, unless taking the recommended one changes none of these; a final
   screen lists the changes and the answers, with *Update now*, *Go through the changes one by one*
   and *Cancel*, which leaves the old version running. Without whiptail the same texts come as
   numbered prompts. Without a terminal, or with `--answers`, a changed default applies unless it
-  gives a right or publishes more (then its old value is written), and only the answers' `review`
+  gives a right or shares more (then its old value is written), and only the answers' `review`
   lines decide the rest; the log names what was left open. A new configuration is checked with the
   new version and put in place after the program, the old one kept as `config.toml.<old version>`.
   `--review 105` asks the same with the installed version and keeps the old file as

@@ -211,7 +211,7 @@ def _effect_word(effect: settings.Effect) -> str:
     return {
         settings.Effect.DELETES: tr("deletes data"),
         settings.Effect.GRANTS: tr("gives a right"),
-        settings.Effect.WIDENS: tr("publishes more"),
+        settings.Effect.WIDENS: tr("shares more"),
         settings.Effect.NEUTRAL: "",
     }[effect]
 
@@ -225,8 +225,8 @@ def asked(item: Item) -> bool:
 def _effect_text(item: Item, deleted: int | None) -> str | None:
     if item.effect is settings.Effect.GRANTS:
         return tr("Taking it gives someone a right.")
-    if item.effect is settings.Effect.WIDENS:
-        return tr("Taking it publishes or keeps more of other people's data.")
+    if item.effect is settings.Effect.WIDENS:  # whose data, the reason says (ADR 0036)
+        return tr("Taking it keeps, shows or sends more than now.")
     if item.effect is settings.Effect.DELETES:
         if deleted is None:
             return tr("Taking it deletes stored data at the next start.")

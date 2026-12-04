@@ -84,6 +84,11 @@ def row(output: str, label: str) -> str:
     return output.split(f"<li><small>{label}</small><br>", 1)[1].split("</li>", 1)[0]
 
 
+def cell(output: str, label: str) -> str:
+    """The whole cell after a label of a table, with the explanation and the marks under it."""
+    return output.split(f"<td>{label}</td><td>", 1)[1].split("</td>", 1)[0]
+
+
 def queued(seconds: float, step: str = "queued") -> dict[str, Any]:
     """A message on its way, accepted `seconds` ago."""
     return {
@@ -683,6 +688,29 @@ async def test_settings_mark_open_and_kept_recommendations(
         "<br><small>This value is kept on purpose by your administrator; another is "
         "recommended since 2.2.0.</small>"
     ) in said
+    assert problems(caplog) == []
+
+
+async def test_settings_say_that_taking_a_widening_recommendation_shares_more(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """ADR 0036: *widens* counts the household's own data too, so the mark of a widening
+    recommendation says that taking it keeps, shows or sends more than now, as the installer's
+    dialog does, not whose data; its reason says what goes where."""
+    config = make_config('[contacts]\nheard_nodes = "keys"\n')
+    loaded = await made(hass, hass_ws_client, config, tmp_path)
+    topics = await gateway(hass, config)
+    settings = {**shown_settings(config), "review": review_section(config)}
+    document = config_document(time.time(), target_settings(config, RADIO), settings)
+    await fire(hass, topics.config, document, retain=True)
+    said = "\n".join(render(hass, c) for c in cards(loaded, "settings") if c["type"] == "markdown")
+    assert "Taking it keeps, shows or sends more than now." in cell(said, "Nodes heard nearby")
+    assert "other people's data" not in said
     assert problems(caplog) == []
 
 

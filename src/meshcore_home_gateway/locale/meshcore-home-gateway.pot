@@ -1405,7 +1405,7 @@ msgid "Taking it gives someone a right."
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
-msgid "Taking it publishes or keeps more of other people's data."
+msgid "Taking it keeps, shows or sends more than now."
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1484,10 +1484,6 @@ msgid "privacy"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
-msgid "publishes more"
-msgstr ""
-
-#: src/meshcore_home_gateway/cli/review.py
 msgid "reliability"
 msgstr ""
 
@@ -1497,6 +1493,10 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 msgid "set by the gateway"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "shares more"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -4607,7 +4607,7 @@ msgstr ""
 #. since is a version, such as 2.3.0; reason says why, a sentence
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "Taking it publishes or keeps more of other people's data."
+msgid "Taking it keeps, shows or sends more than now."
 msgstr ""
 
 #. days is the number of days, 2 or more, that a device not heard from stays on the map at its last position

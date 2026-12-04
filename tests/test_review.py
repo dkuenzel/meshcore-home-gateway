@@ -350,6 +350,23 @@ def test_every_dialog_text_fits_its_box(language: str) -> None:
         assert "\u2026" not in "".join(cli_review.plan([], {}, notes[:2])), notes  # whole
 
 
+def test_a_widening_item_says_that_it_shares_more_not_whose_data() -> None:
+    """*Widens* counts the household's own data too: the daily update check sends this home's
+    address to GitHub, nobody else's data. The dialog says that taking it keeps, shows or sends
+    more than now, and the menu before many items marks it "(shares more)"; its reason says what
+    goes where."""
+    items = _items({"contacts.heard_nodes": "keys"}, installed="2.2.1")
+    check = items["updates.check"]
+    text = " ".join(cli_review.item_text(check, 1, 1))
+    assert "Taking it keeps, shows or sends more than now." in text
+    assert "other people" not in text
+    widening = [items[k] for k in ("contacts.heard_nodes", "telemetry.last_known_days", CHECK)]
+    lines, _ = cli_review.bulk([*widening, items["messages.clean_received"]])
+    listed = " ".join(lines)
+    assert "[updates] check (shares more)" in listed
+    assert "publishes more" not in listed
+
+
 def test_an_installed_pre_release_is_asked_again_what_grants_or_widens() -> None:
     """The maintainer's decision (2026-11-16, #186): a pre-release counts as its release, but as
     the release before it for a default that grants or widens; unattended, the update keeps the

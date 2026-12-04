@@ -1407,8 +1407,8 @@ msgid "Taking it gives someone a right."
 msgstr "Übernehmen gibt jemandem ein Recht."
 
 #: src/meshcore_home_gateway/cli/review.py
-msgid "Taking it publishes or keeps more of other people's data."
-msgstr "Übernehmen veröffentlicht oder behält mehr Daten anderer Leute."
+msgid "Taking it keeps, shows or sends more than now."
+msgstr "Übernehmen behält, zeigt oder sendet mehr als bisher."
 
 #: src/meshcore_home_gateway/cli/review.py
 msgid "Until now:"
@@ -1486,10 +1486,6 @@ msgid "privacy"
 msgstr "Datenschutz"
 
 #: src/meshcore_home_gateway/cli/review.py
-msgid "publishes more"
-msgstr "veröffentlicht mehr"
-
-#: src/meshcore_home_gateway/cli/review.py
 msgid "reliability"
 msgstr "Zuverlässigkeit"
 
@@ -1500,6 +1496,10 @@ msgstr "Sicherheit"
 #: src/meshcore_home_gateway/cli/review.py
 msgid "set by the gateway"
 msgstr "vom Gateway bestimmt"
+
+#: src/meshcore_home_gateway/cli/review.py
+msgid "shares more"
+msgstr "teilt mehr"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
@@ -4609,8 +4609,8 @@ msgstr "Übernehmen gibt jemandem ein Recht."
 #. since is a version, such as 2.3.0; reason says why, a sentence
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "Taking it publishes or keeps more of other people's data."
-msgstr "Übernehmen veröffentlicht oder behält mehr Daten anderer Leute."
+msgid "Taking it keeps, shows or sends more than now."
+msgstr "Übernehmen behält, zeigt oder sendet mehr als bisher."
 
 #. days is the number of days, 2 or more, that a device not heard from stays on the map at its last position
 #: src/meshcore_home_gateway/dashboard.yaml
