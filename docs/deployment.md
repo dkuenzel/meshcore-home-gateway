@@ -713,8 +713,12 @@ the gateway's own restart that an update waits for.
   gone, and a library it loaded, such as OpenSSL, that `/proc/self/maps` marks as deleted. Once
   no message is queued or being delivered it stops as at any stop, keeping what a stop keeps, and
   exits with status 75, which systemd answers with a start (`Restart=on-failure`); the journal
-  says what was replaced (`an update replaced …`). Started by hand, without systemd, it goes on
-  with the old ones. `systemctl list-timers
+  says what was replaced (`an update replaced …`). systemd counts that start as an automatic
+  restart, as after a crash (*Service*, above): the first comes after 5 s, and with each further
+  one since the last start by hand the gateway stays away longer, up to 5 minutes from the
+  seventh on. After several such updates, `systemctl restart meshcore-home-gateway` starts the
+  count again (`systemctl show -p NRestarts meshcore-home-gateway` shows it). Started by hand,
+  without systemd, it goes on with the old ones. `systemctl list-timers
   apt-daily-upgrade.timer` shows the next run, and `apt-config dump APT::Periodic` must show
   `APT::Periodic::Update-Package-Lists` and `APT::Periodic::Unattended-Upgrade` with `"1"` (the
   package switches itself on when it is installed without dialogs); `doctor` warns when either

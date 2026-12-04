@@ -37,6 +37,8 @@ format, the command line and Home Assistant discovery are public interfaces
   the command line imports it only for `update check` (#185, ADR 0039).
 - [deployment.md](docs/deployment.md#update-reconfigure-remove) has a note for a roll back to 2.2,
   which leaves the update check's timer starting a program without `update check` each day (#185).
+- [deployment.md](docs/deployment.md#4-operations) says that the restart after an update counts
+  as an automatic restart, whose delay grows up to 5 minutes until the next start by hand (#185).
 
 ## [2.3.0a3] - 2026-12-03
 
