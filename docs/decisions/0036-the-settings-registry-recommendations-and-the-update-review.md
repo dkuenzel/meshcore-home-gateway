@@ -743,15 +743,15 @@ renames its own file: zipimport reads a module by its path.
   test (`RESERVE` in `tests/test_installer_language.py`) fails on a change that takes them, so
   that a fix never waits for room. Measured with `wc -c`, it had 81,647 bytes at 2.2.1, 93,410 at
   2.3.0a3, with the review's loop (whiptail and plain, the bulk menu, `--review`, the answers
-  keys) and ADR 0039's dialogs, and 94,998 after the review of 2.3.0a3, 3.3 KB left. So the texts
-  that the program can give come from it, finished, translated and fitted to their box, which the
+  keys) and ADR 0039's dialogs, and 94,998 after the review of 2.3.0a3, 3.3 KB left. So the
+  installer takes texts from the program, finished, translated and fitted to their box, which the
   program's tests lay out in every language: the review's items and final screen (`config
   review --list`, `--plan`), the radio's plan (the `plan` lines of `probe --list profile`, which
   replaced about 4.4 KB of the shell's own) and the notes after an update (`config review
   --notes`). A version before them, which `--release` or `--reconfigure` can reach, gives none:
   the installer logs the plan's lines as that version prints them and shows no plan box, and an
   update to it shows no notes. The installer keeps the texts before the program is in the
-  container, the button labels and the final summary: 92,032 bytes, 6.2 KB left. The summary's
+  container, the button labels and the final summary: 92,537 bytes, 5.8 KB left. The summary's
   texts move next, when a change would take the reserve.
 
 ### Home Assistant: what the household sees
@@ -856,10 +856,10 @@ terminal behave as today, plus log lines and the rules above.
   do today. The log names each; the release's changelog decided it.
 * Bad, because an administrator who keeps a security recommendation keeps the weaker setting. It is
   recorded and shown on *Settings* as kept on purpose.
-* Bad, because the installer grows by the review's loop and the update's last box, and has
-  6.2 KB of its 96 KiB left once the texts the program can give moved into it, 4 KiB of them kept
-  for fixes. The legacy switch lines stay for older releases until 3.0, so two switch paths are
-  kept and tested until then.
+* Bad, because the installer grows by the review's loop and the update's last box, and has 5.8 KB of
+  its 96 KiB left once the review's texts, the radio's plan and the notes moved into it, 4 KiB of
+  them kept for fixes. The legacy switch lines stay for older releases until 3.0, so two switch
+  paths are kept and tested until then.
 * Bad, because a new key whose default shows or sends more than before asks existing
   installations, and an unattended update keeps the old behaviour. In 2.3 that is
   `last_known_days` and the update check: an unattended update shows no last known positions and

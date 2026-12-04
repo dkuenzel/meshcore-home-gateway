@@ -283,7 +283,7 @@ def test_the_script_fits_one_argument() -> None:
 
 
 def test_the_script_leaves_room_for_the_fixes_of_a_release() -> None:
-    """ADR 0036: the texts the program can give come from it. An installer that would leave less
+    """ADR 0036: the installer takes texts from the program. An installer that would leave less
     than RESERVE of its budget moves its next own texts into the program first, the final
     summary's, so that a fix never has to wait for room."""
     assert len(published(__version__)) <= BUDGET - RESERVE, BUDGET - len(published(__version__))
