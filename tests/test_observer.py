@@ -1189,6 +1189,7 @@ def test_an_excursion_is_held_until_its_probe_drops_or_confirms_it(tmp_path: Pat
     assert history is not None
     bus = FakeBus()
     observer = Observer(bus, TOPICS, history=history, wall_clock=lambda: NOW)
+    observer.telemetry_state = lambda _key: "answering"  # the poller asks it
     key = ALICE.public_key.hex()
     observer.radio_event(ContactsRead({key: contact_record(ALICE)}, NOW))
     observer.telemetry(key, answer(NOW + 10, move="publish"))
@@ -1219,6 +1220,87 @@ def test_an_excursion_is_held_until_its_probe_drops_or_confirms_it(tmp_path: Pat
     observer.telemetry(key, answer(NOW + 600, gps(501_290), "confirm"))  # nothing held
     assert [row.at for row in history.trace(key, 0)][-1] == NOW + 600
     assert NOW + 500 not in [row.at for row in history.trace(key, 0)]
+    history.close()
+
+
+def test_silence_settles_a_held_excursion_as_the_last_known_position(tmp_path: Path) -> None:
+    """ADR 0035, R4: a companion that leaves range right after one far fix. Its probe goes
+    unanswered, and once silence makes its position last known, the held fix is the published
+    one, with its own time, and stored: the newest place it reported. The tracker never showed
+    it (it is unavailable in `last_known`)."""
+    history = History.open(tmp_path / "history.sqlite3")
+    assert history is not None
+    bus = FakeBus()
+    key = ALICE.public_key.hex()
+    states: dict[str, TelemetryState] = {key: "answering"}
+    observer = Observer(bus, TOPICS, history=history, wall_clock=lambda: NOW + 400)
+    observer.telemetry_state, observer.last_known_s = states.get, 7 * 86_400.0
+    observer.radio_event(ContactsRead({key: contact_record(ALICE)}, NOW))
+    observer.telemetry(key, answer(NOW + 10, move="publish"))
+    observer.telemetry(key, answer(NOW + 100, gps(501_334), "hold"))  # 1.1 km north
+    document = last(bus, f"{ROOT}/contacts/{key}")
+    assert (document["latitude"], document["position_state"]) == (50.12345, "current")
+    states[key] = "away"  # its probe and the retry unanswered
+    observer.telemetry_state_changed(key)
+    document = last(bus, f"{ROOT}/contacts/{key}")
+    assert (document["latitude"], document["position_state"]) == (50.13345, "last_known")
+    assert (document["position_at"], document["position_reported_at"]) == (
+        iso(NOW + 100),
+        iso(NOW + 100),
+    )
+    assert [row.at for row in history.trace(key, 0)] == [NOW + 10, NOW + 100]
+    assert observer.telemetry_fix(key) == Position(50.13345, 8.56775)  # the reference now
+    history.close()
+
+
+def test_a_withdrawal_discards_a_held_excursion(tmp_path: Path) -> None:
+    """ADR 0035, R4: a position withdrawn while an excursion is held (GPS off: answers without a
+    fix for over an hour) ends without a last known one, and the held fix goes with it: later
+    silence shows where it rested, never the unconfirmed fix."""
+    history = History.open(tmp_path / "history.sqlite3")
+    assert history is not None
+    bus = FakeBus()
+    key = ALICE.public_key.hex()
+    states: dict[str, TelemetryState] = {key: "answering"}
+    observer = Observer(bus, TOPICS, history=history, wall_clock=lambda: NOW + 400)
+    observer.telemetry_state, observer.last_known_s = states.get, 7 * 86_400.0
+    observer.radio_event(ContactsRead({key: contact_record(ALICE)}, NOW))
+    observer.telemetry(key, answer(NOW + 10, move="publish"))
+    observer.telemetry(key, answer(NOW + 100, gps(501_334), "hold"))
+    states[key] = "no_position"
+    observer.telemetry_state_changed(key)
+    assert last(bus, f"{ROOT}/contacts/{key}")["position_state"] is None
+    states[key] = "away"
+    observer.telemetry_state_changed(key)
+    document = last(bus, f"{ROOT}/contacts/{key}")
+    assert (document["latitude"], document["position_state"]) == (50.12345, "last_known")
+    assert [row.at for row in history.trace(key, 0)] == [NOW + 10]
+    history.close()
+
+
+def test_an_advert_that_took_the_place_discards_a_held_excursion(tmp_path: Path) -> None:
+    """ADR 0035, R4: the held fix was measured from a telemetry fix that an advert's newer
+    position replaced. Once that one ages to last known, the older held fix does not take its
+    place: it is discarded."""
+    history = History.open(tmp_path / "history.sqlite3")
+    assert history is not None
+    states: dict[str, TelemetryState] = {}
+    observer, bus, air = checking(tmp_path, ALICE, history=history)
+    observer.telemetry_state, observer.last_known_s = states.get, 7 * 86_400.0
+    key = ALICE.public_key.hex()
+    states[key] = "answering"
+    observer.telemetry(key, answer(NOW + 10, move="publish"))
+    observer.telemetry(key, answer(NOW + 100, gps(501_334), "hold"))  # 1.1 km north
+    air.clock.now = NOW + 150
+    air.advert(ALICE, (50_123_480, 8_567_750))  # a position in its advert takes the place
+    air.read()
+    assert checked(bus, key)[2:] == (50.12348, "advert")
+    states[key] = "away"
+    air.clock.now = NOW + 2 * 3600.0  # an advert position is current for an hour
+    observer.tick()
+    document = last(bus, f"{ROOT}/contacts/{key}")
+    assert (document["latitude"], document["position_state"]) == (50.12348, "last_known")
+    assert NOW + 100 not in [row.at for row in history.trace(key, 0)]
     history.close()
 
 

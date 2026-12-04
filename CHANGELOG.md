@@ -17,6 +17,12 @@ format, the command line and Home Assistant discovery are public interfaces
   at once, and stayed after the probe dropped it. The rule now measures from the position the
   gateway publishes: the next fix after an advert took its place is published, and a fix the
   rule holds never replaces a position.
+- A companion that left range right after one far fix showed, once silent, the last known
+  position where it had rested, though it had reported the far one (#177,
+  [ADR 0035](docs/decisions/0035-the-companion-state-model.md)). Silence now settles the held
+  fix as its last known position, with the time it was reported, and the companion's next
+  answer is published at once, so it comes home without passing through the far place. A held
+  fix whose position is withdrawn, or whose place an advert takes, is discarded.
 
 ## [2.3.0a3] - 2026-12-03
 

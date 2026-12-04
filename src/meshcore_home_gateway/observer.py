@@ -1417,6 +1417,8 @@ class Observer:
         tracked = self.mesh.contacts.get(key)
         if tracked is not None:
             presence, recent, position = self._shown[key] = self._status(key)
+            if self._settled(key, tracked, position):
+                presence, recent, position = self._shown[key] = self._status(key)
             if presence in ("quiet", "long_quiet"):
                 self._catch_up(key, tracked)
             document = contact_document(
@@ -1434,6 +1436,23 @@ class Observer:
             self._keep(key, document)
         elif key in self._current:  # before the first table read: later each kept is a contact
             self._restate(key)
+
+    def _settled(self, key: str, tracked: Tracked, position: PositionState | None) -> bool:
+        """A held excursion once the gateway no longer stands behind the published position
+        (ADR 0035, R4). Silence (`last_known`) settles it: the held fix, the newest place the
+        companion reported, becomes the published one with its own time and is stored; the
+        tracker never shows it. Anything else ends it unpublished: a withdrawal or the horizon
+        (`None`), or an advert whose position took the place of the fix it was measured from.
+        True when it settled."""
+        if position in ("current", "ageing") or key not in self._held_fixes:
+            return False
+        held = self._held_fixes.pop(key)
+        fix = tracked.fix
+        if position != "last_known" or fix is None or fix.source != "telemetry":
+            return False
+        self.mesh.telemetry_fix(key, held)
+        self._store_fix(key, held)
+        return True
 
     def _restate_all(self, *, connect: bool = False) -> None:
         """Before the first table read: each document of the last run follows its state."""
