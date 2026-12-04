@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-04
 decision-makers: maintainers
 ---
@@ -624,9 +624,9 @@ and [mqtt-api.md](../mqtt-api.md#advert-nearby-advertsend-and-advert)'s advert s
 * Times on air are those of `core/airtime.py` for the advert without a position
   (`self_advert_bytes`): 104 to 134 bytes for a name of 1 to 31 bytes.
 
-### Amended records, once accepted
+### Amended records
 
-This record, once accepted, amends
+This record amends
 [ADR 0033](0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md) (the 10 minutes kept
 across a restart; `enrolling` on `advert/send`; the gateway's own adverts),
 [ADR 0014](0014-the-gateway-as-the-households-mesh-observer.md) (the observer advertises by
@@ -637,11 +637,13 @@ own flood gap and inside the 4 floods an hour),
 [ADR 0031](0031-household-chat-problems-and-settings-on-the-generated-dashboard.md) (the block),
 [ADR 0034](0034-untrusted-text-from-the-mesh.md) (the block and `enrolling` among its sinks) and
 [ADR 0040](0040-findings-as-codes-where-the-household-is.md) (the first code fixed in
-`meshcore_app`). Their lines and the index's status follow with the acceptance.
+`meshcore_app`). ADR 0034 already names *Enrolling*'s list of new devices among its sinks; the
+other records carry a line that points here.
 
-### For the review
+### Decision of the review
 
-Choices this record makes beyond decision 3, each as recommended here:
+The maintainer accepted this record on 2026-12-04 with its choices beyond decision 3 as
+recommended:
 
 1. The request as a key on `advert/send`, so that no ACL line is needed; a gateway before
    2.3.0a4 takes it as an advert request.

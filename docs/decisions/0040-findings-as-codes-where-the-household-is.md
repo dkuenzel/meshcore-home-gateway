@@ -154,3 +154,6 @@ points as recommended:
   `radio_download_mode` from an ESP32's boot line in a session; both are problems and last
   until the radio answers again. The *Gateway* page of the dashboard lists the findings, each
   in words with where it is fixed, a problem in bold; a code it does not know shows as itself.
+* Amended on 2026-12-04 by [ADR 0038](0038-enrolling-a-household-mode-that-ends-by-itself.md): the first code fixed in `meshcore_app`,
+  `radio_key_changed` (a warning), suggests *Enrolling* after the radio's key changed, until a
+  window opens or 7 days pass.
