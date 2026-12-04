@@ -50,8 +50,6 @@ BLOCK = re.search(r"^# --- messages .*?^# --- end of messages\n", TEXT, re.MULTI
 CHECK = re.search(r"\nCHECK_SETTINGS_PY='(.*?)'\n", TEXT, re.DOTALL)
 GERMANIC = "nplurals=2; plural=(n != 1);"
 SPAN = re.compile(r"‹[^‹›]*›")
-# a line of the profile plan without words: a setting, its value and the one wanted (a format)
-SETTING_LINE = re.compile(r"  [\w.]+: .+ -> .+")
 
 
 def _load_tool() -> ModuleType:
@@ -472,6 +470,8 @@ def pseudo_program(tmp_path: Path) -> Path:
     return source
 
 
+# the plan of a program before its texts (2.2.x): every kind of line, which the installer logs as
+# it is, without a box
 PLAN_ALL = (
     "name\\tGateway\\ntested\\tyes\\nwrites\\tyes\\n"
     "change\\tmanual_add\\tfalse\\ttrue\\tset\\n"
@@ -565,14 +565,15 @@ class Scenario(NamedTuple):
 
 
 SCENARIOS = {
-    # a login refused, then the broker typed again: the user name it was; the plan; the summary
+    # a login refused, then the broker typed again: the user name it was; the program's plan in
+    # its box; the summary
     "refused, typed again": Scenario(
         lambda h: default(
             h,
             ["broker.example.org", "bridge", "wrong"],
             ("yes", "broker.example.org", "no", "1883", "bridge", "right"),
         ),
-        {"BROKER_ANSWERS": "1 0", "PROBE_PLAN": PLAN_ALL},
+        {"BROKER_ANSWERS": "1 0"},
         (
             "Login:    ‹user 'bridge' with a password›",
             "Broker:       ‹login accepted›",
@@ -751,8 +752,8 @@ def test_every_dialog_text_is_translated(
     host: Host, tmp_path: Path, pseudo_program: Path, name: str
 ) -> None:
     """The pseudo-language chosen in the first menu: every dialog, box and menu item after it
-    shows its translation (values and the plan's setting lines aside), with the pack's button
-    labels; the program's messages in the boxes are in it too."""
+    shows its translation (values aside), with the pack's button labels; the program's messages
+    and the plan's texts in the boxes are in it too."""
     scenario = SCENARIOS[name]
     result = scenario_run(host, tmp_path, pseudo_program, scenario)
     assert result.returncode == scenario.status, result.stderr
@@ -763,9 +764,7 @@ def test_every_dialog_text_is_translated(
     assert all(call[1:9] == BUTTONS for call in calls)
     texts = shown(host)
     for text in texts:
-        assert all(
-            not line.strip() or SETTING_LINE.fullmatch(line) for line in bare(text).split("\n")
-        ), text
+        assert not bare(text).strip(), text
     for nested in scenario.nested:
         assert any(nested in text for text in texts), nested
 

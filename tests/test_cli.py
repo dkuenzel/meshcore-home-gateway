@@ -428,6 +428,10 @@ def test_probe_shows_what_the_profile_changes(
         assert "profile    the radio matches the default observer profile\n" in (
             capsys.readouterr().out
         )
+        assert (
+            main(["probe", "--tcp", f"127.0.0.1:{server.port}", *state, "--list", "profile"]) == 0
+        )
+        assert "plan" not in {line.split("\t")[0] for line in capsys.readouterr().out.splitlines()}
 
 
 def test_probe_lists_the_old_advert_positions_the_service_clears(
@@ -506,6 +510,16 @@ def test_probe_follows_what_the_service_stored(
         assert f"  manual_add: false -> true  {given_up}\n" in out
         assert "  duty_cycle_percent: 50.0 -> 10.0  (the firmware does not support it)\n" in out
         assert '  autoadd: ["chat"] -> []  (compiled out of the radio\'s firmware)\n' in out
+        assert main(["probe", "--tcp", address, *args, "--list", "profile"]) == EX_OK
+        left = [
+            "The service leaves alone:",
+            "  manual_add: false, not true (did not take effect; no longer set)",
+            '  autoadd: ["chat"], not [] (compiled out of the radio\'s firmware)',
+            "  duty_cycle_percent: 50.0, not 10.0 (the firmware does not support it)",
+            '  name: "Renamed" (changed on the radio; kept)',
+        ]
+        named = "  name: differs (the installer's output above shows the names)"
+        assert _plan_lines(capsys.readouterr().out) == {"log": left, "box": [*left[:4], named]}
     assert state.read_bytes() == before
 
 
@@ -1475,6 +1489,15 @@ def test_probe_shows_the_plan_of_a_configuration(
         }
         assert main(["probe", "--tcp", address, *args]) == EX_OK
         assert "  (only reported: radio.profile.manage = observe)\n" in capsys.readouterr().out
+        assert main(["probe", "--tcp", address, *args, "--list", "profile"]) == EX_OK
+        plan = _plan_lines(capsys.readouterr().out)
+        assert plan["log"] == [
+            "With radio.profile.manage = observe the service only reports what differs:",
+            "  duty_cycle_percent: 50.0 -> 25.0",
+            '  name: "Bridge" -> "Gateway"',
+        ]
+        named = "  name: differs (the installer's output above shows the names)"
+        assert plan["box"] == [*plan["log"][:2], named]
 
 
 def test_probe_shows_the_protected_contacts_the_service_writes(
@@ -1525,6 +1548,91 @@ def test_probe_shows_the_protected_contacts_the_service_writes(
         assert main(["probe", "--tcp", address, *args, "--json"]) == EX_OK
         assert json.loads(capsys.readouterr().out)["profile"]["contacts"] == {}
     assert radio.commands().count(Command.ADD_UPDATE_CONTACT) == 0
+
+
+def _plan_lines(out: str) -> dict[str, list[str]]:
+    """The plan's lines of `probe --list profile`, by their form: the log's and the box's."""
+    plan: dict[str, list[str]] = {}
+    for line in out.splitlines():
+        kind, *fields = line.split("\t")
+        if kind == "plan":
+            form, text = fields
+            plan.setdefault(form, []).append(text)
+    return plan
+
+
+def test_probe_lists_the_plan_the_installer_shows(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0036: `--list profile` gives the installer the plan's finished texts. The log's, in
+    English, lists each contact with the start of its key and its name; the box's, in the
+    command line's language (the installer's, through LANGUAGE), counts them and names the
+    radio's name without its values, so that its text has a bound (tests/test_dialog_texts.py).
+    On firmware that is not tested the service only reports."""
+    sender = "e5" * 32
+    config = tmp_path / "config.toml"
+    config.write_text(
+        '[radio]\ntransport = "tcp"\ntcp_unauthenticated = true\nhost = "h"\n'
+        '[radio.profile]\nname = "Gateway"\n'
+        '[mqtt]\nhost = "h"\nnode_id = "n"\ninsecure = true\n'
+        f'[targets.alice]\ncontact = "{ALICE.public_key.hex()}"\n'
+        f'[commands]\nsenders = ["{sender}"]\nwords = ["status"]\n'
+    )
+    alice = f"  contact {ALICE.public_key.hex()[:12]} Alice Smith"
+    with TcpRadioServer(EmulatedRadio(contacts=[ALICE], tuning=(0, 9000))) as server:
+        args = ["--tcp", f"127.0.0.1:{server.port}", "--config", str(config)]
+        args += ["--state-dir", str(tmp_path), "--list", "profile"]
+        assert main(["probe", *args]) == EX_OK
+        plan = _plan_lines(capsys.readouterr().out)
+        assert plan == {
+            "log": [
+                "At its next connect the service sets the radio:",
+                '  name: "Bridge" -> "Gateway"',
+                f"{alice}: made a favourite",
+                "  contact e5e5e5e5e5e5 sender-e5e5: added as a favourite",
+            ],
+            "box": [
+                "At its next connect the service sets the radio:",
+                "  name: differs (the installer's output above shows the names)",
+                "  Contacts added as favourites: 1",
+                "  Contacts made favourites: 1",
+                "The installer's output above lists every contact.",
+            ],
+        }
+        monkeypatch.setenv("LANGUAGE", "de")
+        assert main(["probe", *args]) == EX_OK
+        assert _plan_lines(capsys.readouterr().out) == {
+            "log": plan["log"],  # English, as all the installer's log
+            "box": [
+                "Beim nächsten Verbinden setzt der Dienst am Funkgerät:",
+                "  name: weicht ab (die Ausgabe des Installers oben zeigt die Namen)",
+                "  Als Favoriten hinzugefügte Kontakte: 1",
+                "  Zu Favoriten gemachte Kontakte: 1",
+                "Die Ausgabe des Installers oben führt jeden Kontakt auf.",
+            ],
+        }
+        monkeypatch.delenv("LANGUAGE")
+    untested = EmulatedRadio(contacts=[ALICE], tuning=(0, 9000), firmware_code=15)
+    with TcpRadioServer(untested) as server:
+        args[1] = f"127.0.0.1:{server.port}"
+        assert main(["probe", *args]) == EX_OK
+        assert _plan_lines(capsys.readouterr().out) == {
+            "log": [
+                "The radio's firmware is not tested: the service only reports what differs",
+                "(radio.profile.manage = always sets it anyway):",
+                '  name: "Bridge" -> "Gateway"',
+                f"{alice}: no favourite",
+                "  contact e5e5e5e5e5e5 sender-e5e5: not on the radio",
+            ],
+            "box": [
+                "The radio's firmware is not tested: the service only reports what differs",
+                "(radio.profile.manage = always sets it anyway):",
+                "  name: differs (the installer's output above shows the names)",
+                "  Contacts not on the radio: 1",
+                "  Contacts that are no favourites: 1",
+                "The installer's output above lists every contact.",
+            ],
+        }
 
 
 def test_probe_warns_when_it_cannot_read_the_service_state(

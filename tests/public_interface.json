@@ -92,6 +92,7 @@
    "probe --list profile: contact": 4,
    "probe --list profile: name": 2,
    "probe --list profile: old_advert_position": 4,
+   "probe --list profile: plan": 3,
    "probe --list profile: tested": 2,
    "probe --list profile: writes": 2
   },

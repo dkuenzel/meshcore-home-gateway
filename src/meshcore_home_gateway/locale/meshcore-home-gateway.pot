@@ -1014,10 +1014,71 @@ msgstr ""
 msgid "  contact {key} {name}  ({action})"
 msgstr ""
 
+#. the plan that the installer shows before it starts the service: a heading, then
+#. the settings of the radio below it, each "setting: as found -> as wanted"
+#: src/meshcore_home_gateway/cli/probe.py
+msgid "At its next connect the service sets the radio:"
+msgstr ""
+
+#. {count} is a number of contacts in the box of the plan that the installer shows;
+#. the installer's output before the box lists each of them
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "Contacts added as favourites: {count}"
+msgstr ""
+
+#. {count} is a number of contacts in the box of the plan that the installer shows;
+#. the installer's output before the box lists each of them
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "Contacts made favourites: {count}"
+msgstr ""
+
+#. {count} is a number of contacts in the box of the plan that the installer shows;
+#. the installer's output before the box lists each of them
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "Contacts not on the radio: {count}"
+msgstr ""
+
+#. {count} is a number of contacts in the box of the plan that the installer shows;
+#. the installer's output before the box lists each of them
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "Contacts that are no favourites: {count}"
+msgstr ""
+
 #. after a contact's name in probe's report: it may use the radio's
 #. command line over the air
 #: src/meshcore_home_gateway/cli/probe.py
 msgid "REMOTE CLI"
+msgstr ""
+
+#. the last line of the box of the plan that the installer shows, below the counts
+#. of contacts: the installer's output before the box lists each contact with the start of its
+#. key and its name
+#: src/meshcore_home_gateway/cli/probe.py
+msgid "The installer's output above lists every contact."
+msgstr ""
+
+#. a heading of the plan that the installer shows, above the settings that the
+#. service only reports; a line break keeps the box's lines within 74 columns
+#: src/meshcore_home_gateway/cli/probe.py
+msgid ""
+"The radio's firmware is not tested: the service only reports what differs\n"
+"(radio.profile.manage = always sets it anyway):"
+msgstr ""
+
+#. a heading of the plan that the installer shows, above the settings the service
+#. does not change
+#: src/meshcore_home_gateway/cli/probe.py
+msgid "The service leaves alone:"
+msgstr ""
+
+#. a heading of the plan that the installer shows, above the settings that the
+#. service only reports; a line break keeps the box's lines within 74 columns
+#: src/meshcore_home_gateway/cli/probe.py
+msgid "With radio.profile.manage = observe the service only reports what differs:"
 msgstr ""
 
 #. what the gateway does about a contact it keeps on the radio, in brackets after
@@ -1253,6 +1314,45 @@ msgstr ""
 #. managed profile, in brackets after the setting's line
 #: src/meshcore_home_gateway/cli/probe.py
 msgid "the firmware does not support it"
+msgstr ""
+
+#. the radio's name in the box of the plan that the installer shows, in each of its
+#. sections; the installer's output before the box shows the radio's name and the one wanted
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "{setting}: differs (the installer's output above shows the names)"
+msgstr ""
+
+#. a setting of the radio that the service leaves alone in the plan that the
+#. installer shows: the setting and its value as the radio names them, the value the service
+#. had set or would set
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "{setting}: {live} (changed on the radio; kept)"
+msgstr ""
+
+#. a setting of the radio that the service leaves alone in the plan that the
+#. installer shows: the setting and its value as the radio names them, the value the service
+#. had set or would set
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "{setting}: {live}, not {wanted} (compiled out of the radio's firmware)"
+msgstr ""
+
+#. a setting of the radio that the service leaves alone in the plan that the
+#. installer shows: the setting and its value as the radio names them, the value the service
+#. had set or would set
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "{setting}: {live}, not {wanted} (did not take effect; no longer set)"
+msgstr ""
+
+#. a setting of the radio that the service leaves alone in the plan that the
+#. installer shows: the setting and its value as the radio names them, the value the service
+#. had set or would set
+#: src/meshcore_home_gateway/cli/probe.py
+#, python-brace-format
+msgid "{setting}: {live}, not {wanted} (the firmware does not support it)"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/retire.py

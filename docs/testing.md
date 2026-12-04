@@ -455,14 +455,15 @@ script's own text where the script gives one, else the longest realistic value t
 a candidate). A value that is the program's message, such as what `check-config --broker`
 printed after a failed login, is built from the program's own catalog in the same language, as
 the installer runs it (`DIALOG_VALUES`). The final message is put together as the script does,
-in the combinations that can occur. The plan for the radio counts its contacts and lists none,
-and names the radio's name without its values, so its box has a worst case (`PlanBox`), whether
-the service sets the radio or only reports: every setting the managed profile manages with the
-values `probe --list profile` prints and in the form whose line takes the most lines, and each
-count of contacts with three digits. `tests/test_installer.py` checks that the installer's box
-shows the model's text in English and German, also with that worst case and with names of the
-radio that probe prints in up to 188 columns or with the two characters `\n`, which whiptail
-turns into a line break (`PLAN_HIDDEN_NAMES`). It also lays out the rows of every menu as
+in the combinations that can occur. The plan for the radio is the program's text, which
+`probe --list profile` writes in the dialogs' language (`PROGRAM_TEXTS`, ADR 0036): it counts
+its contacts and lists none, and names the radio's name without its values, so its box has a
+worst case (`worst_plan`), whether the service sets the radio or only reports: every setting the
+managed profile manages with the values probe reports and in the form whose line takes the most
+lines, and each count of contacts with three digits. `tests/test_installer.py` checks that the
+installer's box shows the program's text in English and German at that worst case, with a name
+of the radio that probe prints with the two characters `\n`, which whiptail turns into a line
+break; the names of the radio of up to 188 columns are in `PLAN_HIDDEN_NAMES`. It also lays out the rows of every menu as
 whiptail does in a terminal of 80 columns, the rows the script fills into an array with their
 worst cases (`LIST_ROWS`), and fails when a tag or an item is shortened or runs over the box's
 border. A box with `--scrolltext` is exempt, as its text scrolls; the

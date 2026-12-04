@@ -60,7 +60,7 @@ ct.gateway ct.template_storage radio.choice targets.channels targets.contacts re
 # --- language packs: written by `make translations` from deploy/proxmox/locale/*.po; do not edit
 L10N_ORDER=(en de)
 declare -A L10N_NAME=([en]=English [de]=Deutsch)
-declare -A L10N_SHA256=([de]=326a5160340e9cfa4e26c79fa4fcabe738ed3a9513502ffd1f5767ed1dd16370)
+declare -A L10N_SHA256=([de]=84819b70e32072992a77e6ce0542871cb1a82451dd3eb9c6109fe9e84fef1a99)
 # --- end of language packs
 L10N_MENU=()   # code, name, code, name, ...: the items of the language menus
 for code in "${L10N_ORDER[@]}"; do L10N_MENU+=("$code" "${L10N_NAME[$code]}"); done
@@ -1336,7 +1336,7 @@ choose_targets() {  # read channels and contacts from the radio and ask which to
 }
 
 choose_profile() {  # the radio's name, and what the managed profile changes (ADR 0020)
-  local ctid=$1 lines kind setting current="" name prompt plan status=0
+  local ctid=$1 lines kind setting text current="" name prompt plan="" box="" found="" status=0
   prompt=$(t "Name of the radio in the mesh (1-31 bytes; empty: keep the radio's)")
   probe_args
   lines=$(in_ct "$ctid" meshcore-home-gateway probe "${PROBE[@]}" --list profile) || status=$?
@@ -1364,114 +1364,32 @@ choose_profile() {  # the radio's name, and what the managed profile changes (AD
   else
     unset 'OUT[radio.profile.name]'
   fi
-  # the service's own plan: the answers as its configuration, with what it stored for the radio
+  # the service's own plan: the answers as its configuration, with what it stored for the radio;
+  # the program writes its texts, the log's in English and the box's in the dialogs' language
   lines=$(profile_plan "$ctid") || die "cannot read the radio's settings"
-  plan=$(plan_text _fill "$lines")
-  if [[ -z $plan ]]; then
-    log "the radio already has the managed profile"
-    return
-  fi
-  # each line of the plan ends in a line break, which $(...) dropped
-  log "${plan//$'\n'/$'\n'  }"$'\n  '
-  if (( INTERACTIVE )); then
-    # whiptail cuts what its box does not hold without a mark, and with --scrolltext Enter does
-    # not close the box and nothing marks the text below: the box counts the contacts and names
-    # the radio's name without its values, which the log above shows, so its text has a bound,
-    # which a box of 24 rows (18 lines of 74 columns) holds in every language
-    # (tests/test_dialog_texts.py)
-    whiptail --title "$TITLE" --msgbox -- "$(plan_text t "$lines" count)"$'\n' 24 78 >&2 || true
-  fi
-}
-
-plan_text() {  # plan_text SAY LINES [count]: what `probe --list profile` LINES plan, or nothing
-  # to do; in English (SAY _fill, the log) or in the dialogs' language (SAY t, the box): one set
-  # of texts. The log lists each contact (in English, as all the log); count: the box counts
-  # them by what the service does, says that the log lists them, and names the radio's name
-  # without its values
-  local say=$1 kind setting live wanted action contact named sets="" reported="" left="" plan=""
-  local -A counted=()
-  while IFS=$'\t' read -r kind setting live wanted action; do
-    if [[ $kind == change && $setting == name && ${3-} == count ]]; then
-      # the box names the radio's name without its values, which the log shows: the radio holds
-      # any name of up to 31 bytes, which probe prints in up to 188 columns, and whiptail turns
-      # the two characters \n into a line break
-      # Translators: the radio's name in the plan's box, in each of its sections; the
-      # installer's output before the box shows the radio's name and the one the service wants.
-      named="  $($say "{setting}: differs (the installer's output above shows the names)" \
-        setting "$setting")"$'\n'
-      case $action in
-        set) sets+=$named ;;
-        reported) reported+=$named ;;
-        kept|given_up|unsupported|disabled) left+=$named ;;
-      esac
-      continue
-    fi
-    case $kind/$action in
-      change/set) sets+="  $setting: $live -> $wanted"$'\n' ;;
-      change/reported) reported+="  $setting: $live -> $wanted"$'\n' ;;
-      change/kept)
-        # Translators: a setting of the radio and its value, as the radio names them.
-        left+="  $($say '{setting}: {live} (changed on the radio; kept)' \
-          setting "$setting" live "$live")"$'\n' ;;
-      change/given_up)
-        # Translators: a setting of the radio, its value and the one the service had set.
-        left+="  $($say '{setting}: {live}, not {wanted} (did not take effect; no longer set)' \
-          setting "$setting" live "$live" wanted "$wanted")"$'\n' ;;
-      change/unsupported)
-        left+="  $($say '{setting}: {live}, not {wanted} (the firmware does not support it)' \
-          setting "$setting" live "$live" wanted "$wanted")"$'\n' ;;
-      change/disabled)  # IMP-050
-        left+="  $($say "{setting}: {live}, not {wanted} (compiled out of the radio's firmware)" \
-          setting "$setting" live "$live" wanted "$wanted")"$'\n' ;;
-      contact/*)  # contact KEY ACTION NAME: a contact target or command sender
-        case $live in add|favourite|missing|not_favourite) ;; *) continue ;; esac
-        if [[ ${3-} == count ]]; then
-          counted[$live]=$(( ${counted[$live]:-0} + 1 ))
-          continue
-        fi
-        # the log's own lines, in English as all of it: the start of its key, and its name
-        contact="  contact ${setting:0:12}${wanted:+ $wanted}"
-        case $live in
-          add) sets+="$contact: added as a favourite"$'\n' ;;
-          favourite) sets+="$contact: made a favourite"$'\n' ;;
-          missing) reported+="$contact: not on the radio"$'\n' ;;
-          not_favourite) reported+="$contact: no favourite"$'\n' ;;
-        esac ;;
+  while IFS=$'\t' read -r kind setting text; do
+    case $kind/$setting in
+      plan/log) plan+=$'\n'$text ;;
+      plan/box) box+=$text$'\n' ;;
+      change/*|contact/*) found+=$'\n'"$kind $setting ${text//$'\t'/ }" ;;
     esac
-  done <<<"$2"
-  if [[ -v 'counted[add]' ]]; then
-    # Translators: {count} is a number of contacts; the installer's output above the box lists
-    # each of them.
-    sets+="  $($say 'Contacts added as favourites: {count}' count "${counted[add]}")"$'\n'
+  done <<<"$lines"
+  if [[ -z $plan$found ]]; then
+    log "the radio already has the managed profile"
+  elif [[ -z $plan ]]; then  # a version before the plan's texts (--release, --reconfigure)
+    log "meshcore-home-gateway in container $ctid plans for the radio:${found//$'\n'/$'\n'  }"
+  else
+    plan=${plan#$'\n'}
+    log "${plan//$'\n'/$'\n'  }"
   fi
-  if [[ -v 'counted[favourite]' ]]; then
-    sets+="  $($say 'Contacts made favourites: {count}' count "${counted[favourite]}")"$'\n'
+  if [[ -n $box ]] && (( INTERACTIVE )); then
+    # whiptail cuts what its box does not hold without a mark, and with --scrolltext Enter does
+    # not close the box and nothing marks the text below: the program's text counts the
+    # contacts and names the radio's name without its values, which the log above shows, so it
+    # has a bound, which a box of 24 rows (18 lines of 74 columns) holds in every language
+    # (tests/test_dialog_texts.py)
+    whiptail --title "$TITLE" --msgbox -- "$box" 24 78 >&2 || true
   fi
-  if [[ -v 'counted[missing]' ]]; then
-    reported+="  $($say 'Contacts not on the radio: {count}' count "${counted[missing]}")"$'\n'
-  fi
-  if [[ -v 'counted[not_favourite]' ]]; then
-    reported+="  $($say 'Contacts that are no favourites: {count}' \
-      count "${counted[not_favourite]}")"$'\n'
-  fi
-  if [[ -n $sets ]]; then
-    plan+="$($say 'At its next connect the service sets the radio:')"$'\n'$sets
-  fi
-  if [[ -n $reported && ${OUT[radio.profile.manage]:-auto} == observe ]]; then
-    plan+="$($say 'With radio.profile.manage = observe the service only reports what differs:')"
-    plan+=$'\n'$reported
-  elif [[ -n $reported ]]; then
-    plan+="$($say "The radio's firmware is not tested: the service only reports what differs
-(radio.profile.manage = always sets it anyway):")"$'\n'$reported
-  fi
-  if [[ -n $left ]]; then plan+="$($say 'The service leaves alone:')"$'\n'$left; fi
-  if (( ${#counted[@]} )); then
-    # Translators: the last line of the plan's box, below the counts of contacts: the
-    # installer's output before the box lists each contact with the start of its key and its
-    # name.
-    plan+="$($say "The installer's output above lists every contact.")"$'\n'
-  fi
-  printf '%s' "$plan"
 }
 
 profile_plan() {  # profile_plan CTID: `probe --list profile` with the answers as configuration

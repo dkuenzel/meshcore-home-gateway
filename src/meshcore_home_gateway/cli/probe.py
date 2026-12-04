@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from meshcore_home_gateway import i18n
 from meshcore_home_gateway.cli.common import (
     DEFAULT_STATE_DIR,
     EX_FAILURE,
@@ -20,6 +21,7 @@ from meshcore_home_gateway.cli.common import (
     PREFIX,
     _json_text,
     _safe_text,
+    _speaking,
     tr,
     trn,
 )
@@ -82,7 +84,8 @@ NODE_TYPES = {1: "chat", 2: "repeater", 3: "room", 4: "sensor"}
 
 def _print_profile_lines(report: dict[str, Any]) -> None:
     """`--list profile`: one line per fact, its kind first; a name last, as it may be empty and
-    a shell's read joins tabs in a row."""
+    a shell's read joins tabs in a row. Then the plan's texts that the installer shows (ADR
+    0036), `plan log` and `plan box` each line: none when nothing differs."""
     profile = report["profile"]
     print(f"name\t{_safe_text(report['name'])}")
     print(f"tested\t{'yes' if profile['firmware_tested'] else 'no'}")
@@ -93,6 +96,111 @@ def _print_profile_lines(report: dict[str, Any]) -> None:
     for kind, listed in (("contact", "contacts"), ("old_advert_position", "old_advert_positions")):
         for key, contact in profile[listed].items():
             print(f"{kind}\t{key}\t{contact['action']}\t{_safe_text(contact['name'])}")
+    with _speaking(i18n.ENGLISH):  # the installer's log is English
+        logged = plan_texts(profile, box=False)
+    for form, lines in (("log", logged), ("box", plan_texts(profile, box=True))):
+        for line in lines:
+            print(f"plan\t{form}\t{_safe_text(line)}")
+
+
+# Translators: the plan that the installer shows before it starts the service: a heading, then
+# the settings of the radio below it, each "setting: as found -> as wanted"
+_PLAN_SETS = N_("At its next connect the service sets the radio:")
+# Translators: a heading of the plan that the installer shows, above the settings that the
+# service only reports; a line break keeps the box's lines within 74 columns
+_PLAN_REPORTED = {  # radio.profile.manage = observe, else firmware that is not tested
+    True: N_("With radio.profile.manage = observe the service only reports what differs:"),
+    False: N_(
+        "The radio's firmware is not tested: the service only reports what differs\n"
+        "(radio.profile.manage = always sets it anyway):"
+    ),
+}
+# Translators: a heading of the plan that the installer shows, above the settings the service
+# does not change
+_PLAN_LEFT = N_("The service leaves alone:")
+# Translators: a setting of the radio that the service leaves alone in the plan that the
+# installer shows: the setting and its value as the radio names them, the value the service
+# had set or would set
+_PLAN_LEFT_FORMS = {
+    "kept": N_("{setting}: {live} (changed on the radio; kept)"),
+    "given_up": N_("{setting}: {live}, not {wanted} (did not take effect; no longer set)"),
+    "unsupported": N_("{setting}: {live}, not {wanted} (the firmware does not support it)"),
+    "disabled": N_("{setting}: {live}, not {wanted} (compiled out of the radio's firmware)"),
+}
+# Translators: the radio's name in the box of the plan that the installer shows, in each of its
+# sections; the installer's output before the box shows the radio's name and the one wanted
+_PLAN_NAME = N_("{setting}: differs (the installer's output above shows the names)")
+# Translators: {count} is a number of contacts in the box of the plan that the installer shows;
+# the installer's output before the box lists each of them
+_PLAN_COUNTS = {
+    "add": N_("Contacts added as favourites: {count}"),
+    "favourite": N_("Contacts made favourites: {count}"),
+    "missing": N_("Contacts not on the radio: {count}"),
+    "not_favourite": N_("Contacts that are no favourites: {count}"),
+}
+_PLAN_LOGGED = {  # a contact in the installer's log, which is English
+    "add": "added as a favourite",
+    "favourite": "made a favourite",
+    "missing": "not on the radio",
+    "not_favourite": "no favourite",
+}
+# Translators: the last line of the box of the plan that the installer shows, below the counts
+# of contacts: the installer's output before the box lists each contact with the start of its
+# key and its name
+_PLAN_LISTED = N_("The installer's output above lists every contact.")
+
+
+def plan_setting(name: str, change: Mapping[str, Any], *, box: bool) -> str:
+    """A setting's line in the plan, without its indentation: as found and as wanted, or why the
+    service leaves it alone. The box names the radio's name without its values: the radio holds
+    any name of up to 31 bytes, which `_json_text` writes in up to 188 columns, and whiptail
+    turns the two characters \\n into a line break."""
+    from meshcore_home_gateway.core.profile import NAME  # noqa: PLC0415
+    from meshcore_home_gateway.views import SETTING_NAMES  # noqa: PLC0415
+
+    if box and name == SETTING_NAMES[NAME]:
+        return tr(_PLAN_NAME, setting=name)
+    live, wanted = _json_text(change["live"]), _json_text(change["profile"])
+    if change["action"] in {"set", "reported"}:
+        return f"{name}: {live} -> {wanted}"
+    return tr(_PLAN_LEFT_FORMS[change["action"]], setting=name, live=live, wanted=wanted)
+
+
+def plan_texts(profile: Mapping[str, Any], *, box: bool) -> list[str]:
+    """What the managed profile changes, as the installer shows it, by section: what the service
+    sets, what it only reports, what it leaves alone; nothing when nothing differs. The log
+    (`box` false) lists each contact with the start of its key and its name. The box counts
+    them and names the radio's name without its values, so that a box of 24 rows (18 lines of
+    74 columns) holds its text in every language (tests/test_dialog_texts.py)."""
+    sections: dict[str, list[str]] = {"set": [], "reported": [], "left": []}
+    for name, change in profile["changes"].items():
+        section = change["action"] if change["action"] in {"set", "reported"} else "left"
+        sections[section].append("  " + plan_setting(name, change, box=box))
+    counts: dict[str, int] = {}
+    for key, contact in profile["contacts"].items():
+        action = contact["action"]
+        if box:
+            counts[action] = counts.get(action, 0) + 1
+            continue
+        named = f"{key[:12]} {contact['name']}" if contact["name"] else key[:12]
+        section = "set" if action in {"add", "favourite"} else "reported"
+        sections[section].append(f"  contact {named}: {_PLAN_LOGGED[action]}")
+    for action, msgid in _PLAN_COUNTS.items():
+        if action in counts:
+            section = "set" if action in {"add", "favourite"} else "reported"
+            sections[section].append("  " + tr(msgid, count=counts[action]))
+    headings = {
+        "set": _PLAN_SETS,
+        "reported": _PLAN_REPORTED[profile["manage"] == "observe"],
+        "left": _PLAN_LEFT,
+    }
+    lines = []
+    for section, items in sections.items():
+        if items:
+            lines += [*tr(headings[section]).split("\n"), *items]
+    if counts:
+        lines.append(tr(_PLAN_LISTED))
+    return lines
 
 
 ADVERT_LOCATION = {0: "none", 1: "share"}  # adverts without or with the radio's position

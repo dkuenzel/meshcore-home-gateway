@@ -11,6 +11,7 @@ container's file system.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import functools
 import grp
@@ -34,10 +35,13 @@ import zipfile
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from meshcore_home_gateway import __version__
+from meshcore_home_gateway import __version__, i18n
+from meshcore_home_gateway.cli import common as cli_common
+from meshcore_home_gateway.cli import probe as cli_probe
 from meshcore_home_gateway.cli.common import _json_text
 from meshcore_home_gateway.config import Config, parse_config, render_config
 from tests import dialog_texts
@@ -86,6 +90,14 @@ STUBS = {
             say() {  # a line of the program, in the pseudo-language when LANGUAGE names it
               printf 'meshcore-home-gateway: '
               if [[ $language == xx ]]; then printf '‹%s›\n' "$1"; else printf '%s\n' "$1"; fi
+            }
+            plan() {  # the plan's texts of `probe --list profile`: the log's, the box's in the
+              local line  # pseudo-language when LANGUAGE names it
+              for line; do printf 'plan\tlog\t%s\n' "$line"; done
+              for line; do
+                if [[ $language == xx ]]; then line="‹$line›"; fi
+                printf 'plan\tbox\t%s\n' "$line"
+              done
             }
             if [[ -p /dev/stdin ]]; then  # files sent into the container through the input
               mkdir -p "$STUB/pushed"
@@ -162,9 +174,12 @@ STUBS = {
                 esac
                 printf 'name\t%s\ntested\t%s\n' "$current" "$tested"
                 printf 'change\tmanual_add\tfalse\ttrue\t%s\n' "$action"
+                lines=("the plan ($action):" "  manual_add: false -> true")
                 if [[ -n $name && $name != "$current" ]]; then
                   printf 'change\tname\t"%s"\t"%s"\t%s\n' "$current" "$name" "$action"
-                fi ;;
+                  lines+=("  name: \"$current\" -> \"$name\"")
+                fi
+                plan "${lines[@]}" ;;
               *"--list profile"*)  # a version before the managed profile: no such list
                 [[ -z ${PROBE_NO_PROFILE-} ]] || exit 2
                 [[ -z ${PROBE_PROFILE_FAILS-} ]] || exit 1  # the radio did not answer
@@ -3129,8 +3144,9 @@ def test_the_installer_shows_what_the_profile_changes_and_keeps_the_name(host: H
     assert "probe --serial " in plan
     assert "--state-dir /var/lib/meshcore-home-gateway" in plan
     assert plan.endswith("--list profile")
-    assert "At its next connect the service sets the radio:" in result.stderr
-    assert "  manual_add: false -> true" in result.stderr
+    assert "meshcore-home-gateway: the plan (set):\n    manual_add: false -> true\n" in (
+        result.stderr
+    )
     assert host.config().radio.profile.name is None  # as found
 
 
@@ -3148,15 +3164,6 @@ def test_a_name_too_long_for_the_radio_is_refused(host: Host) -> None:
     result = run_installer(host, "--answers", str(answers))
     assert result.returncode != 0
     assert "radio.profile.name: 1 to 31 bytes" in result.stderr
-
-
-def test_untested_firmware_and_older_versions_are_reported(host: Host) -> None:
-    untested = "name\\tGateway\\ntested\\tno\\nchange\\tmanual_add\\tfalse\\ttrue\\n"
-    result = run_installer(
-        host, "--answers", str(answers_file(host)), env={"PROBE_PROFILE": untested}
-    )
-    assert result.returncode == 0, result.stderr
-    assert "firmware is not tested: the service only reports" in result.stderr
 
 
 def test_a_version_without_the_profile_skips_the_step(host: Host) -> None:
@@ -3183,11 +3190,12 @@ def test_the_plan_is_shown_in_a_dialog(host: Host) -> None:
     result = run_installer(host, dialog=dialog)
     assert result.returncode == 0, result.stderr
     boxes = [c for c in host.calls("whiptail") if "--msgbox" in c]
-    assert any("service sets the radio" in " ".join(c) for c in boxes)
+    assert any("the plan (set):" in " ".join(c) for c in boxes)
 
 
 def test_the_plan_is_logged_and_shown_line_by_line(host: Host) -> None:
-    """Every line of the plan ends in a line break, in the log (indented) and in the box."""
+    """The program's texts of the plan (ADR 0036): the log's lines in the log (indented), the
+    box's in the box, each ending in a line break."""
     dialog = [
         "default",
         str(host.serial),
@@ -3202,23 +3210,25 @@ def test_the_plan_is_logged_and_shown_line_by_line(host: Host) -> None:
     ]
     result = run_installer(host, dialog=dialog)
     assert result.returncode == 0, result.stderr
-    plan = "At its next connect the service sets the radio:\n  manual_add: false -> true\n"
-    assert "meshcore-home-gateway: " + plan.replace("\n", "\n  ") + "\n" in result.stderr
-    boxes = [c for c in host.calls("whiptail") if any("sets the radio" in a for a in c)]
+    plan = "the plan (set):\n  manual_add: false -> true\n"
+    assert "meshcore-home-gateway: " + plan.replace("\n  ", "\n    ") in result.stderr
+    boxes = [c for c in host.calls("whiptail") if any("the plan (set)" in a for a in c)]
     assert [box[-3] for box in boxes] == [plan]
     assert boxes[0][-2:] == ["24", "78"]
 
 
-def plan_input(
-    changes: list[dialog_texts.Change], contacts: list[tuple[str, str, str]], *, tested: bool = True
-) -> str:
-    """`probe --list profile` with `changes` and `contacts` (key, action, name), on firmware
-    `tested` or not, as PROBE_PLAN takes it (printf %b)."""
-    found = "yes" if tested else "no"
-    lines = ["name\tRadio", f"tested\t{found}", f"writes\t{found}"]
-    lines += ["\t".join(("change", *change)) for change in changes]
-    lines += [f"contact\t{key}\t{action}\t{name}" for key, action, name in contacts]
-    text = "".join(f"{line}\n" for line in lines)
+def program_plan(profile: dict[str, Any], language: str) -> str:
+    """What the program's `probe --list profile` prints for a radio named Radio whose plan is
+    `profile` (changes, contacts and manage, as `probe --json` names them), in `language`, as
+    PROBE_PLAN takes it (printf %b)."""
+    report = {
+        "name": "Radio",
+        "profile": {"firmware_tested": True, "writes": True, "old_advert_positions": {}, **profile},
+    }
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed), cli_common._speaking(i18n.translator(language)):
+        cli_probe._print_profile_lines(report)
+    text = printed.getvalue()
     return text.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n")
 
 
@@ -3228,111 +3238,70 @@ def plan_dialog(host: Host, language: str) -> list[str]:
     return [*(["de"] if language == "de" else []), *dialog, "", ""]
 
 
-# what the log says of a contact the service adds or makes a favourite (English, as all the log)
-LOGGED = {"add": "added as a favourite", "favourite": "made a favourite"}
-
-
-@pytest.mark.parametrize(
-    ("language", "contacts"), [("en", 0), ("en", 4), ("en", 120), ("de", 4), ("de", 120)]
-)
-def test_the_plan_box_counts_the_contacts_the_log_lists(
-    tmp_path: Path, english_only: Path, language: str, contacts: int
+@pytest.mark.parametrize("language", ["en", "de"])
+@pytest.mark.parametrize("manage", ["auto", "observe"])
+def test_the_installer_shows_the_programs_plan(
+    tmp_path: Path, english_only: Path, language: str, manage: str
 ) -> None:
-    """whiptail cuts what its box does not hold without a mark: the plan's box lists no contact,
-    it counts the contacts the service adds and those it makes favourites, and says that the
-    installer's output above lists them; that output lists each with the start of its key and
-    its name (#190). So the box's text has a bound, which tests/dialog_texts.py checks, and the
-    box shows the model's text in each language."""
+    """ADR 0036: the plan's texts are the program's, the log's in English and the box's in the
+    dialogs' language, which the program gets through LANGUAGE. The installer logs the one and
+    shows the other as the program wrote them, here at the worst case of tests/dialog_texts.py
+    with a radio's name that whiptail would turn into line breaks and 201 contacts: the box
+    holds its text, which names no contact and no part of the names, and the log lists each
+    contact (#190)."""
     host = install_stubs(tmp_path)  # the script with its languages, its packs next to it
     if language == "en":
         host = dataclasses.replace(host, installer=english_only)
-    changes = [dialog_texts.Change("manual_add", "false", "true", "set")]
-    found = [
-        (f"{n:04x}" * 16, "add" if n % 3 == 0 else "favourite", f"Nachbarin Mühlenhöhe {n:03d}")
-        for n in range(contacts)
-    ]
-    plan = plan_input(changes, found)
+    program = i18n.translator(language)
+    changes = dialog_texts.worst_changes(program, "reported")
+    changes["name"] = {
+        "live": dialog_texts.PLAN_HIDDEN_NAMES[0],
+        "profile": dialog_texts.PLAN_HIDDEN_NAMES[1],
+        "action": "reported",
+    }
+    contacts = {
+        f"{n:064x}": {"name": f"Nachbarin Mühlenhöhe {n:03d}", "action": ("missing", "add")[n % 2]}
+        for n in range(201)
+    }
+    profile = {"manage": manage, "changes": changes, "contacts": contacts}
+    plan = program_plan(profile, language)
     result = run_installer(host, dialog=plan_dialog(host, language), env={"PROBE_PLAN": plan})
     assert result.returncode == 0, result.stderr
-    (box,) = [c for c in host.calls("whiptail") if any("manual_add" in a for a in c)]
+    (box,) = [c for c in host.calls("whiptail") if any("duty_cycle_percent" in a for a in c)]
     assert "--scrolltext" not in box
     assert box[-2:] == ["24", "78"]
     text = box[-3]
-    translate = dialog_texts.translator(dialog_texts.catalogs()[language], language)
-    counts = {action: sum(a == action for _, a, _ in found) for action in LOGGED}
-    assert text == dialog_texts.plan_box_text(translate, changes, counts) + "\n"
-    assert not [name for _, _, name in found if name in text]
-    assert not [key for key, _, _ in found if key[:12] in text]
-    listed = translate(dialog_texts.PLAN_LISTED)
-    assert text.endswith(f"\n{listed}\n") is (contacts > 0)
-    for key, action, name in found:  # the log, before the box
-        assert f"  contact {key[:12]} {name}: {LOGGED[action]}\n" in result.stderr
-
-
-@pytest.mark.parametrize("language", ["en", "de"])
-@pytest.mark.parametrize("tested", [True, False])
-def test_the_plan_box_shows_the_worst_case(
-    tmp_path: Path, english_only: Path, language: str, tested: bool
-) -> None:
-    """The installer's box with the worst case of tests/dialog_texts.py, each setting in the form
-    and with the values that take the most lines and a count of three digits for each kind of
-    contact: the model's text, which the box holds (#190). With untested firmware the service
-    only reports, contacts not on the radio and others that are no favourites."""
-    host = install_stubs(tmp_path)
-    if language == "en":
-        host = dataclasses.replace(host, installer=english_only)
-    translate = dialog_texts.translator(dialog_texts.catalogs()[language], language)
-    changes = dialog_texts.worst_changes(translate, "set" if tested else "reported")
-    actions = ("add", "favourite") if tested else ("missing", "not_favourite")
-    found = [(f"{n:064x}", actions[n % 2], f"Neighbour {n:03d}") for n in range(201)]
-    plan = plan_input(changes, found, tested=tested)
-    result = run_installer(host, dialog=plan_dialog(host, language), env={"PROBE_PLAN": plan})
-    assert result.returncode == 0, result.stderr
-    (box,) = [c for c in host.calls("whiptail") if any("duty_cycle_percent" in a for a in c)]
-    text = box[-3]
-    counts = {actions[0]: 101, actions[1]: 100}
-    assert text == dialog_texts.plan_box_text(translate, changes, counts) + "\n"
+    assert text == dialog_texts.plan_box(program, profile)
     assert len(dialog_texts.PLAN_BOX.layout(text)) <= dialog_texts.PLAN_BOX.lines
-
-
-@pytest.mark.parametrize("language", ["en", "de"])
-@pytest.mark.parametrize("action", ["reported", "given_up"])
-@pytest.mark.parametrize("names", [(0, 1), (3, 2), (4, 0)])
-def test_the_plan_box_shows_no_value_of_the_radios_name(
-    tmp_path: Path, english_only: Path, language: str, action: str, names: tuple[int, int]
-) -> None:
-    """A radio's name that probe prints in up to 188 columns or with the two characters \\n,
-    which whiptail turns into a line break (dialog_texts.PLAN_HIDDEN_NAMES), in the box's worst
-    case with untested firmware, reported or left alone: the box shows the model's text, which
-    names the name's setting without its values, holds it and ends with its last line; the log
-    before the box shows the values (#190)."""
-    host = install_stubs(tmp_path)
-    if language == "en":
-        host = dataclasses.replace(host, installer=english_only)
-    translate = dialog_texts.translator(dialog_texts.catalogs()[language], language)
-    found, wants = (_json_text(dialog_texts.PLAN_HIDDEN_NAMES[n]) for n in names)
-    name = dialog_texts.Change("name", found, wants, action)
-    worst = dialog_texts.worst_changes(translate, "reported")
-    changes = [name if change.setting == "name" else change for change in worst]
-    assert name in changes
-    contacts = [
-        (f"{n:064x}", ("missing", "not_favourite")[n % 2], f"Neighbour {n:03d}") for n in range(201)
-    ]
-    plan = plan_input(changes, contacts, tested=False)
-    result = run_installer(host, dialog=plan_dialog(host, language), env={"PROBE_PLAN": plan})
-    assert result.returncode == 0, result.stderr
-    (box,) = [c for c in host.calls("whiptail") if any("duty_cycle_percent" in a for a in c)]
-    text = box[-3]
-    counts = {"missing": 101, "not_favourite": 100}
-    assert text == dialog_texts.plan_box_text(translate, changes, counts) + "\n"
     assert "\\" not in text  # no part of the names, nothing whiptail turns into a line break
-    assert text.endswith(f"\n{translate(dialog_texts.PLAN_LISTED)}\n")
-    assert len(dialog_texts.PLAN_BOX.layout(text)) <= dialog_texts.PLAN_BOX.lines
-    if action == "reported":
-        logged = f"name: {found} -> {wants}"
-    else:
-        logged = f"name: {found}, not {wants} (did not take effect; no longer set)"
-    assert f"  {logged}\n" in result.stderr
+    assert not [contact["name"] for contact in contacts.values() if contact["name"] in text]
+    with cli_common._speaking(i18n.ENGLISH):
+        logged = cli_probe.plan_texts(profile, box=False)
+    assert "meshcore-home-gateway: " + "\n  ".join(logged) + "\n" in result.stderr
+    assert f"  name: {_json_text(dialog_texts.PLAN_HIDDEN_NAMES[0])} -> " in result.stderr
+    for key, contact in contacts.items():
+        assert f"  contact {key[:12]} {contact['name']}: " in result.stderr
+
+
+def test_a_version_without_the_plans_texts_shows_its_lines(host: Host) -> None:
+    """A program before the plan's texts (a 2.2.x program, reached through --release or
+    --reconfigure) prints only the plan's facts: the installer logs them as they are and shows
+    no box."""
+    plan = (
+        "name\\tGateway\\ntested\\tyes\\nwrites\\tyes\\n"
+        "change\\tmanual_add\\tfalse\\ttrue\\tset\\n"
+        f"contact\\t{ALICE}\\tfavourite\\tAlice Example\\n"
+    )
+    dialog = plan_dialog(host, "en")
+    result = run_installer(host, dialog=dialog, env={"PROBE_PLAN": plan})
+    assert result.returncode == 0, result.stderr
+    logged = (
+        "meshcore-home-gateway: meshcore-home-gateway in container 105 plans for the radio:\n"
+        "  change manual_add false true set\n"
+        f"  contact {ALICE} favourite Alice Example\n"
+    )
+    assert logged in result.stderr
+    assert not [c for c in host.calls("whiptail") if any("manual_add" in a for a in c)]
 
 
 def test_the_menus_show_their_items_and_shorten_a_long_device_name(host: Host) -> None:
@@ -3437,8 +3406,8 @@ def test_the_plan_names_the_new_name_and_follows_the_mode(host: Host) -> None:
     )
     result = run_installer(host, "--answers", str(answers))
     assert result.returncode == 0, result.stderr
-    assert "With radio.profile.manage = observe the service only reports" in result.stderr
-    assert '  name: "MeshCore-ab12" -> "Gateway"' in result.stderr
+    assert "meshcore-home-gateway: the plan (reported):\n" in result.stderr
+    assert '    name: "MeshCore-ab12" -> "Gateway"\n' in result.stderr
 
 
 def test_always_writes_to_untested_firmware(host: Host) -> None:
@@ -3447,27 +3416,7 @@ def test_always_writes_to_untested_firmware(host: Host) -> None:
     answers.write_text(answers.read_text() + "radio.profile.manage=always\n")
     result = run_installer(host, "--answers", str(answers), env={"PROBE_PROFILE": untested})
     assert result.returncode == 0, result.stderr
-    assert "At its next connect the service sets the radio:" in result.stderr
-    assert "only reports" not in result.stderr
-
-
-def test_the_plan_names_what_the_service_leaves_alone(host: Host) -> None:
-    """The actions of the service's own reconcile, with what it stored for the radio."""
-    plan = (
-        "name\\tGateway\\ntested\\tyes\\nwrites\\tyes\\n"
-        'change\\tname\\t"Renamed"\\t"Gateway"\\tkept\\n'
-        "change\\tautoadd\\t0\\t1\\tgiven_up\\n"
-        "change\\tduty_cycle_percent\\t50\\t10\\tunsupported\\n"
-        "change\\tmanual_add\\tfalse\\ttrue\\tdisabled\\n"  # IMP-050
-    )
-    result = run_installer(host, "--answers", str(answers_file(host)), env={"PROBE_PLAN": plan})
-    assert result.returncode == 0, result.stderr
-    assert "sets the radio" not in result.stderr
-    assert "The service leaves alone:" in result.stderr
-    assert '  name: "Renamed" (changed on the radio; kept)' in result.stderr
-    assert "  autoadd: 0, not 1 (did not take effect; no longer set)" in result.stderr
-    assert "  duty_cycle_percent: 50, not 10 (the firmware does not support it)" in result.stderr
-    assert "  manual_add: false, not true (compiled out of the radio's firmware)" in result.stderr
+    assert "meshcore-home-gateway: the plan (set):\n" in result.stderr
 
 
 def test_a_radio_with_the_profile_needs_no_plan(host: Host) -> None:
@@ -3519,19 +3468,6 @@ def test_a_name_too_long_is_asked_again_in_the_dialog(host: Host) -> None:
     names = [c for c in host.dialogs() if any("Name of the radio" in a for a in c)]
     assert len(names) == 2
     assert names[1][-1] == "x" * 32  # the refused name, to correct
-
-
-def test_the_plan_names_the_protected_contacts(host: Host) -> None:
-    plan = (
-        "name\\tGateway\\ntested\\tyes\\nwrites\\tyes\\n"
-        f"contact\\t{ALICE}\\tfavourite\\tAlice Example\\n"
-        f"contact\\t{RELAY}\\tadd\\t\\n"  # no name: the last field stays empty
-    )
-    result = run_installer(host, "--answers", str(answers_file(host)), env={"PROBE_PLAN": plan})
-    assert result.returncode == 0, result.stderr
-    assert "At its next connect the service sets the radio:" in result.stderr
-    assert f"  contact {ALICE[:12]} Alice Example: made a favourite" in result.stderr
-    assert f"  contact {RELAY[:12]}: added as a favourite" in result.stderr
 
 
 def test_a_radio_that_does_not_answer_stops_the_installation(host: Host) -> None:
