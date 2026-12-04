@@ -250,6 +250,7 @@ def test_a_pack_that_does_not_match_is_refused_whole(tmp_path: Path, case: str) 
 # --- the rules for the script ------------------------------------------------------------------
 
 BUDGET = 98_304  # bytes: 96 KiB, 75 % of the 131,071 that Linux takes in one argument
+RESERVE = 4_096  # bytes of the budget kept for the fixes of a release (ADR 0036, The budget)
 
 
 def published(version: str) -> bytes:
@@ -279,6 +280,13 @@ def test_the_script_fits_one_argument() -> None:
     with pytest.raises(UnicodeDecodeError):
         fits(b"\xff")
     assert BUDGET <= 131_071 * 3 // 4 + 1
+
+
+def test_the_script_leaves_room_for_the_fixes_of_a_release() -> None:
+    """ADR 0036: the texts the program can give come from it. An installer that would leave less
+    than RESERVE of its budget moves its next own texts into the program first, the final
+    summary's, so that a fix never has to wait for room."""
+    assert len(published(__version__)) <= BUDGET - RESERVE, BUDGET - len(published(__version__))
 
 
 def test_message_calls_use_literals() -> None:

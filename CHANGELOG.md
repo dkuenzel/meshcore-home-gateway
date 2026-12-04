@@ -62,7 +62,7 @@ format, the command line and Home Assistant discovery are public interfaces
   as tab-separated `log` lines in English and `box` lines in the command line's language, which
   the installer logs after the self-test and, in a terminal, shows in the update's last box
   below the version and the self-test's result. The notes left the review's final screen and
-  `--apply`'s output, and an update from a version without them, or without notes, shows the
+  `--apply`'s output, and an update to a version without them, or one without notes, shows the
   box with the version and the self-test only
   ([deployment.md](docs/deployment.md#update-reconfigure-remove),
   [ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)).
@@ -70,6 +70,10 @@ format, the command line and Home Assistant discovery are public interfaces
   broker with a topic ACL only: *With a topic ACL on the broker, Home Assistant's user needs
   these lines:* and *With a topic ACL on the broker, give it the new lines first*; a broker
   without one needs none.
+- The installer keeps 4 KiB of the 96 KiB it may have free for the fixes of a release: its size
+  test fails on a change that takes them, and the final summary's texts are the next to move into
+  the program. With the plan's texts moved, it has 92,032 bytes, 6.2 KB left
+  ([ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)).
 
 ### Removed
 

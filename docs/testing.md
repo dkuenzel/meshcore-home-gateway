@@ -160,7 +160,9 @@ catalogs that would break a careless caller (wide letters, stray fields, `%` sig
 installer's language tests make a pack of `xx` from the installer's template and serve it from a
 copy of the script whose block of language packs lists it (`offering`): through a `wget` stub, or
 next to a checkout. They keep the published script within 98,304 bytes (96 KiB, three quarters
-of what Linux takes as one argument, `bash -c "$(wget …)"`).
+of what Linux takes as one argument, `bash -c "$(wget …)"`), and 4 KiB of them free for the fixes
+of a release
+([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)).
 
 ## The dashboard in a browser
 

@@ -46,8 +46,8 @@ Four facts of today's code shape the answer:
   following the default" (`config.py:1038-1045`, `tests/test_config.py:639-640`). A pinned
   preference looks like the administrator's choice to any later comparison.
 * **The installer has little room left.** It must fit one argument of `bash -c "$(wget …)"`:
-  96 KiB (`BUDGET = 98_304`, `tests/test_installer_language.py:254`). It has 77,781 bytes at 2.2.0
-  (20,523 left) and 81,647 bytes on `fix-2.2.1` at `96e5ee0` (16,657 left), measured with `wc -c`.
+  96 KiB (`BUDGET = 98_304` in `tests/test_installer_language.py`). It has 77,781 bytes at 2.2.0
+  (20,523 left) and 81,647 bytes at 2.2.1 (16,657 left), measured with `wc -c`.
 * **whiptail cuts text without a mark.** A menu of 20x78 shows 10 lines of text above a list of 3,
   one of 24x78 shows 14, and a yes/no box of height 22 shows 16. 2.2.1 writes menu items without
   tags (`--notags`), at most 75 columns in a box of 78. `tests/test_dialog_texts.py` models the
@@ -728,16 +728,27 @@ renames its own file: zipimport reads a module by its path.
   without the installer.
 * **What stays in the shell:** packages, the journal limit, the user, staging (the download, the
   digests, the build of a source checkout), `check-config` and the dialogs.
-* **Bytes.** The installer keeps its five switch lines (`lxc.sh:866-870`) for a staged version
-  before 2.3. `--release X.Y.Z` installs any release, and the installer's options only grow within
-  a major ([ADR 0023](0023-public-interfaces-kept-by-a-snapshot.md)). So the move saves no bytes
-  in 2.x. It keeps what the switch gains (the configuration, more units, a roll back) out of the
-  installer. Until 3.0 there are two switch paths, the shell's for releases before 2.3 and the
-  program's, and both are kept and tested. The old lines go in 3.0.
-* **The budget.** About 16.6 KB remain after 2.2.1. The review's loop (whiptail and plain, the
-  bulk menu, `--review`, the answers keys) is the largest bidder of 2.3. Its texts come from the
-  program, so the installer's catalog grows by a few button labels only. The size test guards the
-  rest.
+* **Bytes.** The move saves no installer bytes in 2.x: the installer keeps its five switch lines
+  (`lxc.sh:866-870` at 2.2.0) for a staged version before 2.3, since `--release X.Y.Z` installs
+  any release and the installer's options only grow within a major
+  ([ADR 0023](0023-public-interfaces-kept-by-a-snapshot.md)). It keeps what the switch gains (the
+  configuration, more units, a roll back) out of the installer. Until 3.0 there are two switch
+  paths, the shell's for releases before 2.3 and the program's, and both are kept and tested.
+  The old lines go in 3.0. Texts save the bytes instead (below).
+* **The budget.** The installer keeps 4 KiB of its 96 KiB for the fixes of a release: the size
+  test (`RESERVE` in `tests/test_installer_language.py`) fails on a change that takes them, so
+  that a fix never waits for room. Measured with `wc -c`, it had 81,647 bytes at 2.2.1, 93,410 at
+  2.3.0a3, with the review's loop (whiptail and plain, the bulk menu, `--review`, the answers
+  keys) and ADR 0039's dialogs, and 94,998 after the review of 2.3.0a3, 3.3 KB left. So the texts
+  that the program can give come from it, finished, translated and fitted to their box, which the
+  program's tests lay out in every language: the review's items and final screen (`config
+  review --list`, `--plan`), the radio's plan (the `plan` lines of `probe --list profile`, which
+  replaced about 4.4 KB of the shell's own) and the notes after an update (`config review
+  --notes`). A version before them, which `--release` or `--reconfigure` can reach, gives none:
+  the installer logs the plan's lines as that version prints them and shows no plan box, and an
+  update to it shows no notes. The installer keeps the texts before the program is in the
+  container, the button labels and the final summary: 92,032 bytes, 6.2 KB left. The summary's
+  texts move next, when a change would take the reserve.
 
 ### Home Assistant: what the household sees
 
@@ -841,9 +852,10 @@ terminal behave as today, plus log lines and the rules above.
   do today. The log names each; the release's changelog decided it.
 * Bad, because an administrator who keeps a security recommendation keeps the weaker setting. It is
   recorded and shown on *Settings* as kept on purpose.
-* Bad, because the installer grows by the review's loop, within the 16.6 KB left. The legacy
-  switch lines stay for older releases until 3.0, so two switch paths are kept and tested until
-  then.
+* Bad, because the installer grows by the review's loop and the update's last box, and has
+  6.2 KB of its 96 KiB left once the texts the program can give moved into it, 4 KiB of them kept
+  for fixes. The legacy switch lines stay for older releases until 3.0, so two switch paths are
+  kept and tested until then.
 * Bad, because a new key whose default shows or sends more than before asks existing
   installations, and an unattended update keeps the old behaviour. In 2.3 that is
   `last_known_days` and the update check: an unattended update shows no last known positions and
@@ -911,8 +923,12 @@ recommendation keeps the weaker setting.
   table; an answers file with a word the review does not take stopping before anything is
   written; a staged version without the command behaving as today; the switch order and a switch
   that stops part way; `config.toml.<old>` with its mode and group, and no copy when nothing was
-  written; `--reconfigure` putting both files back; the dialogs in `xx`; the size test;
-  `shellcheck`.
+  written; `--reconfigure` putting both files back; the radio's plan and the notes after an
+  update as the program prints them, a version without them (raw lines logged, no box), an
+  update whose review asked nothing ending with its notes after the self-test; the dialogs in
+  `xx`; the size test with its reserve; `shellcheck`. `tests/test_dialog_texts.py` lays out the
+  plan's box and the update's last box at their worst in every language, from the program's own
+  functions.
 * **Pinning**: the answers a new installation sends hold none of the three preferences unless
   answered; `--reconfigure` of a file without them leaves them out, of one that sets them keeps
   them, and writes one whose shown dialog got another answer.
@@ -982,7 +998,8 @@ The draft of #185 (`zerotouch.md` §6.1).
 Rewritten in place on 2026-12-04, while proposed, after the review of 2.3.0a3 (#186): the
 amendments of 2026-12-01, 2026-12-03 and 2026-12-04 folded into the text, the answer *Export
 first* removed, the preselected answer the one that leaves the value in effect, the parts not
-built named, and the registry's missing guards left to #255.
+built named, and the registry's missing guards left to #255; then the radio's plan and the notes
+after every update given by the program, and the installer's budget with a reserve for fixes.
 
 ### Amended records
 
@@ -1099,8 +1116,8 @@ depends on neither.
   `messages.ascii_only`: the hint that a pinned value is the default of the version that wrote
   it, so that the review can tell a pin of an earlier installer from a choice;
 * something reads `--json`: its notes and kept marks;
-* the installer has less than 4 KB left: move `plan_text` and the summary's texts into the
-  program;
+* a change would take the installer's 4 KiB reserve (the size test): move the summary's texts
+  into the program, as the radio's plan moved;
 * whiptail changes its layout (the platform note's check);
 * a release changes a default that deletes stored data at its first start: whether *Keep* stays
   preselected while an unattended run applies it as released, and whether the count and the way
