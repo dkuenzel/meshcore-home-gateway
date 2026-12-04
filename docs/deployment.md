@@ -397,7 +397,9 @@ pct stop 105 && pct destroy 105
   <old version>` prints them), and the dashboard to make again. The log lists them; in a
   terminal with whiptail a last box shows the version that runs, the self-test's result and these
   notes, in the language of `[homeassistant] language` (the new version's `config review
-  --notes`).
+  --notes`). An installation whose version cannot be read (`meshcore-home-gateway --version`
+  fails in the container) gets no settings review and no notes: the box shows the version and the
+  self-test only.
 * **The settings review** (from 2.3.0,
   [ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)):
   before the switch, the new version reads the configuration and lists what it changed since the

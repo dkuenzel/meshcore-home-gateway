@@ -496,7 +496,7 @@ final answer.
 | 4 | host | **ask** (below), only with a terminal and something to show |
 | 5 | container | `--plan`, the final screen, then `--apply` into `config.toml.new` and `check-config` of it with the staged program. A `config.toml.new` that an earlier run left behind goes first, so that answers which change nothing never put it in place |
 | 6 | container | **switch**, by the staged program: `install switch` (below). If step 5 wrote a file, the old one is kept first as `config.toml.<old version>` (0640, the same owner and group); then the program, then the new file; the units last |
-| 7 | container | restart, self-test, the final log: what was taken, kept and left for later; then the notes, from the new program's `config review --notes`, in the log and, in a terminal with whiptail, in the update's last box with the self-test's result. Every update has this step, whether or not steps 3–5 asked anything |
+| 7 | container | restart, self-test, the final log: what was taken, kept and left for later; then the notes, from the new program's `config review --notes`, in the log and, in a terminal with whiptail, in the update's last box with the self-test's result. Every update has this step, whether or not steps 3–5 asked anything; one whose installed version cannot be read has no review and no notes |
 
 * **The program switches before the file.** The other order could leave the old program with a
   `[settings]` table it refuses at its next start. The units, systemd's reload and the check's
