@@ -330,7 +330,7 @@ def test_management_off_refuses_and_names_the_key(tmp_path: Path) -> None:
 
 
 # a stranger's claims: an escape, an override, zero-width spaces, far more than 31 bytes; and one
-# drawn as nothing alone, which an add writes as the key's first digits
+# drawn as nothing alone, which an add writes as the key's first digits and a result names null
 CLAIMED = {
     "hostile": "\x1b[31mEvil\u202eecilA" + "\u200b" * 5 + "X" * 200,
     "invisible": "\u200b\u3164\u200b",
@@ -340,16 +340,26 @@ CLAIMED = {
 @pytest.mark.parametrize("clean", [True, False])
 @pytest.mark.parametrize("claimed", list(CLAIMED))
 @pytest.mark.parametrize(
-    "cause", ["management_off", "retained", "look_alike", "internal_error", "bug_in_the_write"]
+    "cause",
+    [
+        "management_off",
+        "retained",
+        "look_alike",
+        "internal_error",
+        "bug_in_the_write",
+        "table_full",  # the radio refuses the write
+    ],
 )
 def test_a_request_that_ends_unwritten_names_its_claim_as_an_add_writes_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cause: str, claimed: str, clean: bool
 ) -> None:
     """ADR 0034: a link's or card's name is a stranger's claim, made what an add writes where it
     is parsed (`contact_name`); the `contact` event of a request that wrote nothing carries it so,
-    whatever `clean_received` says, refused at once, by the worker or ended by a bug before or in
-    the write. A claim drawn as nothing alone is none."""
-    radio = EmulatedRadio(contacts=[ALICE, BOB])
+    whatever `clean_received` says, refused at once, by the worker, ended by a bug before or in
+    the write, or failed when the radio refuses the write. A claim drawn as nothing alone is none,
+    also once the add tried to write the key's first 12 digits in its place."""
+    errors: dict[int, int] = {Command.ADD_UPDATE_CONTACT: 3} if cause == "table_full" else {}
+    radio = EmulatedRadio(contacts=[ALICE, BOB], errors=errors)
     name = CLAIMED[claimed]
     key = ALICE_TWIN.hex() if cause == "look_alike" else DAVE.public_key.hex()
     link = f"meshcore://contact/add?name={quote(name)}&public_key={key}&type=1"

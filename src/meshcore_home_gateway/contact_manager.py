@@ -544,7 +544,6 @@ class ContactManager:
         else:  # a claim, parsed as an add writes it (protocol.links); the node's first advert
             # replaces its name and type (ADR 0017)
             name, node_type, advert = job.name or "", job.node_type or 1, 0
-        name = name or job.key[:12]
         reason = add_refusal(
             job.key,
             node_type,
@@ -555,10 +554,12 @@ class ContactManager:
         )
         if reason is not None:
             raise RefusedError(reason)
-        request = codec.new_contact(
-            bytes.fromhex(job.key), name, 0, node_type=node_type, last_advert=advert
+        request = codec.new_contact(  # the key's first 12 digits stand in for no name
+            bytes.fromhex(job.key), name or job.key[:12], 0, node_type=node_type, last_advert=advert
         )
-        claimed = Job(job.kind, job.key, job.request_id, job.source, name, node_type, job.heard)
+        claimed = Job(
+            job.kind, job.key, job.request_id, job.source, name or None, node_type, job.heard
+        )  # a result names no name as null, not by the digits that stand in for it
         await self._write(session, claimed, session.write_contact(request))
 
     async def _remove(self, session: RadioPort, job: Job) -> None:

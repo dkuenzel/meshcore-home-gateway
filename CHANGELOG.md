@@ -31,7 +31,9 @@ format, the command line and Home Assistant discovery are public interfaces
   Assistant's `event.meshcore_home_gateway_radio1_contact` and its logbook. The gateway now reads
   a claimed name as the add writes it, canonical, on one line and at most 31 bytes, where it
   parses the link or card, so every result of the request and `contacts add` on the command line
-  name it so; a claim drawn as nothing alone, such as zero-width spaces, is `null`
+  name it so. A claim drawn as nothing alone, such as zero-width spaces, and a bare key have the
+  name `null` in every result but `added`: the result of a write the radio refused or did not
+  confirm named them by the key's first 12 digits, which the add writes in their place
   ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #179).
 - A channel text that claimed a name whose first character alone takes more than 31 bytes, such as a
   long joined emoji, a letter with many marks or a black flag with a run of tags, gave that name

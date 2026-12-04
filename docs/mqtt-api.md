@@ -1075,7 +1075,8 @@ gets the key's first 12 digits.
 **Results.** A request ends in one `contact` event (for the exceptions see below) that carries
 `request` (`add`, `remove`), `id`, `key` (`null` if the request named no valid key), `prefix`, and
 `name` and `type` as known. A name that only the request's link or card claims is given as it is
-read, also when nothing was written; a claim drawn as nothing alone is `null`.
+read, also when nothing was written. A bare key and a claim drawn as nothing alone have the name
+`null` in every result but `added`, which names the record the table read shows.
 
 | `event_type` | Meaning |
 | --- | --- |
