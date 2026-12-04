@@ -1130,7 +1130,9 @@ or at once for a key the table lacks (a former contact, `forgotten`):
 * its telemetry schedule, presence, advert check and kept document in `state.json`, and the
   slug of its device;
 * its `included` mark (its `excluded` mark stays: the household's "do not ask");
-* in `refused_commands`, its key and name: its entries keep the prefix.
+* in `refused_commands`, its key and name: its entries keep the prefix;
+* of a former command sender, the time step of its newest accepted code and the times of its
+  wrong codes in `state.json`.
 
 What stays: the `excluded` mark, the look-alike memory of 24 hours, the newest accepted command
 time of a former command sender, channel messages (they name no key), direct messages the

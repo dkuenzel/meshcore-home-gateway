@@ -640,6 +640,29 @@ def test_a_remove_with_forget_withdraws_the_queued_messages_and_strips_the_refus
     assert KEY not in state.read_text(encoding="utf-8")
 
 
+def test_the_ledger_of_commands_keeps_only_the_newest_command_time_of_a_forgotten_key(
+    tmp_path: Path,
+) -> None:
+    """A former command sender: the time step of its newest accepted code and the times of its
+    wrong codes go with the forget, as its refused commands' key does; its newest accepted
+    command time stays, the guard against a replay that ADR 0037 keeps. Bob's stay whole."""
+    store = JsonStateFile(tmp_path / "state.json")
+    ledger = CommandLedger(store)
+    for key in (KEY, OTHER):
+        ledger.record(key, int(NOW) - 60, code_step=int(NOW) // 30 - 2)
+        ledger.code_failure(key, NOW - 30)
+    ledger.refusal(Refusal(NOW - 20, "wrong_code", KEY[:12], KEY, "Dave"))
+    assert ledger.forget(KEY)
+    assert store.flush()
+    data = JsonStateFile(tmp_path / "state.json").load()
+    assert [section for section, value in data.items() if KEY in repr(value)] == [
+        "command_timestamps"
+    ]
+    again = CommandLedger(JsonStateFile(tmp_path / "state.json"))
+    assert (again.last(KEY), again.last(OTHER)) == (int(NOW) - 60, int(NOW) - 60)
+    assert (set(again.code_steps), set(again.code_failures)) == ({OTHER}, {OTHER})
+
+
 def test_a_former_contact_is_forgotten_and_the_radio_is_not_written(tmp_path: Path) -> None:
     radio = EmulatedRadio(contacts=[ALICE, BOB])
 

@@ -31,6 +31,9 @@ format, the command line and Home Assistant discovery are public interfaces
   table read finishes the forget; with the radio away that could last indefinitely. If that
   read finds the contact on the radio again, the forget is dropped and its chat shows again
   (#166).
+- Forgetting a former command sender also deletes the time step of its newest accepted code and
+  the times of its wrong codes (`command_code_steps`, `command_code_failures` in `state.json`),
+  which kept its full key. Its newest accepted command time stays, as listed (#166).
 
 ## [2.3.0a3] - 2026-12-03
 

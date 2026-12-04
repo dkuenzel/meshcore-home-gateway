@@ -255,3 +255,10 @@ entities; the gateway's entities hold the messages of many contacts and go only 
   row of its contact are not restored into `history` and the heard nodes before the first
   table read, which decides the entry; nothing is deleted before it. An entry that read drops
   (the contact on the radio again) gives the recent messages back from the history.
+* Amended on 2026-12-04 (#166), the ledger of commands: step 9 also deletes, of a former
+  command sender, the time step of its newest accepted code (`command_code_steps`) and the
+  times of its wrong codes (`command_code_failures`), which kept its full key in the state file
+  and which the list above did not name. Both are bookkeeping of one key's commands. The newest
+  accepted command time stays, as *As built* lists it: it refuses a replay of a whole message,
+  which the step guarded too, and a forgotten contact is no command sender in the configuration
+  (one there is protected), so no code of it is checked until an administrator names it again.

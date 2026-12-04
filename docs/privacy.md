@@ -70,8 +70,9 @@ A removal with `forget` (`meshcore-home-gateway contacts remove --forget KEY`, o
 ([forgetting a contact](mqtt-api.md#forgetting-a-contact),
 [ADR 0037](decisions/0037-forgetting-a-contact.md)): its messages both ways, positions, readings
 and node row in the history, its chat in `history`, its heard node, its state in `state.json`,
-the name its entity IDs came from, its `included` mark, and its key and name in the refused
-commands, which keep the prefix. What stays: its `excluded` mark, the household's "do not ask";
+the name its entity IDs came from, its `included` mark, its key and name in the refused
+commands, which keep the prefix, and of a former command sender the time step of its newest
+accepted code and the times of its wrong codes. What stays: its `excluded` mark, the household's "do not ask";
 the look-alike memory of 24 hours, a warning without a message; the newest accepted command time
 of a former command sender; channel messages, which name no key; direct messages the gateway
 could not attribute to a key; and the copies outside the gateway: backups, the broker's
