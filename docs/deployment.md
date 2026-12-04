@@ -394,17 +394,17 @@ pct stop 105 && pct destroy 105
   installed version and what it recommends otherwise
   ([configuration.md](configuration.md#recommended-values-and-changed-defaults)). In a terminal,
   each setting whose change gives a right, publishes more or deletes stored data, and each
-  recommendation, gets a menu in the language of `[homeassistant] language`, with *Keep* chosen
-  unless taking it changes none of these; a final screen lists the changes and the answers,
-  with *Update now*, *Go through the changes one by one* and *Cancel*, which leaves the old version
-  running. Without whiptail the same texts come as numbered prompts. Without a terminal, or with
-  `--answers`, a changed default applies unless it gives a right or publishes more (then its old
-  value is written), and only the answers' `review` lines decide the rest; the log names what was
-  left open. A new configuration is checked with the new version and put in place after the
-  program, the old one kept as `config.toml.<old version>`. `--review 105` asks the same with the
-  installed version and keeps the old file as `config.toml.<version>.review`; `--reconfigure` ends
-  with it. Configuration settings in an answers file are ignored by `--update`, with a line in the
-  log.
+  recommendation, gets a menu in the language of `[homeassistant] language`, with the answer chosen
+  that leaves the value in effect, unless taking the recommended one changes none of these; a final
+  screen lists the changes and the answers, with *Update now*, *Go through the changes one by one*
+  and *Cancel*, which leaves the old version running. Without whiptail the same texts come as
+  numbered prompts. Without a terminal, or with `--answers`, a changed default applies unless it
+  gives a right or publishes more (then its old value is written), and only the answers' `review`
+  lines decide the rest; the log names what was left open. A new configuration is checked with the
+  new version and put in place after the program, the old one kept as `config.toml.<old version>`.
+  `--review 105` asks the same with the installed version and keeps the old file as
+  `config.toml.<version>.review`; `--reconfigure` ends with it. Configuration settings in an
+  answers file are ignored by `--update`, with a line in the log.
 * **A setting that only the new version knows:** from 1.x to 2.0, a radio over TCP needs
   `tcp_unauthenticated = true` in `[radio]`, and commands over a broker connection without a user
   name, or without TLS to a broker beyond the gateway's host, need `insecure = true` in `[mqtt]`.

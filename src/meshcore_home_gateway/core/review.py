@@ -44,8 +44,10 @@ class Item:
 
     @property
     def preselected(self) -> Answer:
-        """Rule 1: the recommended value only when taking it is neutral; otherwise *Keep*."""
-        return Answer.RECOMMENDED if self.effect is Effect.NEUTRAL else Answer.KEEP
+        """Rule 1: the answer that leaves the value in effect, unless taking the recommended
+        value is neutral: so the recommended one for a neutral item, and for a changed default
+        the installed pre-release already had (`early`); otherwise *Keep*."""
+        return Answer.RECOMMENDED if self.effect is Effect.NEUTRAL or self.early else Answer.KEEP
 
 
 def review(

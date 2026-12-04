@@ -48,6 +48,10 @@ format, the command line and Home Assistant discovery are public interfaces
   `config.toml.new` that an earlier run left behind, killed between the review and the switch,
   before it writes its answers: answers that change nothing no longer put that old file in
   place of the configuration (#186).
+- After a pre-release that already had a new default, `last_known_days` after 2.3.0a2 and the
+  update check after 2.3.0a3, the review's dialog showed the old value as *Until now* and
+  preselected *Keep*, so Enter turned off what was in effect. It now shows the value in effect
+  as *Yours* and preselects taking it, as an update without a person keeps it (#186).
 
 ## [2.3.0a3] - 2026-12-03
 

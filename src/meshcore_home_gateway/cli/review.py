@@ -242,7 +242,9 @@ def _effect_text(item: Item, deleted: int | None) -> str | None:
 def item_text(item: Item, number: int, total: int, deleted: int | None = None) -> list[str]:
     """The text of an item's menu, at most ITEM_LINES lines above its choices."""
     title = tr_text(item.key.title) if item.key.title is not None else item.key.written
-    if item.kind is Kind.CHANGES_NOW:
+    if item.kind is Kind.CHANGES_NOW and item.early:  # the new default is in effect already
+        labels, values = (tr("Yours:"), tr("New default:")), (item.current, item.proposed)
+    elif item.kind is Kind.CHANGES_NOW:
         labels, values = (tr("Until now:"), tr("New default:")), (item.old, item.proposed)
     else:
         labels, values = (tr("Yours:"), tr("Recommended:")), (item.current, item.proposed)

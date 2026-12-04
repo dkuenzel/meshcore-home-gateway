@@ -693,7 +693,9 @@ derived value differs from the old default here (`burst_s` at a slow preset). Id
 settings without a recommendation are never items. An item that deletes stored data says how
 many rows the next start would delete. The consent rules:
 
-* The recommended value is preselected only when taking it is *neutral*; otherwise *keep* is.
+* The preselected answer leaves the value in effect, unless taking the recommended value is
+  *neutral*: so *take* for a neutral item and for a changed default the installed pre-release
+  already had (the dialog shows that value as the administrator's), *keep* otherwise.
 * An unattended run without a `review` answer changes nothing the file sets and records nothing
   as kept; `review` and `review.KEY` answers act as ADR 0036's table says. A changed default that
   grants or widens is written with its old value. `review=recommended` in an answers file takes

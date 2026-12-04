@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from collections.abc import Mapping
 from pathlib import Path
@@ -360,7 +361,8 @@ def test_an_installed_pre_release_is_asked_again_what_grants_or_widens() -> None
         k.key for k, _ in settings.changed_after("2.3.0rc1")
     }  # neutral: the pre-release had it, nothing to ask
     heard = _items({}, installed="2.2.0rc1")["contacts.heard_nodes"]
-    assert (heard.kind, heard.early, heard.preselected) == (Kind.CHANGES_NOW, True, Answer.KEEP)
+    assert (heard.kind, heard.early) == (Kind.CHANGES_NOW, True)
+    assert heard.preselected is Answer.RECOMMENDED  # rule 1: the value it has
     decisions, unmarked = unattended([heard], None, {})
     assert (decisions, unmarked) == ({"contacts.heard_nodes": Answer.RECOMMENDED}, set())
     later = _items({}, installed="2.1.1")["contacts.heard_nodes"]
@@ -403,6 +405,35 @@ def test_an_installed_pre_release_had_only_the_defaults_it_brought() -> None:
         old = {LAST: 0, CHECK: False}
         assert values == {k: None if k in had else old[k] for k in (LAST, CHECK)}, installed
         assert kept == [], installed
+
+
+@pytest.mark.parametrize(
+    ("installed", "answer", "shown"),
+    [
+        ("2.3.0a3", "recommended", {LAST: "Yours: +7", CHECK: "Yours: +true"}),
+        ("2.2.1", "keep", {LAST: "Until now: +0", CHECK: "Until now: +false"}),
+    ],
+)
+def test_the_preselected_answer_leaves_the_value_in_effect(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    installed: str,
+    answer: str,
+    shown: dict[str, str],
+) -> None:
+    """Rule 1: after a pre-release that had the new default already, the dialog shows the value
+    in effect as yours and preselects taking it, so that Enter changes nothing; from 2.2.1 the
+    old value is in effect, shown as until now, and *Keep* is preselected."""
+    path = tmp_path / "config.toml"
+    path.write_text(BASE, encoding="utf-8")
+    argv = ["config", "review", "--config", str(path), "--from-version", installed, "--list"]
+    assert main(argv) == EX_OK
+    lines = [line.split("\t") for line in capsys.readouterr().out.splitlines()]
+    items = {line[1]: line for line in lines if line[0] == "item"}
+    for key, label in shown.items():
+        assert items[key][4] == answer, key
+        text = items[key][6].split("\\n")
+        assert any(re.fullmatch(label, line) for line in text), (key, text)
 
 
 @pytest.mark.parametrize(
