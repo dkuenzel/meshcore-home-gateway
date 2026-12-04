@@ -142,7 +142,9 @@ STUBS = {
                 echo "${STUB_VERSION:-0.0.0}" ;;
               *"config review"*"--list"*) printf '%b' "${REVIEW_LIST-}" ;;
               *"config review"*"--plan"*) printf '%b' "${REVIEW_PLAN-}" ;;
-              *"config review"*"--notes") printf '%b' "${REVIEW_NOTES-}" ;;
+              *"config review"*"--notes")
+                [[ -z ${NOTES_STATUS-} ]] || { say 'bad file' >&2; exit "$NOTES_STATUS"; }
+                printf '%b' "${REVIEW_NOTES-}" ;;
               *"config review"*"--apply"*)  # the answers in $STUB/input
                 [[ -z ${REVIEW_REFUSES-} ]] || exit 2
                 [[ -z ${REVIEW_WRITES-} ]] || : >"$STUB/config-new" ;;
@@ -1949,6 +1951,19 @@ def test_every_update_ends_with_the_notes_of_the_new_version(host: Host) -> None
     assert logged in result.stderr
     assert result.stderr.index("self-test passed") < result.stderr.index(logged)
     assert not host.calls("whiptail")
+
+
+@pytest.mark.parametrize("status", ["2", "78"])
+def test_notes_that_fail_are_named_unless_the_version_has_none(host: Host, status: str) -> None:
+    """A version before the notes refuses --notes as a usage error (2): it has none to give. Any
+    other failure of the new version's --notes shows its error and a line in the log, and the
+    update ends as it would without notes."""
+    existing_container(host)
+    result = run_installer(host, "--update", "105", env={"NOTES_STATUS": status})
+    assert result.returncode == 0, result.stderr
+    named = "the notes for after the update could not be read (see above)" in result.stderr
+    assert named is (status != "2")
+    assert ("meshcore-home-gateway: bad file" in result.stderr) is (status != "2")
 
 
 def test_an_update_in_a_terminal_ends_with_a_box(tmp_path: Path) -> None:

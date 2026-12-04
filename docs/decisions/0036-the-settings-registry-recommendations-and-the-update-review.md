@@ -350,10 +350,11 @@ meshcore-home-gateway config review [--config FILE] [--from-version X.Y.Z] [--st
   finished, translated, numbered ("1 of 3") and wrapped to 74 cells, for `printf %b`.
 * `--plan DECISIONS`: the final screen's part on the settings. The installer adds the first line
   and the line on the kept file in its own language. It writes nothing.
-* `--notes`: the notes for after the update from `--from-version` (below), as tab-separated
-  lines: `log` with all of them in English, `box` with them in the command line's language, the
-  installer's through `LANGUAGE`, at most 13 lines for the update's last box. Nothing when the
-  version is not newer.
+* `--notes`: the notes for after the update from `--from-version` (below), as tab-separated lines:
+  `log` with all of them in English, `box` with them in the command line's language, the installer's
+  through `LANGUAGE`, at most 13 lines for the update's last box. Nothing when the version is not
+  newer. A version before `--notes` refuses it as a usage error (exit 2), which the installer takes
+  for no notes; another failure it shows in its log, and the update ends without notes.
 * `--apply DECISIONS --output FILE`: writes the new file through the same `config answers` and
   `render_config` round trip as `--reconfigure` (mode 0640, `--group`). DECISIONS is `-` or a
   file of `review.KEY=recommended|keep|later` lines

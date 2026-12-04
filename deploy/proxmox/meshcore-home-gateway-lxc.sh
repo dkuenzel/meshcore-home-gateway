@@ -1782,9 +1782,15 @@ update_notes() {  # update_notes CTID: the new version's notes for after the upd
   # in the log and, in a terminal, in the update's last box with the self-test's result
   local ctid=$1 lines="" form text notes="" box=""
   file_language   # before the program writes the box's notes, through LANGUAGE
-  if [[ -n $FROM ]]; then   # a version before the notes has none: an error, nothing printed
+  if [[ -n $FROM ]]; then   # a version before the notes has none: a usage error (2)
     lines=$(in_ct "$ctid" meshcore-home-gateway config review --config "$CONFIG" \
-      --from-version "$FROM" --notes 2>/dev/null) || lines=""
+      --from-version "$FROM" --notes 2>"$WORK/notes") || {
+      if (( $? != 2 )); then
+        cat -- "$WORK/notes" >&2
+        log "the notes for after the update could not be read (see above)"
+      fi
+      lines=""
+    }
   fi
   while IFS=$'\t' read -r form text; do
     case $form in
