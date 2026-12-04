@@ -48,12 +48,13 @@ flowchart LR
   telemetry ([design §6.11](design.md#611-telemetry)). A position from adverts exists only while the record holds one and the
   contact's last checked advert, if any, carried one (next item); a record without a position
   drops an advert position of any contact, and a telemetry position is never touched. A telemetry
-  position replaces the fix on a confirmed move and with each fix of the trip (since 2.3,
-  *The companion state*, below; from 20 m before), or when the fix came from an advert or there
-  is none, unless it is an excursion the movement rule holds (then the fix stays as it is); its
-  time is when it changed, so a companion at rest writes nothing per answer, neither in the
-  history nor in Home Assistant's recorder. It carries an accuracy of 15 m (the cell of 0.0001°
-  the encoder truncates to, and the receiver's own error). A changed advert position replaces a
+  position replaces the fix only when the movement rule publishes it (since 2.3, *The companion
+  state*, below; from 20 m before): on a confirmed move, with each fix of a trip, and where there
+  is none. The rule measures from the published telemetry fix, so the next fix after an advert
+  took its place is published at once, and a fix the rule holds replaces no position, one from
+  adverts neither. Its time is when it changed, so a companion at rest writes nothing per
+  answer, neither in the history nor in Home Assistant's recorder. It carries an accuracy of
+  15 m (the cell of 0.0001° the encoder truncates to, and the receiver's own error). A changed advert position replaces a
   telemetry fix, also at the check that shows a companion shares it again; an unchanged one does
   not. A position from telemetry expires ([design §6.11](design.md#611-telemetry)):
   `position_current` says whether it is current, and since 2.3 `position_state` how it ages; the

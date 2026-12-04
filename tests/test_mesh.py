@@ -123,11 +123,11 @@ def test_a_telemetry_position_replaces_an_advert_fix_at_any_distance() -> None:
     assert tracked.fix == Fix(five_m, T + 10, "telemetry", 7.0)
 
 
-def test_a_held_excursion_replaces_no_advert_fix_and_fills_no_empty_place() -> None:
-    """ADR 0035, #177: a fix the movement rule holds is not published before its probe, whatever
-    the fix before: one from adverts stays, a contact without one gets none. Only the time of
-    the newest answer with a position moves. The probe within R then takes the place as any
-    answer the rule keeps."""
+def test_an_answer_changes_the_fix_only_when_the_movement_rule_publishes_it() -> None:
+    """ADR 0035, R2: the movement rule's reference is the published telemetry fix (R1), so an
+    answer it does not publish (kept, held, dropped) leaves the fix as it is, one from adverts
+    too; only the time of the newest answer with a position moves (#177). Without a fix, the
+    answer's is taken: the rule publishes it at any rate, as it has no reference."""
     mesh = Mesh()
     carol = Node("c3" * 32, "Carol", 1)
     mesh.contacts_read([Node(ALICE.public_key, "Alice", 1, position=HOME), carol], T)
@@ -135,14 +135,13 @@ def test_a_held_excursion_replaces_no_advert_fix_and_fills_no_empty_place() -> N
     advert = alice.fix
     assert advert is not None
     assert advert.source == "advert"
-    mesh.contact_answered(ALICE.public_key, T + 10, FIELD, 7.0, moved=False, held=True)
+    mesh.contact_answered(ALICE.public_key, T + 10, FIELD, 7.0, moved=False)  # held
     assert alice.fix == advert
     assert alice.position_received_at == T + 10
-    mesh.contact_answered(ALICE.public_key, T + 100, HOME, 7.0, moved=False)  # the probe
-    assert alice.fix == Fix(HOME, T + 100, "telemetry", 7.0)
-    mesh.contact_answered(carol.public_key, T + 10, FIELD, 7.0, moved=False, held=True)
-    assert mesh.contacts[carol.public_key].fix is None
-    assert mesh.contacts[carol.public_key].position_received_at == T + 10
+    mesh.contact_answered(ALICE.public_key, T + 20, FIELD, 7.0)  # published
+    assert alice.fix == Fix(FIELD, T + 20, "telemetry", 7.0)
+    mesh.contact_answered(carol.public_key, T + 10, FIELD, 7.0, moved=False)
+    assert mesh.contacts[carol.public_key].fix == Fix(FIELD, T + 10, "telemetry", 7.0)
 
 
 def test_telemetry_answers_alone_move_last_heard_hourly_and_keep_the_signal() -> None:

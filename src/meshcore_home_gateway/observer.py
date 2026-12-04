@@ -460,7 +460,8 @@ class Observer:
         move = answer.move if position is not None else "keep"
         if move == "hold" and position is not None:
             self._held_fixes[key] = Fix(position, at, "telemetry", altitude)
-        held = self._held_fixes.pop(key, None) if move in ("drop", "confirm") else None
+        # the probe's answer ends a hold; after an advert took the place the rule starts again
+        held = self._held_fixes.pop(key, None) if move in ("drop", "confirm", "publish") else None
         if held is not None and move == "confirm":  # where the move was seen, first
             self.mesh.telemetry_fix(key, held)
             self._store_fix(key, held)
@@ -472,7 +473,6 @@ class Observer:
             altitude,
             Readings(at, named),
             moved=move in ("confirm", "publish"),
-            held=move == "hold",
         )
         self._report(key, at, "telemetry")
         values = _values(tracked.readings)

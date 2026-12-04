@@ -12,10 +12,11 @@ format, the command line and Home Assistant discovery are public interfaces
 
 - A stray telemetry fix of a companion that also shares its position in adverts (#177,
   [ADR 0035](docs/decisions/0035-the-companion-state-model.md)): while its position came from an
-  advert, or after an advert withdrew it, a fix beyond `[telemetry] rest_radius_m` was published
-  and stored at once, and stayed after the next answer dropped it. It is now held until that
-  answer confirms it, as for a position from telemetry: the advert position, or none, stays
-  meanwhile, and a dropped fix never reaches the documents, Home Assistant or the history.
+  advert, the movement rule still measured from its last telemetry fix, so a fix farther than
+  `[telemetry] rest_radius_m` from where it rested was held for a probe but published and stored
+  at once, and stayed after the probe dropped it. The rule now measures from the position the
+  gateway publishes: the next fix after an advert took its place is published, and a fix the
+  rule holds never replaces a position.
 
 ## [2.3.0a3] - 2026-12-03
 

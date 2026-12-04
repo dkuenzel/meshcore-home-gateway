@@ -1224,9 +1224,9 @@ def test_an_excursion_is_held_until_its_probe_drops_or_confirms_it(tmp_path: Pat
 
 def test_an_excursion_is_held_also_while_the_position_is_from_adverts(tmp_path: Path) -> None:
     """ADR 0035, *Movement*, #177: a companion that shares its position in adverts and answers
-    telemetry. A held fix is neither published nor stored whatever the position before: one
-    from adverts stays, and so does none; a probe within R takes its place as any answer the
-    rule keeps, and the dropped fix never shows."""
+    telemetry. A held fix is neither published nor stored while the position is from an advert:
+    that one stays, and the dropped fix never shows. The next fix after an advert took the place
+    is published, as the poller then says (R1)."""
     history = History.open(tmp_path / "history.sqlite3")
     assert history is not None
     observer, bus, air = checking(tmp_path, ALICE, history=history)
@@ -1238,24 +1238,14 @@ def test_an_excursion_is_held_also_while_the_position_is_from_adverts(tmp_path: 
     air.advert(ALICE, (50_123_480, 8_567_750))  # 3 m further: a changed advert position
     air.read()
     assert checked(bus, key)[2:] == (50.12348, "advert")
-    sent = len(bus.published)
+    sent, rows = len(bus.published), len(history.trace(key, 0))
     observer.telemetry(key, answer(NOW + 100, gps(501_244), "hold"))  # 111 m north
     assert checked(bus, key)[2:] == (50.12348, "advert")
-    observer.telemetry(key, answer(NOW + 190, gps(501_235), "drop"))  # 11 m: within R
+    assert len(history.trace(key, 0)) == rows
+    observer.telemetry(key, answer(NOW + 190, gps(501_235), "publish"))  # 11 m from the rest fix
     document = last(bus, f"{ROOT}/contacts/{key}")
     assert (document["latitude"], document["position_source"]) == (50.12355, "telemetry")
     assert document["position_at"] == iso(NOW + 190)
-    air.clock.now = NOW + 250
-    air.advert(ALICE, (50_123_470, 8_567_750))  # changed again, then withdrawn
-    air.read()
-    air.clock.now = NOW + 300
-    air.advert(ALICE)
-    air.read()
-    assert checked(bus, key)[2:] == (None, None)
-    observer.telemetry(key, answer(NOW + 400, gps(501_244), "hold"))
-    assert checked(bus, key)[2:] == (None, None)
-    observer.telemetry(key, answer(NOW + 490, gps(501_236), "drop"))
-    assert checked(bus, key)[2:] == (50.12365, "telemetry")
     latitudes = {
         json.loads(payload)["latitude"]
         for topic, payload, _ in bus.published[sent:]
@@ -1263,7 +1253,7 @@ def test_an_excursion_is_held_also_while_the_position_is_from_adverts(tmp_path: 
     }
     assert 50.12445 not in latitudes
     stored = [(row.at, row.position.latitude) for row in history.trace(key, 0)]
-    assert not {NOW + 100, NOW + 400} & {at for at, _ in stored}
+    assert NOW + 100 not in {at for at, _ in stored}
     assert 50.12445 not in {latitude for _, latitude in stored}
     history.close()
 
@@ -1702,7 +1692,8 @@ def test_an_exclusion_forgets_the_values_and_puts_the_advert_position_back(
     observer.on_telemetry_exclusion += [broken, lambda key, excluded: told.append((key, excluded))]
     greenhouse, alice = GREENHOUSE.public_key.hex(), ALICE.public_key.hex()
     observer.radio_event(ContactsRead(table(GREENHOUSE, ALICE), NOW))
-    observer.telemetry(greenhouse, answer(NOW + 10, LPP_BME280))
+    # after an advert's position the poller says publish (ADR 0035, R1)
+    observer.telemetry(greenhouse, answer(NOW + 10, LPP_BME280, "publish"))
     observer.telemetry(alice, answer(NOW + 10, LPP_BME280))
     assert last(bus, f"{ROOT}/contacts/{greenhouse}")["position_source"] == "telemetry"
     observer.exclusions.exclude(greenhouse)
@@ -2297,7 +2288,7 @@ def test_an_advert_without_the_position_turns_the_check_off(
     air.advert(ALICE, SHARED)
     air.advert(GREENHOUSE, (53_560_000, 10_000_000))  # the position its record holds
     air.read()
-    observer.telemetry(greenhouse, answer(NOW + 10))  # and one from telemetry
+    observer.telemetry(greenhouse, answer(NOW + 10, move="publish"))  # and one from telemetry
     stopped = [air.advert(contact) for contact in (ALICE, GREENHOUSE)]
     air.read()
     assert checked(bus, alice) == (False, iso(stopped[0]), None, None)
@@ -2722,7 +2713,7 @@ def test_sharing_again_from_another_place_replaces_a_telemetry_position(tmp_path
     air.read()
     assert checked(bus, key) == (True, iso(moved), 50.124, "advert")
     assert last(bus, f"{ROOT}/contacts/{key}")["position_current"] is None  # does not expire
-    observer.telemetry(key, answer(NOW + 20))
+    observer.telemetry(key, answer(NOW + 20, move="publish"))  # after an advert's (R1)
     air.advert(ALICE)
     air.read()
     again = air.advert(ALICE, MOVED)  # the record's position did not change
@@ -2961,7 +2952,7 @@ def test_a_kept_document_that_loses_its_advert_position_is_stored_at_once(
     air.observer.tick()
     assert CurrentDocuments(run_state(tmp_path)).documents[key]["position_source"] == "advert"
     air.clock.now += 30
-    air.observer.telemetry(key, answer(air.clock.now, data))
+    air.observer.telemetry(key, answer(air.clock.now, data, "publish"))  # after an advert's
     air.advert(ALICE, then)  # she stopped sharing, or shares 0, 0
     air.read()
     assert checked(bus, key)[0] is (then is not None)

@@ -230,6 +230,17 @@ def _fresh(t: float | None, now: float) -> bool:
     return t is not None and 0 <= now - t <= HEARD_RECENTLY_S
 
 
+def _referred(movement: Movement, rest: Position | None) -> Movement:
+    """The movement from the published telemetry fix `rest` where it differs from the rule's
+    own reference (ADR 0035, R1). None in memory (a restart): the companion rests there, in the
+    class saved. None published (an advert took its place): the next fix is published, in the
+    same class. Another fix (silence settled an excursion, R4): the companion went there, so it
+    is on a trip from it, and its next fix is published at once."""
+    if rest is None or movement.rest is None:
+        return Movement(rest, movement.still)
+    return Movement(rest, still=0)
+
+
 def _forgotten(s: _Contact, now: float) -> _Contact:
     """The schedule without its answers, due at once; when it was asked and flooded stays."""
     return _Contact(
@@ -499,15 +510,15 @@ class Scheduler:
         route: tuple[int | None, int | None] | None = None,
         late: bool = False,
         at: float | None = None,
-        rest: Position | None = None,
+        rest: Position | None,
     ) -> Answered:
         """An answer of the contact asked; `late`: after its wait, before the next request.
         `route`: hops and path bytes in the table the answer was accepted on. `at`: when it
         came (None: now); its answer and position count from then, and the next request is due
-        an interval after it. `rest`: the telemetry fix the gateway publishes, the reference of
-        the movement rule for a contact without one in this run (after a restart). Returns
-        whether it is back (its first answer since it was added or included again, or one after
-        two or more unanswered requests in a row) and what its fix does to the published one."""
+        an interval after it. `rest`: the telemetry fix the gateway publishes now (None: none
+        from telemetry), the movement rule's only reference (ADR 0035, R1). Returns whether it
+        is back (its first answer since it was added or included again, or one after two or more
+        unanswered requests in a row) and what its fix does to the published one."""
         if not late:
             self._in_flight, self._gap_until = None, now + POLL_GAP_S
         s = self._contacts.get(key)
@@ -523,8 +534,8 @@ class Scheduler:
         if route is not None:
             s.hops, s.path_bytes = route
         s.located = cells is not None  # without a fix, the movement and its class stay
-        if s.movement.rest is None and rest is not None:
-            s.movement = Movement(rest, s.movement.still)
+        if rest != s.movement.rest:  # the published fix is the reference
+            s.movement = _referred(s.movement, rest)
         fix = centre(*cells) if cells is not None else None
         s.movement, move = moved(s.movement, fix, self.rest_radius_m)
         published = motion(s.movement, *self._paces(s)) if s.movement.rest is not None else None
