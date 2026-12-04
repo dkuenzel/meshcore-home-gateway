@@ -120,78 +120,85 @@ class Effect(StrEnum):  # what moving to a value does; one per change, the weigh
 @dataclass(frozen=True, slots=True)
 class Default:  # one value the default has had, oldest first
     since: str  # "2.0.0", "2.3.0"
-    value: object  # DERIVED: the gateway decides
+    value: object  # None for a key the gateway decides (How.GATEWAY): derived
     # of the change from the behaviour before: the entry before, or, for a key's first entry,
     # the version before the key
-    effect: Effect
+    effect: Effect = Effect.NEUTRAL
     # a first entry that changes behaviour: the value that behaves as the version before the
     # key did (last_known_days: 0)
     before: object = SAME
+    # the pre-release of `since` that brought it, where an earlier one did not have it
+    pre: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class Recommendation:
-    value: object  # DERIVED: "let the gateway decide", which removes the line
+    value: object  # None with How.GATEWAY: "let the gateway decide", which removes the line
     since: str
     concern: Concern  # SECURITY | PRIVACY | RELIABILITY | FEATURE
-    reason: str  # msgid, one sentence, at most 140 characters in every language
-    effect: Effect | Callable[[object], Effect]  # of taking it, from the value in effect
-    applies: Callable[[Context], bool] = always  # e.g. only with heard_nodes = "full"
+    reason: Text  # msgid, one sentence, at most 140 characters in every language
+    effect: Effect | Callable[[object], Effect] = Effect.NEUTRAL  # of taking it, from the value
+    applies: Callable[[Context], bool] = always  # e.g. only with log_level = "debug"
 
 
 @dataclass(frozen=True, slots=True)
 class Key:
     key: str  # dotted, as configuration.md writes it: "messages.clean_received"
     answer: type  # str, int, float, bool or list: the installer answer's type
-    how: How  # who may change it, and where
     defaults: tuple[Default, ...]
-    title: str | None = None  # msgid, at most 60 characters; required with a recommendation
-    docs: str | None = None  # "configuration.md#messages"
+    how: How = How.FILE  # who may change it, and where
+    title: Text | None = None  # msgid, at most 60 characters; required with a recommendation
     recommended: Recommendation | None = None
-    deprecated: Deprecation | None = None  # since, and the rewrite the program can do
-    derive: Callable[[Context], object] | None = None  # for DERIVED values
+    # derived: `docs` ("configuration.md#messages") and `written` ("[messages] clean_received")
 ```
 
-* **Every key has an entry.** About 70 today, each with its type and its history. `_ANSWER_TYPES`
+* **Every key has an entry**, 72 at 2.3.0a3, each with its type and its history. `_ANSWER_TYPES`
   goes: `config.py` builds the installer's answer types from the registry, so two tables become
   one.
 * **History.** `defaults` starts at 2.0.0, or at the version that added the key. The review
   serves the 2.x major; a 1.x file goes through 2.0's breaking notes. A key added later can
   change behaviour with its first default: then its first entry names the effect against the
   version before the key, and `before` the value that behaves as that version did. Such an entry
-  is a changed default like any other: a `changes_now` item, and the consent rules apply. The
-  first entries:
+  is a changed default like any other: a `changes_now` item, and the consent rules apply. `pre`
+  names the pre-release that brought a changed default (*Pre-releases*, below). The entries with
+  a change:
 
   | Key | History of the default | Effect of the last change |
   | --- | --- | --- |
   | `messages.clean_received` | `false` (2.0.0), `true` (2.3.0) | neutral: no stored row is deleted (ADR 0034) |
   | `airtime.burst_s` | `10.0` (2.0.0), derived (2.3.0) | neutral |
   | `contacts.heard_nodes` | `"keys"` (2.0.0), `"full"` (2.2.0) | widens ([ADR 0032](0032-heard-nodes-kept-with-name-signal-and-time-by-default.md)) |
-  | `telemetry.last_known_days` (new, [ADR 0035](0035-the-companion-state-model.md)) | `7` (2.3.0); `before` `0`: 2.2 shows no last known position | widens: last known positions reach every Home Assistant user and the recorder |
-  | the update check's switch (new, ADR 0039, which names the key) | on (2.3.0); `before` off: 2.2 has no check | widens: the container's address reaches GitHub once a day |
+  | `homeassistant.radio_controls` (new in 2.2, [ADR 0033](0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)) | `true` (2.2.0); `before` `false`: 2.1 has no advert button | grants: every Home Assistant user may send an advert |
+  | `telemetry.last_known_days` (new, [ADR 0035](0035-the-companion-state-model.md)) | `7` (2.3.0, from 2.3.0a2); `before` `0`: 2.2 shows no last known position | widens: last known positions reach every Home Assistant user and the recorder |
+  | `updates.check` (new, [ADR 0039](0039-the-daily-update-check-and-the-update-entity.md)) | `true` (2.3.0, from 2.3.0a3); `before` `false`: 2.2 has no check | widens: the container's address reaches GitHub once a day |
 
   `clean_received`, `heard_nodes` and `publish_channels` came with 2.0.0a1 (`CHANGELOG.md:955-962`).
 * **Recommendations.** A recommendation is a last resort: if the gateway can derive a value from
   what it knows, it derives it, and the entry recommends *let the gateway decide*. A
   recommendation is for a value judgement a person must own: privacy, security, a feature with a
-  trade-off. A key whose default changed recommends the new default from that version on. The
-  first entries:
+  trade-off. A key whose default changed recommends the new default from that version on, with
+  one exception: `radio_controls`, a grant that is on by default for new installations and not
+  recommended to existing ones. An update from 2.1 asks it once as a `changes_now` item; an
+  unattended one writes `false` (rule 3), and nothing asks again. The entries:
 
   | Key | Recommended | Since | Concern | Effect of taking it |
   | --- | --- | --- | --- | --- |
   | `messages.clean_received` | `true` | 2.3.0 | security | neutral |
   | `airtime.burst_s` | let the gateway decide | 2.3.0 | reliability | neutral |
   | `contacts.heard_nodes` | `"full"` | 2.2.0 | feature | widens |
-  | `telemetry.last_known_days` | `7` | 2.3.0 | feature | widens (from `0`) |
+  | `telemetry.last_known_days` | `7` | 2.3.0 | feature | widens (from fewer days) |
+  | `updates.check` | `true` | 2.3.0 | security | widens |
   | `messages.publish_channels` | `"targets"` | 2.0.0 | privacy | deletes (from `"all"`: the next start deletes the other channels' messages) |
   | `diagnostics.log_level` | `"info"`, only while the file has `"debug"` (`applies`) | 2.0.0 | privacy | neutral (from `"debug"`: logs less) |
   | `diagnostics.publish_rx_log` | `false` | 2.0.0 | privacy | neutral |
-  | `mqtt.password_file` | a file, when `password` is inline | 2.0.0 | security | neutral |
 
-  Later releases add their own: free commands (#176, grants), the maintenance port (#187,
-  grants), installing updates from Home Assistant (grants), `[contacts] replace_targets` (#167,
-  grants). No recommendation depends on a region: the band-derived duty cycle stays a default the
-  file can change (#174, decided 2026-11-15).
+  The concern says why a value is recommended, the effect what taking it does: the update check
+  is recommended for security and widens. An inline broker password gets no recommendation:
+  `--reconfigure` already moves it into its file, so a second writer in the review would gain
+  nothing. Later releases add their own: free commands (#176, grants), the maintenance port
+  (#187, grants), installing updates from Home Assistant (grants), `[contacts] replace_targets`
+  (#167, grants). No recommendation depends on a region: the band-derived duty cycle stays a
+  default the file can change (#174, decided 2026-11-15).
 * **Effect.** Each change has one effect, the weightiest: *deletes*, then *grants*, then
   *widens*, then *neutral*. *Deletes* means stored data: a start that deletes rows of the history
   or the state. Cleaning texts that arrive later deletes nothing stored. So the `clean_received`
@@ -199,21 +206,25 @@ class Key:
   more of other people's data published or kept, and the household's own data logged or sent off
   the host (`"debug"` writes texts, positions and keys into the journal; the daily update check
   shows the container's address to GitHub). *Grants* and *widens* are told apart for the words
-  the administrator reads (a right, or more data and whose); every consent rule below treats them
-  alike.
+  the administrator reads (a right, or more kept, shown or sent); every consent rule below treats
+  them alike.
 * **An effect belongs to a move**, from the value in effect to the new one: `"info"` logs less
   than `"debug"` and more than `"warning"`. Where the value in effect decides, `effect` is a
   function of it, and the review computes each item's effect from the file. `log_level`'s
   recommendation also applies only to `"debug"`, so a quieter file is not asked at all.
 * **Who may change it** (`How`). One of: *the installer* (a dialog of the default or the advanced
-  setup, named), *the file* (an answers file or by hand), *the gateway* (it decides unless the
-  file sets the key), *the radio* (a seed key of
-  [ADR 0020](0020-managed-radio-profile-for-the-observer.md): a change made in the MeshCore app
-  is kept). The maintenance port (2.4) adds *the MeshCore app during maintenance*. Home Assistant
-  gets a value here only if household overrides are built (open, below).
-* **Core stays pure.** `Context` holds the values in effect as a dotted mapping and the radio's
-  modulation when known. `core` imports no `config` (`tests/test_architecture.py`); `config.py`
-  reads the registry.
+  setup), *the file* (an answers file or by hand), *the gateway* (it decides unless the file sets
+  the key). The docs table prints it as the column *Changed by*, so the field is read and its
+  test guards it. The maintenance port (2.4) adds *the MeshCore app during maintenance*. Home
+  Assistant gets a value here only if household overrides are built (open, below).
+* **Core stays pure.** `Context` holds the values in effect as a dotted mapping. What a key the
+  gateway decides gives at this installation comes from the caller (`review(..., derived=...)`),
+  which `config review` reads from the state directory (*The derived burst*, below). `core`
+  imports no `config` (`tests/test_architecture.py`); `config.py` reads the registry.
+
+Only the new version knows what changed. The registry makes that knowledge executable: each
+changed default reaches each installation once, with consent that follows its effect, and the
+docs, the review, Home Assistant and `release.json` read one table.
 
 ### What reads the registry, and what keeps it true
 
@@ -222,31 +233,41 @@ class Key:
 | The parser (`config.py`) | the answer types | it builds them from the registry |
 | `config review` (below) | everything | it is the registry's own function |
 | The `config` document's `review` section | open and kept items of allowlisted keys | the document's allowlist test |
-| `docs/configuration.md` | a generated table *Recommended values and changed defaults* between markers | `python3 tools/recommendations.py` writes it, as `tools/platform_notes_index.py` writes its index; `tests/test_docs.py` fails while it differs |
-| `CHANGELOG.md` | each version's section names every key whose default or recommendation changes in it | a test of `[Unreleased]` and of each released section, beside `tests/test_release_notes.py` |
-| `tools/release_plan.py` | a default changed against the last release needs a `Default` entry with the version being released | the snapshot already classes it as *Changed*; the plan gains this one check |
+| `docs/configuration.md` | a generated table *Recommended values and changed defaults* between markers, with the column *Changed by* | `python3 tools/recommendations.py` writes it, as `tools/platform_notes_index.py` writes its index; `tests/test_settings.py` fails while it differs |
+| *Settings* on the dashboard | a marked row for every recommended key the `config` document shows | `tests/test_dashboard.py` |
+| `CHANGELOG.md` | each version's section names every key whose default or recommendation changes in it | a test of `[Unreleased]` and of each released section (#255) |
+| `tools/release_plan.py` | a default changed against the last release needs a `Default` entry with the version being released | the snapshot already classes it as *Changed*; the plan gains this one check (#255) |
 | The catalogs | `title` and `reason` msgids | `make translations`; a length test per language |
-| `release.json` (ADR 0039) | this version's recommendations | built by `make release`; not decided here |
+| `release.json` (ADR 0039) | this version's recommendations | built by `make release`; decided there |
 
 **Guard tests** (`tests/test_settings.py`):
 
 * The registry's keys and the keys the parser reads are the same set. The parser's recorder of
   `tests/test_config.py` (`settings_read`) lists them.
-* Every key is in its section's table of `docs/configuration.md` (the parse that
-  `tests/test_dashboard.py:3080-3092` already does).
-* The last `Default` equals what `parse_config` of a minimal file gives; `DERIVED` equals the
-  parser's unset value.
-* Histories are ordered and their versions valid. A first entry that is not neutral names
-  `before`, and `parse_config` with `before` behaves as the version before the key (a fixture
-  per such key).
-* For every recommended key with a finite set of values (booleans and choices), the effect of
-  the move from each allowed value to the recommended one: a move that publishes, keeps, logs or
-  sends more is never neutral, so never preselected.
-* A key whose default changed recommends the new default from that version.
+* Every key is in its section's table of `docs/configuration.md`.
+* The last `Default` equals what `parse_config` of a minimal file gives; a derived default
+  (`None`) equals the parser's unset value.
+* Histories are ordered and their versions valid; a first entry that is not neutral names
+  `before`; `pre` is a pre-release of its entry's release.
+* For `heard_nodes`, `publish_channels` and `clean_received`, the effect of the move to the
+  recommended value: a move that publishes, keeps, logs or sends more is never neutral, so never
+  preselected. The table for every recommended key is one of the guards still to build.
+* A key whose default changed recommends the new default from that version, `radio_controls`
+  excepted (above).
 * Every `title` is at most 60 and every `reason` at most 140 characters in every shipped
   language and in the pseudo-language `xx`; neither holds a tab or a line break.
 
-So a changed default cannot ship without its history entry, its changelog line and its docs row.
+**Guards still to build, before 2.3.0** (#255). Today a `Default` changed in place still passes
+the parser test: no history entry, no item, and existing installations change without a word.
+So: the release plan refuses a changed default whose `since` did not move, through the
+public-interface snapshot, with a fixture test as the release-plan tests have; the changelog test
+above; a table of the expected effect for every recommended key and every allowed value of a
+finite set, whose keys equal the registry's recommended keys; for every key with `before`, a
+minimal file with that value loads and gives it, since rule 3 writes it; a property test that no
+secret appears in `--json`, `--list`, `--plan`, the report or the `review` section, and one that
+`--apply` is idempotent. No golden files: the fit and item tests check the texts, and golden JSON
+in three languages would have to be written again with every text change. With these guards, a
+changed default cannot ship without its history entry, its changelog line and its docs row.
 
 ### The derived burst (#181)
 
@@ -262,17 +283,28 @@ budget.
 * **Set, it stays exact.** An administrator may want short peaks low. The 2.2.1 warnings apply.
 * **The budget resizes without a gift.** A new method, `AirtimeBudget.resize` (`core/budget.py:16`
   has none today), keeps the tokens, at most the new capacity; growing adds none, so a reconnect
-  gains nothing. The state file's `airtime` record
-  (`state.py:896-901`) gains the effective burst and the modulation, so a start before the radio
-  connects uses the last effective burst. Without either, the floor applies: 10 s.
+  gains nothing. The connect keeps the effective burst and the radio's modulation in memory, and
+  the next save of the budget's level writes them into the state file's `airtime` record
+  (`state.py:896-901`), at the latest the stop: a crash before it loses only the record of this
+  connect. A start before the radio connects uses the last effective burst; a fresh start has the
+  floor, 10 s, and the budget grows without tokens.
 * **One fact, published where state lives.** `state` gains `airtime_burst_s` (the value in effect)
   and `airtime_burst_source` (`configured` or `derived`). *Airtime available* shows both as
   attributes, beside `budget_s_per_hour` (`mqtt/discovery.py:243-259`). The `config` document
   keeps `airtime.burst_s` as a number: its documented meaning is "the value in effect"
-  (`docs/mqtt-api.md:1108-1109`), so it shows the same number, computed by the same function. A
-  test keeps the two equal.
+  (`docs/mqtt-api.md:1108-1109`), so it shows the budget's capacity itself, which a test compares
+  with `state`.
+* **In the registry** the derived default is `None` with `How.GATEWAY`. The review takes what it
+  gives at this installation (`derived`); a changed default whose value is unknown there is no
+  item. `config review` reads it from `--state-dir`: from the modulation of 2.3's `airtime`
+  record, or from 2.2's `longest_s`, the airtime of a long message (2.2 stores no modulation).
+  Twice that, rounded up, at most 10 s keeps 10 s; anything more is an item whose new value is
+  "set by the gateway". So the update into 2.3 has only that, and most updates do not ask.
+  Taking it leaves the key unset.
 * **The regulatory bound is unchanged.** It is the radio's own limiter, 10 % in the 10 % band by
-  the managed profile. A larger burst changes the gateway's short-term peaks, not the hour.
+  the managed profile, and the hourly budget. A larger burst changes the gateway's short-term
+  peaks, not the hour: at the slowest presets up to 36 s, so that an advert and an alert fit
+  together.
 
 ### The installer stops pinning preferences
 
@@ -283,8 +315,10 @@ it never pins. The preferences are
 `homeassistant.discovery`, `homeassistant.device_name` and `messages.ascii_only`. Identity and
 connection settings stay written: `mqtt.base_topic`, `mqtt.node_id`, `mqtt.port`, `mqtt.tls` and
 `homeassistant.language` (the language menu's choice). Brokers, ACLs and entity IDs refer to them.
-Files of earlier installations keep their pins; the review says when a value "is the default of
-the version that wrote it".
+Files of earlier installations keep their pins, because nothing tells a pin apart from a
+deliberate choice, and they do no harm while those three defaults stay. A hint that a value "is
+the default of the version that wrote it" comes with the first release that changes one of them
+(*Revisit when*).
 
 ### `config review`
 
@@ -296,51 +330,68 @@ the broker.
 meshcore-home-gateway config review [--config FILE] [--from-version X.Y.Z] [--state-dir DIR]
                                     [--json | --list | --plan DECISIONS
                                      | --apply DECISIONS --output FILE [--group G]
-                                       [--password-file PATH]]
+                                       [--unattended]]
 ```
 
 * `--from-version`: the installed version. Without it there are no changed defaults to report. A
-  pre-release counts as its release: 2.3.0rc1 ships 2.3.0's program.
-* `--state-dir`: read only. It tells the program the radio's last modulation, so the derived burst
-  is known. A state file of 2.2 keeps the airtime of a long message (`longest_s`), which tells
-  whether the derived burst stays 10 s: an advert is shorter than a long message.
-* `--json`: items, notes and kept marks, for people and other tools.
+  pre-release counts as its release (2.3.0rc1 ships 2.3.0's program), but for a change that
+  grants or widens as the release before it (*Pre-releases*, below).
+* `--state-dir`: read only. It gives the derived burst at this installation (above) and, for an
+  item that deletes, how many rows the next start would delete. The installer passes it to
+  `--list`, `--plan` and `--apply`, so that all three see the same items.
+* `--json`: the version and the items, with `deletes_rows` for an item that deletes when
+  `--state-dir` is given, for other tools. Notes and kept marks follow when something reads them:
+  JSON keys are additive.
 * `--list`: for the installer. Tab-separated lines whose first field names the kind of line, as
   `probe --list` does: the header (versions, the language of the texts, counts), `item` (key,
-  kind, the preselected answer, the text), `choice` (key, word, label), `note`, `prompt`. New line
-  kinds stay compatible. The texts arrive finished, translated and fitted.
-* `--plan DECISIONS`: the final screen's text. It writes nothing.
+  kind, the preselected answer, the text), `choice` (key, word, label), the menu before many
+  items (`bulk`, its choices `bulk_choice`), `prompt`. New line kinds stay compatible. The texts
+  arrive finished, translated, numbered ("1 of 3") and wrapped to 74 cells, for `printf %b`.
+* `--plan DECISIONS`: the final screen's part on the settings and the notes for after the update
+  (at most 4 lines). The installer adds the first line and the line on the kept file in its own
+  language. It writes nothing.
 * `--apply DECISIONS --output FILE`: writes the new file through the same `config answers` and
-  `render_config` round trip as `--reconfigure` (mode 0640, `--group`). DECISIONS is `-` or a
-  file of `KEY=recommended|keep|later|export` lines. Only keys that are open items of this review
-  are accepted; anything else is a usage error and writes nothing.
-* Without a mode: a report for people, with the exact answer line per item. It serves Linux
-  systems without the Proxmox installer (`docs/deployment.md` §3).
+  `render_config` round trip as `--reconfigure` (mode 0640, `--group`), and prints the notes in
+  full, for the log. DECISIONS is `-` or a file of `review.KEY=recommended|keep|later` lines
+  (`review.` may be left out). Only keys that are open items of this review are accepted; any
+  other key or word is a usage error and writes nothing. Answers that change nothing write no
+  file.
+* `--apply DECISIONS --unattended`: DECISIONS holds an answers file's `review` and `review.KEY`
+  lines, and the table of *Unattended runs* decides the rest; it logs each item left open.
+* Without a mode: a report for people, with the exact answer line per item,
+  `review.messages.clean_received=recommended`, which an answers file and `--apply` take. It
+  serves Linux systems without the Proxmox installer (`docs/deployment.md` §3).
 * Exit status: 0 done (also with open items), 2 usage error, 78 a file that cannot be reviewed.
 
-**Kinds of item.** The kind decides the choices and the preselected answer:
+**Kinds of item.** The kind decides the choices:
 
 | Kind | When | Choices |
 | --- | --- | --- |
-| `changes_now` | a default changed after `--from-version`, the file does not set the key, and the value in effect changes for this installation | *Take the new behaviour* / *Keep the old behaviour* (writes the old value); with *deletes*, *Export first* too |
-| `deviates` | the file sets a value other than the recommendation | *Take the recommended* / *Keep mine (not asked again)* / *Decide later*; with *deletes*, *Export first, then take it* too |
+| `changes_now` | a default changed after `--from-version`, the file does not set the key, and the value in effect changes for this installation | *Take the new behaviour* / *Keep the old behaviour* (writes the old value) |
+| `deviates` | the file sets a value other than the recommendation | *Take the recommended* / *Keep mine (not asked again)* / *Decide later* |
 | `offered` | the file does not set the key, and the default is not the recommendation | as `deviates` |
-| `deprecated` | the file sets a key that goes in the next major | *Replace it* / *Keep until 3.0 (asked again)* |
 
-**Items that delete.** Every item whose taking deletes stored data offers *Export first* and
-takes the decision word `export`, whatever its kind. Rule 1 decides what is preselected: *Export
-first* for a `changes_now` item, whose deletion the release decided; *Keep* for the others, where
-taking is a choice. With `--state-dir` the item says how many rows the first start would delete,
-counted read only in the history. 2.3 has one such item: `messages.publish_channels = "targets"`
-taken from `"all"`, which deletes the messages of the channels that are not published at the next
-start (`wiring.py:252`).
+**Items that delete.** An item whose taking deletes stored data says so, and with `--state-dir`
+how many rows the next start would delete, counted read only in the history. It offers the
+answers of its kind, with *Keep* preselected (rule 1). 2.3 has one such item:
+`messages.publish_channels = "targets"` taken from `"all"`, which deletes at the next start the
+received messages of the channels that are not published (`wiring.py:345`). Those are mostly
+strangers' messages on the *Public* channel, which the history keeps for at most
+`messages_days` anyway; the household's chats and the gateway's own messages stay. The review
+offers no answer that exports. An export would have to finish before the service starts again,
+and `--update` starts it right after the switch; a copy of strangers' messages also works against
+the reason of the recommendation. Whoever wants a copy answers *Decide later*, runs
+`meshcore-home-gateway history export --table messages`, then takes the item with the installer's
+`--review CTID`; the `publish_channels` row of `configuration.md` says so, and the item's *More*
+line points there.
 
 Migrations and acceptances (a renamed key, a new rule between settings) are items of 3.0 only
 (as #186's design plans), with the same machinery.
 
 **Never an item:**
 
-* a key marked kept for this recommendation's `since` or a later one;
+* a key marked kept for this recommendation's `since` or a later one (but *Pre-releases*,
+  below);
 * a key whose value in effect already is the recommended one, or would not change by taking it;
 * anything the gateway decides itself, with two exceptions: the file pins it (then *Let the
   gateway decide* removes the line), or its default became derived after `--from-version` and the
@@ -359,61 +410,71 @@ what the docs and the file say. No item carries text from the mesh; a test keeps
 Decided by the maintainer on 2026-11-15, as recommended in the 2.3 plan (decision 5,
 [design §13.1](../design.md#131-release-23-the-foundations-and-updates-that-ask)):
 
-1. **Preselection.** The recommended value is preselected only when taking it is *neutral*: it
-   grants nothing, widens nothing and deletes no stored data. Otherwise *Keep* is preselected.
-   Before a first start that deletes data because the release changed a default, *Export first*
-   is preselected; the deletion stays the release's decided default.
+1. **Preselection.** The preselected answer leaves the value in effect, unless taking the
+   recommended value is *neutral*: it grants nothing, widens nothing and deletes no stored data.
+   So *Take* for a neutral item and for a changed default the installed pre-release already had
+   (*Pre-releases*, below), and *Keep* for every other item, one that deletes included.
 2. **An unattended run without a `review` answer changes nothing the file sets and records
    nothing as kept.** `review` and `review.KEY` answers act as the table of *Unattended runs*
    says. The next interactive review asks again, and Home Assistant shows the open items
    meanwhile. This is debconf's rule: under a non-interactive frontend a question is not marked
    as seen (`Debconf/ConfModule.pm:188-197`, debconf 1.5.86).
 3. **A changed default that grants or widens is written with its old value by an unattended
-   update.** The behaviour then changes only with a person's answer: the next interactive review
-   shows the key as `deviates`, with *Keep* preselected.
+   update.** An unset key follows the new default, so writing the old value is the only way to
+   keep the old behaviour without a person. The behaviour then changes only with a person's
+   answer: the log names each line, *Settings* marks it, and the next interactive review shows
+   the key as `deviates`, with *Keep* preselected. An installation updated by cron loses nothing
+   it had.
 4. **`review=recommended` in an answers file takes only neutral items.** An item that grants,
-   widens or deletes needs its own line, `review.KEY=recommended`.
-5. **"Keep mine" is kept in the file** as `[settings] kept = ["key@version"]`.
+   widens or deletes needs its own line, `review.KEY=recommended`. An answers file is passed
+   again at every update, so a general word written for 2.3 must not consent to the grants of
+   later releases: the maintenance port (2.4), updates installed from Home Assistant (2.5).
+5. **"Keep mine" is kept in the file** as `[settings] kept = ["key@version"]`. *Keep* of a
+   changed default writes the old value and marks it kept, except where an unattended run wrote
+   it without an answer (rule 3).
 6. **Taking a recommendation equal to the new default removes the line**, so the file follows the
-   defaults from then on. A kept mark for the key goes with it.
+   defaults from then on. A kept mark for the key goes with it. Taking a changed default leaves
+   the key unset.
 7. **The installer stops pinning preference defaults**, at a new installation and at
    `--reconfigure` (above).
 8. **Home Assistant shows recommendations read only** (below).
 9. **`deletes` means stored data**, so the decided `clean_received` flip applies everywhere.
 
-**The first item, by these rules.** The update into 2.3 asks about the new default of
+**The first items, by these rules.** The update into 2.3 asks about the new default of
 `[messages] clean_received` ([ADR 0034](0034-untrusted-text-from-the-mesh.md)), which is
 *neutral*. Where the file does not set the key, it is a `changes_now` item: the final screen lists
 it, and an unattended update applies it. Where the file sets `false`, it is a `deviates` item:
 *Take the recommended* is preselected, *Keep mine* is recorded in `[settings] kept`, and *Decide
-later* asks again at the next update; an unattended update changes nothing there. The second
-item is new: `[telemetry] last_known_days` ([ADR 0035](0035-the-companion-state-model.md)) widens,
-so an interactive update asks with *Keep the old behaviour* preselected, and an unattended one
-writes `last_known_days = 0`.
+later* asks again at the next update; an unattended update changes nothing there. Two new keys
+widen: `[telemetry] last_known_days` ([ADR 0035](0035-the-companion-state-model.md)) and
+`[updates] check` (ADR 0039). So an interactive update from 2.2 asks about each with *Keep the old
+behaviour* preselected, and an unattended one writes `last_known_days = 0` and `check = false`.
 
-### `[settings] kept`
+### Pre-releases
 
-```toml
-[settings]
-kept = ["contacts.heard_nodes@2.2.0", "messages.clean_received@2.3.0"]
-```
+Decided by the maintainer on 2026-11-16 (#186):
 
-* A list of `KEY@X.Y.Z` strings. A mark hides the key's recommendations up to that version. A
-  newer recommendation for the key asks again.
-* A malformed entry is an error, like any setting. A key the version does not know is accepted: a
-  newer version wrote it.
-* Answer type `list`, so `config answers` and `config render` round-trip it and `--reconfigure`
-  keeps it. An inline table (`settings.md` S9) cannot round-trip: `config answers` writes a
-  sub-table's keys with three dots (`config.py:1056-1058`), and `render_config` splits at the last
-  dot (`config.py:1017`), finds no such answer and refuses it.
-* It changes no behaviour of the gateway; it only decides what is asked and what *Settings*
-  marks. Editing it by hand is safe. A forged mark can hide a question, never change a setting,
-  and the file is root's ([ADR 0006](0006-deployment-in-an-unprivileged-proxmox-container.md)).
-* It lives in the file, not the state directory: next to the value it explains, in the
-  configuration's backup, and readable by the service, which shows the marks. A comment cannot
-  work: rendering drops comments.
-* `[settings]` is a new optional table, a compatible change. Round 1 reserved the same table for
-  `changeable` (household overrides, open below).
+* **An installed pre-release counts as its release, but as the release before it for a change
+  that grants or widens**, so that the review asks about it again (`changed_after`). A
+  pre-release reaches only installations that name it, in practice the maintainer's tests; asking
+  again renews a consent given against a pre-release's texts.
+* **`Default.pre`** names the pre-release that brought a changed default, where an earlier
+  pre-release of its release did not have it: `last_known_days` came with 2.3.0a2, `check` with
+  2.3.0a3. Only an installed pre-release from that one on had it (`Item.early`); a default
+  without `pre` counts for every pre-release of its release. It is the least data that says this,
+  while `since` stays the release that the dialogs and the marks show.
+* **An early item keeps the value in effect.** Its dialog shows that value as the
+  administrator's (*Yours*) and preselects taking it (rule 1), and an unattended update keeps it.
+  So asking again costs one Enter and never turns off what is in effect. From an earlier
+  pre-release, rule 3 applies: an unattended update from 2.3.0a1 writes `last_known_days = 0` and
+  `check = false`, one from 2.3.0a2 writes `check = false`, and the log names each.
+* **A kept mark does not end such a question** while a pre-release of the mark's version is
+  installed: *Keep* answered in 2.3.0a1 writes `KEY@2.3.0`, and the review asks again at the
+  next pre-release and at 2.3.0, then keeps it. A mark records no pre-release, so one written by
+  2.3.0 itself and then taken back to a pre-release asks again too, which errs to ask.
+* **The notes after an update compare whole versions**, pre-releases in their order, so 2.3.0a1
+  to 2.3.0a2 has them. After a pre-release, `broker acl --since` names the lines of its release
+  too, since the table names releases, not the pre-release that brought a line.
 
 ### The installer: `--update`, `--review` and `--reconfigure`
 
@@ -426,42 +487,61 @@ final answer.
 | 2 | container | **stage**: the new zipapp under its temporary name, verified as today (`SHA256SUMS` and the digest the installer pins, `lxc.sh:748-803`); it stays staged. `die`, the error trap and the signal trap remove it |
 | 3 | container | `config review --list` with the staged program, the installed version (`meshcore-home-gateway --version`, as `--reconfigure` reads it, `lxc.sh:1570`) and the state directory. A staged version without the command skips steps 3–5, as `check-config --broker` is detected today (`lxc.sh:510`) |
 | 4 | host | **ask** (below), only with a terminal and something to show |
-| 5 | container | `--plan`, the final screen, then `--apply` into `config.toml.new` and `check-config` of it with the staged program |
-| 6 | container | **switch**, by the staged program: `install switch` (below). The program first; then, only if step 5 wrote a file, the old file is kept as `config.toml.<old version>` (0640, the same owner and group) and the new one moved in place |
+| 5 | container | `--plan`, the final screen, then `--apply` into `config.toml.new` and `check-config` of it with the staged program. A `config.toml.new` that an earlier run left behind goes first, so that answers which change nothing never put it in place |
+| 6 | container | **switch**, by the staged program: `install switch` (below). If step 5 wrote a file, the old one is kept first as `config.toml.<old version>` (0640, the same owner and group); then the program, then the new file; the units last |
 | 7 | container | restart, self-test, the final log: what was taken, kept and left for later, and the notes |
 
-* **The program switches first.** If the host dies between the two renames, the new program runs
-  with the old file, which it accepted in step 5. The other order could leave the old program with
-  a `[settings]` table it refuses at its next start.
+* **The program switches before the file.** The other order could leave the old program with a
+  `[settings]` table it refuses at its next start. The units, systemd's reload and the check's
+  timer come after both: a failure there (a failing `systemctl`) must not leave the new program
+  with the old file, which it would take at its next start with the defaults the review had kept
+  off, while a run of `--update` again compares with the new version and no longer asks. A failed
+  kept copy (a full disk) switches nothing; a failure after it leaves program and file matching
+  but for the two renames between them. For an update the installer then says that the switch
+  stopped part way and to run `--update` again; for a new installation, that the version was not
+  installed, next to how to remove the container, since `--update` refuses a container without a
+  configuration.
+* **The staged program switches itself only when the script runs as root in the container**, as
+  `pct exec` does; otherwise, and for a version before 2.3, the shell's lines switch.
 * **No comment is lost silently.** A file is written only when an answer writes. The old file is
-  kept, and the final screen says so. The standard library has no TOML writer, so re-rendering
-  drops comments, as `--reconfigure` does today.
+  kept, and the final screen says "If anything changes, the configuration before is kept as …",
+  since the answers decide whether a file is written. The standard library has no TOML writer, so
+  re-rendering drops comments, as `--reconfigure` does today. A roll back needs the kept file in
+  any case: rule 3 writes keys that 2.2 refuses (`telemetry.last_known_days` is an unknown setting
+  there), so the roll back of `docs/deployment.md` puts `config.toml.<old version>` back before
+  the restart.
 * **Notes for after the update** come from the new version: a broker ACL line Home Assistant's
   user needs, from one table of Home Assistant's topics with the version each appeared
   (`meshcore-home-gateway broker acl` prints it; `docs/mqtt-api.md`'s example comes from the same
   table), "not needed with Home Assistant's Mosquitto app"; and "make the dashboard again" until
-  the strategy of #169.
+  the strategy of #169. `config review --plan` gives them for the final screen and `--apply` for
+  the log.
 * **`--review CTID`** (new): the same loop against the *installed* version, without packages,
   staging or switch. When an answer writes, the old file is kept as
   `config.toml.<version>.review` and the service restarts. *Settings* points to it for "decide
   now".
 * **`--reconfigure`** ends with the same review of the installed version, because it re-renders
-  the file anyway.
+  the file anyway. It writes the configuration and the password file before its review, while the
+  service is stopped, so it copies both first (`config.toml.reconfigure`,
+  `mqtt-password.reconfigure`). Until the review is done, an error, *Cancel* or an interruption
+  puts them back, a password file that was not there removed, before the service starts again;
+  the copies go once the review is done. Rendering both into `.new` files was not chosen: the
+  file names the password file's path, which `config render` writes.
 * **Without a terminal and with nothing open, `--update` behaves as today**, without whiptail
-  (`test_update_needs_no_whiptail`, `tests/test_installer.py:1652`).
+  (`test_update_needs_no_whiptail`, `tests/test_installer.py`).
 
 ### What the administrator sees
 
 **The frontend.** Interactive means: standard input is a terminal and no `--answers` was given.
-Then whiptail when installed, else numbered plain prompts. **The language** is the file's
-`[homeassistant] language`: the program writes its texts in it and names it in the header line,
-and the installer loads that language pack (digest checked) for whiptail's buttons. No language
-menu.
+Then whiptail when installed, else numbered plain prompts; both are one shell function,
+`review_menu`. **The language** is the file's `[homeassistant] language`: the program writes its
+texts in it and names it in the header line, and the installer loads that language pack (digest
+checked) for whiptail's buttons. No language menu.
 
-**Which items are asked.** An item that grants, widens or deletes, and every `deviates`,
-`offered` and `deprecated` item, gets its own dialog. A neutral `changes_now` item is not asked
-one by one: the final screen lists it, with *Go through the changes one by one* to keep an old
-behaviour. An update whose only items are neutral changed defaults is one screen.
+**Which items are asked.** An item that grants, widens or deletes, and every `deviates` and
+`offered` item, gets its own dialog. A neutral `changes_now` item is not asked one by one: the
+final screen lists it, with *Go through the changes one by one* to keep an old behaviour. An
+update whose only items are neutral changed defaults is one screen.
 
 **Many items.** With four or more items to ask, one menu comes first:
 
@@ -470,7 +550,7 @@ behaviour. An update whose only items are neutral changed defaults is one screen
 │ 5 settings to decide before the update to 2.4.0.                            │
 │                                                                              │
 │ 3 grant nothing, widen nothing and delete nothing:                           │
-│   [diagnostics] log_level, [mqtt] password_file, [airtime] burst_s           │
+│   [diagnostics] log_level, [messages] clean_received, [airtime] burst_s      │
 │ 2 need your answer:                                                          │
 │   [commands] free (gives a right), [maintenance] enabled (gives a right)     │
 │                                                                              │
@@ -481,6 +561,9 @@ behaviour. An update whose only items are neutral changed defaults is one screen
 │                    <Ok>                          <Cancel>                    │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
+
+After a key, the menu says what taking it does in two words: *gives a right*, *shares more* or
+*deletes data*.
 
 **One item** (a menu of 20x78 with its choices as the list: 10 lines of text above 3 choices):
 
@@ -509,16 +592,21 @@ The reason reuses the words of today's warning (`config_checks.py:197-207`).
 * `--notags`: the items alone, the answer word as the hidden tag, as 2.2.1's menus do.
   `--default-item` carries the preselection. `--` comes before the text, as in every whiptail
   call of the installer.
-* An item that grants says what: "Gives every sender in `[commands] senders` free commands"; one
-  that widens says whose data: "Publishes the names of other people's radios". The words come from
-  the effect and the reason.
+* A changed default shows *Until now* (the old default) and *New default*; a recommendation
+  *Yours* (the value in effect) and *Recommended*. A changed default that an installed
+  pre-release already had shows the value in effect as *Yours* (*Pre-releases*).
+* An item that grants says "Taking it gives someone a right."; one that widens, "Taking it keeps,
+  shows or sends more than now."; one that deletes, how many stored messages the next start
+  deletes. The reason says what goes where and who sees it: of the update check, that GitHub
+  sees this home's address once a day; of heard nodes, that strangers' names are kept.
 * *Cancel* or Esc cancels the update: the staged file goes, the old version keeps running,
   nothing was written.
 * The program fits each text to the lines its menu shows (10 above 3 choices, 9 above 4) and
   each label to 72 columns, in every language. Its tests use 2.2.1's model of whiptail's wrap.
 
 **The final screen** (a menu of 24x78: 14 lines of text above 3 choices; *Update now*
-preselected):
+preselected). The installer's first line and the line on the kept file take up to two lines
+each, so `--plan` has 9; `test_the_review_screens_fit` checks it.
 
 ```text
 ┌──────────────────────── meshcore-home-gateway 2.3.0 ────────────────────────┐
@@ -533,7 +621,7 @@ preselected):
 │   Home Assistant's broker user needs one more line (not with the             │
 │   Mosquitto app): topic write meshcore/radio1/situation/set                  │
 │   Make the dashboard again: docs/home-assistant.md#dashboard                 │
-│ The configuration before is kept as config.toml.2.2.0.                       │
+│ If anything changes, the configuration before is kept as config.toml.2.2.0.  │
 │                                                                              │
 │          Update now                                                          │
 │          Go through the changes one by one                                   │
@@ -553,7 +641,7 @@ meshcore-home-gateway 2.3.0, 1 of 2: Names, signal and time of radios nearby
   Yours:        "keys"
   Recommended:  "full"      since 2.2, feature
   Keeps the names, signal and time of the radios heard nearby, for Add heard node.
-  Taking it publishes more of other people's data.
+  Taking it keeps, shows or sends more than now.
   More: docs/configuration.md#contacts
   1  Take the recommended: "full"
   2  Keep mine: "keys" (not asked again)
@@ -569,46 +657,49 @@ again, and the end of input (Ctrl-D) cancels.
 ### Unattended runs
 
 An unattended run is one without a terminal (cron, `ssh` without `-t`) or one with
-`--answers FILE`.
+`--answers FILE`. The program applies the table, not the installer: `config review --apply
+DECISIONS --unattended` takes the answers file's `review` and `review.KEY` lines.
 
 | Item | No answer | `review=recommended` | `review=keep` | `review.KEY=…` |
 | --- | --- | --- | --- | --- |
 | `changes_now`, neutral | applies, as released | applies | the old value written, kept | as named |
-| `changes_now`, grants or widens | the old value written, not kept | the old value written | the old value written, kept | as named |
-| `changes_now`, deletes | applies, as released | applies | the old value written, kept | as named; `export` exports first |
-| `deviates`, `offered`, `deprecated`, neutral | unchanged, nothing recorded | taken | kept | as named |
-| the same, grants, widens or deletes | unchanged, nothing recorded | **unchanged** | kept | as named; `export` exports first |
+| `changes_now`, grants or widens | the old value written, not kept; from a pre-release that had it, the value it had | the same | the old value written, kept | as named |
+| `changes_now`, deletes | applies, as released | applies | the old value written, kept | as named |
+| `deviates`, `offered`, neutral | unchanged, nothing recorded | taken | kept | as named |
+| the same, grants, widens or deletes | unchanged, nothing recorded | **unchanged** | kept | as named |
 
-* `review` takes `recommended`, `keep` or `later`; `review.<key>` takes `recommended`, `keep`,
-  `later` or, for an item that deletes, `export`. They join the installer's answers
-  (`INSTALLER_KEYS`, `lxc.sh:53-54`). An unknown review key, or one that is no item of this
-  review, stops the run before anything is written. `review=later` keeps a terminal run silent.
+* `review` and `review.<key>` take `recommended`, `keep` or `later`. They join the installer's
+  answers (`INSTALLER_KEYS`, `lxc.sh:53-54`). Another word stops the run before it does anything;
+  an unknown review key, or one that is no item of this review, stops it before anything is
+  written. `review=later` keeps a terminal run silent.
 * Configuration keys in an answers file are ignored by `--update`, as today, now with one log
   line: passing an installation's answers again must not reconfigure.
 * The log names each open item in English, with how to decide it: "review:
   [messages] clean_received is false, recommended true since 2.3.0 (security); unchanged. Decide
-  with --review 105 in a terminal, or review.messages.clean_received=recommended in --answers".
+  with the installer's --review in a terminal, or review.messages.clean_received=recommended in
+  --answers". The report of `config review` prints the same answer line.
 * A changed default that deletes applies unattended because the release decided it, as 2.2's purge
   did. No changed default of 2.3 deletes stored data, but taking one of its recommendations does:
-  `messages.publish_channels = "targets"` from `"all"`. So 2.3 builds the count and *Export first*
-  of #186's design for every item that deletes (*Items that delete*, above). An unattended run
-  takes such an item only with its own line, `review.messages.publish_channels=recommended` or
-  `=export`.
+  `messages.publish_channels = "targets"` from `"all"`. An unattended run takes it only with its
+  own line, `review.messages.publish_channels=recommended`.
 
 ### The install steps move into the program (amends ADR 0006)
 
 The switch moves from the installer's shell into a program subcommand, run by the staged zipapp
-as root: `meshcore-home-gateway install switch --unit FILE [--config-new FILE]`. It puts the
-program under its versioned name, points `current.pyz` and `/usr/local/bin/meshcore-home-gateway`
-at it, installs the units, reloads systemd, and then switches the configuration as step 6 says.
-It refuses unless run as root from a file in `/usr/local/lib/meshcore-home-gateway/`. It imports
-what it needs before it renames its own file: zipimport reads a module by its path.
+as root: `meshcore-home-gateway install switch [--unit FILE] [--config-new FILE --keep FILE]`. It
+keeps the old configuration under the name `--keep` gives (`config.toml.<old version>` for
+`--update`, `config.toml.<version>.review` for `--review`), puts the program under its versioned
+name, points `current.pyz` and `/usr/local/bin/meshcore-home-gateway` at it, moves the new
+configuration in place, and then installs the units, reloads systemd and enables the update
+check's timer, as step 6 says. Without `--unit` the units stay as installed. It refuses unless run
+as root from a file in `/usr/local/lib/meshcore-home-gateway/`. It imports what it needs before it
+renames its own file: zipimport reads a module by its path.
 
 * **Why.** In 2.3 the gain is one tested switch of the program and the configuration, with their
-  modes and owners right: Python tests it as units, the shell only through stubs. The one later
-  reuse is the updater of 2.5 (installing from Home Assistant), which needs the switch without the
-  installer. ADR 0039's check unit needs none: it runs without root and only fetches
-  `release.json`, and the installer's own update installs its unit file.
+  modes and owners right: Python tests it as units, the shell only through stubs. It also installs
+  the units of ADR 0039's check, which the program carries, so that an update brings them. The
+  one later reuse is the updater of 2.5 (installing from Home Assistant), which needs the switch
+  without the installer.
 * **What stays in the shell:** packages, the journal limit, the user, staging (the download, the
   digests, the build of a source checkout), `check-config` and the dialogs.
 * **Bytes.** The installer keeps its five switch lines (`lxc.sh:866-870`) for a staged version
@@ -644,35 +735,47 @@ and at each radio connect, when the document is published anyway:
   in `other_open`. Whether the broker password is inline is not every user's business.
 * `derived: true` with `recommended: null` means "let the gateway decide".
 * `changes_now` items are not in it: after the update the new default simply is in effect.
+* The configuration remembers which registry keys the file sets (`settings.present`, read from
+  the file, never written), so that the document tells `deviates` from `offered`.
 * Codes and values only, never prose. The texts come from the catalogs by key.
 * The document's 15 KiB bound counts the section; the targets give way first, as today.
 * No new entity: the section becomes attributes of the existing *Configuration* sensor
   (`mqtt/discovery.py:336-347`), so nothing is announced or removed.
 
 **Marks on *Settings*** (today's view, `dashboard.yaml:2042-2199`; then the redesign of #170 and
-the strategy of #169, from the same codes):
+the strategy of #169, from the same codes), as the maintainer decided on 2026-11-16 and
+2026-11-21:
 
 * At the top, while something is open: "2 settings differ from what this version recommends.
-  Nothing is wrong: your administrator decides at the next update." An info line, never a warning
-  colour: an open recommendation is no problem now (ADR 0031).
-* The row of an open key, in its table *Setting / In this home*: under the value,
-  "Recommended since 2.3: on"; under the explanation, "Why: removes control and direction characters
-  from strangers' names and texts. Your administrator decides at the next update, or now with the
-  installer's `--review`." For a widening or granting item it adds what taking it would allow.
-* A kept key: "Kept on purpose by your administrator (recommended since 2.2)." The mark stores
-  the recommendation's `since`, not the version that asked.
+  Nothing is wrong, and nothing changes until your administrator decides." An info line, never a
+  warning colour: an open recommendation is no problem now (ADR 0031). It counts every open item
+  of the section.
+* Every shown key with a recommendation has a row, and the row of an open key carries its mark,
+  under the meaning of its setting: the recommended value first ("Recommended since 2.3.0: on"),
+  then *Why:* with the reason, which the generator writes into the dashboard in its language
+  (`["@reasons@"]`), for a widening or granting item what taking it does ("Taking it keeps, shows
+  or sends more than now."), and how the administrator decides ("Your administrator decides at
+  the next update, or now with the installer's --review."). The rows are `publish_channels`,
+  `clean_received` and `heard_nodes`, the airtime's burst, *Where a silent device was last*
+  (`last_known_days`, the days the map shows it) and *Daily check for a new version*
+  (`updates.check`); a test keeps every recommended key the document shows tied to a marked row,
+  so that the count at the top never points at nothing.
+* A kept value: "This value is kept on purpose by your administrator; another is recommended
+  since 2.2.0." The mark stores the recommendation's `since`, not the version that asked.
 * `other_open`: "1 more recommendation concerns a setting this page does not show. Your
   administrator's next update asks."
-* *Radio and airtime*: "bursts of 13 s, set by the gateway for this radio's settings" from
-  `state` when `airtime_burst_source` is `derived`.
-* The generator writes each key's title and reason into the dashboard in its language. A key it
-  does not know (a newer gateway) shows "Recommended since 2.4: value" without a reason.
+* *Radio and airtime*: "The gateway fits the bursts to this radio's settings." under the airtime
+  row when `state` says `derived`; the card's marks name that recommendation "set by the gateway
+  for this radio's settings", and a kept burst takes the common kept text.
+* A recommendation whose reason the dashboard lacks (a newer gateway's) shows its value without
+  *Why:*. A key the dashboard has no row for is counted at the top until the dashboard is made
+  again for the gateway's version.
 
 **Why no button.** A button would need a root writer of `config.toml`, fed by a request from the
-service. Every Home Assistant user could press it, and even a tightening can delete data
-(`publish_channels`) or break commands. Recommendations change a few times a year, at updates,
-when the administrator is present anyway. Revisit with updates installed from Home Assistant,
-whose install call only administrators may make.
+service. Every Home Assistant user has the same rights on entities, so every user could press it,
+and even a tightening can delete data (`publish_channels`) or break commands. Recommendations
+change a few times a year, at updates, when the administrator is present anyway. Revisit with
+updates installed from Home Assistant, whose install call only administrators may make.
 
 ### Public interfaces (all additive, ADR 0023)
 
@@ -693,21 +796,21 @@ terminal behave as today, plus log lines and the rules above.
   The update into 2.3 is the first that asks: `clean_received` is its first item.
 * Good, because nothing that grants, widens or deletes changes without a person's answer, and an
   unattended run is predictable.
-* Good, because one table feeds the parser's answer types, the review, the docs table, the
-  changelog check, the release plan and Home Assistant. A changed default cannot ship without its
-  history entry, changelog line and docs row.
+* Good, because one table feeds the parser's answer types, the review, the docs table, Home
+  Assistant and `release.json`, and with the guards of #255 the changelog check and the release
+  plan.
 * Good, because the household sees what is open, why, and who decides, without a shell.
 * Good, because the burst fits the radio's preset without a setting, and the household sees that
   the gateway set it.
 * Good, because the configuration switch, the kept copy and the units live in one tested program
   step, which the updater of 2.5 reuses.
-* Bad, because a file with `[settings]` is refused by versions before 2.3. A roll back needs the
-  kept `config.toml.<old version>`; `docs/deployment.md` says so, and `--rollback` (2.5) restores
-  it.
+* Bad, because a file with `[settings]`, or with a key that 2.3 brought, is refused by versions
+  before 2.3. A roll back needs the kept `config.toml.<old version>`; `docs/deployment.md` says
+  so, and `--rollback` (2.5) restores it.
 * Bad, because re-rendering drops comments. The old file is kept, and the final screen says so.
 * Bad, because every key needs an entry and every changed default a history line, a reason and
   its translations. The guard tests enforce it; it is work at every release that changes a
-  default.
+  default. Until #255, a default changed in place passes the tests without its history entry.
 * Bad, because a neutral changed default applies unattended, and a deleting one too, as releases
   do today. The log names each; the release's changelog decided it.
 * Bad, because an administrator who keeps a security recommendation keeps the weaker setting. It is
@@ -715,9 +818,13 @@ terminal behave as today, plus log lines and the rules above.
 * Bad, because the installer grows by the review's loop, within the 16.6 KB left. The legacy
   switch lines stay for older releases until 3.0, so two switch paths are kept and tested until
   then.
-* Bad, because a new key whose default shows more than before asks existing installations, and an
-  unattended update keeps the old behaviour. In 2.3 that is `last_known_days`: an unattended
-  update shows no last known positions until someone takes the default.
+* Bad, because a new key whose default shows or sends more than before asks existing
+  installations, and an unattended update keeps the old behaviour. In 2.3 that is
+  `last_known_days` and the update check: an unattended update shows no last known positions and
+  checks for no new version until someone takes the default.
+* Bad, because a pre-release's tester is asked again about each change that grants or widens at
+  every later pre-release and at the release; with the value in effect preselected, that is one
+  Enter each.
 * Bad, because the marks need a new dashboard until the strategy of #169 (2.5).
 * Neutral, because at slow presets the gateway's short-term peaks grow, within the radio's own
   limiter.
@@ -726,10 +833,10 @@ terminal behave as today, plus log lines and the rules above.
 
 * **B6, the container.** The review runs the staged program as root, as `check-config` does
   today. It writes the configuration as `config render` does (0640, the service's group), and the
-  password never leaves the container: the host's shell gets only `KEY=word` decisions, and no
-  output prints a secret (`mqtt.password` never; the password-file item says "in the
-  configuration file"). The service gains no right: it still cannot write its file. `kept` changes
-  no behaviour.
+  password never leaves the container: the host's shell gets only `review.KEY=word` decisions,
+  and no output prints a secret, since no credential is an item. The service gains no right: it
+  still cannot write its file. `kept` changes no behaviour. A forged mark can hide a question,
+  never change a setting, and the file is root's.
 * **B7, the project.** Nothing new is trusted. The staged program is the one verified against the
   release's `SHA256SUMS` and the pinned digest before it reviews anything.
 * **B4 and B5, Home Assistant and its users.** The `review` section adds allowlisted keys and codes
@@ -750,22 +857,22 @@ recommendation keeps the weaker setting.
 * **Registry** (`tests/test_settings.py`): the guard tests above; the derived burst per preset of
   the table of *Radio presets*, the cap, the floor, an explicit value untouched, `resize` keeping
   and never adding tokens, a start before the connect using the stored burst.
-* **`config review`** (`tests/test_config_review.py`): golden JSON in English, German and `xx` for
-  fixtures of each kind and effect; `kept` hides its `since` and not a later one; a pre-release
-  counts as its release; no changed defaults without `--from-version`; the pinned-default hint;
-  every `--list` text within its lines and columns in every language, by 2.2.1's wrap model;
-  backslashes round-trip through `printf %b`; the item of a deleting recommendation with its count
-  from a fixture history and *Export first*; an unpinned derived burst at a slow preset is a
-  `changes_now` item, and at EU/UK Narrow no item.
-* **`--apply`**: each answer per kind; idempotence (the review of the result lists only *later*
-  items); a property test that keys not named keep their values; an unknown key or word exits 2
-  and writes nothing; mode and group as `config render`; `kept` round-trips.
-* **No secret**: a property test with generated passwords, user names and hosts over `--json`,
-  `--list`, `--plan` and the `review` section. No mesh text in any item.
-* **Consent rules**: the registry test over every allowed value of each recommended key with a
-  finite set of values (above); nothing non-neutral preselected; a new key's first default with
-  its effect against the version before it (`last_known_days` from 2.2: *Keep the old behaviour*
-  preselected, `0` written unattended); the unattended table row by row.
+* **`config review`** (`tests/test_review.py`): the items of each kind and effect; `kept` hides
+  its `since` and not a later one, but not during a pre-release for a change that grants or
+  widens; a pre-release counts as its release, and as the one before for such a change, from its
+  `Default.pre` on; an early item shows the value in effect and preselects taking it; no changed
+  defaults without `--from-version`; every `--list` text within its lines and columns in every
+  language, by 2.2.1's wrap model; the deleting item with its answers, *Keep* preselected and its
+  count from a fixture history; the words of a widening item; the report's lines taken by
+  `--apply` and `--plan`; an unpinned derived burst at a slow preset is a `changes_now` item, and
+  at EU/UK Narrow no item.
+* **`--apply`**: each answer per kind; an unknown key or word (`export` too) exits 2 and writes
+  nothing; mode and group as `config render`; `kept` round-trips; answers that change nothing
+  write no file; the unattended table row by row. Idempotence and the absence of secrets as
+  properties are guards of #255.
+* **Consent rules**: nothing non-neutral preselected but an early item; a new key's first default
+  with its effect against the version before it (`last_known_days` from 2.2: *Keep the old
+  behaviour* preselected, `0` written unattended).
 * **Codes and texts**: the guard test of
   [design §6.12](../design.md#612-translations) covers the review's `kind`, `concern` and
   `effect` and `airtime_burst_source` in every shipped language.
@@ -773,21 +880,24 @@ recommendation keeps the weaker setting.
   environment variable, as it answers `probe --list` from `PROBE_PROFILE`): nothing open, no
   dialog, the file byte for byte, no whiptail needed; whiptail flows with `--default-item`, the
   bulk menu from four items, the final screen, *Cancel* leaving the old version and removing the
-  staged file; plain prompts in a pseudo terminal (empty line, digit, wrong answer, end of input);
-  the unattended table; a staged version without the command behaving as today; the switch order;
-  `config.toml.<old>` with its mode and group, and no copy when nothing was written; Ctrl-C
-  leaving everything as it was; the dialogs in `xx`; the size test; `shellcheck`.
+  staged file; plain prompts (empty line, digit, wrong answer, end of input); the unattended
+  table; an answers file with a word the review does not take stopping before anything is
+  written; a staged version without the command behaving as today; the switch order and a switch
+  that stops part way; `config.toml.<old>` with its mode and group, and no copy when nothing was
+  written; `--reconfigure` putting both files back; the dialogs in `xx`; the size test;
+  `shellcheck`.
 * **Pinning**: the answers a new installation sends hold none of the three preferences unless
   answered; `--reconfigure` of a file without them leaves them out, of one that sets them keeps
   them, and writes one whose shown dialog got another answer.
-* **`install switch`**: run from a built zipapp in a temporary root, the program before the file,
-  its own rename last.
-* **Home Assistant**: contract tests on 2026.10 and 2026.11 render the marks from documents with
-  open, kept and counted items; the allowlist test covers `review`; the browser check at 360x800
-  and 1280x800 in every language.
-* **Docs and release**: `tools/recommendations.py --check`; the changelog test; the release-plan
-  check of a changed default without history (a fixture tag in a temporary repository, as the
-  release-plan tests do).
+* **`install switch`** (`tests/test_install_switch.py`): run from a built zipapp in a temporary
+  root: the kept file first, then the program, then the new file, the units last.
+* **Home Assistant**: contract tests render the marks from documents with open, kept and counted
+  items; the allowlist test covers `review`; `tests/test_dashboard.py` ties every recommended key
+  the document shows to a marked row; the browser check at 360x800 and 1280x800 in every
+  language.
+* **Docs and release**: the generated table of `tools/recommendations.py` equals the docs; the
+  changelog test and the release-plan check of a changed default without history follow with
+  #255.
 * **Manual**: `tests/manual/installer_dialogs.py` drives an update with three items in the real
   whiptail; the hardware checklist gains an update from the previous release with one answer of
   each kind.
@@ -842,6 +952,11 @@ The draft of #185 (`zerotouch.md` §6.1).
 
 ## More Information
 
+Rewritten in place on 2026-12-04, while proposed, after the review of 2.3.0a3 (#186): the
+amendments of 2026-12-01, 2026-12-03 and 2026-12-04 folded into the text, the answer *Export
+first* removed, the preselected answer the one that leaves the value in effect, the parts not
+built named, and the registry's missing guards left to #255.
+
 ### Amended records
 
 Each carries a dated amendment line of 2026-11-15 that names this record as a proposal for
@@ -858,7 +973,7 @@ Each carries a dated amendment line of 2026-11-15 that names this record as a pr
 
 Decided by the maintainer on 2026-11-15, as recommended in the 2.3 plan
 ([design §13.1](../design.md#131-release-23-the-foundations-and-updates-that-ask)) and in the
-analyses of #174, #181, #185 and #186:
+analyses of #174, #181, #185 and #186, and later as dated:
 
 | Decision | Outcome |
 | --- | --- |
@@ -872,8 +987,11 @@ analyses of #174, #181, #185 and #186:
 | The derived burst (#181) | derived from the preset, capped at one hour's budget; the effective value and its source in `state` |
 | The in-container install steps | moved into the program, as the 2.3 plan proposed |
 | The band-derived duty cycle (decision 11) | a default the file can change, not a recommendation by region |
+| Pre-releases (2026-11-16) | a pre-release counts as the release before it for a change that grants or widens; a kept mark does not end that question during a pre-release of its version |
+| The marks of *Settings* (2026-11-16, 2026-11-21) | under the meaning of the setting: the recommended value, *Why:*, how the administrator decides; the top line says that nothing changes until the administrator decides |
+| *Export first* (2026-12-04, after the review of 2.3.0a3) | removed: the item that deletes says how many rows, and configuration.md names the way to a copy |
 
-Refinements of this record, for the review of this pull request:
+Refinements against #186's design and the 2.3 plan:
 
 * *Grants* and *widens* are two effects, not one flag as in #186's design: the consent rules
   speak of what "grants" and of what "widens access". The administrator reads which; every rule
@@ -883,111 +1001,25 @@ Refinements of this record, for the review of this pull request:
 * An item is listed only when taking it changes the value in effect for this installation (the
   derived burst stays 10 s at EU/UK Narrow, so most updates into 2.3 do not ask about it).
 * The move of the install steps saves no installer bytes in 2.x (above); the 2.3 plan counted
-  2.9 KB. Its gain is the tested switch, reused by the updater of 2.5, not by ADR 0039's unit.
+  2.9 KB. Its gain is the tested switch, reused by the updater of 2.5.
 * *Widens* counts the household's own data too, when it is logged or leaves the host. #186's
   design spoke of "widens access"; the first draft of this record narrowed it to other people's
-  data, which would have preselected the update check.
+  data, which would have preselected the update check. So the words for a widening item say that
+  taking it keeps, shows or sends more, and the reason says whose data and where.
 * An effect belongs to a move from the value in effect, and a new key's first default carries
   its effect against the version before the key. So `last_known_days` and the update check ask
   existing installations, which decision 6 of the 2.3 plan foresees for the check ("offered to
   existing ones by the review").
-* Every item that deletes offers *Export first* with its count, not only a changed default: the
-  `publish_channels` recommendation deletes in 2.3.
+* Every item that deletes says how many rows it deletes, not only a changed default: the
+  `publish_channels` recommendation deletes in 2.3. #186's design also offered *Export first*.
+  2.3.0a1 to 2.3.0a3 had it, and it took the item as *Take* does: the installer starts the service
+  right after the switch, and that start deletes, so nothing could export in between.
+* The preselected answer leaves the value in effect. The first text preselected *Keep* for every
+  item that is not neutral, which after a pre-release that already had a widening default turned
+  off with one Enter what was in effect.
 * The installer stops pinning at `--reconfigure` too, not only at a new installation.
 * The registry's histories start at 2.0.0: `clean_received`, `heard_nodes` and `publish_channels`
   came with 2.0.0a1, not 1.0.0 as the analyses wrote.
-
-### Amendments
-
-* Amended on 2026-12-01 (#186): the maintainer's decision of 2026-11-16 is recorded here. An
-  installed pre-release counts as its release, but as the release before it for a default that
-  grants or widens, so that the review asks about it again; an unattended update from such a
-  pre-release keeps the value it had (`changed_after`, `Item.early`). The program, not the
-  installer, applies the table of *Unattended runs*: `config review --apply DECISIONS
-  --unattended` takes the answers file's `review` and `review.KEY` lines and logs each item left
-  open. *Keep* of a changed default writes the old value and marks it kept, except where an
-  unattended run wrote it without an answer (rule 3). `--list` names the menu before many items
-  `bulk` and its choices `bulk_choice`; an item's text arrives numbered ("1 of 3") and wrapped to
-  74 cells, for `printf %b`; `--plan` prints the part on the settings, and the installer adds the
-  first line and the line on the kept file in its own language. `--json` adds `deletes_rows`
-  with `--state-dir`. Answers that change nothing write no file. `install switch` takes
-  `--keep FILE`, where the old configuration goes, with `--config-new`, so that `--update`
-  (`config.toml.<old version>`) and `--review` (`config.toml.<version>.review`) name it; without
-  `--unit` the units stay as installed.
-* Amended on 2026-12-01 (#186): the installer's part. The staged program switches itself only
-  when the script runs as root in the container, as `pct exec` does (the shell's lines otherwise,
-  and for a version before 2.3). A menu of the review is a whiptail menu of 20 lines (24 for the
-  final screen) or numbered prompts, both in `review_menu`; the model of whiptail's wrap leaves
-  their texts to `config review`'s own fit test, and `test_the_review_screens_fit` checks the
-  final screen's lines: the installer's first line and the line on the kept file take up to two
-  lines each, so the plan has 9. The final screen says "If anything changes, the configuration
-  before is kept as …", since the answers decide whether a file is written. The installer stops
-  pinning the three preferences (rule 7) in the next pull request, which also adds `broker acl`:
-  the notes for after the update come from `config review --plan` (at most 4 lines on the final
-  screen) and `--apply` (in full, for the log), not from `note` lines of `--list`.
-* Amended on 2026-12-01 (#186): the marks of *Settings* follow the maintainer's decisions of
-  2026-11-16 and 2026-11-21: the top line ends "Nothing is wrong, and nothing changes until your
-  administrator decides."; a mark stands under the meaning of its setting, the recommended value
-  first, then *Why:* with the reason the generator writes into the dashboard (`["@reasons@"]`),
-  what taking it would allow for a widening or granting item, and how the administrator decides;
-  a kept value says "This value is kept on purpose by your administrator; another is recommended
-  since …". The rows with marks are those of the shown keys with a recommendation
-  (`publish_channels`, `clean_received`, `heard_nodes`); the airtime row's mark comes with the
-  derived burst (#181). The configuration remembers which registry keys the file sets
-  (`settings.present`, read from the file, never written), so that the document tells `deviates`
-  from `offered`.
-* Amended on 2026-12-01 (#181): the derived burst as built. The registry writes the derived
-  default as `None` with `How.GATEWAY`; `review(..., derived=...)` takes what it gives at this
-  installation, and a changed default whose value is unknown there is no item. `config review`
-  reads it from `--state-dir`: from the modulation of 2.3's airtime record, or from 2.2's
-  `longest_s`, where twice that, rounded up, at most 10 s keeps 10 s and anything more is an item
-  whose new value is "set by the gateway" (2.2 stores no modulation, so the update into 2.3 has
-  only that). The installer passes `--state-dir` to `--list`, `--plan` and `--apply`, so that
-  all three see the same items. Taking a changed default leaves the key unset. The connect stores
-  the burst and the modulation in memory; the next save of the level writes them, at the latest
-  the stop, so a crash before it loses only the record of this connect. A fresh start has 10 s:
-  the budget grows without tokens, as decided. The mark on *Settings* says "The gateway fits the
-  bursts to this radio's settings." under the airtime row when `state` says `derived`, and the
-  card's marks name the recommendation "set by the gateway for this radio's settings"; a kept
-  burst takes the common kept text. The `config` document's `airtime.burst_s` is the budget's
-  capacity itself, which a test compares with `state`.
-* Amended on 2026-12-03 (#186, the rest of the pre-release rule of 2026-11-16). While a
-  pre-release of a mark's version is installed, the mark does not hide a recommendation that
-  grants or widens: *Keep* answered in 2.3.0a1 writes `KEY@2.3.0`, and the review asks again at
-  the next pre-release and at 2.3.0, then keeps it. A mark records no pre-release, so one
-  written by 2.3.0 itself and then taken back to a pre-release asks again too, which errs to
-  ask. The notes after an update compare whole versions, pre-releases in their order, so
-  2.3.0a1 to 2.3.0a2 has them; after a pre-release, `broker acl --since` names the lines of its
-  release too, since the table names releases, not the pre-release that brought a line.
-* Amended on 2026-12-04 (#186): a changed default that grants or widens records the
-  pre-release that brought it, where an earlier pre-release of its release did not have it
-  (`Default.pre`): `[telemetry] last_known_days` came with 2.3.0a2, `[updates] check` with
-  2.3.0a3. Only an installed pre-release from that one on counts as having the new default
-  (`Item.early`); a default without `pre` counts for every pre-release of its release, as
-  before. So an unattended update from 2.3.0a1 writes `last_known_days = 0` and `check = false`,
-  one from 2.3.0a2 writes `check = false`, and the log names each, as rule 3 says. Until then
-  every pre-release of 2.3.0 counted as having both, and an update without a person took them.
-* Amended on 2026-12-04 (#186): the order of `install switch`. Step 6 and *The install steps
-  move into the program* had the program, the units, systemd's reload and the check's timer
-  before the configuration: a failure in between (a full disk for the kept copy, a failing
-  `systemctl`) left the new program with the old file, which it takes at its next start with
-  the defaults the review had kept off, and a run of `--update` again compares with the new
-  version and no longer asks. The switch now keeps the old file first, then renames the
-  program and its links, then the new file, and installs the units, reloads systemd and enables
-  the timer last. A failed kept copy switches nothing; a failure after it leaves program and
-  file matching but for the two renames between them. The program still switches first, for
-  the reason above. The installer's message for a failed switch of an update says that it
-  stopped part way and to run `--update` again, not that the version was not installed; that of
-  a new installation still says that it was not installed, next to how to remove the container,
-  since `--update` refuses a container without a configuration.
-* Amended on 2026-12-04 (#186): `--reconfigure` writes the configuration and the password
-  file before its review, while the service is stopped. *Nothing is written before the final
-  answer* did not hold there: a refused answer or *Cancel* started the service with the new
-  file. The installer now copies both files (`config.toml.reconfigure`,
-  `mqtt-password.reconfigure`) before it writes them, and until the review is done an error,
-  *Cancel* or an interruption puts them back, a password file that was not there removed, before
-  the service starts again; the copies go once the review is done. Rendering both into `.new`
-  files was not chosen: the file names the password file's path, which `config render` writes.
 
 ### Open decisions
 
@@ -1014,10 +1046,14 @@ depends on neither.
   `changes_now` item.
 * [ADR 0035](0035-the-companion-state-model.md): `[telemetry] last_known_days` and
   `rest_radius_m` get registry entries. `last_known_days` recommends its default from 2.3.0, as
-  every key whose default changed, and widens; `rest_radius_m` has no recommendation.
-* [ADR 0039](0039-the-daily-update-check-and-the-update-entity.md) (accepted): the daily check in its own sandboxed unit (decision 6 of
-  the 2.3 plan), `release.json` built from this registry, and the update entity whose summary
-  says what the update will ask. Referenced here, decided there.
+  every key whose default changed, and widens; `rest_radius_m` has no recommendation. This record
+  is accepted together with ADR 0035, since the horizon's default for existing installations
+  follows its consent rules. If ADR 0035 changes `last_known_days`, its entry and its item follow;
+  before 2.3.0 that needs no deprecation.
+* [ADR 0039](0039-the-daily-update-check-and-the-update-entity.md) (accepted): the daily check in
+  its own sandboxed unit (decision 6 of the 2.3 plan), `release.json` built from this registry,
+  and the update entity whose summary says what the update will ask. Referenced here, decided
+  there.
 * Later records: the maintenance port (2.4, an `offered` item that grants), installing updates
   from Home Assistant (2.5, reusing `install switch` and the unattended table).
 
@@ -1026,13 +1062,22 @@ depends on neither.
 * updates are installed from Home Assistant: whether its administrators may take neutral
   recommendations there;
 * household overrides are decided: rows then show their recommendation with *Use recommended*;
-* 3.0 is planned: migrations and acceptances as review items, the legacy switch lines go,
-  names canonical whatever `clean_received` says;
+* 3.0 is planned: migrations and acceptances as review items; a `deprecated` kind for a key that
+  goes in the next major (*Replace it* / *Keep until 3.0*), with `Key.deprecated` and the rewrite
+  the program can do; `Key.derive`, should a derived value need more than the state directory;
+  the radio as a fourth `How`, for the seed keys of
+  [ADR 0020](0020-managed-radio-profile-for-the-observer.md) whose change in the MeshCore app is
+  kept; the legacy switch lines go; names canonical whatever `clean_received` says;
+* a release changes the default of `homeassistant.discovery`, `homeassistant.device_name` or
+  `messages.ascii_only`: the hint that a pinned value is the default of the version that wrote
+  it, so that the review can tell a pin of an earlier installer from a choice;
+* something reads `--json`: its notes and kept marks;
 * the installer has less than 4 KB left: move `plan_text` and the summary's texts into the
   program;
 * whiptail changes its layout (the platform note's check);
-* a release deletes stored data at its first start: check that the count and *Export first* of
-  2.3 cover its case.
+* a release changes a default that deletes stored data at its first start: whether *Keep* stays
+  preselected while an unattended run applies it as released, and whether the count and the way
+  to a copy of `configuration.md` cover its case.
 
 ### Sources
 

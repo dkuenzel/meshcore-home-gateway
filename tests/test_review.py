@@ -137,7 +137,7 @@ def test_a_kept_mark_hides_its_recommendation_up_to_its_version() -> None:
 
 
 def test_a_kept_mark_of_its_release_asks_again_while_a_pre_release_is_installed() -> None:
-    """ADR 0036's amendment: an installed pre-release counts as the release before it for what
+    """ADR 0036, Pre-releases: an installed pre-release counts as the release before it for what
     grants or widens, so *Keep* answered in a pre-release does not end the question at the
     release; a neutral recommendation stays kept, and so does one kept in a release."""
     kept = ("telemetry.last_known_days@2.3.0", "messages.clean_received@2.3.0")

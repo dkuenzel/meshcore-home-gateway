@@ -27,7 +27,7 @@ format, the command line and Home Assistant discovery are public interfaces
   writes their old values, `check = false` and `last_known_days = 0`, and logs each, as an
   update from 2.2 does; a pre-release counts as having a new default only from the pre-release
   that brought it on (#186,
-  [ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md#amendments)).
+  [ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md#pre-releases)).
 - The switch of an update (`install switch`) keeps the old configuration first, then switches
   the program and the configuration, and installs the units only after them. A step that
   failed, such as a full disk or `systemctl`, could leave the new version installed with the old
