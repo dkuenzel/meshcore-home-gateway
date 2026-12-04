@@ -88,12 +88,12 @@ Telemetry is on by default (`[telemetry] enabled`, [configuration.md](configurat
   it advertises or sends a message, and then at once: the gateway floods a companion only when it
   heard it within 30 minutes (the flood may go out later while it waits for its airtime or for the
   limit of 4 floods an hour), and it never writes a route for telemetry.
-* Its device in Home Assistant has the switch *Telemetry* and the sensors *Telemetry state* and
-  *Position in adverts* at once; *Battery*, *MCU temperature* (diagnostic), a sensor per reading
-  (*Temperature 2*, *Humidity 2*, …) and its tracker (`device_tracker.mesh_<name>`) appear with
-  the first answer that carries them, together with the event *Telemetry* `answered` on the
-  gateway's device. Its *Last heard* follows adverts and messages at once and telemetry answers at
-  most once an hour.
+* Its device in Home Assistant has the switch *Telemetry*, the sensors *Telemetry state*, *Heard*,
+  *Last known position* and *Position in adverts*, and its tracker (`device_tracker.mesh_<name>`,
+  unavailable until it has a position) at once; *Battery*, *MCU temperature* (diagnostic) and a
+  sensor per reading (*Temperature 2*, *Humidity 2*, …) appear with the first answer that carries
+  them, together with the event *Telemetry* `answered` on the gateway's device. Its *Last heard*
+  follows adverts and messages at once and telemetry answers at most once an hour.
 * *Telemetry state*:
 
   | State | Meaning | What to do |
@@ -151,13 +151,12 @@ Telemetry is on by default (`[telemetry] enabled`, [configuration.md](configurat
   [home-assistant.md](home-assistant.md#positions-and-presence).
 * A telemetry position carries an accuracy of 15 m, so Home Assistant counts a companion up to
   15 m outside a zone's radius as inside it.
-* **A position from adverts** stays only while the last advert the gateway checked carried it,
-  or, before a first check (after the update), while the radio's record holds one: once the
-  gateway checked an advert without it, its tracker turns `unavailable` unless telemetry gives a
-  position. A position in an advert can be one the companion saved long ago. Since 2.3 a
-  companion's position from adverts is current for an hour after the gateway heard the advert;
-  after that its tracker turns `unavailable` too, and a `person` that relied on it turns
-  `unknown`.
+* **A position from adverts** stays only while the last advert the gateway checked carried it, or,
+  before a first check, while the radio's record holds one: once the gateway checked an advert
+  without it, its tracker turns `unavailable` unless telemetry gives a position. A position in an
+  advert can be one the companion saved long ago. A companion's position from adverts is current for
+  an hour after the gateway heard the advert; after that its tracker turns `unavailable` too, and a
+  `person` that relied on it turns `unknown`.
 * **A position nobody confirms any more** (answers stopped, an advert over an hour old) stays
   *last known* for `[telemetry] last_known_days`, 7 by default: *Last known position* shows when
   it was reported and, on the map, where, to every user of Home Assistant; a `person` never
@@ -184,19 +183,19 @@ position in adverts* is on while that sensor is on for a companion not excluded 
 and the event *Contact* `position_in_advert` comes when such a companion starts to share
 ([home-assistant.md](home-assistant.md#examples)).
 
-Until the gateway has checked a companion's newest advert (after the update, an advert it missed,
-or one made while it was stopped), it goes by the radio's record: the sensor is on while the last
-check carried a position or the record holds one from an earlier advert. The radio keeps that
-position after the companion stops sharing, so the sensor can be on although it no longer shares.
-Once the gateway has checked an advert without a position, it deletes the one the record kept
-(under the managed profile; not while it only observes, `[radio.profile] manage = "observe"`),
-and the event *Contact* `position_cleared` follows
-([ADR 0035](decisions/0035-the-companion-state-model.md#the-automatic-clear-184)).
-It can also be off although it shares, while the record holds no position: the companion never had
-one, or it was added (by the gateway before 1.1.0a3, from a key or a link before the gateway heard
-it, or after a restart of the gateway between hearing and adding it) and has not adverted since.
-So press *Advert* once on each companion within range of the gateway's radio, or send a flood
-advert from its app, after the update whatever its sensor shows, and after switching sharing off.
+Until the gateway has checked a companion's newest advert (an advert it missed, or one made while it
+was stopped), it goes by the radio's record: the sensor is on while the last check carried a
+position or the record holds one from an earlier advert. The radio keeps that position after the
+companion stops sharing, so the sensor can be on although it no longer shares. Once the gateway has
+checked an advert without a position, it deletes the one the record kept (under the managed profile;
+not while it only observes, `[radio.profile] manage = "observe"`), and the event *Contact*
+`position_cleared` follows
+([ADR 0035](decisions/0035-the-companion-state-model.md#the-automatic-clear-184)). It can also be
+off although it shares, while the record holds no position: the companion never had one, or it was
+added (from a key or a link before the gateway heard it, or after a restart of the gateway between
+hearing and adding it) and has not adverted since. So press *Advert* once on the companion within
+range of the gateway's radio, or send a flood advert from its app, after adding it from a key or a
+link and after switching sharing off.
 
 The check survives a restart: the state file keeps it. So the warning after a restart or an
 update, for a companion that no longer shares, comes from an advert the gateway could not check
@@ -230,13 +229,11 @@ and add it again from the gateway
 position into the record (`protocol/codec.py`, `new_contact`), so the sensor stays off until an
 advert carries one. A protected contact (a target or a command sender) cannot be removed.
 
-Before a companion's first check (none stored: after the update to 1.1.0a3, after the state file
-was lost, or for a contact another app added with a position), the record's position is also its
-document's position, with `position_source` `advert`
-([mqtt-api.md](mqtt-api.md#contacts-contacts-and-contactskey)). A companion's position from
-adverts is current for an hour after the gateway heard the advert, then last known for
-`[telemetry] last_known_days`; the site of a repeater, room server or sensor does not expire
-(`position_state` `fixed`, [mqtt-api.md](mqtt-api.md#positions)).
+Before a companion's first check (none stored: after the state file was lost, or for a contact
+another app added with a position), the record's position is also its document's position, with
+`position_source` `advert` ([mqtt-api.md](mqtt-api.md#contacts-contacts-and-contactskey)). The site
+of a repeater, room server or sensor does not expire (`position_state` `fixed`,
+[mqtt-api.md](mqtt-api.md#positions)).
 
 ## Sensors
 
@@ -268,11 +265,10 @@ is. The sensor answers every radio of its list the same way.
 companion: anyone it has as a contact can ask. "Share Position in Advert" gives it to everyone in
 range. The radio's record of a companion keeps the last position its adverts carried; the gateway
 shows a position from adverts only while the last advert it checked carried it, or, before it has
-checked one (after the update), while the record holds one. So press *Advert* near the gateway
-after the update and after switching sharing off. The gateway itself reveals
-nothing it learns on the mesh; positions and readings reach the MQTT broker and Home Assistant,
-and the history keeps them for `[history] positions_days` and `readings_days`. Excluding a
-companion stops the requests and forgets its current values;
-`meshcore-home-gateway contacts telemetry --forget KEY off` also deletes its readings and
-telemetry positions from the gateway's history. Home Assistant keeps its own history
-([home-assistant.md](home-assistant.md#privacy)).
+checked one, while the record holds one. So press *Advert* near the gateway after adding the
+companion from a key or a link and after switching sharing off. The gateway itself reveals nothing
+it learns on the mesh; positions and readings reach the MQTT broker and Home Assistant, and the
+history keeps them for `[history] positions_days` and `readings_days`. Excluding a companion stops
+the requests and forgets its current values; `meshcore-home-gateway contacts telemetry --forget KEY
+off` also deletes its readings and telemetry positions from the gateway's history. Home Assistant
+keeps its own history ([home-assistant.md](home-assistant.md#privacy)).
