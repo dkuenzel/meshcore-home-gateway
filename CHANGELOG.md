@@ -35,6 +35,8 @@ format, the command line and Home Assistant discovery are public interfaces
   unit-check` now fails on any warning `systemd-analyze verify` gives about the units (#185).
 - The service no longer loads the update check's module, which fetches from GitHub, at its start:
   the command line imports it only for `update check` (#185, ADR 0039).
+- [deployment.md](docs/deployment.md#update-reconfigure-remove) has a note for a roll back to 2.2,
+  which leaves the update check's timer starting a program without `update check` each day (#185).
 
 ## [2.3.0a3] - 2026-12-03
 

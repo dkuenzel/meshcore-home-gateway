@@ -503,6 +503,34 @@ pct stop 105 && pct destroy 105
   Check the configuration with the old version first (`pct exec 105 -- python3 -I
   /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-<old version>.pyz check-config`):
   settings added later are refused by older versions.
+* **Roll back to 2.2** from 2.3: check the configuration with 2.2 first, as above; it refuses
+  the settings 2.3 added, such as the table `[updates]`. The roll back leaves the daily update
+  check installed: its timer would start the program of 2.2, which has no `update check`, once a
+  day, and the check's unit would fail each time. 2.2 does not remove the file `update/check`
+  that lets it run. Disable the timer and remove the two units and the check's directory:
+
+  ```sh
+  pct exec 105 -- systemctl disable --now meshcore-home-gateway-update-check.timer
+  pct exec 105 -- rm /etc/systemd/system/meshcore-home-gateway-update-check.service \
+    /etc/systemd/system/meshcore-home-gateway-update-check.timer
+  pct exec 105 -- systemctl daemon-reload
+  pct exec 105 -- rm -r /var/lib/meshcore-home-gateway/update
+  ```
+
+  It also leaves three retained topics on the broker that 2.2 neither publishes nor clears:
+  `counts`, `update` and `findings`. Once 2.2 runs, clear them with an empty retained message on
+  each; for node `radio1`, with the broker's address and a user that may write them (`-h`, `-u`,
+  `-P`):
+
+  ```sh
+  mosquitto_pub -r -n -t meshcore/radio1/counts
+  mosquitto_pub -r -n -t meshcore/radio1/update
+  mosquitto_pub -r -n -t meshcore/radio1/findings
+  ```
+
+  Then make the dashboard again with 2.2's `meshcore-home-gateway dashboard` and paste it
+  ([home-assistant.md](home-assistant.md#dashboard)): the dashboard of 2.3 names entities that
+  2.2 does not announce. A later update to 2.3 installs the check again.
 * **Roll back to 2.1** from 2.2 leaves the retained topic `refused_commands` on the broker, which
   2.1 neither publishes nor clears. Once 2.1 runs, clear it with an empty retained message, as
   the changelog of 2.2 gives it; for node `radio1`, with the broker's address and a user that may
