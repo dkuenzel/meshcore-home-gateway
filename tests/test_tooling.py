@@ -624,25 +624,55 @@ class Ran:
     status: int
     output: str
     calls: list[str]  # the arguments of each call of gh
+    naps: list[str]  # the seconds of each call of sleep
 
 
-def run_step(tmp_path: Path, script: str, answers: dict[str, tuple[str, int]], **env: str) -> Ran:
+Reply = tuple[str, int]  # what gh prints, and its exit status
+
+
+def _replies(path: Path, replies: list[Reply]) -> str:
+    """The case branch of a stub gh that gives the n-th reply at the n-th call (counted in the
+    file `path`), and the last one after that."""
+    lines = [f"    n=$(( $(cat {shlex.quote(str(path))} 2>/dev/null || echo 0) + 1 ))"]
+    lines += [f'    echo "$n" >{shlex.quote(str(path))}', '    case "$n" in']
+    for n, (text, status) in enumerate(replies, 1):
+        if status == 0:
+            said = f"printf '%s' {shlex.quote(text)}"
+        else:  # as gh on an HTTP error: the error's document on stdout, its message on stderr
+            message = json.dumps({"message": text})
+            said = f"printf '%s' {shlex.quote(message)}; echo {shlex.quote(f'gh: {text}')} >&2"
+        lines.append(f"      {n if n < len(replies) else '*'}) {said}; exit {status} ;;")
+    return "\n".join([*lines, "    esac ;;"])
+
+
+def run_step(
+    tmp_path: Path, script: str, answers: dict[str, Reply | list[Reply]], **env: str
+) -> Ran:
     """Runs a step's script as a GitHub runner does (bash -eo pipefail) with the step's `env`.
-    The `gh` it calls prints, for arguments that start with a key of `answers`, the text of its
-    value (what gh prints after --jq) and exits with its status; any other call fails."""
+    The `gh` it calls answers arguments that start with a key of `answers` with its reply, or
+    with the n-th of a list of replies at the n-th such call and the last one after that. A reply
+    with status 0 prints its text (what gh prints after --jq); any other fails as gh does on an
+    HTTP error, with the text as its message (`Server Error (HTTP 502)`). Any other call fails.
+    Its `sleep` returns at once."""
     tools = tmp_path / "tools"
     tools.mkdir(exist_ok=True)
-    cases = "".join(
-        f"  {shlex.quote(start)}*) printf '%s' {shlex.quote(text)}; exit {status} ;;\n"
-        for start, (text, status) in answers.items()
-    )
-    log = tmp_path / "gh.log"
+    log, naps, counts = tmp_path / "gh.log", tmp_path / "naps", tmp_path / "counts"
     log.unlink(missing_ok=True)
+    naps.unlink(missing_ok=True)
+    shutil.rmtree(counts, ignore_errors=True)
+    counts.mkdir()
+    cases = "".join(
+        f"  {shlex.quote(start)}*)\n"
+        + _replies(counts / str(i), replies if isinstance(replies, list) else [replies])
+        + "\n"
+        for i, (start, replies) in enumerate(answers.items())
+    )
     executable(
         tools / "gh",
         f'#!/bin/bash\necho "$*" >>{shlex.quote(str(log))}\ncase "$*" in\n{cases}esac\n'
         'echo "gh: no answer for $*" >&2\nexit 2\n',
     )
+    executable(tools / "sleep", f'#!/bin/bash\necho "$1" >>{shlex.quote(str(naps))}\n')
     (tmp_path / "step.sh").write_text(script, encoding="utf-8")
     ran = subprocess.run(  # noqa: S603 - our workflow's own script with a stub gh
         [BASH, "--noprofile", "--norc", "-eo", "pipefail", str(tmp_path / "step.sh")],
@@ -652,7 +682,8 @@ def run_step(tmp_path: Path, script: str, answers: dict[str, tuple[str, int]], *
         check=False,
     )
     calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
-    return Ran(ran.returncode, ran.stdout + ran.stderr, calls)
+    napped = naps.read_text(encoding="utf-8").split() if naps.exists() else []
+    return Ran(ran.returncode, ran.stdout + ran.stderr, calls, napped)
 
 
 SHA = "1" * 40
@@ -665,14 +696,11 @@ def test_release_yml_refuses_a_release_without_ci_passed_on_main(tmp_path: Path)
     times, half a minute apart, for the run that started it on main to end."""
     script = step_script("release.yml", "admit", "CI passed on the commit of a release")
     env = {"SHA": SHA, "GH_REPO": "owner/repo", "GH_TOKEN": "token"}
-    (tmp_path / "tools").mkdir()
-    naps = tmp_path / "naps"
-    executable(tmp_path / "tools" / "sleep", f'#!/bin/bash\necho "$1" >>{shlex.quote(str(naps))}\n')
     failed = run_step(tmp_path, script, {CI_PASSED: ("0", 0)}, **env)
     assert failed.status == 1
     assert f"::error::CI has not passed on {SHA} on main" in failed.output
     assert failed.calls == [f"{CI_PASSED} --json databaseId --jq length"] * 10
-    assert naps.read_text(encoding="utf-8").split() == ["30"] * 10
+    assert failed.naps == ["30"] * 10
     assert run_step(tmp_path, script, {CI_PASSED: ("1", 0)}, **env).status == 0
     assert run_step(tmp_path, script, {CI_PASSED: ("", 1)}, **env).status == 1  # gh failed
 
