@@ -269,9 +269,13 @@ entity's summary names it when the radio's firmware is not among the release's
   systemd makes empty at each start and removes at each stop, and
   `ConditionPathExists=/run/meshcore-home-gateway/update-check`. The service writes the file
   while `[updates] check` is `true`, and `update/` of the state directory, which the check's
-  `ReadWritePaths=` needs; it never removes anything. So a stopped gateway checks nothing, and
-  after a roll back to 2.2, which never writes the file, the timer does nothing. In the state
-  directory, a file that only 2.3 removed would have kept the check running on 2.2's program.
+  `ReadWritePaths=` needs; it never removes anything. So a stopped gateway checks nothing. After
+  a roll back to 2.2, which never writes the file, the timer stops starting the check at the
+  latest once the container restarts: the roll back installs 2.2's unit before it restarts the
+  gateway, so systemd stops it without `RuntimeDirectory=` and leaves the file in place.
+  Meanwhile 2.2's program, which has no `update check`, fails the check each day without
+  sending anything. In the state directory, a file that only 2.3 removed would have kept the
+  timer starting 2.2's program for good.
 * Amended on 2026-12-04 (#185), when the check fails: a check that failed every day with
   `too_large` showed no update, as when there is none, and nobody learned of it. While
   `[updates] check` is `true`, the service raises the finding `update_check_failing` (ADR 0040;

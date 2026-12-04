@@ -83,9 +83,10 @@ format, the command line and Home Assistant discovery are public interfaces
   the command line imports it only for `update check` (#185, ADR 0039).
 - The file that lets the daily update check run lies in the gateway's runtime directory,
   `/run/meshcore-home-gateway/update-check`, which systemd removes when the gateway stops: a
-  stopped gateway, or one rolled back to 2.2, no longer checks. It was
-  `/var/lib/meshcore-home-gateway/update/check`, which 2.2 never removed, so that the check's
-  timer started 2.2's program, which has no `update check`, each day (#185).
+  stopped gateway no longer checks, and after a roll back to 2.2 the timer stops starting 2.2's
+  program, which has no `update check`, at the latest once the container restarts. It was
+  `/var/lib/meshcore-home-gateway/update/check`, which 2.2 never removed, so that the timer
+  started 2.2's program each day for good (#185).
 - [deployment.md](docs/deployment.md#update-reconfigure-remove) has a note for a roll back to 2.2,
   which leaves the retained topics `counts`, `update` and `findings` on the broker (#185).
 - [deployment.md](docs/deployment.md#4-operations) says that the restart after an update counts
