@@ -577,6 +577,26 @@ def test_the_guides_say_that_a_release_waits_a_day_while_it_does() -> None:
         assert (statement in text) is (cooldown[1] != "0"), path
 
 
+def test_development_md_says_how_to_export_a_ruleset_again() -> None:
+    """The tests read the export of the rulesets, not the settings, which SECURITY.md calls the
+    authority: an export edited by hand passes them while the settings differ. development.md says
+    how to export a ruleset again from GitHub's API, and each export has the fields that command
+    keeps."""
+    guide = (ROOT / "docs" / "development.md").read_text(encoding="utf-8")
+    command = re.search(
+        r"^gh api repos/dkuenzel/meshcore-home-gateway/rulesets/<id> \\\n"
+        r"  --jq '\{([\w, ]+)\}' \\\n"
+        r"  \| python3 -m json\.tool --indent 2 >\.github/rulesets/<name>\.json$",
+        guide,
+        flags=re.MULTILINE,
+    )
+    assert command is not None
+    kept = {field.strip() for field in command[1].split(",")}
+    for name in ("main", "v-star"):
+        assert set(ruleset(name)) == kept, name
+        assert ruleset(name)["name"] == name
+
+
 def step_condition(workflow: str, job: str, name: str) -> str:
     """The `if:` of the step called `name` in a job of a workflow, folded to one line."""
     for step in re.split(r"\n(?=      - )", workflow_jobs(workflow)[job]):

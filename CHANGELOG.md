@@ -28,6 +28,9 @@ format, the command line and Home Assistant discovery are public interfaces
 - `CONTRIBUTING.md` and the comment of CI's release job said that a release is tagged at once
   since 2026-12-01, while it waits a day after its version reached `main` since the repository is
   public again; only 2.2.1 was tagged at once.
+- The development guide says how to export the rulesets of `main` and of the release tags from
+  GitHub's API, so that `.github/rulesets/`, which the tests read, stays the export of the
+  settings ([development.md](docs/development.md#release)).
 
 ## [2.3.0a3] - 2026-12-03
 

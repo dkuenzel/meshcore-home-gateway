@@ -667,6 +667,21 @@ maintainer and the workflows of this repository have (pull requests from forks g
 tokens); *admit* refuses a release that `main` would not tag. A release that failed is
 followed by the next version, never by a moved tag.
 
+The rulesets of `main` and of the release tags are set in the repository's settings, which are
+the authority ([SECURITY.md](../SECURITY.md#how-the-repository-and-the-releases-are-protected));
+`.github/rulesets/` holds their export, which the tests read: the checks that `main` requires
+are the names of the jobs CI runs on a pull request. So a ruleset is changed in the settings,
+never in its export alone, where a test passes while the settings differ. After a change, also
+after adding or renaming a job of `ci.yml` in the ruleset of `main`, export the rulesets again;
+a difference that `git diff` then shows is drift, settled in the settings and exported again:
+
+```sh
+gh api repos/dkuenzel/meshcore-home-gateway/rulesets --jq '.[] | "\(.id) \(.name)"'
+gh api repos/dkuenzel/meshcore-home-gateway/rulesets/<id> \
+  --jq '{name, target, source_type, source, enforcement, conditions, rules, bypass_actors}' \
+  | python3 -m json.tool --indent 2 >.github/rulesets/<name>.json
+```
+
 A manual run of the workflow ("Run workflow" in the Actions tab) is a dry run on a branch: it
 checks, builds and rebuilds the same files and keeps them as a workflow artifact, without
 attestation or release; on a tag it releases that tag, as a pushed tag does, if *admit* lets it.
