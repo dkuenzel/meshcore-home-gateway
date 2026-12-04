@@ -124,11 +124,13 @@ def event_expiries(config: Config) -> tuple[int, int]:
     return ttl, round(config.commands.max_age_s) or ttl
 
 
-async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> int:
+async def serve(
+    config: Config, state_dir: Path, stop: asyncio.Event, runtime_dir: Path | None = None
+) -> int:
     """The service until `stop` is set: the adapters (the MQTT client, the radio's transport, the
-    state file and the history in `state_dir`) and the bridge with its parts. The exit status:
-    EX_TEMPFAIL when the service stopped for a restart after an update, which only systemd
-    performs (#185)."""
+    state file and the history in `state_dir`) and the bridge with its parts; in `runtime_dir`,
+    systemd's for the unit, whether the update check may run. The exit status: EX_TEMPFAIL when
+    the service stopped for a restart after an update, which only systemd performs (#185)."""
     topics = Topics(config.mqtt.base_topic, config.mqtt.node_id)
     ha = config.homeassistant
     ha_status = ha.status_topic if ha.discovery else None
@@ -143,9 +145,10 @@ async def serve(config: Config, state_dir: Path, stop: asyncio.Event) -> int:
     )
     store = JsonStateFile(state_dir / "state.json")
     try:  # the update check's unit runs only while the marker is there (ADR 0039)
-        units.mark(state_dir, check=config.updates.check)
+        if runtime_dir is not None:
+            units.mark(state_dir, runtime_dir, check=config.updates.check)
     except OSError as exc:
-        log.warning("update check: the marker in %s cannot be set: %s", state_dir, exc)
+        log.warning("update check: the marker in %s cannot be set: %s", runtime_dir, exc)
     history = None
     if config.history.enabled:
         days = config.history

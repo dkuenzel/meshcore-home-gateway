@@ -43,8 +43,13 @@ format, the command line and Home Assistant discovery are public interfaces
   unit-check` now fails on any warning `systemd-analyze verify` gives about the units (#185).
 - The service no longer loads the update check's module, which fetches from GitHub, at its start:
   the command line imports it only for `update check` (#185, ADR 0039).
+- The file that lets the daily update check run lies in the gateway's runtime directory,
+  `/run/meshcore-home-gateway/update-check`, which systemd removes when the gateway stops: a
+  stopped gateway, or one rolled back to 2.2, no longer checks. It was
+  `/var/lib/meshcore-home-gateway/update/check`, which 2.2 never removed, so that the check's
+  timer started 2.2's program, which has no `update check`, each day (#185).
 - [deployment.md](docs/deployment.md#update-reconfigure-remove) has a note for a roll back to 2.2,
-  which leaves the update check's timer starting a program without `update check` each day (#185).
+  which leaves the retained topics `counts`, `update` and `findings` on the broker (#185).
 - [deployment.md](docs/deployment.md#4-operations) says that the restart after an update counts
   as an automatic restart, whose delay grows up to 5 minutes until the next start by hand (#185).
 

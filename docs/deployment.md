@@ -504,21 +504,12 @@ pct stop 105 && pct destroy 105
   /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-<old version>.pyz check-config`):
   settings added later are refused by older versions.
 * **Roll back to 2.2** from 2.3: check the configuration with 2.2 first, as above; it refuses
-  the settings 2.3 added, such as the table `[updates]`. The roll back leaves the daily update
-  check installed: its timer would start the program of 2.2, which has no `update check`, once a
-  day, and the check's unit would fail each time. 2.2 does not remove the file `update/check`
-  that lets it run. Disable the timer and remove the two units and the check's directory:
-
-  ```sh
-  pct exec 105 -- systemctl disable --now meshcore-home-gateway-update-check.timer
-  pct exec 105 -- rm /etc/systemd/system/meshcore-home-gateway-update-check.service \
-    /etc/systemd/system/meshcore-home-gateway-update-check.timer
-  pct exec 105 -- systemctl daemon-reload
-  pct exec 105 -- rm -r /var/lib/meshcore-home-gateway/update
-  ```
-
-  It also leaves three retained topics on the broker that 2.2 neither publishes nor clears:
-  `counts`, `update` and `findings`. Once 2.2 runs, clear them with an empty retained message on
+  the settings 2.3 added, such as the table `[updates]`. The daily update check's timer stays
+  and does nothing: its unit runs only while the gateway's runtime directory holds
+  `/run/meshcore-home-gateway/update-check`, which 2.2 never writes and systemd removes when the
+  gateway stops (after `--release 2.2.1 --update`, which installs 2.2's unit, at the latest once
+  the container restarted). The roll back leaves three retained topics on the broker that 2.2
+  neither publishes nor clears: `counts`, `update` and `findings`. Once 2.2 runs, clear them with an empty retained message on
   each; for node `radio1`, with the broker's address and a user that may write them (`-h`, `-u`,
   `-P`):
 
@@ -697,10 +688,11 @@ the gateway's own restart that an update waits for.
   unit's exposure at 1.6 (lower is better).
 * **The daily update check:** `meshcore-home-gateway-update-check.timer` starts
   `meshcore-home-gateway-update-check.service` once a day at a random hour, and after a day the
-  container was off. The service runs only while `/var/lib/meshcore-home-gateway/update/check`
-  exists, which the gateway writes at its start while `[updates] check` is on and removes while it
-  is off ([configuration.md](configuration.md#updates)); it runs as the gateway's user, without
-  the radio, the devices and the configuration, and writes only `update/`. `systemctl
+  container was off. The service runs only while `/run/meshcore-home-gateway/update-check`
+  exists, which the gateway writes at its start while `[updates] check` is on, in its runtime
+  directory, which systemd removes when the gateway stops: a stopped gateway checks nothing
+  ([configuration.md](configuration.md#updates)). It runs as the gateway's user, without the
+  radio, the devices and the configuration, and writes only `update/` of the state directory. `systemctl
   list-timers meshcore-home-gateway-update-check.timer` shows the next run, `journalctl -u
   meshcore-home-gateway-update-check` why a check failed (`update check failed: network`).
 * **Updates of the container:** the container is a Debian system and needs Debian's updates;

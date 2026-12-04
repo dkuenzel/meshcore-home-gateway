@@ -38,6 +38,10 @@ Group=meshcore-home-gateway
 SupplementaryGroups=dialout
 StateDirectory=meshcore-home-gateway
 StateDirectoryMode=0700
+# made empty at each start and removed at each stop: holds update-check while the daily update
+# check may run (ADR 0039)
+RuntimeDirectory=meshcore-home-gateway
+RuntimeDirectoryMode=0700
 UMask=0077
 
 # Sandboxing. Needs mount namespaces: in a Proxmox container enable "nesting" (the installer does).

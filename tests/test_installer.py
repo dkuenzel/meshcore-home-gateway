@@ -167,7 +167,7 @@ STUBS = {
                 printf '%b' "${PROBE_PROFILE:-$PROBE_DEFAULT}" ;;
               "getent group dialout") printf 'dialout:x:%s:\n' "${CT_DIALOUT_GID:-20}" ;;
               *"config answers"*) cat "$STUB/current" ;;
-              "test -f /var/lib/meshcore-home-gateway/update/check") [[ -n ${CHECK_MARKER-} ]] ;;
+              "test -f /run/meshcore-home-gateway/update-check") [[ -n ${CHECK_MARKER-} ]] ;;
               "test -f "*) [[ -e $STUB/current ]] ;;
             esac ;;
         esac
@@ -603,7 +603,7 @@ def test_unattended_install_creates_and_configures_the_container(host: Host) -> 
     assert inside[-4:] == [
         "systemctl enable --now meshcore-home-gateway",
         "systemctl is-active --quiet meshcore-home-gateway",
-        "test -f /var/lib/meshcore-home-gateway/update/check",  # ADR 0039, for the summary
+        "test -f /run/meshcore-home-gateway/update-check",  # ADR 0039, for the summary
         f"bash -c {host.script(SELF_TEST)}",
     ]
 
@@ -739,7 +739,7 @@ def test_the_summary_says_what_the_daily_update_check_shows_github(host: Host, c
         f"GitHub sees its public address. Off: [updates] check = false in {CONFIG}."
     )
     assert (note in " ".join(result.stderr.split())) is bool(check)
-    assert "test -f /var/lib/meshcore-home-gateway/update/check" in host.inside()
+    assert "test -f /run/meshcore-home-gateway/update-check" in host.inside()
 
 
 def doctor_runs(host: Host) -> int:

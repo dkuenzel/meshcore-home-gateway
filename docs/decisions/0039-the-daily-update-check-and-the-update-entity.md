@@ -262,6 +262,14 @@ entity's summary names it when the radio's firmware is not among the release's
   another form, is `invalid`. *`kind` and `effect` are known codes* would have made the first
   release with ADR 0036's planned kind `deprecated` `invalid` for every version before it, so
   that the installations that need an update most would never see one.
+* Amended on 2026-12-04 (#185), *Whether*: the file that lets the check run is runtime state,
+  so it lies under `/run`: `RuntimeDirectory=meshcore-home-gateway` on the gateway's unit, which
+  systemd makes empty at each start and removes at each stop, and
+  `ConditionPathExists=/run/meshcore-home-gateway/update-check`. The service writes the file
+  while `[updates] check` is `true`, and `update/` of the state directory, which the check's
+  `ReadWritePaths=` needs; it never removes anything. So a stopped gateway checks nothing, and
+  after a roll back to 2.2, which never writes the file, the timer does nothing. In the state
+  directory, a file that only 2.3 removed would have kept the check running on 2.2's program.
 * Amended on 2026-12-04 (#185), the unit: `TimeoutStartSec=120` bounds the check's time.
   systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, whose run is its start, and
   `systemd-analyze verify` only warned of it, which `make unit-check` now refuses
