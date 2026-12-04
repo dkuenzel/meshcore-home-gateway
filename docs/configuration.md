@@ -594,13 +594,13 @@ reads them from the standard input) through the same round trip as `config answe
 render`: *keep* records the key in `[settings] kept`, and for a changed default also writes its
 old value; taking a value equal to the default removes the line; *export* takes the item as
 *recommended* does and exports nothing (export the history first with `meshcore-home-gateway
-history export`). Only keys of the review's open
-items are taken; anything else writes nothing, and answers that change nothing write no file.
-With `--unattended`, DECISIONS holds an answers file's `review=recommended|keep|later` and
-`review.KEY=…` lines, and the rules of an update without a person decide the rest: a changed
-default applies, except one that grants or widens, whose old value is written (after a
-pre-release that already had the new default, it stays); `review=recommended` takes only the
-items that grant, widen and delete nothing; the log names each item left open.
+history export`). Only keys of the review's open items are taken; anything else writes nothing,
+and answers that change nothing write no file. With `--unattended`, DECISIONS holds an answers
+file's `review=recommended|keep|later` and `review.KEY=…` lines, and the rules of an update
+without a person decide the rest: a changed default applies, except one that grants or widens,
+whose old value is written (after a pre-release that already had the new default, it stays);
+`review=recommended` takes only the items that grant, widen and delete nothing; the log names
+each item left open.
 `--list` and `--plan DECISIONS` print the Proxmox installer's dialogs and its final screen, in
 the language of `[homeassistant] language`. It exits with 0 when done, 2 on a usage error and 78
 for a file it cannot review.

@@ -716,7 +716,9 @@ or a shown dialog set them, so that a later default applies to them.
 **What the household sees.** The `config` document carries a `review` section: the open and the
 kept recommendations of the keys it shows, as codes and values, and a count of the others.
 *Settings* marks those rows with the recommendation, its reason and who decides, as information,
-never as a warning. Home Assistant changes nothing in the file.
+never as a warning. An open recommendation without a row on *Settings* (`[telemetry]
+last_known_days`, `[updates] check`) counts with those the page does not show. Home Assistant
+changes nothing in the file.
 
 ### 6.9 Command line
 
