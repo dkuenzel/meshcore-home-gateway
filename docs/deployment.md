@@ -657,7 +657,7 @@ name as `device` in `[radio]` ([Boards](#boards)).
 | Check everything | `meshcore-home-gateway doctor` (configuration, broker, gateway, this host) |
 | Check the configuration | `meshcore-home-gateway check-config` |
 | Check the broker login | `meshcore-home-gateway check-config --broker` |
-| Check for a new version now | `systemctl start meshcore-home-gateway-update-check && journalctl -u meshcore-home-gateway-update-check -n 1` (while `[updates] check` is on; not `update check` as root, whose files the gateway cannot read) |
+| Check for a new version now | `systemctl start meshcore-home-gateway-update-check; journalctl -u meshcore-home-gateway-update-check -o cat --since -5min` (while `[updates] check` is on; not `update check` as root, whose files the gateway cannot read): the check's line names the newest release and the installed version, or why it failed; Home Assistant shows the result within the hour, when the gateway next reads it |
 | Watch the bus | `meshcore-home-gateway listen` |
 | Send a test message | `meshcore-home-gateway send --wait 60 <alias> "test"` |
 | Inspect the radio | `systemctl stop meshcore-home-gateway && meshcore-home-gateway probe --serial <device>` |
