@@ -1225,7 +1225,8 @@ class Observer:
         (`excluded` stays); its retained topic. The key stays in memory until it is added
         again: a late result of a message records nothing. True once the history's rows are
         gone, and the journal entry goes; False without a working history: the entry stays,
-        and the next start tries again (the other steps change nothing then)."""
+        and the next start runs every step again (each is idempotent), unless the contact is
+        on the radio again before, which drops the entry (`_void_forgets`)."""
         if self._journal is not None:
             self._journal.begin(key, self._wall())
         self._forgotten.add(key)
