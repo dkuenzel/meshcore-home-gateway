@@ -203,24 +203,25 @@ kept in the history; the log counts them at most once a minute. An accepted comm
 published. The radio has acknowledged them all before the gateway sees them, which spends its
 own transmit time ([design §7.4](design.md#74-residual-risks)).
 
-Texts and names are published as they came: control and direction characters included, which a
-terminal, a file or a page must not take for instructions
-([development.md](development.md#text-from-the-mesh-and-the-bus)). `[messages] clean_received`
-makes texts canonical before publishing, and so the name a channel message claims
-([configuration.md](configuration.md#messages)); commands are judged on the text as it came.
-Since 2.2 it also cleans the names of contacts and heard nodes, on one line, where the gateway
-takes them from the radio: in `sender_name`, `command` events, `refused_commands`, `history`,
-`pending`, the contacts' documents, `nodes`, the `node`, `contact` and `telemetry` events, the
-device names in Home Assistant and Homie (#137). Canonical, since 2.3: without control, escape
-and direction characters, without tags outside the three subdivision flags, and with a character
-that draws as nothing only alone between two visible ones; emoji sequences and every script stay
-([design §6.14](design.md#614-untrusted-text)). The `history` document shows the messages the
-history kept before canonical too; the history's rows keep them as they came. Without it, a
-contact's name stays as its adverts gave it; the command line prints such characters escaped in
-JSON and as spaces in lists and CSV, and keeps emoji sequences whole (#114, #179). Turning it on is
-recommended: a right-to-left override in a name can make it read as another, and Home Assistant
-shows device names, attributes and events as they come
-([names and texts from the mesh](home-assistant.md#names-and-texts-from-the-mesh)).
+Texts and names are published canonical by default (`[messages] clean_received`, on by default
+since 2.3): without control, escape and direction characters, without tags outside the three
+subdivision flags, and with a character that draws as nothing only alone between two visible
+ones; emoji sequences and every script stay ([design §6.14](design.md#614-untrusted-text),
+[configuration.md](configuration.md#messages)). That holds for a message's text and the name a
+channel message claims, a command's `args`, and the names of contacts and heard nodes, on one
+line, where the gateway takes them from the radio (#137): in `sender_name`, `command` events,
+`refused_commands`, `history`, `pending`, the contacts' documents, `nodes`, the `node`, `contact`
+and `telemetry` events, the device names in Home Assistant and Homie. The `history` document
+shows the messages the history kept before canonical too; the history's rows keep them as they
+came. Commands are judged on the text as it came. With `clean_received = false`, texts and names
+are published as they came, control and direction characters included, and a contact's name
+stays as its adverts gave it: consumers treat them as data, which a terminal, a file or a page
+must not take for instructions ([development.md](development.md#text-from-the-mesh-and-the-bus)).
+A right-to-left override in a name can then make it read as another, and Home Assistant shows
+device names, attributes and events as they come
+([names and texts from the mesh](home-assistant.md#names-and-texts-from-the-mesh)). Either way the
+command line prints such characters escaped in JSON and as spaces in lists and CSV, and keeps
+emoji sequences whole (#114, #179).
 
 Since 2.3 a name is at most the 31 bytes the radio keeps of one, cut between whole characters
 where the gateway reads it: the radio's own (`radio_name`), a contact's, a heard node's from its
@@ -789,14 +790,13 @@ Home Assistant, its radio's name when `[radio.profile] name` sets it) or another
 person reads names: compared by Unicode's skeleton of look-alikes (UTS #39), with letters of
 other scripts that look Latin taken as those, also with their marks, digits for letters and a
 capital I for an l, then after compatibility normalisation (NFKD) and case folding, characters
-drawn as nothing left out (Unicode's default
-ignorable characters of any category, such as variation selectors and Hangul fillers, and every
-format character), the braille blank as a space. A combining mark that shows, such as an accent,
-makes another name. A name of such characters alone, such as one Hangul filler or a braille
-blank, is a blank name, the same as every other blank name; a name of format characters or
-spaces alone is none. Anyone can name a node anything: a stranger may pass for a member of the
-household. The top-level list names up to 16 of them, `name_taken_total` counts them all, also
-with `heard_nodes = "keys"` or `"off"`.
+drawn as nothing left out (Unicode's default ignorable characters of any category, such as
+variation selectors and Hangul fillers, and every format character), the braille blank as a
+space. A combining mark that shows, such as an accent, makes another name. A name of characters
+drawn as nothing alone, such as one Hangul filler or a braille blank, is no name, as one of
+format characters or spaces alone is (#89). Anyone can name a node anything: a stranger may pass
+for a member of the household. The top-level list names up to 16 of them, `name_taken_total`
+counts them all, also with `heard_nodes = "keys"` or `"off"`.
 
 `hops`, `snr_db` and `rssi_dbm` come from the radio's packet log of the advert: while its receive
 delay is 0, only from the advert's own log, `null` without it; with a delay above 0, or one the

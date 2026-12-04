@@ -34,8 +34,8 @@ format, the command line and Home Assistant discovery are public interfaces
   name it so; a claim drawn as nothing alone, such as zero-width spaces, is `null`
   ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #179).
 - A channel text that claimed a name whose first character alone takes more than 31 bytes, such
-  as a long joined emoji or a letter with many marks, gave that name uncut in `sender_name`, up
-  to 109 bytes. Such a text now claims no name: `sender_name` is `null`, and the text keeps the
+  as a long joined emoji, a letter with many marks or a black flag with a run of tags, gave that
+  name uncut in `sender_name`, up to 128 bytes. Such a text now claims no name: `sender_name` is `null`, and the text keeps the
   claim. With `[messages] clean_received`, a claimed name that the cut to 31 bytes left ending in
   a character that draws as nothing, such as a zero-width space, no longer keeps it, in the
   `received` event and the history (#199).
