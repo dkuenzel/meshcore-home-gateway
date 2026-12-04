@@ -1964,11 +1964,11 @@ def test_unexpected_errors_lose_one_message_and_the_service_goes_on(
             raise KeyError("bug in planning")
         return plan(self, *args)
 
-    def payload_once(*args: Any) -> Any:
+    def payload_once(*args: Any, **kwargs: Any) -> Any:
         if failures["payload"]:
             failures["payload"] -= 1
             raise KeyError("bug in the payload")
-        return received_payload(*args)
+        return received_payload(*args, **kwargs)
 
     monkeypatch.setattr(Delivery, "_plan", plan_once)
     monkeypatch.setattr(inbox_module, "received_payload", payload_once)

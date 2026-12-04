@@ -1081,6 +1081,30 @@ def test_received_texts_are_published_cleaned_only_when_asked(tmp_path: Path) ->
 
 
 @pytest.mark.parametrize("clean", [False, True])
+def test_a_claimed_name_is_at_most_31_bytes_and_canonical_when_asked(
+    tmp_path: Path, clean: bool
+) -> None:
+    """#199, ADR 0034: the name a channel text claims is cut to 31 bytes, and a claim with no
+    whole character in them is none, the text whole; with `clean_received` the name is canonical
+    after the cut, which can leave a zero-width space at its end, in the event and the history."""
+    family = "\U0001f468\u200d" * 15 + "\U0001f468"  # one character of 109 bytes
+    radio = EmulatedRadio(contacts=[ALICE])
+    config = make_config(messages=f"clean_received = {str(clean).lower()}")
+    cut = "abcdefghijklmnopqrstuvwxyz12" + ("" if clean else "\u200b")
+
+    async def main() -> None:
+        async with running(config, radio, tmp_path) as (_, bus, _notes):
+            radio.queue_channel_message(0, family + ": hi", NOW - 10)
+            radio.queue_channel_message(0, "abcdefghijklmnopqrstuvwxyz12\u200bX: yo", NOW - 9)
+            await bus.wait_for("/history", lambda d: d["total"] >= 2)
+            first, second = bus.payloads("meshcore/radio1/received")[-2:]
+            assert (first["sender_name"], first["text"]) == (None, family + ": hi")
+            assert (second["sender_name"], second["text"]) == (cut, "yo")
+
+    scenario(main)
+
+
+@pytest.mark.parametrize("clean", [False, True])
 def test_a_contacts_name_is_published_cleaned_only_when_asked(tmp_path: Path, clean: bool) -> None:
     """#137: `clean_received` cleans the contacts' names too, where the gateway takes them from
     the radio's table: in the `received` and `command` events, the history and the contact's

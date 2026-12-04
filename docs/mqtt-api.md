@@ -226,7 +226,10 @@ Since 2.3 a name is at most the 31 bytes the radio keeps of one, cut between who
 where the gateway reads it: the radio's own (`radio_name`), a contact's, a heard node's from its
 advert, and the sender a channel text claims (`sender_name`), which the text may give at up to
 32 characters (#199). A name the radio's table never held, such as a claimed sender's, may so
-lose its end.
+lose its end. A claim whose first character alone takes more than 31 bytes, such as a long
+joined emoji, is none: `sender_name` is `null`, and `text` keeps the claim. With
+`clean_received` a claimed name is canonical after its cut, which may leave a character that
+draws as nothing at its end.
 
 ```json
 {"event_type": "contact", "text": "status please", "text_type": "plain",

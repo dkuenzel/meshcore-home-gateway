@@ -31,6 +31,12 @@ format, the command line and Home Assistant discovery are public interfaces
   Assistant's `event.meshcore_home_gateway_radio1_contact` and its logbook. It now carries the
   name as the add would write it: canonical, on one line, at most 31 bytes
   ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #179).
+- A channel text that claimed a name whose first character alone takes more than 31 bytes, such
+  as a long joined emoji or a letter with many marks, gave that name uncut in `sender_name`, up
+  to 109 bytes. Such a text now claims no name: `sender_name` is `null`, and the text keeps the
+  claim. With `[messages] clean_received`, a claimed name that the cut to 31 bytes left ending in
+  a character that draws as nothing, such as a zero-width space, no longer keeps it, in the
+  `received` event and the history (#199).
 
 ## [2.3.0a3] - 2026-12-03
 

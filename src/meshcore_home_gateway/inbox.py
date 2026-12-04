@@ -224,7 +224,8 @@ class Inbox:
             else "",
         )
         log.debug("text: %r", message.text)
-        payload = received_payload(message, sender, target, decision)
+        clean = self.config.messages.clean_received
+        payload = received_payload(message, sender, target, decision, clean=clean)
         self._bus.publish(self._topics.received, encode(payload))
         if sender is not None and message.kind is MessageKind.CONTACT:
             self._bus.publish(self._topics.contact_received(sender.public_key), encode(payload))

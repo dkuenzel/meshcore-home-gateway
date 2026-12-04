@@ -193,6 +193,27 @@ def test_names_from_the_radio_are_cut_to_its_bound() -> None:
     assert advert.name == "W" * CONTACT_NAME_BYTES  # a heard node's name: the same bound
 
 
+# a claimed name that a channel text may give (32 characters), but no whole character of it fits
+# into 31 bytes: a family of 16 joined by 15 zero-width joiners (109 bytes), and a letter with 31
+# marks (63 bytes)
+WHOLE_BEYOND_THE_BOUND = ["\U0001f468\u200d" * 15 + "\U0001f468", "a" + "\u0301" * 31]
+
+
+@pytest.mark.parametrize("name", WHOLE_BEYOND_THE_BOUND, ids=["family", "marks"])
+def test_a_claim_with_no_whole_character_in_the_bound_is_no_claim(name: str) -> None:
+    """#199: a claimed name is at most 31 bytes; one whose first character is longer claims no
+    name, and the text stays whole."""
+    text = f"{name}: hi"
+    assert split_sender_name(text) == (None, text)
+
+
+def test_a_claimed_name_is_cut_as_it_came() -> None:
+    """The cut may leave a character that draws as nothing at the end: the name stays as it
+    came, cut, for `clean_received = false`; the received event makes it canonical with it."""
+    name, rest = split_sender_name("abcdefghijklmnopqrstuvwxyz12\u200bX: yo")
+    assert (name, rest) == ("abcdefghijklmnopqrstuvwxyz12\u200b", "yo")
+
+
 @PROPERTY
 @given(TRICKY)
 def test_canonical_text_is_idempotent_and_never_longer(text: str) -> None:

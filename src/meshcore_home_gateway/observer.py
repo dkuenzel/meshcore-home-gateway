@@ -601,6 +601,8 @@ class Observer:
         text, name = message.text, sender.name if sender else None
         if message.kind is MessageKind.CHANNEL:
             name, text = split_sender_name(text)
+            if self.clean_names and name is not None:  # canonical after its cut (ADR 0034)
+                name = canonical_name(name)
         elif sender is not None:
             heard = Heard(message.received_at, "message", signal)
             self._report(sender.public_key, heard.at, "message")

@@ -785,6 +785,29 @@ def test_with_clean_received_a_restored_strangers_name_is_cleaned(tmp_path: Path
 
 
 @pytest.mark.parametrize("clean", [False, True])
+def test_the_history_keeps_a_claimed_name_canonical_only_when_asked(
+    tmp_path: Path, clean: bool
+) -> None:
+    """ADR 0034: with `clean_received` the history keeps canonical text, and the claimed name of
+    a channel text is canonical after its cut to 31 bytes, without the zero-width space the cut
+    left at its end; off, the name stays as it came, cut."""
+    history = History.open(tmp_path / "history.sqlite3")
+    assert history is not None
+    observer = Observer(FakeBus(), TOPICS, history=history, wall_clock=lambda: NOW)
+    observer.clean_names = clean
+    text = "abcdefghijklmnopqrstuvwxyz12\u200bX: yo"
+    observer.message(
+        InboundMessage(MessageKind.CHANNEL, text, int(NOW), NOW, channel_index=0), None
+    )
+    (entry,) = history.recent_messages(5)
+    assert (entry.name, entry.text) == (
+        "abcdefghijklmnopqrstuvwxyz12" + ("" if clean else "\u200b"),
+        "yo",
+    )
+    history.close()
+
+
+@pytest.mark.parametrize("clean", [False, True])
 def test_a_stranger_named_like_a_contact_with_a_control_character(clean: bool) -> None:
     """SEC-007 with #137 and ADR 0034: `name_key` compares a name as canonical text shows it,
     whatever `clean_received` says, so "Ali<BEL>ce" is Alice's name and the node is flagged;

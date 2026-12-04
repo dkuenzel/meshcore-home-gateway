@@ -519,3 +519,8 @@ Amendments:
   bug) names the node a link or card only claims as the add writes it (`contact_name`), whatever
   the setting says, as the added contact's event does: the claim is a name from the bus on its
   way to the radio. Before, it carried the claim as it came, of any length.
+* Amended on 2026-12-04 (#199): a claim whose first character alone is longer than 31 bytes (a
+  long joined emoji, a letter with many marks) claims no name, and the text stays whole; before,
+  the cut left nothing and the claim went on uncut. With the setting, the claimed name takes
+  `canonical_name` after its cut, in the `received` event and the history, since the cut may
+  leave a character that draws as nothing at its end; with `false` it stays as it came, cut.
