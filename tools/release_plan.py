@@ -526,12 +526,14 @@ def tag(base: str = "") -> tuple[str, bool, bool]:
         log = git("log", "-1", "--format=%H", "-G^__version__ = ", pushed, "--", VERSION_FILE)
         wrote, head = log.strip() or "a merge", git("rev-parse", "HEAD").strip()
         if wrote != head:
+            rcs = [v.number for v in tags() if v.base == written.base and v.stage == "rc"]
+            candidate = f"{written.base}rc{max(rcs, default=0) + 1}"
             msg = (
                 f"v{written} is written by {wrote}, not by the push's last commit {head}: a"
                 " release is tagged on the commit that wrote its version once CI passed on it,"
-                " and CI runs on a push's last commit only. Nothing is tagged: take the version"
-                " back and write it again, in the last commit of a push"
-                " (docs/development.md#release)"
+                " and CI runs on a push's last commit only. Nothing is tagged: write"
+                f" {candidate} next, its changelog section the one of {written}, then {written}"
+                " again in the last commit of a later push (docs/development.md#release)"
             )
             raise PlanError(msg)
     return f"v{written}", tagged, written.final

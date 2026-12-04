@@ -207,9 +207,12 @@ Amended on 2026-12-04, after a review of the release pipeline:
   version once CI passed on that commit. So a release must be written by the last commit of its
   push, as a squash merge is; CI's job *tag and release* refuses one written earlier (past the
   ruleset of `main`) and tags nothing, where before the release was never tagged and nothing
-  said so. A pre-release written earlier in a push is tagged on the push's last commit, as the
-  decision says, and `release-due.yml` takes that tag, as *admit* does, where it had failed every
-  hour.
+  said so. It is released then through the next release candidate and, in a later push, the
+  release written again ([development.md](../development.md#release)): taking the version back
+  and writing it again in one push leaves the release dated in the changelog without a tag, which
+  the release plan of that push refuses. A pre-release written earlier in a push is tagged on the
+  push's last commit, as the decision says, and `release-due.yml` takes that tag, as *admit*
+  does, where it had failed every hour.
 * `release-due.yml` asks first whether the release of the tag is out, and asks nothing more once
   it is. It asks each question to GitHub's API again after 10, 20 and 40 s while the API fails,
   and fails only when the API failed each time: an HTTP 502 had turned an hourly run red for a

@@ -21,10 +21,10 @@ format, the command line and Home Assistant discovery are public interfaces
 - A release whose version was written by a commit before the last one of its push (past the
   ruleset of `main`) was never tagged, while CI said that *Release due* would tag it a day later:
   CI runs on the last commit of a push only, and a release is tagged on the commit that wrote its
-  version once CI passed there. CI's job *tag and release* now refuses it and tags nothing;
-  [development.md](docs/development.md#release) says how to release it. A pre-release written so
-  is tagged on the push's last commit as before, and *Release due* no longer fails on it every
-  hour.
+  version once CI passed there. CI's job *tag and release* now refuses it, tags nothing and says
+  how to release it: the next release candidate first, then the release again in the last commit
+  of a later push ([development.md](docs/development.md#release)). A pre-release written so is
+  tagged on the push's last commit as before, and *Release due* no longer fails on it every hour.
 - `CONTRIBUTING.md` and the comment of CI's release job said that a release is tagged at once
   since 2026-12-01, while it waits a day after its version reached `main` since the repository is
   public again; only 2.2.1 was tagged at once.
