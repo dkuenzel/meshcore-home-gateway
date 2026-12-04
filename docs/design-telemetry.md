@@ -114,7 +114,8 @@ sequenceDiagram
   least 90 s and 15 minutes (a neighbour at EU/UK Narrow: 90 s and 15 min; over two repeaters 4.7
   and 47 min); once an hour without a position in its answers. The next request is due an interval
   after the companion's last answer, and an unanswered request keeps its back-off from the request;
-  an advert or a message from the companion only brings a backed-off request forward
+  an advert or a message from the companion only brings a backed-off request forward, or makes a
+  request to a companion without a path due at once
   ([ADR 0035](decisions/0035-the-companion-state-model.md)).
 * **Movement.** One rule, `[telemetry] rest_radius_m` (50 m), decides both the class and the
   published fix ([ADR 0035](decisions/0035-the-companion-state-model.md); detail in
