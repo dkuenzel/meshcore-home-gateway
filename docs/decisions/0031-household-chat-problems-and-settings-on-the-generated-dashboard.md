@@ -282,3 +282,6 @@ Assistant, [testing.md](../testing.md#the-dashboard-in-a-browser)).
   *Write to …* with a title of 32 letters over the field (312 px). The page's title names the
   chat; the entity keeps its name. `make check` measures each text field's label of every
   shipped catalog, and rule 16 finds a text that quotes a label no control has.
+* Amended on 2026-12-04 by [ADR 0038](0038-enrolling-a-household-mode-that-ends-by-itself.md): *Contacts* gains the *Enrolling* block (the window,
+  its steps and the devices added meanwhile), and Home Assistant the *Enrolling* switch and the
+  *30 minutes more* button, behind `[homeassistant] radio_controls`.
