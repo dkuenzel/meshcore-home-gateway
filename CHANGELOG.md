@@ -46,6 +46,9 @@ format, the command line and Home Assistant discovery are public interfaces
   their contact's name with control and direction characters, and a text an automation relayed
   with hidden tags. It shows them canonical too now, as the received ones; the history's rows
   stay as they are (#179).
+- The entry of 2.3.0a1 that says "A name or text that a sender cut inside a character ends
+  without that character" holds for names only, as ADR 0034 decides: a message's text cut inside
+  a character still ends with the replacement character U+FFFD (#179).
 
 ## [2.3.0a3] - 2026-12-03
 

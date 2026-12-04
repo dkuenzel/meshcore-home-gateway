@@ -217,6 +217,15 @@ def test_invalid_utf8_in_a_message_is_replaced_not_fatal() -> None:
     assert codec.decode_message(payload(frame), received_at=TS).text == "H�llo!"
 
 
+def test_a_text_cut_inside_a_character_keeps_the_replacement_character() -> None:
+    """ADR 0034 decides only names: a name cut inside a character leaves the sequence out, a
+    message's text shows it as U+FFFD."""
+    legacy = "07 11 22 33 44 55 66 FF 00 00 78 E7 68 " + "Grü".encode().hex() + " C3"
+    channel = "08 01 00 00 00 78 E7 68 " + "Bob: Grü".encode().hex() + " C3"
+    for frame in (legacy, channel):
+        assert codec.decode_message(h(frame), received_at=TS).text.endswith("Grü\ufffd")
+
+
 def test_contacts_stream() -> None:
     assert codec.decode(payload("3E 05 00 02 02 00 00 00")) == codec.ContactsStart(2)
     assert codec.decode(payload("3E 05 00 04 C4 77 E7 68")) == codec.EndOfContacts(TS - 60)
