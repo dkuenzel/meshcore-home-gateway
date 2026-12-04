@@ -1901,8 +1901,8 @@ views:
               {%- else -%}<code>{{ m(c) }}</code>
               {%- endif -%}
               {%- endmacro -%}
-              {%- macro fixed_in(v) -%}
-              {#- Translators: where a finding is fixed, after "Fixed in:" -#}
+              {%- macro where_to_fix(v) -%}
+              {#- Translators: where to fix a finding, after "Where to fix it:" -#}
               {%- if v == 'gateway' -%}_("the gateway's settings")
               {%- elif v == 'installer' -%}_("the installer on the Proxmox host")
               {%- elif v == 'host' -%}_("the container's system")
@@ -1923,10 +1923,10 @@ views:
               <div>_("Findings: nothing found.")</div>
               {%- else -%}
               <div><b>_("Findings")</b></div>
-              {#- Translators: where is where a finding is fixed, such as the container's system -#}
-              <ul>{%- for x in items if x is mapping -%}{%- set where = fixed_in(x.get('where')) -%}<li>{% if x.get('level') == 'problem' %}<b>{{ finding(x) }}</b>{% else %}{{ finding(x) }}{% endif %}<br><small>_("Fixed in: {where}")</small></li>{%- endfor -%}</ul>
+              {#- Translators: where is where to fix a finding, such as the container's system -#}
+              <ul>{%- for x in items if x is mapping -%}{%- set where = where_to_fix(x.get('where')) -%}<li>{% if x.get('level') == 'problem' %}<b>{{ finding(x) }}</b>{% else %}{{ finding(x) }}{% endif %}<br><small>_("Where to fix it: {where}")</small></li>{%- endfor -%}</ul>
               {%- endif %}
-              <details><summary>_("What the findings are")</summary><ul><li>_("Things easily missed that the gateway found: each says what it is and where it is fixed.")</li><li>_("The same list shows in a shell of the container: meshcore-home-gateway doctor.")</li><li>_("A finding goes by itself once it is fixed: the host is checked every hour.")</li></ul></details>
+              <details><summary>_("What the findings are")</summary><ul><li>_("Things easily missed that the gateway found: each says what it is and where to fix it.")</li><li>_("The same list shows in a shell of the container: meshcore-home-gateway doctor.")</li><li>_("A finding goes by itself once it is fixed: the host is checked every hour.")</li></ul></details>
       - type: grid
         cards:
           - type: heading

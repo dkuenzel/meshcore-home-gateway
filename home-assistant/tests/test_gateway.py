@@ -154,7 +154,7 @@ async def test_health_names_the_parts_that_need_a_look_and_counts_as_the_status_
     assert problems(caplog) == []
 
 
-async def test_the_findings_say_what_was_found_and_where_it_is_fixed(
+async def test_the_findings_say_what_was_found_and_where_to_fix_it(
     hass: HomeAssistant,
     mqtt: Any,
     hass_ws_client: Any,
@@ -162,7 +162,7 @@ async def test_the_findings_say_what_was_found_and_where_it_is_fixed(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """ADR 0040: each finding in words with where it is fixed, a problem in bold; nothing
+    """ADR 0040: each finding in words with where to fix it, a problem in bold; nothing
     found, a gateway before 2.3 and an offline one each say so; every code has its words."""
     config = make_config()
     loaded = await made(hass, hass_ws_client, config, tmp_path)
@@ -170,16 +170,17 @@ async def test_the_findings_say_what_was_found_and_where_it_is_fixed(
     findings_card = card(cards(loaded, "gateway"), FINDINGS)
     assert render(hass, findings_card).startswith("<div>Findings: none reported yet.</div>")
     board = FindingsBoard(config, lambda _: None, state_dir=None)
-    board.radio({"radio_clock_offset_s": 90.0}, None)
+    board.restart_waiting(("libssl3",))
     await fire(hass, topics.findings, board.document(), retain=True)
     said = render(hass, findings_card)
-    assert "<li>The radio's clock is 90 s ahead.<br><small>Fixed in: the radio</small></li>" in said
+    waits = "An update waits: the gateway restarts once no message is on its way."
+    assert f"<li>{waits}<br><small>Where to fix it: the container's system</small></li>" in said
     entry = {"level": "problem", "where": "host", "since": iso(time.time()), "values": {}}
     every = [entry | {"code": code, "values": {"free_mb": 42}} for code in CODES]
     await fire(hass, topics.findings, {"total": len(every), "findings": every})
     said = render(hass, findings_card)
     assert "<code>" not in said  # every code has its words
-    assert "<li><b>Only 42 MB of disk left.</b><br><small>Fixed in: the container's system" in said
+    assert "<li><b>Only 42 MB of disk left.</b><br><small>Where to fix it: the container's" in said
     await fire(hass, topics.findings, {"total": 0, "findings": []})
     assert render(hass, findings_card).startswith("<div>Findings: nothing found.</div>")
     await fire(hass, topics.availability, "offline")

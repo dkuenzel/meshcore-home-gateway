@@ -3176,13 +3176,6 @@ msgctxt "dashboard"
 msgid "Firmware"
 msgstr ""
 
-#. where is where a finding is fixed, such as the container's system
-#: src/meshcore_home_gateway/dashboard.yaml
-#, python-brace-format
-msgctxt "dashboard"
-msgid "Fixed in: {where}"
-msgstr ""
-
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "For whoever looks after the gateway: each part with its state, the radio and its settings, and the newest events."
@@ -5427,7 +5420,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "Things easily missed that the gateway found: each says what it is and where it is fixed."
+msgid "Things easily missed that the gateway found: each says what it is and where to fix it."
 msgstr ""
 
 #. the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one
@@ -5808,6 +5801,13 @@ msgstr ""
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Where the household's devices were in the last 24 hours."
+msgstr ""
+
+#. where is where to fix a finding, such as the container's system
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Where to fix it: {where}"
 msgstr ""
 
 #. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
@@ -7153,7 +7153,7 @@ msgctxt "dashboard"
 msgid "the gateway's own key"
 msgstr ""
 
-#. where a finding is fixed, after "Fixed in:"
+#. where to fix a finding, after "Where to fix it:"
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "the gateway's settings"
@@ -8078,7 +8078,7 @@ msgid "Direct messages sent"
 msgstr ""
 
 #. sensor of the gateway: how many findings it has, things easily missed
-#. such as automatic updates that are off, each saying where it is fixed (ADR 0040)
+#. such as automatic updates that are off, each saying where to fix it (ADR 0040)
 #: src/meshcore_home_gateway/mqtt/discovery.py
 msgctxt "home assistant"
 msgid "Findings"

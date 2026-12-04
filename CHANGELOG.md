@@ -50,6 +50,13 @@ format, the command line and Home Assistant discovery are public interfaces
   gateway heard its newest advert ("advert" and the time), from the attribute `advert_heard_at`
   of the device's *Position in adverts*; with a gateway that does not publish it, the device's
   Last heard, as before. Make the dashboard again to get it.
+- The findings `update_waits_for_restart` and `radio_replugged` name the container's system
+  (`host`) as where to fix them, not the gateway's settings and the radio: a restart of the
+  gateway or of the container fixes them. The dashboard's *Gateway* page says *Where to fix it:*
+  before the place, where *Fixed in:* read as if the finding were fixed already. Make the
+  dashboard again after the update (#185,
+  [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments),
+  amended).
 
 ### Removed
 

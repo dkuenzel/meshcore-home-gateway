@@ -1,4 +1,4 @@
-"""Findings as codes (ADR 0040): each check gives its code, level, where it is fixed and only the
+"""Findings as codes (ADR 0040): each check gives its code, level, where to fix it and only the
 values its text names."""
 
 from __future__ import annotations
@@ -179,6 +179,20 @@ def test_the_radio_as_the_gateways_documents_say() -> None:
 def test_a_finding_takes_its_level_and_place_from_its_code() -> None:
     finding = Finding("disk_low", Text("x"))
     assert (finding.level, finding.where) == CODES["disk_low"][:2]
+
+
+def test_what_a_restart_in_the_container_fixes_is_the_hosts() -> None:
+    """The place tells the household whom to ask (ADR 0040, amended): a restart an update waits
+    for (a Debian update the service has not loaded yet) and a radio plugged in again (a device
+    number the container gets only at its start) are fixed in the container's system, not in the
+    gateway's settings or at the radio; a radio in its download mode is fixed at the radio."""
+    (waiting,) = findings.restart(("libssl3",))
+    replugged, download = findings.link(replugged=True, download_mode=True)
+    assert [(f.code, f.level, f.where) for f in (waiting, replugged, download)] == [
+        ("update_waits_for_restart", "warning", "host"),
+        ("radio_replugged", "problem", "host"),
+        ("radio_download_mode", "problem", "radio"),
+    ]
 
 
 HOUR = 3600.0
