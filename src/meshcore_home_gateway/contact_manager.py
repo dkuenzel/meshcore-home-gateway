@@ -248,7 +248,8 @@ class ContactManager:
         tracked = (mesh.nodes.get(key) or mesh.contacts.get(key)) if key else None
         if key is None or tracked is None:
             return None
-        return LinkContact(key, tracked.node.name, tracked.node.node_type, "heard")
+        name = contact_name(tracked.node.name) or None  # as a link's: as an add writes it
+        return LinkContact(key, name, tracked.node.node_type, "heard")
 
     def _job(
         self,
@@ -546,10 +547,10 @@ class ContactManager:
     async def _add(self, session: RadioPort, own_key: str, limit: int, job: Job) -> None:
         heard = job.heard or _node(self._observer.mesh.nodes.get(job.key))
         if heard is not None:  # its own signed advert: name, type and time are the node's
-            name, node_type, advert = heard.name, heard.node_type, heard.last_advert
-        else:  # a claim: the node's first advert replaces name and type (ADR 0017)
+            name, node_type, advert = contact_name(heard.name), heard.node_type, heard.last_advert
+        else:  # a claim, parsed as an add writes it (protocol.links); the node's first advert
+            # replaces its name and type (ADR 0017)
             name, node_type, advert = job.name or "", job.node_type or 1, 0
-        name = contact_name(name) or job.key[:12]
         reason = add_refusal(
             job.key,
             node_type,
@@ -560,10 +561,12 @@ class ContactManager:
         )
         if reason is not None:
             raise RefusedError(reason)
-        request = codec.new_contact(
-            bytes.fromhex(job.key), name, 0, node_type=node_type, last_advert=advert
+        request = codec.new_contact(  # the key's first 12 digits stand in for no name
+            bytes.fromhex(job.key), name or job.key[:12], 0, node_type=node_type, last_advert=advert
         )
-        claimed = Job(job.kind, job.key, job.request_id, job.source, name, node_type, job.heard)
+        claimed = Job(
+            job.kind, job.key, job.request_id, job.source, name or None, node_type, job.heard
+        )  # a result names no name as null, not by the digits that stand in for it
         await self._write(session, claimed, session.write_contact(request))
 
     async def _remove(self, session: RadioPort, job: Job, *, writes: bool) -> None:

@@ -63,6 +63,63 @@ format, the command line and Home Assistant discovery are public interfaces
   refused commands, the forget's entry in `state.json` until it is done, Home Assistant's device
   and entity registries, which keep its full key, name, area and labels and give them back when
   it is added again, and the system log (journald), which they called the journal (#166).
+- Names that read alike through a Cyrillic or Greek letter with marks, such as a Cyrillic o with a
+  diaeresis for `ö` or a Cyrillic e with an acute for `é`, through the Greek lunate sigma for `C`
+  or `c`, or through the long s for `f`, now compare equal: such a heard node is `name_taken` and
+  marked in *Add heard node*, and such a contact's device gets its 8 key digits. Names compare by
+  Unicode's skeleton (UTS #39) as the standard defines it, on the decomposed name and before
+  compatibility normalisation, with all 1,454 entries of `confusables.txt` 15.1.0 whose
+  prototype is ASCII letters and digits. Some device names in Home Assistant change once: a
+  contact whose name now reads like another's gains its 8 key digits, unless someone renamed the
+  device ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #179).
+- A channel text that filled its room could lose its last byte or two on the radio, cut inside
+  a character, while the gateway reported it `sent`, when another app had given the radio a name
+  of more than 31 bytes: the radio keeps 31 bytes, the last possibly inside a character, and
+  puts all of them before the text, while the room left out the part of a character that the
+  radio's name drops since 2.3.0a1. The room now counts the bytes the radio holds, so the gateway
+  cuts such a text itself, as `[messages] truncate` says, or refuses it (#199).
+- The `contact` event of an add request that wrote nothing, refused or ended by a bug, carried
+  the name its link or card claimed as it came, also with `[messages] clean_received`: control,
+  escape and direction characters, hidden tags and any length, also in the attributes of Home
+  Assistant's `event.meshcore_home_gateway_radio1_contact` and its logbook. The gateway now reads
+  a claimed name as the add writes it, canonical, on one line and at most 31 bytes, where it
+  parses the link or card, so every result of the request and `contacts add` on the command line
+  name it so. A claim drawn as nothing alone, such as zero-width spaces, and a bare key have the
+  name `null` in every result but `added`: the result of a write the radio refused or did not
+  confirm named them by the key's first 12 digits, which the add writes in their place
+  ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #179).
+- A channel text that claimed a name whose first character alone takes more than 31 bytes, such as a
+  long joined emoji, a letter with many marks or a black flag with a run of tags, gave that name
+  uncut in `sender_name`, up to 128 bytes. Such a text now claims no name: `sender_name` is `null`,
+  and the text keeps the claim. With `[messages] clean_received`, a claimed name that the cut to 31
+  bytes left ending in a character that draws as nothing, such as a zero-width space, no longer
+  keeps it, in the `received` event and the history (#199).
+- With `[messages] clean_received`, the `command` event carried its `args` as they came, with
+  control, escape and direction characters and hidden tags, while `received` carried the same
+  message's text canonical. `args` is now canonical too; the command is still judged on the text
+  as it came ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #176, #179).
+- With `[messages] clean_received`, the `history` document, and so the attributes of *Message
+  history*, showed the sent messages that the history kept before the update as they were kept:
+  their contact's name with control and direction characters, and a text an automation relayed
+  with hidden tags. It shows them canonical too now, as the received ones; the history's rows
+  stay as they are (#179).
+- The entry of 2.3.0a1 that says "A name or text that a sender cut inside a character ends
+  without that character" holds for names only, as ADR 0034 decides: a message's text cut inside
+  a character still ends with the replacement character U+FFFD (#179).
+- The log line of each connect printed the radio's name, firmware version and model as the radio
+  sent them, so a terminal escape in a name that another app or a client of the radio's TCP link
+  set reached the terminal or the journal as an escape. They are printed quoted and escaped now,
+  as every name in the log is, and so is the firmware version in the warning about untested
+  firmware (#179).
+- The row *Received texts cleaned* on the dashboard's *Settings* page said only that control and
+  direction characters are removed from received texts, and the reason the update review and
+  `config review` give for recommending `[messages] clean_received` spoke of what strangers
+  write, while the setting also cleans names, the household's own contacts' too. The row is now
+  *Received names and texts cleaned* (de *Empfangene Namen und Texte bereinigt*), and it and the
+  review explain the setting with one sentence: *Removes control, direction and hidden
+  characters from received names and texts; emoji stay.* (de *Entfernt Steuer-, Richtungs- und
+  versteckte Zeichen aus empfangenen Namen und Texten; Emoji bleiben.*). Make the dashboard again
+  to get it ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #179).
 
 ## [2.3.0a3] - 2026-12-03
 

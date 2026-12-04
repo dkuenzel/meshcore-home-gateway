@@ -998,6 +998,25 @@ def test_a_device_name_another_device_has_gets_the_key_digits(tmp_path: Path) ->
     assert renamed["dev"]["name"] == "\u0410LICE"
 
 
+def test_a_name_that_reorders_or_imitates_another_gets_the_key_digits(tmp_path: Path) -> None:
+    """SEC-007, ADR 0034 (#179 SEC-2): with `clean_received = false` a name keeps a direction
+    override, and a screen may show its letters in another order than they compare (U+202E and
+    `ecilA` read as `Alice`): such a name counts as taken whatever its letters, also with no Alice
+    beside it. Digits for letters and a capital I for an l read as the names they imitate."""
+    reordered = "\u202eecilA"
+    contacts, bus = devices(tmp_path)
+    contacts.update(mesh_of(node(CAROL, reordered)))
+    ((_, alone),) = bus.take()
+    assert alone["dev"]["name"] == f"{reordered} ({CAROL[:8]})"
+    household = [node(ALICE, "Alice"), node(BOB, "Bob")]
+    contacts.update(mesh_of(*household))
+    bus.take()
+    imitations = {"e5" * 32: "AIice", "f6" * 32: "A1ice", "07" * 32: "B0b"}
+    contacts.update(mesh_of(*household, *(node(k, n) for k, n in imitations.items())))
+    names = {key_from_discovery_topic(CONFIG, t): d["dev"]["name"] for t, d in bus.take()}
+    assert names == {k: f"{n} ({k[:8]})" for k, n in imitations.items()}
+
+
 @pytest.mark.parametrize(
     "name",
     ["", " ", "\u200b", "\u200b\u200d", "\u00ad", "\u3164", "\u2800", "\x07"],

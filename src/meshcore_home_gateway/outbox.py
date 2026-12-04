@@ -514,7 +514,7 @@ class Delivery:
         limit = text_limit(
             MAX_TEXT_BYTES,
             channel=target.kind is MessageKind.CHANNEL,
-            radio_name=info.name if info else None,
+            name_bytes=info.name_bytes if info else None,
             nonce=messages.confirm_nonce,
         )
         return TextPolicy(limit, ascii_only=messages.ascii_only, truncate=messages.truncate)
@@ -779,7 +779,7 @@ class Delivery:
                         item.dedup = (key, now) if moved else None
                 item.text = final
                 size = len(item.text.encode())
-            name_bytes = len(info.name.encode())
+            name_bytes = info.name_bytes
             if size > MAX_TEXT_BYTES - name_bytes - 2:  # the radio was renamed after queueing
                 raise _FinalError(DeliveryState.FAILED, "too_long")
             return time_on_air_s(channel_message_bytes(size, name_bytes), info.lora), None

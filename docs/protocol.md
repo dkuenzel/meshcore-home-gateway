@@ -201,7 +201,7 @@ Details that matter:
 | 52 | 4 | bandwidth, uint32 Hz |
 | 56 | 1 | spreading factor |
 | 57 | 1 | coding rate 5..8 (4/5..4/8) |
-| 58 | n | node name, UTF-8, at most 31 bytes |
+| 58 | n | node name, UTF-8, at most 31 bytes, `strlen` of the stored name (`MyMesh.cpp:1114`): `SET_ADVERT_NAME` keeps 31 bytes without a UTF-8 check (`MyMesh.cpp:1259-1263`), so a longer name another app set may end inside a character |
 
 **`DEVICE_INFO`** (13), 82 bytes (`MyMesh.cpp:1059-1075`): firmware version code (1), maximum
 contacts / 2 (2), maximum channels (3), stored BLE PIN (4–7), build date (8–19), manufacturer and
@@ -397,7 +397,9 @@ fail when one does not:
   is dropped. `MSG_WAITING` is pushed once per queued message; nothing is pushed for messages that
   were already waiting, so the gateway drains the queue after connecting.
 * **Text limits:** direct 160 bytes; channel `160 − (name length + 2)` bytes, because the radio
-  prepends `"<name>: "` and silently truncates the rest (`BaseChatMesh.cpp:518-531`).
+  prepends `"<name>: "` and silently truncates the rest (`BaseChatMesh.cpp:518-531`). The name
+  length is that of the stored bytes, as `SELF_INFO` sends them (`MyMesh.cpp:1114, 1192`), also
+  a sequence cut at the end, which the gateway's name of the radio leaves out.
 * **ACK code** (`BaseChatMesh.cpp:451-471`):
   `SHA-256(timestamp uint32 ‖ attempt & 3 ‖ text ‖ sender's own public key)[0:4]`. Attempts 0–3
   give four different codes; attempt 4 repeats attempt 0.

@@ -57,6 +57,11 @@ SPACES: Final = _chars(
     (0x2800, 0x2800),
     (0x3000, 0x3000),
 )
+# the general categories a terminal may obey: controls (escapes, line feeds, tabs), format
+# characters (direction overrides, tags) and the line and paragraph separators. A line of the
+# command line shows each as a space, its JSON writes each as a \u escape (`cli.common`); both
+# keep those of `kept_in_line`
+LINE_UNSAFE: Final = frozenset({"Cc", "Cf", "Zl", "Zp"})
 # variation selectors 1 to 16 and the Mongolian free variation selectors: one after a visible base
 VARIATION_SELECTORS: Final = _chars((0xFE00, 0xFE0F), (0x180B, 0x180D), (0x180F, 0x180F))
 # variation selectors 17 to 256: one, only right after a unified ideograph
@@ -157,7 +162,7 @@ _SPACE_RUN_PLAIN = re.compile(" {2,}")
 _AROUND_LINE_FEED = re.compile(f"[{_SPACE_CLASS}]*\n[{_SPACE_CLASS}]*")
 _EDGES = _SPACE_CLASS + "\n"
 _MARKS = frozenset({"Mn", "Mc", "Me"})
-_LINE_UNSAFE = frozenset({"Cc", "Cf", "Zl", "Zp", "Zs"})
+_SHOWN_AS_SPACE = LINE_UNSAFE | {"Zs"}  # `shown` makes single spaces of the spaces too
 
 
 def canonical_text(text: str) -> str:
@@ -184,7 +189,7 @@ def shown(text: str) -> str:
     line = canonical_name(text)
     kept = kept_in_line(line)
     plain = "".join(
-        ch if i in kept or unicodedata.category(ch) not in _LINE_UNSAFE else " "
+        ch if i in kept or unicodedata.category(ch) not in _SHOWN_AS_SPACE else " "
         for i, ch in enumerate(line)
     )
     return _SPACE_RUN_PLAIN.sub(" ", plain).strip(" ")
@@ -300,4 +305,4 @@ def _ideograph(kept: list[str]) -> bool:
 
 
 def _blank(ch: str) -> bool:
-    return ch in SPACES or unicodedata.category(ch) in _LINE_UNSAFE
+    return ch in SPACES or unicodedata.category(ch) in LINE_UNSAFE
