@@ -1333,10 +1333,6 @@ msgid "Decide later: ask again at the next update"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
-msgid "Export the history first, then take it"
-msgstr ""
-
-#: src/meshcore_home_gateway/cli/review.py
 msgid "Home Assistant's MQTT user needs this line (not its Mosquitto app):"
 msgid_plural "Home Assistant's MQTT user needs these lines (not its Mosquitto app):"
 msgstr[0] ""
@@ -1445,7 +1441,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "decisions line {number}: expected KEY=recommended|keep|later|export"
+msgid "decisions line {number}: expected KEY=recommended|keep|later"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1455,10 +1451,6 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 msgid "deletes data"
-msgstr ""
-
-#: src/meshcore_home_gateway/cli/review.py
-msgid "exported, then taken"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1563,7 +1555,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
-msgid "write the answers of a file of KEY=recommended|keep|later|export lines (- for stdin)"
+msgid "write the answers of a file of KEY=recommended|keep|later lines (- for stdin)"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py

@@ -53,6 +53,7 @@ from meshcore_home_gateway.state import AirtimeLevel, JsonStateFile
 HISTORY_FILE = "history.sqlite3"
 DELETING = "messages.publish_channels"  # the one item of 2.3 whose taking deletes stored data
 BURST = "airtime.burst_s"  # derived since 2.3 (#181)
+WORDS = frozenset(a.value for a in Answer)  # recommended, keep, later
 
 
 def file_keys(text: str) -> dict[str, object]:
@@ -284,7 +285,6 @@ def choices(item: Item) -> list[tuple[Answer, str]]:
         if now
         else tr("Keep mine: {value} (not asked again)", value=mine),
         Answer.LATER: tr("Decide later (asked at the next update)"),
-        Answer.EXPORT: tr("Export the history first, then take it"),
     }
     return [(answer, _cut(labels[answer], LABEL)) for answer in item.answers]
 
@@ -368,8 +368,7 @@ def plan(items: list[Item], decisions: dict[str, Answer], after: Sequence[str] =
         answer = decisions.get(
             item.key.key, Answer.RECOMMENDED if item.kind is Kind.CHANGES_NOW else Answer.LATER
         )
-        taken = answer in (Answer.RECOMMENDED, Answer.EXPORT)
-        if item.kind is Kind.CHANGES_NOW and taken and not asked(item):
+        if item.kind is Kind.CHANGES_NOW and answer is Answer.RECOMMENDED and not asked(item):
             value = tr(
                 "{value} (was {old})",
                 value=_shown(item, item.proposed),
@@ -383,8 +382,7 @@ def plan(items: list[Item], decisions: dict[str, Answer], after: Sequence[str] =
         elif answer is Answer.LATER:
             value, state = _shown(item, item.current), tr("asked again at the next update")
         else:
-            value = _shown(item, item.proposed)
-            state = tr("exported, then taken") if answer is Answer.EXPORT else tr("taken")
+            value, state = _shown(item, item.proposed), tr("taken")
         answers.append(f"  {item.key.written}  {value}  {state}")
     lines: list[str] = []
     if changes:
@@ -476,10 +474,10 @@ def _decisions(text: str) -> dict[str, Answer]:
         if not line.strip():
             continue
         key, sep, word = (part.strip() for part in line.partition("="))
-        if not sep or word not in {a.value for a in Answer}:
+        if not sep or word not in WORDS:
             raise ValueError(
                 tr(
-                    "decisions line {number}: expected KEY=recommended|keep|later|export",
+                    "decisions line {number}: expected KEY=recommended|keep|later",
                     number=number,
                 )
             )
@@ -506,10 +504,7 @@ def _unattended_answers(text: str) -> tuple[Answer | None, dict[str, Answer]]:
         if not line.strip():
             continue
         key, sep, word = (part.strip() for part in line.partition("="))
-        allowed = {Answer.RECOMMENDED, Answer.KEEP, Answer.LATER}
-        if key.startswith("review."):
-            allowed.add(Answer.EXPORT)
-        if not sep or not (key == "review" or key.startswith("review.")) or word not in allowed:
+        if not sep or not (key == "review" or key.startswith("review.")) or word not in WORDS:
             raise ValueError(
                 tr("answers line {number}: expected review=WORD or review.KEY=WORD", number=number)
             )
@@ -774,7 +769,7 @@ def add_parser(
         type=Path,
         default=None,
         help=tr_help(
-            "write the answers of a file of KEY=recommended|keep|later|export lines (- for stdin)"
+            "write the answers of a file of KEY=recommended|keep|later lines (- for stdin)"
         ),
     )
     parser.add_argument(

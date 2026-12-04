@@ -333,7 +333,7 @@ msgid "answers file: unknown answer {key}"
 msgstr ""
 
 #, python-brace-format
-msgid "answers file: {key}: expected recommended, keep, later or export"
+msgid "answers file: {key}: expected recommended, keep or later"
 msgstr ""
 
 msgid "cancelled"

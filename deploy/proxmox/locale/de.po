@@ -361,8 +361,8 @@ msgid "answers file: unknown answer {key}"
 msgstr "Antwortdatei: unbekannte Antwort {key}"
 
 #, python-brace-format
-msgid "answers file: {key}: expected recommended, keep, later or export"
-msgstr "Antwortdatei: {key}: erwartet recommended, keep, later oder export"
+msgid "answers file: {key}: expected recommended, keep or later"
+msgstr "Antwortdatei: {key}: erwartet recommended, keep oder later"
 
 msgid "cancelled"
 msgstr "abgebrochen"

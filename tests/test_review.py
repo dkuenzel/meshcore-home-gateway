@@ -75,7 +75,58 @@ def test_a_move_that_widens_or_deletes_is_never_preselected() -> None:
     assert (heard.effect, heard.preselected) == (Effect.WIDENS, Answer.KEEP)
     channels = _items({"messages.publish_channels": "all"})["messages.publish_channels"]
     assert (channels.effect, channels.preselected) == (Effect.DELETES, Answer.KEEP)
-    assert Answer.EXPORT in channels.answers
+
+
+def test_an_item_that_deletes_offers_the_answers_of_its_kind() -> None:
+    """ADR 0036: no answer exports. Taking an item that deletes is a choice like the others,
+    with *Keep* preselected, also for a default the release changed; the way to a copy is in
+    configuration.md, behind the item's More link."""
+    channels = _items({"messages.publish_channels": "all"})["messages.publish_channels"]
+    assert channels.answers == (Answer.RECOMMENDED, Answer.KEEP, Answer.LATER)
+    changed = Item(channels.key, Kind.CHANGES_NOW, "all", "targets", Effect.DELETES, "all", "2.3.0")
+    assert changed.answers == (Answer.RECOMMENDED, Answer.KEEP)
+    assert changed.preselected is Answer.KEEP
+    assert "export" not in {answer.value for answer in Answer}
+
+
+def test_export_is_no_answer_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`--apply` and `--plan` refuse `KEY=export`, and an unattended `--apply` refuses
+    `review.KEY=export`: exit 2, and no file is written."""
+    path, output = tmp_path / "config.toml", tmp_path / "new.toml"
+    path.write_text(BASE + '[messages]\npublish_channels = "all"\n', encoding="utf-8")
+    decisions = tmp_path / "decisions"
+    argv = ["config", "review", "--config", str(path), "--from-version", "2.2.1"]
+    decisions.write_text("messages.publish_channels=export\n", encoding="utf-8")
+    assert main([*argv, "--apply", str(decisions), "--output", str(output)]) == EX_USAGE
+    assert main([*argv, "--plan", str(decisions)]) == EX_USAGE
+    decisions.write_text("review.messages.publish_channels=export\n", encoding="utf-8")
+    unattended_apply = [*argv, "--apply", str(decisions), "--unattended", "--output", str(output)]
+    assert main(unattended_apply) == EX_USAGE
+    assert not output.exists()
+    assert "export" not in capsys.readouterr().out
+
+
+def test_the_item_that_deletes_says_how_many_messages_its_start_deletes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """With --state-dir the effect line names the count `deleted_rows` gives."""
+    history = History.open(tmp_path / HISTORY_FILE)
+    assert history is not None
+    for n in range(3):
+        history.add_message(HistoryEntry(T + n, "in", "channel", f"{n}", channel_index=1))
+    history.close()
+    path = tmp_path / "config.toml"
+    path.write_text(BASE + '[messages]\npublish_channels = "all"\n', encoding="utf-8")
+    argv = ["config", "review", "--config", str(path), "--from-version", "2.2.1"]
+    assert main([*argv, "--state-dir", str(tmp_path), "--list"]) == EX_OK
+    (item,) = [
+        line.split("\t")
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("item\tmessages.publish_channels\t")
+    ]
+    assert "Taking it deletes 3 stored messages at the next start." in item[6].replace("\\n", " ")
 
 
 def test_a_kept_mark_hides_its_recommendation_up_to_its_version() -> None:
@@ -408,10 +459,11 @@ def test_an_unattended_run_follows_the_consent_rules() -> None:
     }
     decisions, _ = unattended(every, Answer.KEEP, {})
     assert set(decisions.values()) == {Answer.KEEP}
-    decisions, _ = unattended(every, Answer.LATER, {"messages.publish_channels": Answer.EXPORT})
+    named = {"messages.publish_channels": Answer.RECOMMENDED}
+    decisions, _ = unattended(every, Answer.LATER, named)
     assert decisions == {
         "messages.clean_received": Answer.RECOMMENDED,
-        "messages.publish_channels": Answer.EXPORT,
+        "messages.publish_channels": Answer.RECOMMENDED,
     }
     with pytest.raises(KeyError):
         unattended(every, None, {"mqtt.host": Answer.KEEP})
@@ -477,7 +529,7 @@ def test_the_installer_reads_the_review_as_lines(
         "[messages] publish_channels",
     ]
     choices = [line[2] for line in lines if line[0] == "choice" and line[1] == items[0][1]]
-    assert choices == ["recommended", "keep", "later", "export"]
+    assert choices == ["recommended", "keep", "later"]
     assert not any(line[0] == "bulk" for line in lines)
     decisions = tmp_path / "decisions"
     decisions.write_text("messages.publish_channels=keep\n", encoding="utf-8")
@@ -500,7 +552,7 @@ def test_the_installer_reads_the_review_as_lines(
     assert "nothing to write" in out
     assert "review.messages.clean_received=recommended in --answers" in out
     assert not output.exists()
-    decisions.write_text("review=recommended\nreview.messages.publish_channels=export\n")
+    decisions.write_text("review=recommended\nreview.messages.publish_channels=recommended\n")
     assert (
         main([*argv, "--apply", str(decisions), "--unattended", "--output", str(output)]) == EX_OK
     )

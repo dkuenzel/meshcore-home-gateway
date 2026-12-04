@@ -81,7 +81,7 @@ msg	answers file: targets.channels: expected channel indices, comma-separated	An
 msg	answers file: targets.channels: no channel {channel} (0-255)	Antwortdatei: targets.channels: kein Kanal {channel} (0-255)
 msg	answers file: targets.contacts: expected public keys (64 hex digits), comma-separated	Antwortdatei: targets.contacts: öffentliche Schlüssel erwartet (64 Hex-Ziffern), durch Kommas getrennt
 msg	answers file: unknown answer {key}	Antwortdatei: unbekannte Antwort {key}
-msg	answers file: {key}: expected recommended, keep, later or export	Antwortdatei: {key}: erwartet recommended, keep, later oder export
+msg	answers file: {key}: expected recommended, keep or later	Antwortdatei: {key}: erwartet recommended, keep oder later
 msg	button\x04Cancel	Abbrechen
 msg	button\x04No	Nein
 msg	button\x04Ok	OK

@@ -1952,11 +1952,24 @@ def test_review_answers_are_checked_and_settings_are_not_applied_by_an_update(ho
     answers = answers_file(host, "review=maybe\n")
     result = run_installer(host, "--answers", str(answers), "--update", "105")
     assert result.returncode == 1
-    assert "answers file: review: expected recommended, keep, later or export" in result.stderr
+    assert "answers file: review: expected recommended, keep or later" in result.stderr
     answers = answers_file(host, "mqtt.host=elsewhere.example.org\n")
     result = run_installer(host, "--answers", str(answers), "--update", "105")
     assert result.returncode == 0, result.stderr
     assert "--update ignores the settings in the answers file; --reconfigure 105" in result.stderr
+
+
+def test_an_answers_file_that_exports_stops_before_anything_is_written(host: Host) -> None:
+    """ADR 0036: no answer exports; `review.KEY=export` stops the run while it reads the
+    answers, before anything runs in the container."""
+    existing_container(host)
+    answers = answers_file(host, "review.messages.publish_channels=export\n")
+    result = run_installer(host, "--answers", str(answers), "--update", "105")
+    assert result.returncode == 1
+    assert (
+        "answers file: review.messages.publish_channels: expected recommended, keep or later"
+    ) in result.stderr
+    assert host.inside() == []
 
 
 def test_answers_the_program_refuses_stop_the_update_before_the_switch(host: Host) -> None:

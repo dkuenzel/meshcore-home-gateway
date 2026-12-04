@@ -8,6 +8,17 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Removed
+
+- The settings review's answer *Export first* (`export`, also `review.<key>=export` in an
+  answers file): it took the item as *Take the recommended* does and exported nothing, and the
+  installer starts the service right after the switch, whose start deletes. The item that
+  deletes, `[messages] publish_channels = "targets"` taken from `"all"`, offers *Take*, *Keep*
+  and *Decide later* with *Keep* preselected and says how many messages the next start
+  deletes; its row in [configuration.md](docs/configuration.md#messages) says how to keep a
+  copy first. An answers file with `export` now stops the installer before it does anything
+  (#186).
+
 ### Fixed
 
 - An update without a person from 2.3.0a1 or 2.3.0a2 turned on what those pre-releases did not

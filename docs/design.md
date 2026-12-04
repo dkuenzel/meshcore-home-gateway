@@ -690,12 +690,10 @@ the recommended), `offered` (the default is not the recommended) and `deprecated
 listed only when taking it changes the value in effect for this installation. A key the gateway
 decides is an item only when the file pins it, or when its default became derived and the
 derived value differs from the old default here (`burst_s` at a slow preset). Identity and trust
-settings without a recommendation are never items. Every item that deletes stored data offers
-*Export first*, with the count of the rows it would delete. The consent rules:
+settings without a recommendation are never items. An item that deletes stored data says how
+many rows the next start would delete. The consent rules:
 
 * The recommended value is preselected only when taking it is *neutral*; otherwise *keep* is.
-  Before a first start that deletes data because the release changed a default, *Export first*
-  is preselected.
 * An unattended run without a `review` answer changes nothing the file sets and records nothing
   as kept; `review` and `review.KEY` answers act as ADR 0036's table says. A changed default that
   grants or widens is written with its old value. `review=recommended` in an answers file takes
@@ -740,7 +738,7 @@ never as a warning. Home Assistant changes nothing in the file.
 | `meshcore-home-gateway history export [--table T] [--format F] [--since DATE] [--state-dir DIR]` | Print a table of the history (`messages`, `positions` or `readings`) as JSON lines (`jsonl`) or CSV, oldest first, read only while the service runs. Times in ISO 8601 and UTC; `--since` takes a date or a date and time in ISO 8601 (UTC without a zone). In CSV, control characters become spaces and a text that begins with `=`, `+`, `-` or `@` gets a leading `'`, so that a spreadsheet shows it rather than computes it. Columns that a history not yet migrated lacks stay empty. Since 2.1 `messages` ends with `target`, `delivery_id`, `queued_at` (a time), `suspect` (`true` or `false`) and `reason`, since 2.2 then `nonce` (`true` or `false`), the keys of the `history` document ([mqtt-api.md](mqtt-api.md#history-history)). Exit 1 without a history or with one of a newer version. |
 | `meshcore-home-gateway config render` | Write a validated configuration (TLS files loaded) from `key=value` answers (installer). |
 | `meshcore-home-gateway config answers` | Print a configuration as answers, the inverse of `render` (installer, reconfigure). |
-| `meshcore-home-gateway config review [--from-version V] [--state-dir DIR] [--json \| --list \| --plan D \| --apply D --output FILE]` | Since 2.3: compare the configuration with this version's defaults and recommendations ([§6.8](#68-configuration)): without a mode a report for people, `--json` the items, `--list` tab-separated lines with finished texts for the installer, `--plan` the text of the installer's final screen, `--apply` a new configuration from one `KEY=recommended\|keep\|later\|export` line per open item (other keys are a usage error). Read only but for `--output`; it never connects to the radio or the broker and never prints a secret. Exit 0, also with open items; 2 on a usage error; 78 when the file cannot be reviewed. |
+| `meshcore-home-gateway config review [--from-version V] [--state-dir DIR] [--json \| --list \| --plan D \| --apply D --output FILE]` | Since 2.3: compare the configuration with this version's defaults and recommendations ([§6.8](#68-configuration)): without a mode a report for people, `--json` the items, `--list` tab-separated lines with finished texts for the installer, `--plan` the text of the installer's final screen, `--apply` a new configuration from one `KEY=recommended\|keep\|later` line per open item (other keys are a usage error). Read only but for `--output`; it never connects to the radio or the broker and never prints a secret. Exit 0, also with open items; 2 on a usage error; 78 when the file cannot be reviewed. |
 | `meshcore-home-gateway install switch [--unit FILE] [--config-new FILE --keep FILE]` | Since 2.3: run as root by a staged zipapp in `/usr/local/lib/meshcore-home-gateway/`: with `--config-new` first keep the configuration as `config.toml.<old version>` (`--keep`); then put itself under its versioned name, point `current.pyz` and `/usr/local/bin/meshcore-home-gateway` at it, move the new configuration in place, and only then install the units and reload systemd (the installer, later the updater). |
 | `meshcore-home-gateway broker acl [--role homeassistant]` | Since 2.3: print the broker ACL lines the role needs for this configuration's topics, from the table the gateway subscribes with; each line knows the version it appeared in, so the update review names the new ones. |
 
