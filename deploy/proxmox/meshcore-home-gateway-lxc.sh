@@ -392,6 +392,7 @@ use_language() {  # use_language LANG: the dialogs in LANG from here on
     log "the language pack $lang was not loaded: the dialogs stay in English"
     whiptail --title "$TITLE" --msgbox -- "${L10N_NAME[$lang]}: the language pack could not be \
 loaded; the installer continues in English." 12 72 >&2 || true
+    unset "L10N_NAME[$lang]"   # not tried again (file_language)
   fi
 }
 

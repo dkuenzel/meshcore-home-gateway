@@ -374,20 +374,28 @@ LANGUAGE_PACKS = re.compile(
 ENGLISH_ONLY = "L10N_ORDER=(en)\ndeclare -A L10N_NAME=([en]=English)\ndeclare -A L10N_SHA256=()\n"
 
 
+def own_checkout(root: Path, text: str) -> Path:
+    """The installer `text` in a checkout of its own, with the checkout's src, tools and unit
+    linked and no language packs next to it: it would download main's."""
+    (root / "deploy" / "proxmox").mkdir(parents=True)
+    for part in ("src", "tools", "deploy/systemd"):
+        (root / part).symlink_to(ROOT / part)
+    script = root / SCRIPT.relative_to(ROOT)
+    script.write_text(text, encoding="utf-8")
+    return script
+
+
 @pytest.fixture(scope="session")
 def english_only(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """The installer as it runs while it offers English only, whatever languages this version
     ships: these tests answer its English dialogs, test_installer_language.py the language menu.
-    In a checkout of its own, with the checkout's src, tools and unit linked."""
-    root = tmp_path_factory.mktemp("english-only")
-    (root / "deploy" / "proxmox").mkdir(parents=True)
-    for part in ("src", "tools", "deploy/systemd"):
-        (root / part).symlink_to(ROOT / part)
+    In a checkout of its own."""
     text = SCRIPT.read_text(encoding="utf-8")
     (block,) = LANGUAGE_PACKS.finditer(text)
-    script = root / SCRIPT.relative_to(ROOT)
-    script.write_text(text[: block.start(1)] + ENGLISH_ONLY + text[block.end(1) :], "utf-8")
-    return script
+    return own_checkout(
+        tmp_path_factory.mktemp("english-only"),
+        text[: block.start(1)] + ENGLISH_ONLY + text[block.end(1) :],
+    )
 
 
 @pytest.fixture
@@ -1988,6 +1996,29 @@ def test_an_update_in_a_terminal_ends_with_a_box(tmp_path: Path) -> None:
     ]
     (notes,) = [c for c in host.pct("exec") if "--notes" in c]
     assert "LANGUAGE=de" in notes[: notes.index("meshcore-home-gateway")]
+
+
+# REVIEW_LIST of a configuration whose names are German
+GERMAN_REVIEW = {**REVIEW_ENV, "REVIEW_LIST": REVIEW_LIST.replace("\\ten\\t", "\\tde\\t", 1)}
+
+
+def test_a_language_pack_that_cannot_be_loaded_is_tried_once(tmp_path: Path) -> None:
+    """The review that asks and the update's last box both take the file's language: a pack that
+    cannot be loaded for the review is named once, and the box stays English without another
+    download of up to 20 seconds."""
+    host = install_stubs(tmp_path)
+    alone = own_checkout(tmp_path / "checkout", SCRIPT.read_text(encoding="utf-8"))
+    host = dataclasses.replace(host, installer=alone)  # it downloads main's pack
+    existing_container(host)
+    (host.root / "dialog").write_text("keep\nnow\n", encoding="utf-8")
+    env = {**GERMAN_REVIEW, "REVIEW_NOTES": REVIEW_NOTES, "WGET_FAILS": "1"}
+    assert run_in_a_terminal(host, "--update", "105", env=env) == 0
+    assert len(host.calls("wget")) == 1
+    boxes = [c[-3] for c in host.calls("whiptail") if "--msgbox" in c]
+    assert [b for b in boxes if "could not be loaded" in b] == [
+        "Deutsch: the language pack could not be loaded; the installer continues in English."
+    ]
+    assert boxes[-1].startswith(f"meshcore-home-gateway {__version__} runs in container 105.\n")
 
 
 def test_a_reconfigure_keeps_the_language_chosen_when_the_review_asks_nothing(
