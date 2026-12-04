@@ -1461,7 +1461,7 @@ reasons (security review 2026-11, ARC-017).
   back (#1349, #3195), or stop the start from setting it back (#3741), which would leave the
   restart without effect: the firmware tests of the next release show which came
   (`tests/firmware/test_clock.py`).
-* Drafts of proposals for MeshCore: [upstream/](upstream/README.md).
+* Drafts of proposals for MeshCore wait in their issues, #132 and #133.
 * What the security and architecture review of 2026-11 deferred is tracked as issues with the
   label `audit-2026-11`.
 
@@ -1497,7 +1497,7 @@ hand edits. It ships as four pre-releases, then a release candidate:
 | 2.3.0a1: updates that ask | the installer stops pinning preference defaults; the settings registry with its recommendations and guard tests; the module for untrusted text and `clean_received = true`; `burst_s` derived from the radio's preset; the update review (`config review`, `broker acl`, the installer's dialogs, `--review`); release information checked daily by a unit of its own and shown as an update entity | [0034](decisions/0034-untrusted-text-from-the-mesh.md), [0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md), [0039](decisions/0039-the-daily-update-check-and-the-update-entity.md) |
 | 2.3.0a2: the companion state | presence, positions that age, confirmed movement and the automatic clear of old advert positions, in one module; the advert check that survives firmware which clears withdrawn positions; every companion's tracker announced from the start; why a contact is protected (`protected_as`) | [0035](decisions/0035-the-companion-state-model.md) |
 | 2.3.0a3: new data and privacy | forgetting a contact; the `counts` document and node details for the redesign; findings as codes; a restart at a quiet moment after Debian replaced Python or paho-mqtt, and the detection of a replugged radio; the boot messages of ESP32 radios | [0037](decisions/0037-forgetting-a-contact.md) (forgetting a contact); an amendment of 0015 |
-| 2.3.0a4: *Enrolling* | a household mode that ends by itself: a zero-hop advert every 10 minutes, never with a position, for 30 minutes (up to 2 hours, at most 12 a day), new devices first in *Add heard node*, devices added meanwhile asked at once, with the device's own permission as the consent | 0038 (to be written) |
+| 2.3.0a4: *Enrolling* | a household mode that ends by itself: a zero-hop advert every 10 minutes, never with a position, for 30 minutes (up to 2 hours, at most 12 a day), new devices first in *Add heard node*, devices added meanwhile asked at once, with the device's own permission as the consent | [0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md) |
 
 a1 comes first: the review must exist before 2.3's own changed defaults ship. a2 comes before a4,
 because *Enrolling* reads the companion state. If 2.3 runs long, a3's findings, the restart, the
