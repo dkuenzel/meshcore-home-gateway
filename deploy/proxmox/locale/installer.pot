@@ -333,10 +333,14 @@ msgid "answers file: unknown answer {key}"
 msgstr ""
 
 #, python-brace-format
-msgid "answers file: {key}: expected recommended, keep, later or export"
+msgid "answers file: {key}: expected recommended, keep or later"
 msgstr ""
 
 msgid "cancelled"
+msgstr ""
+
+#, python-brace-format
+msgid "cannot copy the configuration in container {ctid} (see above)"
 msgstr ""
 
 #, python-brace-format
@@ -552,6 +556,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "serial device {device} not found"
+msgstr ""
+
+#, python-brace-format
+msgid "switching container {ctid} to meshcore-home-gateway {version} stopped part way (see above); run --update again before the service restarts"
 msgstr ""
 
 msgid "the answers to the settings review were refused (see above)"

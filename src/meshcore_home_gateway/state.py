@@ -234,8 +234,16 @@ class CommandLedger:
 
     def forget(self, key: str) -> bool:
         """The contact is forgotten (ADR 0037): its refused commands keep when, why and the
-        prefix, without its key and name. True when one changed; the next flush writes it (the
-        forget's journal flushes at its end)."""
+        prefix, without its key and name; the time step of its newest accepted code and the
+        times of its wrong codes go. Its newest accepted command time stays, the guard against
+        a replay of a whole message. True when a refused command changed; the next flush writes
+        it all (the forget's journal flushes at its end)."""
+        if key in self._steps:
+            self._steps = {k: step for k, step in self._steps.items() if k != key}
+            self._store.put(self._CODES, dict(self._steps))
+        if key in self._failures:
+            self._failures = {k: times for k, times in self._failures.items() if k != key}
+            self._store.put(self._FAILURES, {k: list(t) for k, t in self._failures.items()})
         kept = tuple(
             replace(r, sender_key=None, sender_name=None) if r.sender_key == key else r
             for r in self._refused
@@ -1064,8 +1072,11 @@ class CountsRecord:
 
 class ForgetJournal:
     """The contacts whose forget has begun and not ended (ADR 0037): `forget` = {key: when it
-    began}, written at once. An entry stays until every step ran, the history's too, so that a
-    start finishes a forget a stop cut short, or one whose history could not be written."""
+    began}, written at once. A remove with forget begins it before the radio's write, so that a
+    lost link or a stop leaves the next table read to decide: the contact gone, it is
+    forgotten; on the radio, the entry is dropped. An entry stays until every step ran, the
+    history's too, so that a start finishes a forget a stop cut short, or one whose history
+    could not be written."""
 
     _KEY = "forget"
 

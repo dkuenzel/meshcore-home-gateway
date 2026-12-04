@@ -26,6 +26,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
+from pathlib import Path
 from typing import Any, Protocol
 
 from meshcore_home_gateway.core import adverts, lpp
@@ -70,7 +71,12 @@ from meshcore_home_gateway.core.profile import ProfileReport
 from meshcore_home_gateway.core.telemetry import Answer, TelemetryEvent, TelemetryState
 from meshcore_home_gateway.core.untrusted import canonical_name, canonical_text
 from meshcore_home_gateway.health import FAILURES
-from meshcore_home_gateway.history import History, NodeRow
+from meshcore_home_gateway.history import (
+    History,
+    NodeRow,
+    forget_contact_in,
+    forget_telemetry_in,
+)
 from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.ports import (
     AdvertHeard,
@@ -138,6 +144,9 @@ NODE_EVENTS_PER_S, NODE_EVENTS_BURST = 0.2, 10.0  # spoofed keys must not flood 
 NODES_DOCUMENT_INTERVAL_S = 30.0
 AGES_SAVE_S = 300.0  # the companions' ages go to the state file this often, and at the stop
 _KEPT = frozenset({DeliveryState.CONFIRMED, DeliveryState.FAILED, DeliveryState.EXPIRED})
+# the reasons of a failed contact request after which the radio may have done what it asked: a
+# removal with forget stays to forget, and the next table read decides (ADR 0037)
+_OUTCOME_UNKNOWN = frozenset({"outcome_unknown", "internal_error"})
 # what the documents show of a contact's presence and position state (ADR 0035)
 Shown = tuple[Presence | None, bool | None, PositionState | None]
 
@@ -180,12 +189,16 @@ class Observer:
     _held_fixes: dict[str, Fix]
     # forgetting a contact (ADR 0037): the journal in the state file; the keys forgotten in this
     # run, whose messages are not recorded until the contact is added again; the keys of remove
-    # requests that forget, until their table read; called with each key forgotten, before its
-    # history goes: the outbox, the poller, the contact manager, the devices, the inbox
+    # requests that forget, until a table read shows them gone (forgotten) or on the radio with
+    # no removal on its way (dropped); called with each key forgotten, before its history goes:
+    # the outbox, the poller, the contact manager, the devices, the inbox; the keys of the
+    # journal's entries at the start, whose recent messages and heard node are not restored
+    # before the first table read decides their forget
     _journal: ForgetJournal | None
     _forgotten: set[str]
     _to_forget: set[str]
     on_forget: list[Callable[[str], None]]
+    _withheld: set[str]
     # which recent messages the `history` document shows (show_channels); None: all
     _channel_shown: Callable[[HistoryEntry], bool] | None = None
     # the `update` document as it is now (update_notice, ADR 0039); None: not published
@@ -197,6 +210,7 @@ class Observer:
         topics: Topics,
         *,
         history: History | None = None,
+        history_file: Path | None = None,
         retained: RetainedKeys | None = None,
         protected: frozenset[str] = frozenset(),
         manage: bool = False,
@@ -210,7 +224,9 @@ class Observer:
         journal: ForgetJournal | None = None,
         counts: CountsRecord | None = None,
     ) -> None:
-        """`manage`: contact add and remove requests are taken (ADR 0017). `names`: those the
+        """`history_file`: the history's file while `[history]` is off, whose rows of a contact a
+        forget deletes should an earlier run have left it (ADR 0037); None while it is on.
+        `manage`: contact add and remove requests are taken (ADR 0017). `names`: those the
         gateway goes by, which a heard node's name is compared with (SEC-007). `exclusions`: the
         contacts excluded from telemetry; the contact manager and the poller read these.
         `current`: the documents of the companions whose answers are current, kept across a
@@ -243,7 +259,7 @@ class Observer:
         # manager and the documents read it here
         self.telemetry_types: frozenset[int] = frozenset({NodeType.CHAT})
         self._bus, self._topics = bus, topics
-        self._history, self._retained = history, retained
+        self._history, self._history_file, self._retained = history, history_file, retained
         # the activity counters (#170), as the last run left them
         self._counts_store, self.counts = (
             counts,
@@ -305,7 +321,11 @@ class Observer:
         contact's newest advert was heard (the state file), and what the history knows: recent
         messages, positions, last heard, the readings of each contact's newest answer. An
         excluded contact gets back neither its readings nor a position from telemetry, and while
-        the exclusions cannot be read no contact does (they may exclude anyone)."""
+        the exclusions cannot be read no contact does (they may exclude anyone). A contact whose
+        forget an earlier run did not end has neither its messages among the recent ones nor its
+        heard node: its forget goes on at the first table read, or is dropped there (ADR 0037)."""
+        journal = self._journal.entries if self._journal is not None else ()
+        self._withheld = {key for key, _ in journal}
         if self._advert_checks is not None:  # also without a history: the first read needs them
             for key, check in self._advert_checks.checks.items():
                 self.mesh.restore_advert(key, check)
@@ -314,12 +334,15 @@ class Observer:
                 self.mesh.restore_advert_heard(key, at)
         if self._history is None:
             return
-        self._recent.extend(reversed(self._history.recent_messages(RECENT_MESSAGES)))
+        self._recent.extend(
+            reversed(self._history.recent_messages(RECENT_MESSAGES, self._shown_entry))
+        )
         self._stored_fixes = self._history.last_fixes()
         fixes = dict(self._stored_fixes)
         readings = self._history.last_readings()
-        self._heard_rows = self._history.nodes()
-        for row in self._heard_rows:
+        nodes = self._history.nodes()
+        self._heard_rows = [row for row in nodes if row.key not in self._withheld]
+        for row in nodes:
             self._restore_contact(
                 row.key, row.heard, fixes.pop(row.key, None), readings.pop(row.key, None)
             )
@@ -352,10 +375,18 @@ class Observer:
             return not channel or own or published(entry.channel_index)
 
         self._channel_shown = shown
-        recent: Iterable[HistoryEntry] = filter(shown, self._recent)
+        recent: Iterable[HistoryEntry] = filter(self._shown_entry, self._recent)
         if self._history is not None and not self._history.broken:  # also from further back
-            recent = reversed(self._history.recent_messages(RECENT_MESSAGES, shown))
+            recent = reversed(self._history.recent_messages(RECENT_MESSAGES, self._shown_entry))
         self._recent = deque(recent, maxlen=RECENT_MESSAGES)
+
+    def _shown_entry(self, entry: HistoryEntry) -> bool:
+        """Whether `history` shows a message the history holds: of a channel only if it is
+        published (show_channels), and none of a contact whose forget waits for the first table
+        read of the run (ADR 0037)."""
+        if entry.contact_key in self._withheld:
+            return False
+        return self._channel_shown is None or self._channel_shown(entry)
 
     def _restore_contact(
         self, key: str, heard: Heard | None, fix: Fix | None, readings: Readings | None
@@ -542,10 +573,15 @@ class Observer:
         return forgotten
 
     def _forget_history(self, key: str) -> bool:
-        """Delete the contact's readings and telemetry positions; False without a history. The
-        stored fix it remembers may name a deleted row: harmless, a fix from an answer never
-        comes back equal (it carries the answer's time)."""
-        rows = self._history.forget_telemetry(key) if self._history is not None else None
+        """Delete the contact's readings and telemetry positions, also from the file a history
+        off left; False without a history that can be written. The stored fix it remembers may
+        name a deleted row: harmless, a fix from an answer never comes back equal (it carries
+        the answer's time)."""
+        rows = (
+            self._history.forget_telemetry(key)
+            if self._history is not None
+            else self._forget_in_file(forget_telemetry_in, key)
+        )
         if rows is None:
             return False
         log.info("telemetry %s: %d rows deleted from the history", key[:12], rows)
@@ -616,6 +652,8 @@ class Observer:
         text, name = message.text, sender.name if sender else None
         if message.kind is MessageKind.CHANNEL:
             name, text = split_sender_name(text)
+            if self.clean_names and name is not None:  # canonical after its cut (ADR 0034)
+                name = canonical_name(name)
         elif sender is not None:
             heard = Heard(message.received_at, "message", signal)
             self._report(sender.public_key, heard.at, "message")
@@ -792,6 +830,7 @@ class Observer:
             change = TableChange(tuple(k for k in change.added if k not in known), gone)
         self._keep_companions(first)
         self._forgotten -= set(change.added)  # added again: its messages are recorded again
+        self._void_forgets(first)
         # before the listeners, the devices and the documents of this read, which show the check
         started = self._check_adverts(before, heard, at)
         # added with a check that carries: heard before the add (ADR 0025)
@@ -818,6 +857,7 @@ class Observer:
         if self._retained is not None:
             self._retained.replace(set(self.mesh.contacts))
         for key, node, request, request_id in forgetting:  # after the state of this read
+            self._to_forget.discard(key)
             done = self.forget(key)
             event = contact_event(
                 "removed",
@@ -830,7 +870,10 @@ class Observer:
             )
             self._event(self._topics.contact_event, event)
         if first:
-            self._finish_forgets()
+            self._finish_forgets({key for key, *_ in forgetting})
+            # each entry of the start is decided, or left to the read of a removal on its way:
+            # no message is held back any more
+            self._withheld.clear()
 
     def _contacts_changed(self) -> None:
         for listener in self.on_contacts:
@@ -990,7 +1033,6 @@ class Observer:
                 )
                 removed = kind == "removed"
                 if removed and key in self._to_forget:
-                    self._to_forget.discard(key)
                     forgetting.append((key, node, request, request_id))
                     continue
                 event = contact_event(
@@ -1153,18 +1195,65 @@ class Observer:
         self, kind: str, key: str, request: str, request_id: str, *, forget: bool = False
     ) -> None:
         """A request's write goes out now: the table read that shows the change (`added`,
-        `removed`) is its result. `forget`: a removal that forgets the contact (ADR 0037)."""
+        `removed`) is its result. `forget`: a removal that forgets the contact (ADR 0037),
+        journaled now, before the write, so that a lost link or a stop does not lose it; a
+        request without forget after one with it, a plain remove or an add, drops that forget:
+        the latest request counts."""
         self._expected[(kind, key)] = (request, request_id)
         if forget:
             self._to_forget.add(key)
+            if self._journal is not None:
+                self._journal.begin(key, self._wall())
         else:
-            self._to_forget.discard(key)
+            self._drop_forget(key)
 
     def request_done(self, kind: str, key: str, result: dict[str, Any]) -> None:
-        """The request's own result, unless a table read already reported it."""
-        if self._expected.pop((kind, key), None) is not None:
+        """The request's own result, unless a table read already reported it. A removal with
+        forget that did not happen drops the forget; one whose outcome is unknown keeps it, and
+        the next table read decides: gone, it is forgotten; on the radio, dropped."""
+        if self._expected.pop((kind, key), None) is None:
+            return
+        if kind == "removed" and result.get("reason") not in _OUTCOME_UNKNOWN:
+            self._drop_forget(key)
+        self.contact_result(result)
+
+    def _drop_forget(self, key: str) -> None:
+        """The forget a remove request asked for goes, with its journal entry; nothing is
+        deleted."""
+        if key not in self._to_forget:
+            return
+        self._to_forget.discard(key)
+        if self._journal is not None:
+            self._journal.done(key)
+
+    def _void_forgets(self, first: bool) -> None:
+        """Before the events of a table read: a forget whose contact is on the radio, with no
+        removal on its way, is dropped with a warning, and nothing is deleted: the contact was
+        added again, or its removal did not happen. At the first read of a run the journal's
+        entries are such forgets too (ADR 0037): the messages the start held back of their
+        contacts come back, once all are dropped, and those of the other entries stay held back
+        until this read decided them."""
+        began = dict(self._journal.entries) if self._journal is not None else {}
+        if first:
+            self._to_forget |= began.keys()
+        shown_again = False
+        for key in sorted(self._to_forget | began.keys()):
+            if key not in self.mesh.contacts or ("removed", key) in self._expected:
+                continue
+            log.warning(
+                "contact %s is on the radio: the forget begun at %s is dropped (added again, or "
+                "its removal did not happen); remove it with forget to forget it",
+                key[:12],
+                iso(began.get(key, self._wall())),
+            )
             self._to_forget.discard(key)
-            self.contact_result(result)
+            if self._journal is not None:
+                self._journal.done(key)
+            shown_again |= key in self._withheld
+            self._withheld.discard(key)
+        if shown_again:
+            self._refill_recent()
+            self._publish(self._topics.history, history_document(self._published_recent()))
 
     def count(self, name: Counter) -> None:
         """One more of an activity counter (#170), for the inbox's commands; it goes out with
@@ -1184,8 +1273,10 @@ class Observer:
         and `history`; the heard node; its presence, kept document and advert check; `included`
         (`excluded` stays); its retained topic. The key stays in memory until it is added
         again: a late result of a message records nothing. True once the history's rows are
-        gone, and the journal entry goes; False without a working history: the entry stays,
-        and the next start tries again (the other steps change nothing then)."""
+        gone (with the history off, those of a file an earlier run left), and the journal entry
+        goes; False when they could not be deleted: the entry stays, and the next start runs
+        every step again (each is idempotent), unless the contact is on the radio again
+        before, which drops the entry (`_void_forgets`)."""
         if self._journal is not None:
             self._journal.begin(key, self._wall())
         self._forgotten.add(key)
@@ -1194,15 +1285,19 @@ class Observer:
                 listener(key)
             except Exception:  # the other steps still run
                 log.exception("forget listener failed")
-        rows = self._history.forget_contact(key) if self._history is not None else None
+        rows = (
+            self._history.forget_contact(key)
+            if self._history is not None
+            else self._forget_in_file(forget_contact_in, key)
+        )
         self._forget_recent(key, refill=rows is not None)
         if self.mesh.forget(key):
             self._publish_nodes(read=True)
         self._forget_state(key)
         if rows is None:
             log.warning(
-                "contact %s forgotten, but not in the history (off, or it cannot be written): "
-                "the next start tries again",
+                "contact %s forgotten, but not in the history, which cannot be written: the "
+                "next start tries again",
                 key[:12],
             )
             if self._journal is not None:
@@ -1212,6 +1307,11 @@ class Observer:
         if self._journal is not None:
             self._journal.done(key)
         return True
+
+    def _forget_in_file(self, forget: Callable[[Path, str], int | None], key: str) -> int | None:
+        """A forget in the file a history off by configuration left: 0 without one, so that
+        the forget is done; None without the file's path (a history on that cannot be used)."""
+        return forget(self._history_file, key) if self._history_file is not None else None
 
     def forget_former(self, key: str, request_id: str) -> None:
         """A remove request with `forget` for a key the radio does not hold, a former contact:
@@ -1233,11 +1333,20 @@ class Observer:
     def _forget_recent(self, key: str, *, refill: bool) -> None:
         """Its entries leave the recent messages; the newest the history holds take their
         place."""
-        recent: Iterable[HistoryEntry] = (e for e in self._recent if e.contact_key != key)
-        if refill and self._history is not None:
-            recent = reversed(self._history.recent_messages(RECENT_MESSAGES, self._channel_shown))
+        recent = (e for e in self._recent if e.contact_key != key)
         self._recent = deque(recent, maxlen=RECENT_MESSAGES)
+        if refill:
+            self._refill_recent()
         self._publish(self._topics.history, history_document(self._published_recent()))
+
+    def _refill_recent(self) -> None:
+        """The recent messages are the newest the history holds that `history` shows; while the
+        history cannot be read, they stay as they are."""
+        if self._history is None:
+            return
+        newest = self._history.recent_messages(RECENT_MESSAGES, self._shown_entry)
+        if not self._history.broken:  # also when this read broke it
+            self._recent = deque(reversed(newest), maxlen=RECENT_MESSAGES)
 
     def _forget_state(self, key: str) -> None:
         """Its presence, kept document, advert check and the memories of it; `included`; its
@@ -1265,21 +1374,16 @@ class Observer:
         if self._published.get(topic) != b"":
             self._clear(topic)
 
-    def _finish_forgets(self) -> None:
-        """At the first table read: the forgets an earlier run began and did not end. One whose
-        contact is on the radio again (added while the gateway was stopped) is dropped."""
+    def _finish_forgets(self, handled: set[str]) -> None:
+        """At the first table read, after its events: the forgets an earlier run began and did
+        not end, whose contact the read did not report as removed (`handled`, forgotten with
+        its event). One whose contact is on the radio again was dropped before the events."""
         if self._journal is None:
             return
         for key, began in self._journal.entries:
-            if key in self.mesh.contacts:
-                log.warning(
-                    "contact %s is on the radio again: the forget begun at %s is dropped; "
-                    "remove it with forget to forget it",
-                    key[:12],
-                    iso(began),
-                )
-                self._journal.done(key)
+            if key in handled or key not in self._to_forget or ("removed", key) in self._expected:
                 continue
+            self._to_forget.discard(key)
             log.info("contact %s: the forget begun at %s goes on", key[:12], iso(began))
             self.forget(key)
 
@@ -1596,15 +1700,15 @@ class Observer:
         self._publish(self._topics.history, history_document(self._published_recent()))
 
     def _published_recent(self) -> Sequence[HistoryEntry]:
-        """The recent messages as the `history` document carries them: with `clean_received`, a
-        received one's text and its sender's or claimed name canonical (ADR 0034), also for the
-        messages the history kept before; the history's rows stay as they are."""
+        """The recent messages as the `history` document carries them: with `clean_received`,
+        each one's text and name canonical (ADR 0034), a received one's sender's or claimed name
+        and a sent one's contact's, also for the messages the history kept before, when a sent
+        text could carry tags and a contact's name control characters; the history's rows stay as
+        they are. What this run sent and named is canonical already, and stays as it is."""
         if not self.clean_names:
             return list(self._recent)
         return [
             replace(e, text=canonical_text(e.text), name=e.name and canonical_name(e.name))
-            if e.direction == "in"
-            else e
             for e in self._recent
         ]
 

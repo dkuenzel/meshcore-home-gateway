@@ -44,10 +44,11 @@ def _history(key: settings.Key) -> str:
 
 
 def table() -> str:
-    """The table's Markdown, one row per key that recommends a value or whose default changed."""
+    """The table's Markdown, one row per key that recommends a value or whose default changed,
+    with who changes the key (`How`)."""
     lines = [
-        "| Key | Default | History of the default | Recommended | Why |",
-        "| --- | --- | --- | --- | --- |",
+        "| Key | Default | Changed by | History of the default | Recommended | Why |",
+        "| --- | --- | --- | --- | --- | --- |",
     ]
     for key in settings.REGISTRY:
         history = _history(key)
@@ -59,7 +60,8 @@ def table() -> str:
             recommended = f"{_written(r.value, key)} since {r.since} ({r.concern})"
             why = r.reason.msgid
         default = _written(key.default, key)
-        lines.append(f"| `{key.written}` | {default} | {history} | {recommended} | {why} |")
+        row = (f"`{key.written}`", default, str(key.how), history, recommended, why)
+        lines.append("| " + " | ".join(row) + " |")
     return "\n".join(lines) + "\n"
 
 

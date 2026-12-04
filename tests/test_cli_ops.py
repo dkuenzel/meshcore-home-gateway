@@ -1027,8 +1027,8 @@ def test_history_export_csv_has_a_header_and_safe_texts(
 
 
 def test_history_export_of_one_contact(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """`--contact`: only the contact's rows, as a copy before it is forgotten (ADR 0037); the
-    key in any case. Something else than a full key is refused before the history is read."""
+    """`--contact`: only the contact's rows of the table it exports (#166); the key in any
+    case. Something else than a full key is refused before the history is read."""
     directory = _history(tmp_path)
     argv = ["history", "export", "--state-dir", str(directory), "--contact"]
     assert main([*argv, KEY.upper()]) == EX_OK

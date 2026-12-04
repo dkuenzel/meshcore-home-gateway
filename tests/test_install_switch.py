@@ -4,6 +4,7 @@ configuration the review wrote; refused unless root runs it from the program dir
 from __future__ import annotations
 
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -102,6 +103,48 @@ def test_the_program_switches_first_then_the_configuration(host: Host) -> None:
     assert kept.read_text(encoding="utf-8") == "old\n"
     assert stat.S_IMODE(kept.stat().st_mode) == 0o640
     assert not host.new.exists()
+
+
+def test_a_configuration_that_cannot_be_kept_stops_the_switch_before_the_program(
+    host: Host, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The copy of the old configuration comes first: when it fails (a full disk), nothing is
+    switched, and the old version runs on with its file."""
+
+    def full(*_: object, **__: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(shutil, "copy2", full)
+    kept = host.config.with_name("config.toml.2.2.1")
+    argv = ["install", "switch", "--unit", str(host.unit), "--config", str(host.config)]
+    assert main([*argv, "--config-new", str(host.new), "--keep", str(kept)]) == EX_FAILURE
+    assert host.staged.read_bytes() == b"new program"
+    assert not (host.lib / "current.pyz").is_symlink()
+    assert not host.command.is_symlink()
+    assert list(host.units.iterdir()) == []
+    assert host.calls == []
+    assert host.config.read_text(encoding="utf-8") == "old\n"
+
+
+def test_a_failing_systemd_leaves_the_program_and_its_configuration_switched(
+    host: Host, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The units come after the configuration: the next start of the new program reads the
+    file the review wrote for it, not the old one."""
+
+    def failing(command: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+        host.calls.append(command)
+        raise subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr(subprocess, "run", failing)
+    kept = host.config.with_name("config.toml.2.2.1")
+    argv = ["install", "switch", "--unit", str(host.unit), "--config", str(host.config)]
+    assert main([*argv, "--config-new", str(host.new), "--keep", str(kept)]) == EX_FAILURE
+    target = host.lib / f"meshcore-home-gateway-{__version__}.pyz"
+    assert os.readlink(host.lib / "current.pyz") == target.name
+    assert host.calls == [["systemctl", "daemon-reload"]]
+    assert host.config.read_text(encoding="utf-8") == "new\n"
+    assert kept.read_text(encoding="utf-8") == "old\n"
 
 
 def test_without_a_new_configuration_only_the_program_switches(host: Host) -> None:

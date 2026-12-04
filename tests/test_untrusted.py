@@ -4,6 +4,7 @@ properties over any text and any bytes."""
 from __future__ import annotations
 
 import importlib.util
+import json
 import unicodedata
 from pathlib import Path
 from types import ModuleType
@@ -12,6 +13,7 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
+from meshcore_home_gateway.cli.common import _json_text, _safe_text
 from meshcore_home_gateway.core import confusables, untrusted
 from meshcore_home_gateway.core.contacts import name_key
 from meshcore_home_gateway.core.model import split_sender_name
@@ -21,6 +23,7 @@ from meshcore_home_gateway.core.untrusted import (
     DROPPED,
     IDEOGRAPHIC_SELECTORS,
     KEPT_JOINERS,
+    LINE_UNSAFE,
     MARK_CAP,
     SPACES,
     VARIATION_SELECTORS,
@@ -193,6 +196,27 @@ def test_names_from_the_radio_are_cut_to_its_bound() -> None:
     assert advert.name == "W" * CONTACT_NAME_BYTES  # a heard node's name: the same bound
 
 
+# a claimed name that a channel text may give (32 characters), but no whole character of it fits
+# into 31 bytes: a family of 16 joined by 15 zero-width joiners (109 bytes), and a letter with 31
+# marks (63 bytes)
+WHOLE_BEYOND_THE_BOUND = ["\U0001f468\u200d" * 15 + "\U0001f468", "a" + "\u0301" * 31]
+
+
+@pytest.mark.parametrize("name", WHOLE_BEYOND_THE_BOUND, ids=["family", "marks"])
+def test_a_claim_with_no_whole_character_in_the_bound_is_no_claim(name: str) -> None:
+    """#199: a claimed name is at most 31 bytes; one whose first character is longer claims no
+    name, and the text stays whole."""
+    text = f"{name}: hi"
+    assert split_sender_name(text) == (None, text)
+
+
+def test_a_claimed_name_is_cut_as_it_came() -> None:
+    """The cut may leave a character that draws as nothing at the end: the name stays as it
+    came, cut, for `clean_received = false`; the received event makes it canonical with it."""
+    name, rest = split_sender_name("abcdefghijklmnopqrstuvwxyz12\u200bX: yo")
+    assert (name, rest) == ("abcdefghijklmnopqrstuvwxyz12\u200b", "yo")
+
+
 @PROPERTY
 @given(TRICKY)
 def test_canonical_text_is_idempotent_and_never_longer(text: str) -> None:
@@ -242,10 +266,31 @@ def test_a_line_holds_no_character_a_terminal_obeys(text: str) -> None:
     line = shown(text)
     kept = untrusted.kept_in_line(line)
     for i, ch in enumerate(line):
-        if unicodedata.category(ch) in {"Cc", "Cf", "Zl", "Zp"}:
+        if unicodedata.category(ch) in LINE_UNSAFE:
             assert i in kept, (text, line)
     assert "  " not in line
     assert line == line.strip(" ")
+
+
+@PROPERTY
+@given(TRICKY, st.sampled_from([None, 2]))
+def test_the_command_line_writes_no_character_a_terminal_obeys(
+    text: str, indent: int | None
+) -> None:
+    """ADR 0034: the command line's JSON keeps every value exact and writes each `LINE_UNSAFE`
+    character as a \\u escape; its lines show one as a space and keep every other character,
+    spaces too, for the columns. Both keep a joiner inside a sequence and a flag's tags."""
+    value = {"name": text, "texts": [text, "Alice"]}
+    written = _json_text(value, indent)
+    assert json.loads(written) == value
+    line = _safe_text(text)
+    assert len(line) == len(text)
+    assert all(shown in (came, " ") for shown, came in zip(line, text, strict=True))
+    for out in (written.replace("\n", " "), line):  # a line feed of JSON's indentation
+        kept = untrusted.kept_in_line(out)
+        for i, ch in enumerate(out):
+            if unicodedata.category(ch) in LINE_UNSAFE:
+                assert i in kept, (text, out)
 
 
 @PROPERTY
@@ -266,13 +311,44 @@ def test_a_name_compares_as_canonical_text_shows_it(name: str) -> None:
 
 @pytest.mark.parametrize(
     ("one", "other"),
-    [("Alice", "AIice"), ("Alice", "A1ice"), ("Alice", "ALICE"), ("Bob", "B0b"), ("Home", "Horne")],
+    [
+        ("Alice", "AIice"),
+        ("Alice", "A1ice"),
+        ("Alice", "ALICE"),
+        ("Bob", "B0b"),
+        ("Home", "Horne"),
+        ("J\u00f6rg", "J\u04e7rg"),  # Cyrillic o with diaeresis, composed
+        ("J\u00f6rg", "J\u043e\u0308rg"),  # Cyrillic o, then the diaeresis
+        ("Ren\u00e9", "Ren\u0435\u0301"),  # Cyrillic e, then the acute
+        ("Ren\u00e9", "Rene\u0301"),  # Latin e, then the acute
+        ("K\u00e4the", "K\u04d3the"),  # Cyrillic a with diaeresis
+        ("J\u00fcrgen", "J\u03cbrgen"),  # Greek upsilon with dialytika
+        ("Christian", "\u03f9hristian"),  # Greek capital lunate sigma
+        ("Lucas", "Lu\u03f2as"),  # Greek lunate sigma
+        ("Rolf", "Rol\u017f"),  # long s
+        ("Alice", "\uff21\uff4c\uff49\uff43\uff45"),  # fullwidth
+        ("Alice", "\U0001d400\U0001d425\U0001d422\U0001d41c\U0001d41e"),  # mathematical bold
+    ],
 )
 def test_names_that_read_alike_compare_equal(one: str, other: str) -> None:
+    """ADR 0034: Unicode's skeleton (UTS #39) as it defines it, on the decomposed name, so that a
+    letter with its marks compares as the Latin letter with the same marks, and before NFKC can
+    turn a look-alike into another letter (the lunate sigma, the long s)."""
     assert name_key(one) == name_key(other)
 
 
-@pytest.mark.parametrize(("one", "other"), [("Alice", "Alicia"), ("Bob", "Rob"), ("Ana", "Anna")])
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        ("Alice", "Alicia"),
+        ("Bob", "Rob"),
+        ("Ana", "Anna"),
+        ("Bob", "Bob\u0301"),  # a mark that shows
+        ("J\u00f6rg", "Jorg"),
+        ("Oarl", "\u03f9arl"),  # the lunate sigma reads as C, not as o
+        ("Alice 2", "Alice"),
+    ],
+)
 def test_names_that_differ_stay_apart(one: str, other: str) -> None:
     assert name_key(one) != name_key(other)
 
@@ -286,12 +362,33 @@ def test_a_name_that_reorders_is_marked() -> None:
     assert not any(untrusted.reorders(canonical_name(t)) for t in HOSTILE)
 
 
+def test_each_entry_of_the_skeleton_table_reads_as_its_prototype() -> None:
+    """ADR 0034: `name_key` compares every look-alike of the shipped table as what it reads as,
+    between two letters, so that a mark has its base and no edge drops it. The digest below keeps
+    the table as the tool wrote it; this keeps `name_key` to the table: a step before it that
+    turns a look-alike into another letter (NFKC turned the long s into s) fails here."""
+    differ = [
+        f"U+{ord(source):04X}"
+        for source, prototype in confusables.SKELETON.items()
+        if name_key(f"a{source}a") != name_key(f"a{prototype}a")
+    ]
+    assert differ == []
+
+
+# what tools/confusables.py printed when it wrote the table from confusables.txt 15.1.0, checked
+# by its SHA-256: the digest of its entries, kept here so that an edited entry fails
+SKELETON_DIGEST = "ded6e3bf9e9a7629f5762b9655045dd26b110da579ae77f780a64c2cae755e83"
+
+
 def test_the_skeleton_table_is_the_one_the_tool_makes() -> None:
-    """tools/confusables.py wrote it from confusables.txt 15.1.0, checked by its SHA-256: the
-    entries whose prototype is ASCII letters and digits and whose source NFKC keeps."""
+    """tools/confusables.py wrote it from confusables.txt 15.1.0, checked by its SHA-256: every
+    entry whose prototype is ASCII letters and digits, also one whose source NFKC changes. Their
+    digest is the one the tool printed, so an entry edited since fails, not only a malformed
+    table."""
     assert confusables.UNICODE_VERSION == tool.VERSION == "15.1.0"
     assert confusables.SOURCE_SHA256 == tool.SHA256
-    assert len(confusables.SKELETON) == 480
+    assert len(confusables.SKELETON) == 1454
+    assert tool.digest(confusables.SKELETON) == SKELETON_DIGEST
     for source, prototype in confusables.SKELETON.items():
         assert prototype.isascii(), source
         assert prototype.isalnum(), source
@@ -299,6 +396,11 @@ def test_the_skeleton_table_is_the_one_the_tool_makes() -> None:
     assert confusables.SKELETON["I"] == confusables.SKELETON["1"] == "l"
     assert confusables.SKELETON["0"] == "O"
     assert confusables.SKELETON["m"] == "rn"
-    sample = "0041 ;\t0391 ;\tMA\t# not a row of this direction\n0049 ;\t006C ;\tMA\t# I to l\n"
-    assert tool.table(sample) == {"I": "l"}
+    assert confusables.SKELETON["\u017f"] == "f"  # the long s, which NFKC makes an s
+    assert confusables.SKELETON["\u03f9"] == "C"  # the lunate sigma, which NFKC makes a sigma
+    sample = (
+        "0041 ;\t0391 ;\tMA\t# not a row of this direction\n0049 ;\t006C ;\tMA\t# I to l\n"
+        "017F ;\t0066 ;\tMA\t# long s to f\n00BD ;\t0031 2044 0032 ;\tMA\t# not letters\n"
+    )
+    assert tool.table(sample) == {"I": "l", "\u017f": "f"}
     assert tool.module(confusables.SKELETON) == Path(confusables.__file__).read_text("utf-8")

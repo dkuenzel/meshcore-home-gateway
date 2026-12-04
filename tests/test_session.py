@@ -189,6 +189,29 @@ def test_clock_is_read_but_not_written_without_set_clock() -> None:
 UNSET = 1_715_770_351  # where a radio without a clock chip and contacts starts (ArduinoHelpers.h)
 
 
+def test_the_radios_own_name_is_logged_escaped(caplog: pytest.LogCaptureFixture) -> None:
+    """ADR 0034: the log prints names with %r. Any app on the radio, or a client of its
+    unauthenticated TCP link, can give it a name with a terminal escape: the log line names it
+    escaped, never as an escape."""
+    caplog.set_level(logging.INFO)
+    radio = EmulatedRadio(name="Gate\x1b[2Jway\u202e")
+
+    async def main() -> None:
+        session = CompanionSession(radio, asyncio.Queue(), command_timeout_s=0.3)
+        try:
+            await session.start()
+        finally:
+            await session.close()
+
+    asyncio.run(main())
+    (line,) = [r.getMessage() for r in caplog.records if ", firmware " in r.getMessage()]
+    assert "'Gate\\x1b[2Jway\\u202e'" in line
+    assert "'v1.18.0'" in line
+    assert "'Example Radio'" in line
+    assert "\x1b" not in line
+    assert "\u202e" not in line
+
+
 @pytest.mark.parametrize(
     ("radio_time", "host_time", "max_days", "warning"),
     [
