@@ -194,6 +194,31 @@ def test_an_arrival_home_after_a_settled_excursion_never_shows_the_place_it_left
     assert not [s for s in shown if s[1] in ("current", "ageing") and s[0] != 50.12345]
 
 
+@pytest.mark.parametrize(
+    ("fixes", "moves"),
+    [
+        ([HOME, HOME + 100], ["publish", "hold"]),  # silence settles the far fix
+        ([HOME, HOME + 100, HOME + 110], ["publish", "hold", "confirm"]),  # a trip's last fix
+    ],
+)
+def test_a_settled_fix_ages_as_the_last_fix_of_a_trip(fixes: list[int], moves: list[Move]) -> None:
+    """ADR 0035, R4, with ADR 0024's hour: once silent, the newest fix is the last known position;
+    an answer without a fix (the GPS off) within the hour of it makes it current again, whether
+    silence settled it or a trip published it, and the next fix replaces it at once."""
+    gateway = Gateway()
+    assert [gateway.answer(gps(fix)) for fix in fixes] == moves
+    latitude = lpp.centre(fixes[-1], 85_677).latitude
+    gateway.lost()
+    newest = gateway.documents()[-1]
+    assert (newest["latitude"], newest["position_state"]) == (latitude, "last_known")
+    sent = len(gateway.bus.published)
+    assert gateway.answer(NO_FIX) == "keep"
+    again = gateway.documents(sent)[-1]
+    assert (again["latitude"], again["position_state"]) == (latitude, "current")
+    assert gateway.answer(gps(HOME)) == "publish"
+    assert gateway.documents()[-1]["latitude"] == 50.12345
+
+
 @pytest.fixture
 def stored(tmp_path: Path) -> Iterator[Gateway]:
     """A gateway with a history, which a restart keeps."""

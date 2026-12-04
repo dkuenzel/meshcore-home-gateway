@@ -292,12 +292,18 @@ fixes only; advert positions follow ADR 0025.
   held (the probe and its retry went unanswered: a companion that left range right after one
   far fix), the held fix becomes the published one, with its own time, and is stored. The last
   known position is then the newest place the companion reported, not where it rested before it
-  left. The tracker never shows it, as it is unavailable in `last_known`, and a `person` never
-  follows the sensor. The companion counts as on a trip from that fix, so its next answer is
+  left. Silence settles the hold rather than dropping it, because a resting companion within
+  range answers its probe: a probe unanswered right after a far fix is itself evidence of a
+  departure. The rare case, a stray fix, a lost probe and its retry, and then silence, shows the
+  stray place as the last known position, with its own time. While the companion is silent the
+  tracker does not show the settled fix, as it is unavailable in `last_known`, and a `person`
+  never follows the sensor. The companion counts as on a trip from that fix, so its next fix is
   published at once, and a companion that comes home goes from unknown to home without passing
-  through the far place. A withdrawal (with the horizon at 0, silence itself), or an advert whose
-  position took the place of the fix the excursion was measured from, discards the held fix
-  instead.
+  through the far place. An answer without a fix within the hour of it makes it current, as it
+  does for the last fix of a trip (ADR 0024); a companion answers without one only with its GPS
+  off or its location not allowed, since the firmware otherwise reports its last valid fix. A
+  withdrawal (with the horizon at 0, silence itself), or an advert whose position took the place
+  of the fix the excursion was measured from, discards the held fix instead.
 * **A trip ends** with two answers within R of each other (today's `STILL_POLLS`). The interval
   then doubles from the moving interval up to the rest interval (90 s, 3, 6, 12, 15 min next to
   the gateway), instead of jumping.
@@ -574,8 +580,10 @@ for telemetry, and a test keeps the two equal. These behaviours change, listed u
 * Bad, because a confirmed move shows one probe later: 90 s next to the gateway, up to about
   5 minutes over three repeaters. A zone change waits as long.
 * Bad, because an unconfirmed excursion is data the gateway received and drops when its probe
-  lies within R. A companion that leaves range right after one far fix shows that fix only as its
-  last known position, once silence settled it (R4), never on the tracker.
+  lies within R. A companion that leaves range right after one far fix shows that fix as its last
+  known position once silence settled it (R4), and on the tracker only as the last fix of a trip
+  shows: after an answer without a fix within the hour of it. A stray fix right before a silence
+  shows there as well.
 * Bad, because without fix quality the gateway cannot tell three classes of outlier from a real
   move: a stray fix during a trip (every fix of a trip is published), a jump that coincides with
   the start of a real move (the probe confirms both), and an offset that lasts longer than one
@@ -644,11 +652,13 @@ positions for up to `last_known_days`) say so in this pull request, marked as pr
   `current`; a report with a fix always gives `current`; a withdrawal always gives `null`;
   `last_known` never follows a withdrawal; noise within R never changes the published fix.
 * **The movement rule through the real scheduler and observer** (hypothesis, answers near, far
-  and without a fix, requests unanswered, adverts with a changed position and exclusions, in any
-  order): after each answer the scheduler's reference is the telemetry fix the observer
-  publishes; a held fix shows as `current` or `ageing` only once its probe confirmed it or
-  silence settled it; a last known telemetry position lies within R of the newest fix reported.
-  A companion that comes home after a settled excursion never shows the far place as current.
+  and without a fix, requests unanswered, adverts with a changed position, exclusions and
+  restarts, in any order): after each answer the scheduler's reference is the telemetry fix the
+  observer publishes; a held fix shows as `current` or `ageing` only once its probe confirmed it,
+  and one silence settled only as the last fix of a trip does, after answers without a fix within
+  the hour of it; a last known telemetry position lies within R of the newest fix reported. A
+  companion that comes home after a settled excursion, also across a restart, never shows the far
+  place as current.
 * **The scheduler**: probe timing, the settle doubling, the base on the last report, the lanes
   still bounding, a restart.
 * **Codec**: golden frames for command 30 and for the cleared record (bytes 135–142 zero, no
@@ -777,8 +787,8 @@ positions for up to `last_known_days`) say so in this pull request, marked as pr
 
 Rewritten in place on 2026-12-04, while proposed, after the review of 2.3.0a3 (#177): the
 published telemetry fix as the movement rule's only reference, a held excursion settled by
-silence, `advert_heard_at` for every contact and across a restart, the two clocks, and the
-reasons for what stays.
+silence and saved as on a trip, `advert_heard_at` for every contact and across a restart, the two
+clocks, and the reasons for what stays.
 
 ### Amended records
 
@@ -847,7 +857,10 @@ Refinements of this record, for the review of this pull request:
 * **Silence settles a held excursion** (R4): a last known position is the newest place the
   companion reported, with its time, as decided for #184, not where it rested before it left.
   Keeping the drop and only stopping the report time on a hold was considered: true, but it loses
-  the departure and parts `position_reported_at` from `position_received_at`.
+  the departure and parts `position_reported_at` from `position_received_at`. Keeping a settled
+  fix off the tracker until a probe confirms it was considered too: it needs a second rule of
+  currency for that one fix, kept across a restart, for a departure followed by the GPS switched
+  off within the hour; the settled fix ages as the last fix of a trip instead.
 * **`advert_heard_at` for every contact, across a restart**: an advert position heard minutes
   before a restart stays current after it, and the advert card can say how old each advert is.
   The key is new in 2.3, so its meaning is fixed before 2.3.0. The record's `last_advert` was

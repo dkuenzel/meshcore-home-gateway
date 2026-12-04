@@ -168,7 +168,7 @@ Telemetry is on by default (`[telemetry] enabled`, [configuration.md](configurat
   then each fix of the trip): a companion at rest adds nothing per answer, and a single stray
   fix adds nothing either, unless the companion falls silent before the next answer: that fix,
   the last it reported, is then its last known position, with its own time, and is stored (the
-  tracker never shows it). Each advert with a
+  tracker does not show it while the companion is silent). Each advert with a
   changed position is stored, and so is a switch between adverts and telemetry. Beyond 100 000
   positions the history drops the oldest first, never a companion's newest one, which goes only
   when it is older than `[history] positions_days`.

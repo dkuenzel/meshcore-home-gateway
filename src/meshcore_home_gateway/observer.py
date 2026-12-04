@@ -1455,9 +1455,9 @@ class Observer:
         """A held excursion once the gateway no longer stands behind the published position
         (ADR 0035, R4). Silence (`last_known`) settles it: the held fix, the newest place the
         companion reported, becomes the published one with its own time and is stored; the
-        tracker never shows it. Anything else ends it unpublished: a withdrawal or the horizon
-        (`None`), or an advert whose position took the place of the fix it was measured from.
-        True when it settled."""
+        tracker does not show it while the companion is silent. Anything else ends it
+        unpublished: a withdrawal or the horizon (`None`), or an advert whose position took the
+        place of the fix it was measured from. True when it settled."""
         if position in ("current", "ageing") or key not in self._held_fixes:
             return False
         held = self._held_fixes.pop(key)

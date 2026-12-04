@@ -284,9 +284,11 @@ stateDiagram-v2
   position, one from adverts neither;
 * silence settles a held excursion: once the position turns `last_known`, the held fix is the
   published one, with its own time, and is stored, so the last known position is the newest
-  place the companion reported; the tracker never shows it, and the next answer is published at
-  once. A withdrawal, or an advert whose position took the place of the fix it was measured from,
-  discards it;
+  place the companion reported. The tracker does not show it while the companion is silent. The
+  companion counts as on a trip from it (also across a restart: a contact with a held fix is
+  saved as on a trip), so its next fix is published at once; an answer without a fix within the
+  hour of it makes it current, as for the last fix of a trip. A withdrawal, or an advert whose
+  position took the place of the fix it was measured from, discards it;
 * each hold, drop, confirm and settle writes one debug line with its distance in metres from the
   published fix, never a coordinate;
 * two answers within the radius of each other end the trip; the interval then doubles back up to
