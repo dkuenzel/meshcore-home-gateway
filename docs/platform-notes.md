@@ -885,8 +885,8 @@ installer calls it; the three versions behaved alike. Source lines are from newt
   `probe --list profile` prints (every kind of node added automatically, every telemetry mode,
   every duty cycle from 10 to 100 %) and in the form whose line takes the most lines, and each
   count with three digits. It takes 17 lines in English and in German (#190). A program before
-  these texts (2.2.x, through `--release` or `--reconfigure`) gets no box: the log lists its
-  plan's lines as it prints them. *Check:*
+  these texts (2.3.0a3 and older, through `--release` or `--reconfigure`) gets no box: the log
+  lists its plan's lines as it prints them. *Check:*
   `whiptail --msgbox 'a\\nb' 8 20` shows `a\` and `b` on two lines;
   `whiptail --msgbox "$(seq 1 30)" 12 40` shows 1 to 6 and closes with Enter;
   `whiptail --scrolltext --msgbox "$(seq 1 30)" 12 40` stays open on Enter, without an arrow or

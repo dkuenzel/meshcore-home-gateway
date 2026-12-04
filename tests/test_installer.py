@@ -3473,7 +3473,7 @@ def test_the_installer_shows_the_programs_plan(
 
 
 def test_a_version_without_the_plans_texts_shows_its_lines(host: Host) -> None:
-    """A program before the plan's texts (a 2.2.x program, reached through --release or
+    """A program before the plan's texts (2.3.0a3 and older, reached through --release or
     --reconfigure) prints only the plan's facts: the installer logs them as they are and shows
     no box."""
     plan = (

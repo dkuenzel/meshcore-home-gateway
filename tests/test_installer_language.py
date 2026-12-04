@@ -478,8 +478,8 @@ def pseudo_program(tmp_path: Path) -> Path:
     return source
 
 
-# the plan of a program before its texts (2.2.x): every kind of line, which the installer logs as
-# it is, without a box
+# the plan of a program before its texts (2.3.0a3 and older): every kind of line, which the
+# installer logs as it is, without a box
 PLAN_ALL = (
     "name\\tGateway\\ntested\\tyes\\nwrites\\tyes\\n"
     "change\\tmanual_add\\tfalse\\ttrue\\tset\\n"

@@ -53,9 +53,9 @@ format, the command line and Home Assistant discovery are public interfaces
 - The installer's plan for the radio's settings comes from the program: `probe --list profile`
   ends with its texts as `plan` lines, `log` ones in English and `box` ones in the command
   line's language, which the installer logs and shows as they are. The installer's own copy of
-  them is gone, about 4.4 KB of the 96 KiB it may have; with a 2.2.x program, reached through
-  `--release` or `--reconfigure`, it logs the plan's lines as that program prints them and shows
-  no box
+  them is gone, about 4.4 KB of the 96 KiB it may have; with a program before these texts
+  (2.3.0a3 and older), reached through `--release` or `--reconfigure`, it logs the plan's lines
+  as that program prints them and shows no box
   ([ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)).
 - Every update by the installer ends with what to do after it, also when the settings review asked
   nothing: the new version's `config review --notes --from-version FROM` prints the notes as
