@@ -164,3 +164,6 @@ points as recommended:
   it printed only *the radio is not connected*, or nothing for the waiting restart, while the
   dashboard named the reason. The document does not name what an update replaced, so `doctor`
   says that it replaced what the gateway loaded.
+* Amended on 2026-12-04 by [ADR 0038](0038-enrolling-a-household-mode-that-ends-by-itself.md): the first code fixed in `meshcore_app`,
+  `radio_key_changed` (a warning), suggests *Enrolling* after the radio's key changed, until a
+  window opens or 7 days pass.
