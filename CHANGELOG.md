@@ -98,7 +98,8 @@ format, the command line and Home Assistant discovery are public interfaces
 - [deployment.md](docs/deployment.md#update-reconfigure-remove) has a note for a roll back to 2.2,
   which leaves the retained topics `counts`, `update` and `findings` on the broker (#185).
 - [deployment.md](docs/deployment.md#4-operations) says that the restart after an update counts as
-  an automatic restart, whose delay grows up to 5 minutes until the next start by hand (#185).
+  an automatic restart, whose delay grows up to 5 minutes until the next start by hand, and that
+  `systemctl reset-failed meshcore-home-gateway` starts the count again without a restart (#185).
 
 ## [2.3.0a3] - 2026-12-03
 

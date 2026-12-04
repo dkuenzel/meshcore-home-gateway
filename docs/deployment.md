@@ -684,7 +684,8 @@ for three days.
   `failed` state, and Home Assistant shows the gateway unavailable meanwhile
   ([home-assistant.md](home-assistant.md)). The count begins again only when the service is
   started by hand (`systemctl restart`, as the installer's `--update` and `--reconfigure` do, and
-  `--review` when it changed the configuration) or the container restarts;
+  `--review` when it changed the configuration), when the container restarts, and at
+  `systemctl reset-failed meshcore-home-gateway`, which does not restart it;
   `systemctl show -p NRestarts meshcore-home-gateway` shows it. The service may use 192 MB of
   memory (`MemoryMax=`): a leak ends with the service restarted, not with another process of the
   container killed. A stop waits up to a minute for the acknowledgement of a message in flight
@@ -714,8 +715,9 @@ for three days.
   says what was replaced (`an update replaced …`). systemd counts that start as an automatic
   restart, as after a crash (*Service*, above): the first comes after 5 s, and with each further
   one since the last start by hand the gateway stays away longer, up to 5 minutes from the
-  seventh on. After several such updates, `systemctl restart meshcore-home-gateway` starts the
-  count again (`systemctl show -p NRestarts meshcore-home-gateway` shows it). Started by hand,
+  seventh on. After several such updates, `systemctl reset-failed meshcore-home-gateway` starts
+  the count again without a restart (`systemctl show -p NRestarts meshcore-home-gateway` shows
+  it). Started by hand,
   without systemd, it goes on with the old ones. `systemctl list-timers
   apt-daily-upgrade.timer` shows the next run, and `apt-config dump APT::Periodic` must show
   `APT::Periodic::Update-Package-Lists` and `APT::Periodic::Unattended-Upgrade` with `"1"` (the

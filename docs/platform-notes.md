@@ -50,7 +50,7 @@ One line per fact, by section.
 * `PrivateDevices=` would hide the radio, and `DeviceAllow=` is not enforced in an unprivileged container.
 * Debian's `dialout` group has the fixed GID 20.
 * Root on the host can open a serial port that another process locked with `TIOCEXCL`; root in an unprivileged container cannot.
-* With `StartLimitIntervalSec=0`, `RestartSteps=` and `RestartMaxDelaySec=`, systemd 257 restarts a failing service for ever, each automatic restart later than the one before; only a start by hand counts from the beginning again.
+* With `StartLimitIntervalSec=0`, `RestartSteps=` and `RestartMaxDelaySec=`, systemd 257 restarts a failing service for ever, each automatic restart later than the one before; only a start by hand, or `systemctl reset-failed`, which does not restart it, counts from the beginning again.
 * systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, and `systemd-analyze verify` only warns about it, with exit status 0.
 * `time-sync.target` waits for a synchronised clock only where a service that waits for one is enabled and orders itself before the target: `systemd-time-wait-sync`, or chrony's `chrony-wait`.
 * journald keeps up to a tenth of the file system and drops a service's lines above 10,000 in 30 s.
@@ -515,7 +515,8 @@ One line per fact, by section.
   succeeds for root on the host and fails with `EBUSY` otherwise.
 * **With `StartLimitIntervalSec=0`, `RestartSteps=` and `RestartMaxDelaySec=`, systemd 257 restarts
   a failing service for ever, each automatic restart later than the one before; only a start by
-  hand counts from the beginning again.** Debian 13 ships systemd 257, Debian 12 systemd 252, which
+  hand, or `systemctl reset-failed`, which does not restart it, counts from the beginning
+  again.** Debian 13 ships systemd 257, Debian 12 systemd 252, which
   lacks both settings (they came with 254). The delay of the n-th automatic restart is
   `RestartSec` × (`RestartMaxDelaySec` / `RestartSec`)^((n − 1) / `RestartSteps`), and
   `RestartMaxDelaySec` once n exceeds `RestartSteps`; the count is not reset by a long healthy run.
@@ -524,6 +525,7 @@ One line per fact, by section.
   257.13-1~deb13u1 in trixie); systemd `v257` `src/core/service.c:329-361`
   (`service_restart_usec_next()`), `:2674` (counted at each restart job), `:2879-2880` (a start
   that is not an automatic restart flushes the count) and `:5129` (`reset-failed`),
+  `man/systemctl.xml:830-832` (`reset-failed` also resets "the restart counter of service units"),
   `src/basic/ratelimit.h:21-23` and `src/basic/ratelimit.c:11-17` (an interval of 0 is no
   limit), `man/systemd.unit.xml` at `StartLimitIntervalSec=` ("set to 0 to disable any kind of
   rate limiting"), `man/systemd.service.xml` at `RestartSteps=`. Read in the source, not run in a
