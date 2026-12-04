@@ -8,13 +8,15 @@ installer on the Proxmox host), `host` (the container's system), `radio` (its fi
 or `meshcore_app` (a companion's app). A value is only what the code's text names, never a key
 beyond its first 12 digits, a password, a host or an address.
 
-Some codes only the running service can find: why it cannot reach the radio, and a restart an
-update waits for (`FROM_SERVICE`). `doctor` reads those from the service's `findings` document
+Some codes only the running service can find: why it cannot reach the radio, a restart an
+update waits for, and an update check that has not succeeded since long enough after the
+service's start (`FROM_SERVICE`). `doctor` reads those from the service's `findings` document
 and checks the rest itself.
 """
 
 from __future__ import annotations
 
+import re
 import shlex
 import shutil
 import subprocess
@@ -42,6 +44,8 @@ APT_CONFIG: Final = Path("/usr/bin/apt-config")
 PERIODIC: Final = ("APT::Periodic::Update-Package-Lists", "APT::Periodic::Unattended-Upgrade")
 REBOOT_REQUIRED: Final = Path("/run/reboot-required")  # Debian: an update waits for a restart
 KEY_DIGITS: Final = 12  # of a key, a finding names its first 12 hex digits only
+UPDATE_CHECK_LATE_S: Final = 72 * 3600.0  # three daily update checks (ADR 0039, amended)
+_ERROR: Final = re.compile(r"[a-z][a-z0-9_]{0,39}")  # the update check's: network, http_403
 
 # every code with its level, where it is fixed and the names of its values; a code keeps its
 # meaning within a major version (ADR 0040)
@@ -61,6 +65,7 @@ CODES: Final[Mapping[str, tuple[Level, Where, tuple[str, ...]]]] = {
     "updates_off": (WARNING, "host", ("setting",)),
     "updates_unknown": (WARNING, "host", ()),
     "reboot_required": (WARNING, "host", ()),
+    "update_check_failing": (WARNING, "host", ("error",)),
     "radio_untested_firmware": (WARNING, "radio", ("firmware",)),
     "radio_clock_ahead": (WARNING, "radio", ("seconds",)),
     "radio_clock_behind": (WARNING, "radio", ("seconds",)),
@@ -69,10 +74,10 @@ CODES: Final[Mapping[str, tuple[Level, Where, tuple[str, ...]]]] = {
     "radio_download_mode": (PROBLEM, "radio", ()),
 }
 PLACES: Final[tuple[Where, ...]] = ("gateway", "installer", "host", "radio", "meshcore_app")
-# the codes only the running service can find, in its link to the radio and in what it loaded;
-# doctor takes them from the service's `findings` document
+# the codes only the running service can find, in its link to the radio, in what it loaded and
+# since its start; doctor takes them from the service's `findings` document
 FROM_SERVICE: Final = frozenset(
-    {"update_waits_for_restart", "radio_replugged", "radio_download_mode"}
+    {"update_waits_for_restart", "radio_replugged", "radio_download_mode", "update_check_failing"}
 )
 
 
@@ -324,15 +329,46 @@ def restart(replaced: Sequence[str]) -> list[Finding]:
     return [Finding("update_waits_for_restart", text)]
 
 
+def update_check(
+    succeeded_at: float | None, error: str | None, *, started: float, now: float
+) -> list[Finding]:
+    """No daily update check succeeded within 72 h of the service running, counted from its
+    start or the last success, whichever is later: one rule for every cause, a network or GitHub
+    that refuses, a file the check cannot take, a timer that never fires (ADR 0039, amended). It
+    names the last check's error, or `not_run` when the last check recorded none."""
+    since = started if succeeded_at is None else max(started, succeeded_at)
+    if now - since < UPDATE_CHECK_LATE_S:
+        return []
+    return [_update_check_failing(error if error and _ERROR.fullmatch(error) else "not_run")]
+
+
+def _update_check_failing(error: str) -> Finding:
+    # Translators: {error} is the update check's code, such as network or not_run; the command
+    # stays as it is
+    text = Text(
+        "no update check succeeded for 3 days ({error}): journalctl -u "
+        "meshcore-home-gateway-update-check shows why",
+        error=error,
+    )
+    return Finding("update_check_failing", text, {"error": error})
+
+
 def from_service(document: object) -> list[Finding]:
     """The findings of the service's `findings` document that only the running service can find
     (`FROM_SERVICE`), for `doctor`: so that its report and the household's dashboard say the same
-    (ADR 0040). Nothing for a document it cannot read, nor for an entry whose code is no text."""
+    (ADR 0040). Nothing for a document it cannot read, nor for an entry whose code is no text,
+    nor for a failing update check whose error is no code."""
     entries = document.get("findings") if isinstance(document, Mapping) else None
-    codes = FROM_SERVICE.intersection(
-        entry["code"]
+    named = {
+        entry["code"]: entry.get("values")
         for entry in (entries if isinstance(entries, list) else [])
         if isinstance(entry, Mapping) and isinstance(entry.get("code"), str)
-    )
+    }
+    codes = FROM_SERVICE.intersection(named)
     found = link(replugged="radio_replugged" in codes, download_mode="radio_download_mode" in codes)
-    return found + (restart(()) if "update_waits_for_restart" in codes else [])
+    found += restart(()) if "update_waits_for_restart" in codes else []
+    values = named.get("update_check_failing")
+    error = values.get("error") if isinstance(values, Mapping) else None
+    if isinstance(error, str) and _ERROR.fullmatch(error):
+        found.append(_update_check_failing(error))
+    return found

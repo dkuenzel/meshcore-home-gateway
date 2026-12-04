@@ -4785,6 +4785,13 @@ msgctxt "dashboard"
 msgid "The chats show no new messages until the gateway is restarted. Your administrator checks the disk."
 msgstr ""
 
+#. a finding of the gateway (ADR 0040); error is the update check's code, such as network or not_run
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "The check for a new version has not succeeded for 3 days ({error})."
+msgstr ""
+
 #. a finding of the gateway (ADR 0040); prefix is the first 12 digits of a command sender's key
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
@@ -7630,6 +7637,13 @@ msgstr ""
 #: src/meshcore_home_gateway/findings.py
 #, python-brace-format
 msgid "firmware {firmware} is not one the gateway is tested with: it takes no contact requests (docs/companions.md)"
+msgstr ""
+
+#. {error} is the update check's code, such as network or not_run; the command
+#. stays as it is
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "no update check succeeded for 3 days ({error}): journalctl -u meshcore-home-gateway-update-check shows why"
 msgstr ""
 
 #. security text (docs/translations.md): the radio's TCP interface has no

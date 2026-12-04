@@ -151,7 +151,11 @@ def test_a_check_keeps_the_release_and_says_when_and_how_it_went(tmp_path: Path)
     ]
     kept = json.loads((tmp_path / "update" / "release.json").read_text())
     assert parse_release(kept) == parse_release(RELEASE)
-    assert checked(tmp_path) == {"checked_at": "2025-12-06T05:46:40+00:00", "error": None}
+    assert checked(tmp_path) == {
+        "checked_at": "2025-12-06T05:46:40+00:00",
+        "succeeded_at": "2025-12-06T05:46:40+00:00",
+        "error": None,
+    }
     assert (tmp_path / "update" / "release.json").stat().st_mode & 0o777 == 0o600
 
 
@@ -207,7 +211,11 @@ def test_a_failed_check_keeps_the_last_good_release(
     before = (tmp_path / "update" / "release.json").read_bytes()
     assert updates.check(tmp_path, "2.3.0a2", Fetcher(answers), now=1_765_086_400.0) == error
     assert (tmp_path / "update" / "release.json").read_bytes() == before
-    assert checked(tmp_path) == {"checked_at": "2025-12-07T05:46:40+00:00", "error": error}
+    assert checked(tmp_path) == {  # the last success stays, for the finding (ADR 0039, amended)
+        "checked_at": "2025-12-07T05:46:40+00:00",
+        "succeeded_at": "2025-12-06T05:46:40+00:00",
+        "error": error,
+    }
 
 
 def test_a_stable_installation_fetches_the_latest_releases_file_and_a_pre_release_a_page(
@@ -498,7 +506,11 @@ def test_a_malformed_answer_is_an_error_of_the_check_not_a_crash(
     """ADR 0039: anything the schema does not allow is `invalid`, and `checked.json` says so;
     the check does not end with a traceback, which would leave the last check's time."""
     assert updates.check(tmp_path, "2.3.0a2", Fetcher(answers), now=1_765_086_400.0) == error
-    assert checked(tmp_path) == {"checked_at": "2025-12-07T05:46:40+00:00", "error": error}
+    assert checked(tmp_path) == {
+        "checked_at": "2025-12-07T05:46:40+00:00",
+        "succeeded_at": None,  # no check succeeded yet
+        "error": error,
+    }
 
 
 @pytest.fixture

@@ -68,12 +68,19 @@ def _instant(value: object) -> str | None:
         return None
 
 
+def read_checked(state_dir: Path) -> tuple[str | None, str | None]:
+    """When a check last succeeded, and the last check's error, from `checked.json`."""
+    checked = _load(state_dir / DIRECTORY / CHECKED)
+    if not isinstance(checked, dict):
+        return None, None
+    error = checked.get("error")
+    return _instant(checked.get("succeeded_at")), error if isinstance(error, str) else None
+
+
 def read_found(state_dir: Path) -> tuple[Release | None, str | None]:
-    """The release the last good check found, and when the check last ran."""
-    directory = state_dir / DIRECTORY
-    checked = _load(directory / CHECKED)
-    at = _instant(checked.get("checked_at")) if isinstance(checked, dict) else None
-    return parse_release(_load(directory / ASSET)), at
+    """The release the last good check found, and when it found it: a check that failed since
+    keeps both."""
+    return parse_release(_load(state_dir / DIRECTORY / ASSET)), read_checked(state_dir)[0]
 
 
 def summary(release: Release, installed: str, firmware: str | None, t: Translator) -> str:

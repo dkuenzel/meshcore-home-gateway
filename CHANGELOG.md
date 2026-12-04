@@ -18,6 +18,14 @@ format, the command line and Home Assistant discovery are public interfaces
   releases, within 1 MiB (#185,
   [ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments),
   amended).
+- A daily update check that kept failing, or never ran, went unnoticed: *Gateway update* showed
+  no update, as when there is none. The new finding `update_check_failing` (a warning, fixed in
+  the container's system) says when no check succeeded within 72 hours of the gateway running,
+  counted from its start or the last success, with the last check's error, or `not_run`; the
+  dashboard and `doctor` show it. `checked.json` records `succeeded_at`, and the `update`
+  document's `checked_at` is now when a check last succeeded, no longer when one last ran (#185,
+  [ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments),
+  amended).
 - The update check named the program's version in its `User-Agent`, though ADR 0039 says it
   sends nothing about the installation; it now sends `meshcore-home-gateway` alone, and GitHub
   sees only the container's address and the time (#185).

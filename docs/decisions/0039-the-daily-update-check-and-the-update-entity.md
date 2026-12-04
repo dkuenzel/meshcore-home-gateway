@@ -270,6 +270,18 @@ entity's summary names it when the radio's firmware is not among the release's
   `ReadWritePaths=` needs; it never removes anything. So a stopped gateway checks nothing, and
   after a roll back to 2.2, which never writes the file, the timer does nothing. In the state
   directory, a file that only 2.3 removed would have kept the check running on 2.2's program.
+* Amended on 2026-12-04 (#185), when the check fails: a check that failed every day with
+  `too_large` showed no update, as when there is none, and nobody learned of it. While
+  `[updates] check` is `true`, the service raises the finding `update_check_failing` (ADR 0040;
+  a warning, where `host`, the value `error`) when no check succeeded within 72 hours of the
+  service running, counted from its start or the last success, whichever is later. One rule
+  covers every cause: a network or GitHub that refuses, a file the check cannot take, a timer
+  that never fires; 72 hours, three daily checks, let a single outage pass, and a stopped
+  gateway counts none of its downtime. The finding names the last check's error, or `not_run`
+  when the last check did not fail. `checked.json` adds `succeeded_at`, which a failed check
+  keeps, and the `update` document's `checked_at` is that time: when what it shows was learned.
+  The service looks hourly, with the host's findings; `doctor` reads the finding from the
+  service's document, as it reads the others only the service can find.
 * Amended on 2026-12-04 (#185), the unit: `TimeoutStartSec=120` bounds the check's time.
   systemd ignores `RuntimeMaxSec=` for `Type=oneshot`, whose run is its start, and
   `systemd-analyze verify` only warned of it, which `make unit-check` now refuses

@@ -32,6 +32,8 @@ from tests.radio_emulator import EmulatedRadio
 
 ENGLISH = i18n.ENGLISH
 CHECKED = "2026-12-21T04:12:09+00:00"
+LATER = "2026-12-22T04:12:09+00:00"
+SUCCEEDED = {"checked_at": CHECKED, "succeeded_at": CHECKED, "error": None}
 
 
 def release(**changes: Any) -> Release:
@@ -62,9 +64,11 @@ def write(state_dir: Path, found: Release | None, checked: object = None) -> Non
 
 def test_the_files_the_check_wrote_are_read_as_their_schema_allows(tmp_path: Path) -> None:
     assert read_found(tmp_path) == (None, None)  # no check yet
-    write(tmp_path, release(), {"checked_at": CHECKED, "error": None})
+    write(tmp_path, release(), SUCCEEDED)
     assert read_found(tmp_path) == (release(), CHECKED)
-    write(tmp_path, None, {"checked_at": "2026-12-21T04:12:09", "error": "network"})
+    write(tmp_path, None, {"checked_at": LATER, "succeeded_at": CHECKED, "error": "network"})
+    assert read_found(tmp_path) == (release(), CHECKED)  # when what it shows was learned
+    write(tmp_path, None, {"checked_at": LATER, "succeeded_at": "2026-12-21T04:12:09"})
     assert read_found(tmp_path) == (release(), None)  # a time without its offset is none
     (tmp_path / "update" / "release.json").write_text('{"version": "2.3.0"}', encoding="utf-8")
     assert read_found(tmp_path)[0] is None
@@ -224,7 +228,7 @@ def test_the_files_are_read_at_the_start_and_then_each_hour(tmp_path: Path) -> N
         monotonic=clock,
     )
     assert notice()["latest_version"] == "2.2.0"
-    write(tmp_path, release(), {"checked_at": CHECKED, "error": None})
+    write(tmp_path, release(), SUCCEEDED)
     clock.now += READ_INTERVAL_S - 1
     assert notice()["latest_version"] == "2.2.0"
     clock.now += 1
@@ -233,8 +237,17 @@ def test_the_files_are_read_at_the_start_and_then_each_hour(tmp_path: Path) -> N
     assert "1.12.0" in notice()["release_summary"]
 
 
+def test_the_update_says_when_a_check_last_succeeded(tmp_path: Path) -> None:
+    """`checked_at` is when what the entity shows was learned: a check that failed since does
+    not move it, so that Home Assistant does not show an old answer as a fresh one (ADR 0039,
+    amended)."""
+    notice = UpdateNotice(tmp_path, "en", check=True, firmware=lambda: None, installed="2.2.0")
+    write(tmp_path, release(), {"checked_at": LATER, "succeeded_at": CHECKED, "error": "network"})
+    assert notice()["checked_at"] == CHECKED
+
+
 def test_with_the_check_off_nothing_is_read_and_no_update_shown(tmp_path: Path) -> None:
-    write(tmp_path, release(), {"checked_at": CHECKED, "error": None})
+    write(tmp_path, release(), SUCCEEDED)
     notice = UpdateNotice(tmp_path, "en", check=False, firmware=lambda: None, installed="2.2.0")
     assert notice() == document("2.2.0", (None, None), None, ENGLISH)
 
@@ -248,7 +261,7 @@ def test_the_observer_publishes_the_document_retained_when_it_changes(tmp_path: 
     )
     observer.tick()
     observer.tick()
-    write(tmp_path, release(), {"checked_at": CHECKED, "error": None})
+    write(tmp_path, release(), SUCCEEDED)
     clock.now += READ_INTERVAL_S
     observer.tick()
     sent = [(json.loads(p), keep) for t, p, keep in bus.published if t == topics.update]

@@ -9,7 +9,7 @@ nothing, its version neither (`headers`).
 The file is shown, never executed: it is checked against its schema (`core.release`), and the
 service words it in the household's language. The result goes to `update/` in the state
 directory, each file replaced atomically: the last good `release.json`, and `checked.json` with
-when the check ran and how it failed.
+when the check ran, when one last succeeded and how it failed.
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ from meshcore_home_gateway.core.release import (
     version_key,
 )
 from meshcore_home_gateway.units import DIRECTORY
+from meshcore_home_gateway.update_notice import CHECKED, read_checked
 
 API: Final = f"https://api.github.com/repos/{REPOSITORY}/releases"
 PER_PAGE: Final = 10  # the newest releases, which an installed pre-release asks for
@@ -168,7 +169,8 @@ def _fetch_release(installed: str, fetch: Fetch) -> Release:
 
 def check(state_dir: Path, installed: str, fetch: Fetch, *, now: float | None = None) -> str | None:
     """Fetch the newest release's `release.json` into `update/`; the error's code, or None. A
-    failed check keeps the last good file; `checked.json` says when and how it went."""
+    failed check keeps the last good file; `checked.json` says when the check ran, when one
+    last succeeded and how this one failed."""
     directory = state_dir / DIRECTORY
     directory.mkdir(mode=0o700, exist_ok=True)
     error = None
@@ -176,6 +178,7 @@ def check(state_dir: Path, installed: str, fetch: Fetch, *, now: float | None = 
         _write(directory / ASSET, as_document(_fetch_release(installed, fetch)))
     except FetchError as exc:
         error = str(exc)
-    at = datetime.fromtimestamp(time.time() if now is None else now, UTC)
-    _write(directory / "checked.json", {"checked_at": at.isoformat(), "error": error})
+    at = datetime.fromtimestamp(time.time() if now is None else now, UTC).isoformat()
+    succeeded_at = at if error is None else read_checked(state_dir)[0]
+    _write(directory / CHECKED, {"checked_at": at, "succeeded_at": succeeded_at, "error": error})
     return error
