@@ -63,6 +63,7 @@ from meshcore_home_gateway.core.model import (
     MessageKind,
     Position,
     Target,
+    distance_m,
     split_sender_name,
 )
 from meshcore_home_gateway.core.profile import ProfileReport
@@ -121,6 +122,12 @@ from meshcore_home_gateway.views import (
 
 log = logging.getLogger(__name__)
 log.addFilter(FAILURES)  # caught bugs counted, their tracebacks thinned out
+# what the movement rule did with a held fix: a debug line with the distance, never a place
+_HOLDS = {
+    "hold": "telemetry %s: fix held for its probe, %.0f m from the published fix",
+    "drop": "telemetry %s: held fix dropped, its probe %.0f m from the published fix",
+    "confirm": "telemetry %s: held fix confirmed, its probe %.0f m from the published fix",
+}
 
 RECENT_MESSAGES = 50  # kept in memory for the history document
 LOGGED_ADVERT_S = 10.0  # a logged advert is matched to the radio's push this long
@@ -458,6 +465,9 @@ class Observer:
         had_fix, had = tracked.fix is not None, _values(tracked.readings)
         position, altitude = (found.position, found.altitude_m) if found else (None, None)
         move = answer.move if position is not None else "keep"
+        published = self.telemetry_fix(key)  # the rule's reference (R1)
+        if move in _HOLDS and position is not None and published is not None:
+            log.debug(_HOLDS[move], key[:12], distance_m(published, position))
         if move == "hold" and position is not None:
             self._held_fixes[key] = Fix(position, at, "telemetry", altitude)
         # the probe's answer ends a hold; after an advert took the place the rule starts again
@@ -539,8 +549,9 @@ class Observer:
         return True
 
     def telemetry_fix(self, key: str) -> Position | None:
-        """The position the contact's document carries when it is from telemetry: the reference
-        of the movement rule after a restart (ADR 0035), restored from the history."""
+        """The position the contact's document carries when it is from telemetry: the movement
+        rule's only reference, passed with every answer (ADR 0035, R1); after a restart restored
+        from the history."""
         tracked = self.mesh.contacts.get(key)
         fix = tracked.fix if tracked is not None else None
         return fix.position if fix is not None and fix.source == "telemetry" else None
@@ -1450,6 +1461,11 @@ class Observer:
         fix = tracked.fix
         if position != "last_known" or fix is None or fix.source != "telemetry":
             return False
+        log.debug(
+            "telemetry %s: held fix settled by silence, %.0f m from the published fix",
+            key[:12],
+            distance_m(fix.position, held.position),
+        )
         self.mesh.telemetry_fix(key, held)
         self._store_fix(key, held)
         return True

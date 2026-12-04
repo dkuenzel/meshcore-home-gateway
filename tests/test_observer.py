@@ -1304,6 +1304,38 @@ def test_an_advert_that_took_the_place_discards_a_held_excursion(tmp_path: Path)
     history.close()
 
 
+def test_each_end_of_a_hold_is_logged_with_its_distance_never_a_place(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """ADR 0035: one debug line for each hold, drop, confirm and settle, with the distance in
+    metres from the published fix, so a log shows what the rule did without a coordinate."""
+    caplog.set_level(logging.DEBUG, logger="meshcore_home_gateway.observer")
+    bus = FakeBus()
+    key = ALICE.public_key.hex()
+    states: dict[str, TelemetryState] = {key: "answering"}
+    observer = Observer(bus, TOPICS, wall_clock=lambda: NOW + 900)
+    observer.telemetry_state, observer.last_known_s = states.get, 7 * 86_400.0
+    observer.radio_event(ContactsRead({key: contact_record(ALICE)}, NOW))
+    observer.telemetry(key, answer(NOW + 10, move="publish"))
+    observer.telemetry(key, answer(NOW + 100, gps(501_244), "hold"))  # 111 m north
+    observer.telemetry(key, answer(NOW + 190, gps(501_236), "drop"))
+    observer.telemetry(key, answer(NOW + 300, gps(501_244), "hold"))
+    observer.telemetry(key, answer(NOW + 390, gps(501_254), "confirm"))
+    observer.telemetry(key, answer(NOW + 500, gps(501_354), "hold"))  # 1.1 km on
+    states[key] = "away"
+    observer.telemetry_state_changed(key)
+    lines = [r.getMessage() for r in caplog.records if "held" in r.getMessage()]
+    assert lines == [
+        f"telemetry {key[:12]}: fix held for its probe, 111 m from the published fix",
+        f"telemetry {key[:12]}: held fix dropped, its probe 22 m from the published fix",
+        f"telemetry {key[:12]}: fix held for its probe, 111 m from the published fix",
+        f"telemetry {key[:12]}: held fix confirmed, its probe 222 m from the published fix",
+        f"telemetry {key[:12]}: fix held for its probe, 1112 m from the published fix",
+        f"telemetry {key[:12]}: held fix settled by silence, 1112 m from the published fix",
+    ]
+    assert not [r for r in caplog.records if "50.1" in r.getMessage() or "8.5" in r.getMessage()]
+
+
 def test_an_excursion_is_held_also_while_the_position_is_from_adverts(tmp_path: Path) -> None:
     """ADR 0035, *Movement*, #177: a companion that shares its position in adverts and answers
     telemetry. A held fix is neither published nor stored while the position is from an advert:
