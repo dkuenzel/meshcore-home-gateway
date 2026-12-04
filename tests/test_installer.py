@@ -1767,6 +1767,21 @@ def test_update_with_problems_says_how_to_go_back(host: Host) -> None:
     assert "to go back to the version before: docs/deployment.md, Roll back" in result.stderr
 
 
+def test_update_with_problems_names_the_configuration_to_put_back(host: Host) -> None:
+    """After an update that wrote a configuration, the version before may refuse it: the log
+    names the copy to put back with the roll back."""
+    existing_container(host)
+    env = {**REVIEW_ENV, "DOCTOR_ANSWERS": "1"}
+    result = run_installer(host, "--update", "105", env=env)
+    assert result.returncode == 0, result.stderr
+    assert (
+        f"the version before needs its configuration back: pct exec 105 -- cp -p "
+        f"{CONFIG}.{__version__} {CONFIG}"
+    ) in result.stderr
+    result = run_installer(host, "--update", "105", env={"DOCTOR_ANSWERS": "1"})
+    assert "needs its configuration back" not in result.stderr  # nothing written, nothing kept
+
+
 def test_a_failed_switch_does_not_say_that_nothing_was_installed(host: Host) -> None:
     """The switch may stop after the program, or after the configuration too (ADR 0036): an
     update again finishes it before the service restarts into half of it."""

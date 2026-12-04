@@ -360,9 +360,12 @@ bash -c "$(wget -qO- $installer)" -- --reconfigure 105
 # an earlier release again (X.Y.Z is its version)
 bash -c "$(wget -qO- $installer)" -- --release X.Y.Z --update 105
 # roll back to an earlier version that is still installed
-pct exec 105 -- ls /usr/local/lib/meshcore-home-gateway/
+pct exec 105 -- ls /usr/local/lib/meshcore-home-gateway/ /etc/meshcore-home-gateway/
 pct exec 105 -- ln -sfn meshcore-home-gateway-<old version>.pyz \
   /usr/local/lib/meshcore-home-gateway/current.pyz
+# only if the update wrote a new configuration: the one before is config.toml.<old version>
+pct exec 105 -- cp -p /etc/meshcore-home-gateway/config.toml.<old version> \
+  /etc/meshcore-home-gateway/config.toml
 pct exec 105 -- systemctl restart meshcore-home-gateway
 # remove: first out of Home Assistant and off the broker, then the container
 pct exec 105 -- systemctl stop meshcore-home-gateway
@@ -502,7 +505,12 @@ pct stop 105 && pct destroy 105
   (`pct exec 105 -- head -2 /etc/systemd/system/meshcore-home-gateway.service`).
   Check the configuration with the old version first (`pct exec 105 -- python3 -I
   /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-<old version>.pyz check-config`):
-  settings added later are refused by older versions.
+  settings added later are refused by older versions, and a refused file keeps the service
+  stopped. Since 2.3 an update that wrote a new configuration kept the one before as
+  `config.toml.<old version>` (the log of the update says so): put it back before the restart,
+  as above, because a version before 2.3 refuses what the review writes (`[settings]`,
+  `[telemetry] last_known_days`, `[updates] check`). Changes made since the update, with
+  `--review` or `--reconfigure`, go with it.
 * **Roll back to 2.1** from 2.2 leaves the retained topic `refused_commands` on the broker, which
   2.1 neither publishes nor clears. Once 2.1 runs, clear it with an empty retained message, as
   the changelog of 2.2 gives it; for node `radio1`, with the broker's address and a user that may
