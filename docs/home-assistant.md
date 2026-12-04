@@ -17,7 +17,7 @@ Public interface: see [compatibility](development.md#compatibility).
   the discovery prefix and `status_topic` equal to the birth message topic in the MQTT options of
   Home Assistant (defaults `homeassistant` and `homeassistant/status`).
 * With a topic ACL on the broker, Home Assistant's user needs the lines that
-  `meshcore-home-gateway broker acl` prints in the gateway's container for this configuration
+  `meshcore-home-gateway broker acl` prints where the gateway is installed for this configuration
   ([mqtt-api.md](mqtt-api.md#securing-the-broker)); after an update, the installer's notes name the
   lines that are new (`broker acl --since <old version>`). Without them the controls that write,
   such as the switch *Telemetry*, *Send* and *Send advert nearby*, do nothing, and only the
@@ -841,7 +841,7 @@ says that the acknowledgement's code arrived, which a stranger who guesses a fix
 too: for alerts, set `[messages] confirm_nonce` and let the recipient answer
 ([what it proves](mqtt-api.md#what-confirmed-proves)). The dashboard marks a confirmation that
 came sooner than the path allows (the attribute `suspect`). The same
-test without Home Assistant, in the gateway's container:
+test without Home Assistant, where the gateway is installed:
 `meshcore-home-gateway send --wait 60 alerts "test"`.
 
 ## How discovery behaves
@@ -1064,8 +1064,8 @@ of a change, renders again each minute: a contact that gets its device, or a tra
 within a minute. Every name and text from the mesh shows as text: no name or message can add a link or load
 an image ([platform-notes.md](platform-notes.md#home-assistant-dashboards)).
 
-**Make it** in the gateway's container, as root (it reads the service's state, read only, for the
-contacts on the map; `--state-dir` names another directory):
+**Make it** where the gateway is installed, as root (it reads the service's state, read only, for
+the contacts on the map; `--state-dir` names another directory):
 
 ```sh
 meshcore-home-gateway dashboard > mesh.yaml
@@ -1559,7 +1559,7 @@ user hide cards, not the entities behind them.
   delete* and *Telemetry*
   unavailable: nobody operates them in Home Assistant, which leaves unavailable entities out of
   its actions too. An administrator uses `meshcore-home-gateway contacts` and
-  `meshcore-home-gateway advert` in the container, or MQTT
+  `meshcore-home-gateway advert` where the gateway is installed, or MQTT
   ([mqtt-api.md](mqtt-api.md#managing-contacts-add_contact-and-contactskeyremove)); the broker's
   ACL decides which clients may write those topics.
 * `[homeassistant] radio_controls = false` keeps *Send advert nearby* alone unavailable, so that
