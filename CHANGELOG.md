@@ -37,6 +37,10 @@ format, the command line and Home Assistant discovery are public interfaces
   claim. With `[messages] clean_received`, a claimed name that the cut to 31 bytes left ending in
   a character that draws as nothing, such as a zero-width space, no longer keeps it, in the
   `received` event and the history (#199).
+- With `[messages] clean_received`, the `command` event carried its `args` as they came, with
+  control, escape and direction characters and hidden tags, while `received` carried the same
+  message's text canonical. `args` is now canonical too; the command is still judged on the text
+  as it came ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #176, #179).
 
 ## [2.3.0a3] - 2026-12-03
 

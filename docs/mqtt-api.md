@@ -276,7 +276,9 @@ is a command, also one meant as chat ("Arm wrestling tonight?" is `arm` with `ar
  "sent_at": "2026-10-18T09:00:00+00:00", "received_at": "2026-10-18T09:00:02+00:00"}
 ```
 
-Treat `args` as untrusted input. Rejected attempts never reach `command`: they appear on
+Treat `args` as untrusted input. With `[messages] clean_received` (the default) `args` is
+canonical, as the text in `received` is; the command is judged on the text as it came. Rejected
+attempts never reach `command`: they appear on
 `received`, with `command.accepted` false and one of these reasons, and the latest of them,
 without their words, in [`refused_commands`](#refused-commands-refused_commands):
 

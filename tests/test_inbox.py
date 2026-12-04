@@ -127,6 +127,27 @@ def test_received_messages_and_commands(tmp_path: Path) -> None:
     assert ledger["command_timestamps"] == {ALICE.public_key.hex(): NOW - 10}
 
 
+@pytest.mark.parametrize("clean", [False, True])
+def test_a_commands_arguments_are_published_as_its_text_is(tmp_path: Path, clean: bool) -> None:
+    """ADR 0034, #176: arguments are untrusted text; with `clean_received` the `command` event
+    carries them canonical, as `received` carries the text, while the command is judged as it
+    came. Off, both stay as they came."""
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+    config = make_config(messages=f"clean_received = {str(clean).lower()}")
+    raw = "\x1b[2J\u202enow\U000e0049\U000e0047"  # escape, override, hidden tags
+    args = "[2Jnow" if clean else raw
+
+    async def main() -> None:
+        async with running(config, radio, tmp_path) as (_, bus, _notes):
+            radio.queue_direct_message(ALICE.public_key[:6], "ARM " + raw, NOW - 10)
+            command = await bus.wait_for("/command", lambda c: True)
+            received = await bus.wait_for("/received", lambda r: True)
+            assert (command["event_type"], command["args"]) == ("arm", args)
+            assert received["text"] == "ARM " + args
+
+    scenario(main)
+
+
 def test_command_time_is_stored_before_the_command_is_published(tmp_path: Path) -> None:
     """A crash right after publishing must not let the same packet command again (ADR 0009)."""
     state = tmp_path / "state.json"

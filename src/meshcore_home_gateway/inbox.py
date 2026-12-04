@@ -240,12 +240,15 @@ class Inbox:
             observe(self._telemetry.heard, sender.public_key)
         if command is not None:
             name = sender.name if sender else None
+            published = command
+            if clean:  # judged as it came, its arguments published as the text is (ADR 0034)
+                published = replace(command, args=canonical_text(command.args))
             # QoS 0: an event that cannot be delivered now is lost, never delivered late (after
             # a broker loss that paho has not noticed yet); the sender gets no answer and can
             # send the command again
             self._bus.publish(
                 self._topics.command,
-                encode(command_payload(command, name, message.received_at)),
+                encode(command_payload(published, name, message.received_at)),
                 qos=0,
             )
             observe(self._observer.count, "commands")
