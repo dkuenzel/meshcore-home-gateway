@@ -329,9 +329,10 @@ NAME_READ = re.compile(r"(?<!name_or\()(?:state_attr\(\w+, |\b\w+\.get\()'(?:sen
 # rule 17: Home Assistant's menus, which only a line for the administrator names
 MENUS = ("›", "Devices & services", "Developer tools")
 ADMINISTRATOR = "For your administrator:"
-# rule 24: a card's comparison of the radio clock's offset with a bound, and the bound the
-# gateway's findings use (findings.CLOCK_OFF_S), which dashboard.render fills in
-CLOCK_COMPARED = re.compile(r"\boffset \| abs (<=|>=|<|>|==|!=) ([^\s%}]+)")
+# rule 24: a card's comparison of the radio clock's offset with a bound, with or without spaces
+# and in brackets, and the bound the gateway's findings use (findings.CLOCK_OFF_S), which
+# dashboard.render fills in
+CLOCK_COMPARED = re.compile(r"\boffset\s*\|\s*abs\s*\)?\s*(<=|>=|<|>|==|!=)\s*([^\s%})]+)")
 CLOCK_OFF = "@clock_off_s@"
 
 

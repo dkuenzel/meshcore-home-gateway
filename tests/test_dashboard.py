@@ -2507,6 +2507,9 @@ BROKEN = [
     (["@@", "offset | abs > @clock_off_s@", "offset | abs >= 300"], "rule 24: "),
     (["@@", "offset | abs > @clock_off_s@", "offset | abs >= @clock_off_s@"], "rule 24: "),
     (["@@", "offset | abs <= @clock_off_s@", "offset | abs < 300"], "rule 24: "),
+    # rule 24 in other spellings of the same comparison
+    (["@@", "offset | abs > @clock_off_s@", "(offset | abs) >= 300"], "rule 24: "),
+    (["@@", "offset | abs <= @clock_off_s@", "offset|abs<300"], "rule 24: "),
 ]
 
 
