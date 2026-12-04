@@ -110,3 +110,6 @@ key export and import, factory reset, raw packets, the radio's command line).
 * Amended on 2026-11-13 by [ADR 0033](0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md): the observer also transmits its radio's advert on
   request, zero hop, without a position, at most one every 10 minutes and within the airtime
   budget.
+* Amended on 2026-12-04 by [ADR 0038](0038-enrolling-a-household-mode-that-ends-by-itself.md): during an *Enrolling* window, and once after a new
+  name, the observer also advertises by itself, zero hop, without a position, at most 12 of its
+  own adverts in 24 hours.
