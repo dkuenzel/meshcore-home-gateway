@@ -31,6 +31,8 @@ from meshcore_home_gateway import __version__
 from meshcore_home_gateway.config import Config, parse_config
 from meshcore_home_gateway.config_view import shown_settings
 from meshcore_home_gateway.core.mesh import Node
+from meshcore_home_gateway.findings import CLOCK_OFF_S
+from meshcore_home_gateway.findings_board import FindingsBoard
 from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.views import config_document, iso
 from test_contact_devices import ALICE, ALICE_NODE, COMPANION, HILL_NODE, Broker
@@ -183,6 +185,22 @@ async def test_the_status_line_says_how_the_gateway_is(  # noqa: PLR0915 - situa
     await fire(hass, topics.availability, "online")
     assert (await situation("no report yet", "info", "No report yet.")).endswith(tell)
     await fire(hass, topics.state, state_document(known=False), retain=True)
+    assert (await situation("radio disconnected", "error", "Radio disconnected.")).endswith(tell)
+    board = FindingsBoard(config, lambda _: None, state_dir=None)
+    board.radio_failed(replugged=True)  # fixed in the container's system: the administrator's
+    board.radio_in_download_mode()  # fixed at the radio: by the household (ADR 0040, amended)
+    await fire(hass, topics.findings, board.document(), retain=True)
+    after = await situation("radio in its download mode", "error", "Radio disconnected.")
+    assert after == " ".join(
+        said(config, text)
+        for text in (
+            "The gateway runs but cannot reach its radio. Messages wait.",
+            "The radio waits for a firmware upload: press its reset button.",
+            "If this lasts more than a few minutes, tell your administrator.",
+        )
+    )
+    board.radio_connected()
+    await fire(hass, topics.findings, board.document(), retain=True)
     assert (await situation("radio disconnected", "error", "Radio disconnected.")).endswith(tell)
     await fire(hass, topics.state, health())
     await situation("all fine", "success", "All fine.")
@@ -358,15 +376,20 @@ async def test_each_problem_card_shows_while_its_problem_exists(  # noqa: PLR091
         hass, topics.state, health() | {"telemetry": "paused", "telemetry_reason": "no_radio"}
     )
     shows_nothing(hass, found["telemetry"])  # the status line says the radio is away
+    # off beyond the bound of the gateway's finding (ADR 0040, amended), and on time up to it
     for offset, verdict in (
+        (CLOCK_OFF_S + 1, "The radio's clock is 1 min ahead."),
         (900, "The radio's clock is 15 min ahead."),
         (-3 * 3600 - 60, "The radio's clock is 3 h behind."),
         (4 * 86400, "The radio's clock is 4 days ahead."),
     ):
         await fire(hass, topics.state, health() | {"radio_clock_offset_s": offset})
         assert (await shown("clock"))[1] == verdict, offset
-    await fire(hass, topics.state, health() | {"radio_clock_offset_s": 299})
-    shows_nothing(hass, found["clock"])
+        status = first(render(hass, card(loaded, STATUS)))
+        assert status[:2] == ("warning", "Needs a look: the radio's clock."), offset
+    for offset in (CLOCK_OFF_S, -CLOCK_OFF_S):
+        await fire(hass, topics.state, health() | {"radio_clock_offset_s": offset})
+        shows_nothing(hass, found["clock"])
     await fire(hass, topics.contacts, index(total=350))
     kind, verdict, after = await shown("full")
     assert verdict == "The contact table is full: 350 of 350."
@@ -657,17 +680,18 @@ async def test_a_look_alike_is_named_after_the_contact_it_imitates(
 
 
 @pytest.mark.parametrize(
-    ("running", "says"),
+    "running",
     [
-        (f"{MAJOR}.{MINOR}.{9}", None),  # a patch release of the same minor version: nothing
-        (f"{MAJOR}.{MINOR}.0rc1", None),
-        (f"{MAJOR - 1}.9.9", "Ask your administrator to update the gateway to {version}."),
-        (f"{MAJOR}.{MINOR + 1}.0", "Ask your administrator to make the dashboard again."),
-        (f"{MAJOR + 8}.0.0", "Ask your administrator to make the dashboard again."),  # 10 > 2
-        ("dev", "Ask your administrator to make the dashboard again."),
+        __version__,  # the version the dashboard was made by: nothing
+        f"{MAJOR}.{MINOR}.9",  # a patch release of the same minor version
+        f"{MAJOR}.{MINOR}.0rc1",
+        f"{MAJOR - 1}.9.9",  # an older one, after a roll back
+        f"{MAJOR}.{MINOR + 1}.0",
+        f"{MAJOR + 8}.0.0",  # 10 > 2
+        "dev",
     ],
 )
-async def test_the_version_card_shows_for_another_major_or_minor_version(
+async def test_the_version_card_shows_for_any_other_version(
     hass: HomeAssistant,
     mqtt: Any,
     hass_ws_client: Any,
@@ -675,27 +699,29 @@ async def test_the_version_card_shows_for_another_major_or_minor_version(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
     running: str,
-    says: str | None,
 ) -> None:
-    """A gateway of another major or minor version than the dashboard's: what to update, by
-    which is older, its numbers compared as numbers; a patch release says nothing; a
-    version that does not start with two numbers asks for the dashboard again."""
+    """A gateway of another version than the dashboard's, older or newer, a patch release
+    too: one message, make the dashboard again, as after every update (docs/home-assistant.md,
+    Dashboard); with the command for the administrator in its fold."""
     config = make_config()
     loaded, topics = await household_of(hass, hass_ws_client, config, tmp_path)
     version = problem_cards(loaded)["version"]
     await fire(hass, topics.state, health() | {"version": running})
     status = first(render(hass, card(loaded, STATUS)))
-    if says is None:
+    if running == __version__:
         shows_nothing(hass, version)
         assert status[:2] == ("success", "All fine.")
         return
     kind, verdict, after = first(render(hass, version))
     made_for = f"This dashboard was made for version {__version__}; the gateway runs {running}."
-    assert (kind, verdict, after) == ("warning", made_for, says.format(version=__version__))
+    assert (kind, verdict, after) == (
+        "warning",
+        made_for,
+        "Ask your administrator to make the dashboard again.",
+    )
     other = "the dashboard and the gateway are of different versions"
     assert status[:2] == ("warning", f"Needs a look: {other}.")
-    again = "<code>meshcore-home-gateway dashboard</code>" in render(hass, version)
-    assert again == ("make the dashboard again" in says)
+    assert "<code>meshcore-home-gateway dashboard</code>" in render(hass, version)
     assert problems(caplog) == []
 
 

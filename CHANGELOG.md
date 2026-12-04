@@ -22,6 +22,11 @@ format, the command line and Home Assistant discovery are public interfaces
   installed one fixed one: `release.json` carries `security_since`, the versions whose changelog
   section links one of this repository's GitHub security advisories, as
   [SECURITY.md](SECURITY.md#our-own-findings) now has the release that ships a fix do (#185).
+- The versions on the dashboard's *Settings* name the *Newer version* while the gateway's daily
+  check found one (its *Gateway update* is on), in one line after the gateway's own; the fold tells
+  the administrator that Home Assistant lists it under *Settings → System → Updates* with what it
+  brings, a page only for the administrator. Make the dashboard again after the update (#185,
+  [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments), amended).
 
 ### Changed
 
@@ -75,6 +80,36 @@ format, the command line and Home Assistant discovery are public interfaces
   test fails on a change that takes them, and the final summary's texts are the next to move into
   the program. With the plan's texts moved, it has 92,811 bytes, 5.5 KB left
   ([ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)).
+- The findings `update_waits_for_restart` and `radio_replugged` name the container's system
+  (`host`) as where to fix them, not the gateway's settings and the radio: a restart of the
+  gateway or of the container fixes them. The dashboard's *Gateway* page says *Where to fix it:*
+  before the place, where *Fixed in:* read as if the finding were fixed already. Make the
+  dashboard again after the update (#185,
+  [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments),
+  amended).
+- The *Findings* card of the dashboard's *Gateway* page leaves out the radio's clock, its link
+  and the free disk: *Health* above it shows them by the same bounds, so one cause gives one
+  message, not two. In a shell of the container, `meshcore-home-gateway doctor` still lists
+  them all. Make the dashboard again after the update (#185,
+  [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments),
+  amended).
+- With the radio disconnected, the red first line of the dashboard's *Overview* says what the
+  gateway found at the radio itself, a problem the household can fix there: a radio in its
+  download mode, with its reset button. A radio plugged in again stays with the administrator.
+  Make the dashboard again after the update (#185,
+  [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments),
+  amended).
+- The dashboard's *Contacts* labels the time a device was last heard *Last heard*, as the
+  device's sensor in Home Assistant names it, not *Heard*, the name of the sensor that says
+  whether the device was heard lately. Make the dashboard again after the update.
+- One rule for the dashboard: make it again after every update of the gateway. Its version card
+  on *Overview* compares the whole version, a patch release too, and says one thing either way:
+  ask your administrator to make the dashboard again, with the command in its fold. Before, it
+  stayed silent for a patch release, which can change the dashboard as well, and asked for an
+  update of the gateway when the gateway was older, where making the dashboard with the gateway
+  it runs is the fix. *Help*, the fold of *Versions*,
+  [home-assistant.md](docs/home-assistant.md#dashboard) and
+  [deployment.md](docs/deployment.md) state the rule alike (#185).
 
 ### Removed
 
@@ -351,6 +386,14 @@ format, the command line and Home Assistant discovery are public interfaces
   service*. It is shown at a new installation only: a reconfigure, which never asks about the
   check, showed it again
   ([ADR 0039](docs/decisions/0039-the-daily-update-check-and-the-update-entity.md#amendments),
+  amended).
+- The dashboard took the radio's clock for off from 5 minutes on, the gateway's finding from a
+  minute on: in between, *Gateway* said *on time* in its parts and listed the clock among its
+  findings, and *Overview* said nothing, though the gateway sends no advert while the radio's
+  clock is more than a minute ahead. *Overview*, its clock card and the parts of *Gateway* now
+  take the finding's bound, `findings.CLOCK_OFF_S`, when the dashboard is made. Make the
+  dashboard again after the update (#185,
+  [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments),
   amended).
 
 ## [2.3.0a3] - 2026-12-03

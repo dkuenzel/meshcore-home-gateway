@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from meshcore_home_gateway import __version__, config_view, dashboard, i18n, outbox
+from meshcore_home_gateway import __version__, config_view, dashboard, findings, i18n, outbox
 from meshcore_home_gateway.catalog import Entry, read_po
 from meshcore_home_gateway.config import Config, load_config, parse_config
 from meshcore_home_gateway.core import settings, telemetry
@@ -27,6 +27,7 @@ from meshcore_home_gateway.core.commands import Rejection
 from meshcore_home_gateway.core.mesh import NODE_TYPES
 from meshcore_home_gateway.core.model import DeliveryState, Position
 from meshcore_home_gateway.dashboard import TemplateError
+from meshcore_home_gateway.health import DISK_LOW_MB
 from meshcore_home_gateway.mqtt.discovery import discovery_payload, text_room
 from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.outbox import Delivery
@@ -126,8 +127,7 @@ def test_the_dashboard_names_the_gateways_entities(
     assert f"'binary_sensor.meshcore_home_gateway_{gateway}_radio'" in text
     assert f"'sensor.meshcore_home_gateway_{gateway}_message_history'" in text
     assert f"This dashboard was made for version {__version__}; the gateway runs " in text
-    major, minor = __version__.split(".")[:2]
-    assert f"!= ({int(major)}, {int(minor)})" in text  # P10: the gateway's major and minor
+    assert f"running != '{__version__}'" in text  # P10: the gateway's whole version
     assert f"meshcore_home_gateway_{node_id}_" not in text or node_id == gateway
     assert f"Home Assistant has no entity of node {node_id}. " in text
     assert not re.search(r"@\w+@", text)
@@ -896,8 +896,6 @@ _PLACEHOLDERS = {
     "@gw@",
     "@node@",
     "@version@",
-    "@major@",
-    "@minor@",
     "@trackers@",
     "@map@",
     "@chats@",
@@ -905,6 +903,7 @@ _PLACEHOLDERS = {
     "@reasons@",
     "@guide@",
     "@decimal@",
+    "@clock_off_s@",
 }
 _JINJA_NOTE = re.compile(r"\{#-?\s*Translators:.*-?#\}")
 _CLASS = re.compile(r"\{#- problem: \w+ -#\}")  # a problem card's class (rule 9)
@@ -1174,7 +1173,7 @@ def test_the_shipped_template_keeps_its_rules() -> None:
     } <= names
     assert {line for _, line in _lines(template) if rules.NUM_MACRO.search(line)} == {NUM}
     assert template.count(MACRO) == 44
-    assert template.count(NUM) == 8
+    assert template.count(NUM) == 7
     # the number fields of rule 22: those the template sets through num()
     assert {
         name
@@ -1467,7 +1466,7 @@ def test_name_is_the_items_title_in_whole_values_and_in_card_texts() -> None:
     )
     german = translated({"Write to {name}": "An {name} schreiben"})
     out = dashboard.render(
-        template, node_id="radio-1", version="1.0", trackers=[], text=german, chats=[FAMILY]
+        template, node_id="radio-1", version="1.0.0", trackers=[], text=german, chats=[FAMILY]
     )
     assert '  - name: "An Family schreiben"\n' in out
     for outside in ('name: _("Write to {name}")\n', 'content: |-\n  _("Hello {name}")\n'):
@@ -1478,19 +1477,12 @@ def test_name_is_the_items_title_in_whole_values_and_in_card_texts() -> None:
 
 
 @pytest.mark.real_catalogs
-@pytest.mark.parametrize(
-    ("version", "numbers"),
-    [("2.1.0", "2 1"), ("10.0.3rc1", "10 0"), ("2.1.0a1", "2 1"), ("1.0", "1 0")],
-)
-def test_major_and_minor_are_the_versions_first_two_numbers(version: str, numbers: str) -> None:
-    """The card of another version compares them with the gateway's version as integers."""
-    assert pages("@major@ @minor@\n", version=version) == numbers + "\n"
-
-
-@pytest.mark.real_catalogs
-def test_a_version_without_two_numbers_is_refused() -> None:
-    with pytest.raises(TemplateError, match="major and minor"):
-        pages("@major@\n", version="dev")
+@pytest.mark.parametrize("version", ["dev", "2.1", "2.1.0'"])
+def test_a_version_that_is_no_release_is_refused(version: str) -> None:
+    """The version goes into the cards' Jinja as text: only a release version, as the
+    gateway reports its own."""
+    with pytest.raises(TemplateError, match="no release version"):
+        pages("@version@\n", version=version)
 
 
 @pytest.mark.real_catalogs
@@ -1970,6 +1962,50 @@ def test_the_shipped_template_keeps_the_rules_of_2_1() -> None:
     """The numbered rules on the shipped template: every view of 2.1 keeps every one of them
     (stage 5 wrote the cards of 2.0 again)."""
     assert rules.findings(shipped()) == []
+
+
+def test_the_findings_card_leaves_out_what_the_parts_show() -> None:
+    """ADR 0040, amended: one cause, one message. The findings card of *Gateway* leaves out the
+    codes whose cause the parts of *Health* above it show by the same bounds: the radio's clock
+    (rule 24), its link taken over, and less free disk than health.DISK_LOW_MB."""
+    gateway = rules._view_ranges(shipped())["gateway"]
+    left_out = re.search(r"x\.get\('code'\) not in (\[[^\]]*\])", gateway)
+    assert left_out is not None
+    codes = set(ast.literal_eval(left_out.group(1)))
+    assert codes == {"radio_clock_ahead", "radio_clock_behind", "radio_link_contested", "disk_low"}
+    assert codes <= set(findings.CODES)
+    assert f"disk < {DISK_LOW_MB} " in gateway
+    assert f'_("Below {DISK_LOW_MB} MB: free some space.")' in gateway
+
+
+PROBLEM_AT = ("problem", "radio")
+
+
+def test_a_disconnected_radio_says_what_is_fixed_at_the_radio() -> None:
+    """ADR 0040, amended: while the radio is disconnected, the red first line of *Overview* says
+    what the gateway found at the radio itself, a problem the household can fix there, such as
+    the download mode and its reset button; every such code of the findings has its words."""
+    overview = rules._view_ranges(shipped())["overview"]
+    branch = overview.split("{%- elif link == 'off' -%}")[1].split("{%- elif ")[0]
+    assert "x.get('level') == 'problem' and x.get('where') == 'radio'" in branch
+    at_radio = {
+        code for code, (level, where, _) in findings.CODES.items() if (level, where) == PROBLEM_AT
+    }
+    assert at_radio == {"radio_download_mode"}
+    worded = set(re.findall(r"x\.get\('code'\) == '(\w+)'", branch))
+    assert worded == at_radio
+
+
+@pytest.mark.real_catalogs
+def test_the_radio_clock_is_off_beyond_the_bound_of_the_findings() -> None:
+    """Rule 24 (ADR 0040, amended): the status line and the clock card of *Overview* and the
+    parts of *Gateway* tell the radio's clock off where the gateway's finding does, beyond
+    findings.CLOCK_OFF_S, which the made dashboard holds as a number; between 60 and 300 s the
+    page said both *on time* and the finding."""
+    compared = rules.CLOCK_COMPARED
+    assert len(compared.findall(shipped())) == 4  # the status line, the card, the parts twice
+    bound = f"{findings.CLOCK_OFF_S:g}"
+    assert set(compared.findall(render(shipped()))) == {(">", bound), ("<=", bound)}
 
 
 def test_the_refused_line_under_the_thread_breaks_rules_8_and_18() -> None:
@@ -2467,6 +2503,13 @@ BROKEN = [
         card(MACRO, "<div>{{ name_or(states('sensor.x'), 'a1b2c3d4') }}</div>"),
         "rule 23: a card uses name_or() without defining it",
     ),
+    # rule 24: a bound of the radio clock's own, or one the clock reaches before it is off
+    (["@@", "offset | abs > @clock_off_s@", "offset | abs >= 300"], "rule 24: "),
+    (["@@", "offset | abs > @clock_off_s@", "offset | abs >= @clock_off_s@"], "rule 24: "),
+    (["@@", "offset | abs <= @clock_off_s@", "offset | abs < 300"], "rule 24: "),
+    # rule 24 in other spellings of the same comparison
+    (["@@", "offset | abs > @clock_off_s@", "(offset | abs) >= 300"], "rule 24: "),
+    (["@@", "offset | abs <= @clock_off_s@", "offset|abs<300"], "rule 24: "),
 ]
 
 
@@ -3034,9 +3077,11 @@ def test_contacts_lists_people_then_asks_adds_and_removes() -> None:
     listed = next(t for t in rules.texts(contacts) if "Battery: " in t)
     assert "<table>" not in listed  # a phone has no room for four columns (#195)
     assert "<li><b><bdi>{% if r.path %}" in listed
-    # the Heard fact follows the contact's presence (ADR 0035): not yet, or how long not heard
-    assert "<small>Heard: {% if r.presence == 'never' %}not yet{% else %}{{ when(r.heard) }}" in (
-        listed
+    # the Last heard fact follows the contact's presence (ADR 0035): not yet, or how long not
+    # heard; it says when, as the device's own Last heard in Home Assistant does
+    assert (
+        "<small>Last heard: {% if r.presence == 'never' %}not yet{% else %}{{ when(r.heard) }}"
+        in listed
     )
     assert "{% if r.presence in ['quiet', 'long_quiet'] and t is not none %} · " in listed
     assert "{%- elif 'long_quiet' in (state_attr(e, 'options') or []) -%}" in listed

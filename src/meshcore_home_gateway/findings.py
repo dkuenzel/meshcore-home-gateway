@@ -1,11 +1,12 @@
-"""Findings as codes (ADR 0040): what is easily missed, each with a stable code, a level, where it
-is fixed and the values its text names. `doctor` prints them in the command line's language; the
+"""Findings as codes (ADR 0040): what is easily missed, each with a stable code, a level, where to
+fix it and the values its text names. `doctor` prints them in the command line's language; the
 service publishes them as the retained `findings` document, which every front end words in its
 own. A check exists once, here.
 
-Where a finding is fixed: `gateway` (its configuration, or the gateway itself), `installer` (the
-installer on the Proxmox host), `host` (the container's system), `radio` (its firmware, its plug)
-or `meshcore_app` (a companion's app). A value is only what the code's text names, never a key
+Where to fix a finding, so that the household knows whom to ask: `gateway` (its configuration),
+`installer` (the installer on the Proxmox host), `host` (the container's system, also a restart of
+the service or the container), `radio` (the radio itself: its firmware, its reset button) or
+`meshcore_app` (a companion's app). A value is only what the code's text names, never a key
 beyond its first 12 digits, a password, a host or an address.
 
 Some codes only the running service can find: why it cannot reach the radio, a restart an
@@ -47,7 +48,7 @@ KEY_DIGITS: Final = 12  # of a key, a finding names its first 12 hex digits only
 UPDATE_CHECK_LATE_S: Final = 72 * 3600.0  # three daily update checks (ADR 0039, amended)
 _ERROR: Final = re.compile(r"[a-z][a-z0-9_]{0,39}")  # the update check's: network, http_403
 
-# every code with its level, where it is fixed and the names of its values; a code keeps its
+# every code with its level, where to fix it and the names of its values; a code keeps its
 # meaning within a major version (ADR 0040)
 CODES: Final[Mapping[str, tuple[Level, Where, tuple[str, ...]]]] = {
     "codes_ignored": (WARNING, "gateway", ("key",)),
@@ -59,7 +60,7 @@ CODES: Final[Mapping[str, tuple[Level, Where, tuple[str, ...]]]] = {
     "mqtt_without_tls": (WARNING, "gateway", ()),
     "log_level_debug": (WARNING, "gateway", ()),
     "radio_over_tcp": (WARNING, "gateway", ()),
-    "update_waits_for_restart": (WARNING, "gateway", ()),
+    "update_waits_for_restart": (WARNING, "host", ()),
     "updates_not_installed": (WARNING, "installer", ()),
     "disk_low": (PROBLEM, "host", ("free_mb",)),
     "updates_off": (WARNING, "host", ("setting",)),
@@ -70,7 +71,7 @@ CODES: Final[Mapping[str, tuple[Level, Where, tuple[str, ...]]]] = {
     "radio_clock_ahead": (WARNING, "radio", ("seconds",)),
     "radio_clock_behind": (WARNING, "radio", ("seconds",)),
     "radio_link_contested": (WARNING, "radio", ()),
-    "radio_replugged": (PROBLEM, "radio", ()),
+    "radio_replugged": (PROBLEM, "host", ()),
     "radio_download_mode": (PROBLEM, "radio", ()),
 }
 PLACES: Final[tuple[Where, ...]] = ("gateway", "installer", "host", "radio", "meshcore_app")

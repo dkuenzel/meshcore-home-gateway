@@ -870,7 +870,7 @@ async def test_the_contacts_table_lists_fifty_contacts_newest_first(
     assert table.count("<li><b><bdi>") == 50
     times = [d9(config, now - ago, now) for ago in (330, 3.5 * 3600, 2.5 * 86400)]
     person = f" · {said(config, 'person')}<br>"  # from the model in this language
-    label = said(config, "Heard")
+    label = said(config, "Last heard")
     # each by its name: another item may show the same clock (Alice's 2027 time at 00:00 local)
     found = [
         re.search(
@@ -903,7 +903,7 @@ async def test_a_contacts_row_says_how_long_it_was_not_heard(
     caplog: pytest.LogCaptureFixture,
     language: str,
 ) -> None:
-    """ADR 0035: the Heard fact follows the contact's presence, as the gateway decides it.
+    """ADR 0035: the Last heard fact follows the contact's presence, as the gateway decides it.
     Heard: the time alone; quiet or long quiet: the time and how long it was not heard, in
     minutes, hours or days; never: not yet. A document without a presence, as a gateway before
     2.3 publishes it, shows the time alone."""
@@ -928,7 +928,7 @@ async def test_a_contacts_row_says_how_long_it_was_not_heard(
         heard = {"heard_at": iso(now - ago) if ago is not None else None}
         await fire(hass, topics.contact(node.public_key), document | heard)
     table = render(hass, card(loaded, TABLE))
-    label = said(config, "Heard")
+    label = said(config, "Last heard")
 
     def row(node: Node) -> str:
         found = re.search(re.escape(node.name) + r"(?:</a>)?</bdi></b>.*?</small>", table)
@@ -1661,7 +1661,7 @@ async def test_the_cards_say_when(
             hass, card(loaded, EVENT)
         )
         heard = d9(config, now, later)
-        assert f" · person<br><small>Heard: {heard} · " in render(hass, card(loaded, TABLE))
+        assert f" · person<br><small>Last heard: {heard} · " in render(hass, card(loaded, TABLE))
     thread = card(cards(loaded, "alice"), "macro row(e)")
     at = dt_util.as_local(dt_util.utc_from_timestamp(now))
     keys = {"direction": "in", "kind": "contact", "contact_key": ALICE, "name": "Alice"}

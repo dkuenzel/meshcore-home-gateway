@@ -929,7 +929,7 @@ def _vocabularies(published: Sequence[tuple[str, bytes, bool, int]]) -> dict[str
         reasons: list(PAUSE_REASONS),
         event_states: list(EVENT_STATES),
         advert_reasons: list(views.SELF_ADVERT_REASONS),
-        # ADR 0040: every code and where it is fixed (each code's values: docs/mqtt-api.md)
+        # ADR 0040: every code and where to fix it (each code's values: docs/mqtt-api.md)
         "findings:findings.code": list(findings.CODES),
         "findings:findings.level": sorted({level for level, _, _ in findings.CODES.values()}),
         "findings:findings.where": list(findings.PLACES),

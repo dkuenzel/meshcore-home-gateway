@@ -299,7 +299,7 @@ def discovery_payload(
             "findings",
             "sensor",
             # Translators: sensor of the gateway: how many findings it has, things easily missed
-            # such as automatic updates that are off, each saying where it is fixed (ADR 0040)
+            # such as automatic updates that are off, each saying where to fix it (ADR 0040)
             ha_name("Findings"),
             entity_category="diagnostic",
             icon="mdi:clipboard-alert-outline",

@@ -119,7 +119,7 @@ def test_an_update_that_waits_for_the_restart_is_found() -> None:
     findings, sent = board()
     findings.restart_waiting(["python3"])
     assert [(f["code"], f["where"]) for f in sent[-1]["findings"]] == [
-        ("update_waits_for_restart", "gateway")
+        ("update_waits_for_restart", "host")
     ]
 
 
