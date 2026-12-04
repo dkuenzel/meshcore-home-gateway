@@ -72,6 +72,14 @@ format, the command line and Home Assistant discovery are public interfaces
 - The dashboard's *Contacts* labels the time a device was last heard *Last heard*, as the
   device's sensor in Home Assistant names it, not *Heard*, the name of the sensor that says
   whether the device was heard lately. Make the dashboard again after the update.
+- One rule for the dashboard: make it again after every update of the gateway. Its version card
+  on *Overview* compares the whole version, a patch release too, and says one thing either way:
+  ask your administrator to make the dashboard again, with the command in its fold. Before, it
+  stayed silent for a patch release, which can change the dashboard as well, and asked for an
+  update of the gateway when the gateway was older, where making the dashboard with the gateway
+  it runs is the fix. *Help*, the fold of *Versions*,
+  [home-assistant.md](docs/home-assistant.md#dashboard) and
+  [deployment.md](docs/deployment.md) state the rule alike (#185).
 
 ### Removed
 

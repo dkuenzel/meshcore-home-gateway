@@ -949,7 +949,8 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   radio, a position broadcast to everyone, the radio's settings changed or not set, asking for
   position and battery paused, the radio's clock more than a minute off (where the gateway's
   finding says so, and the parts of *Gateway*), a full contact table, and a gateway of
-  another major or minor version than the dashboard's (which of the two to update). The card of a
+  another version than the dashboard's, a patch release too (make the dashboard again, as after
+  every update). The card of a
   position broadcast to everyone says to make sure in the MeshCore app that sharing the location
   in adverts is off, then to send an advert near this home's radio: until the gateway has read a
   device's newest advert, it goes by the position the radio remembers, so the card can come back
@@ -1185,8 +1186,8 @@ stays a text: written as `message: "{{ message }}"`, Home Assistant would read `
 `1.10` as numbers (sending `493023125000` and `1.1`), strip spaces around a text, and refuse
 `None`.
 
-**Make it again** after an update of the gateway to another major or minor version (*Overview*
-then shows a card with both versions) and after a roll back to one, with that version's command
+**Make it again** after every update of the gateway (until then *Overview* shows a card with
+both versions) and after a roll back, with that version's command
 ([deployment.md](deployment.md#update-reconfigure-remove)), after a target was added or a contact
 got a device that takes texts (each needs its chat page; *All chats* names the contacts without
 one), when the map's hint names a contact (one that got a position after the dashboard was made), and after the radio

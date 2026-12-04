@@ -2665,13 +2665,6 @@ msgctxt "dashboard"
 msgid "Ask your administrator to make the dashboard again."
 msgstr "Bitte die Admins, das Dashboard neu zu erstellen."
 
-#. version and running are versions of the gateway, such as 2.1.0
-#: src/meshcore_home_gateway/dashboard.yaml
-#, python-brace-format
-msgctxt "dashboard"
-msgid "Ask your administrator to update the gateway to {version}."
-msgstr "Bitte die Admins, das Gateway auf {version} zu aktualisieren."
-
 #. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3217,8 +3210,8 @@ msgstr "Für Admins: Gib jedem Gateway ein eigenes Kontaktpräfix und erstelle d
 #. the menus and words of Home Assistant as its own translation names them
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "For your administrator: make this dashboard again after an update of the gateway to another major or minor version, after adding a target, and after contacts got a device: each needs its chat page and its controls."
-msgstr "Für Admins: Erstelle dieses Dashboard neu nach einem Update des Gateways auf eine andere Haupt- oder Nebenversion, nach dem Hinzufügen eines Ziels und nachdem Kontakte ein Gerät bekommen haben: Jedes Ziel und jeder Kontakt braucht seine Chatseite und seine Bedienelemente."
+msgid "For your administrator: make this dashboard again after every update of the gateway, after adding a target, and after contacts got a device: each target and contact needs its chat page and its controls."
+msgstr "Für Admins: Erstelle dieses Dashboard neu nach jedem Update des Gateways, nach dem Hinzufügen eines Ziels und nachdem Kontakte ein Gerät bekommen haben: Jedes Ziel und jeder Kontakt braucht seine Chatseite und seine Bedienelemente."
 
 #. who is a contact's name; real is the entity ID of the contact's switch or button on this gateway; the menus as Home Assistant's own translation names them
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -4535,8 +4528,8 @@ msgstr "Langsamste Reaktion, letzte Stunde"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "Some cards may be missing or empty until your administrator updates one of them."
-msgstr "Manche Karten können fehlen oder leer sein, bis die Admins eines der beiden aktualisieren."
+msgid "Some cards may be missing or empty until your administrator makes the dashboard again."
+msgstr "Manche Karten können fehlen oder leer sein, bis die Admins das Dashboard neu erstellen."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -5743,11 +5736,6 @@ msgstr "Wenn etwas nicht stimmt"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "When the dashboard and the gateway differ in the first two numbers, Overview says which one to update."
-msgstr "Unterscheiden sich Dashboard und Gateway in den ersten beiden Zahlen, sagt die Übersicht, welches aktualisiert werden muss."
-
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
 msgid "When the gateway last heard the device: a message, an advert, or an answer to asking."
 msgstr "Wann das Gateway das Gerät zuletzt gehört hat: eine Nachricht, ein Advert oder eine Antwort auf die Abfrage."
 
@@ -6051,6 +6039,11 @@ msgstr "Die Admins halten diesen Chat für Automatisierungen frei: Das Gateway s
 msgctxt "dashboard"
 msgid "Your administrator keeps this contact on the radio on purpose."
 msgstr "Die Admins behalten diesen Kontakt absichtlich auf dem Funkgerät."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Your administrator makes this dashboard again after every update of the gateway; until then, Overview says that the versions differ."
+msgstr "Die Admins erstellen dieses Dashboard nach jedem Update des Gateways neu; bis dahin sagt die Übersicht, dass sich die Versionen unterscheiden."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"

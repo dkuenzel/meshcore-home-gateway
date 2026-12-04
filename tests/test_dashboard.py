@@ -127,8 +127,7 @@ def test_the_dashboard_names_the_gateways_entities(
     assert f"'binary_sensor.meshcore_home_gateway_{gateway}_radio'" in text
     assert f"'sensor.meshcore_home_gateway_{gateway}_message_history'" in text
     assert f"This dashboard was made for version {__version__}; the gateway runs " in text
-    major, minor = __version__.split(".")[:2]
-    assert f"!= ({int(major)}, {int(minor)})" in text  # P10: the gateway's major and minor
+    assert f"running != '{__version__}'" in text  # P10: the gateway's whole version
     assert f"meshcore_home_gateway_{node_id}_" not in text or node_id == gateway
     assert f"Home Assistant has no entity of node {node_id}. " in text
     assert not re.search(r"@\w+@", text)
@@ -897,8 +896,6 @@ _PLACEHOLDERS = {
     "@gw@",
     "@node@",
     "@version@",
-    "@major@",
-    "@minor@",
     "@trackers@",
     "@map@",
     "@chats@",
@@ -1469,7 +1466,7 @@ def test_name_is_the_items_title_in_whole_values_and_in_card_texts() -> None:
     )
     german = translated({"Write to {name}": "An {name} schreiben"})
     out = dashboard.render(
-        template, node_id="radio-1", version="1.0", trackers=[], text=german, chats=[FAMILY]
+        template, node_id="radio-1", version="1.0.0", trackers=[], text=german, chats=[FAMILY]
     )
     assert '  - name: "An Family schreiben"\n' in out
     for outside in ('name: _("Write to {name}")\n', 'content: |-\n  _("Hello {name}")\n'):
@@ -1480,19 +1477,12 @@ def test_name_is_the_items_title_in_whole_values_and_in_card_texts() -> None:
 
 
 @pytest.mark.real_catalogs
-@pytest.mark.parametrize(
-    ("version", "numbers"),
-    [("2.1.0", "2 1"), ("10.0.3rc1", "10 0"), ("2.1.0a1", "2 1"), ("1.0", "1 0")],
-)
-def test_major_and_minor_are_the_versions_first_two_numbers(version: str, numbers: str) -> None:
-    """The card of another version compares them with the gateway's version as integers."""
-    assert pages("@major@ @minor@\n", version=version) == numbers + "\n"
-
-
-@pytest.mark.real_catalogs
-def test_a_version_without_two_numbers_is_refused() -> None:
-    with pytest.raises(TemplateError, match="major and minor"):
-        pages("@major@\n", version="dev")
+@pytest.mark.parametrize("version", ["dev", "2.1", "2.1.0'"])
+def test_a_version_that_is_no_release_is_refused(version: str) -> None:
+    """The version goes into the cards' Jinja as text: only a release version, as the
+    gateway reports its own."""
+    with pytest.raises(TemplateError, match="no release version"):
+        pages("@version@\n", version=version)
 
 
 @pytest.mark.real_catalogs

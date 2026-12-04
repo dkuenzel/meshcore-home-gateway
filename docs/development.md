@@ -180,7 +180,7 @@ lines of its own, which `dashboard.py` reads:
   lines of the content, such as the keys of the contacts a list holds.
 * `# @if trackers`, `# @if chats` (a list that is not empty) or, inside its `@each`,
   `# @if chats.write` (a field that is not empty), then `# @else` and `# @end`.
-* `@gw@`, `@node@`, `@version@`, `@major@`, `@minor@`, `@guide@` (the guide of this
+* `@gw@`, `@node@`, `@version@` (a release version, compared whole), `@guide@` (the guide of this
   version, for a link to one of its sections), `@decimal@` (the decimal mark of the
   dashboard's language, `i18n.DECIMAL_MARKS`, which `num()` writes, rule 22) and
   `@clock_off_s@` (the seconds the radio's clock may be off before the gateway's finding names

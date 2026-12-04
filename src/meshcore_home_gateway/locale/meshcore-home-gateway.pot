@@ -2663,13 +2663,6 @@ msgctxt "dashboard"
 msgid "Ask your administrator to make the dashboard again."
 msgstr ""
 
-#. version and running are versions of the gateway, such as 2.1.0
-#: src/meshcore_home_gateway/dashboard.yaml
-#, python-brace-format
-msgctxt "dashboard"
-msgid "Ask your administrator to update the gateway to {version}."
-msgstr ""
-
 #. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3215,7 +3208,7 @@ msgstr ""
 #. the menus and words of Home Assistant as its own translation names them
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "For your administrator: make this dashboard again after an update of the gateway to another major or minor version, after adding a target, and after contacts got a device: each needs its chat page and its controls."
+msgid "For your administrator: make this dashboard again after every update of the gateway, after adding a target, and after contacts got a device: each target and contact needs its chat page and its controls."
 msgstr ""
 
 #. who is a contact's name; real is the entity ID of the contact's switch or button on this gateway; the menus as Home Assistant's own translation names them
@@ -4533,7 +4526,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "Some cards may be missing or empty until your administrator updates one of them."
+msgid "Some cards may be missing or empty until your administrator makes the dashboard again."
 msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -5741,11 +5734,6 @@ msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "When the dashboard and the gateway differ in the first two numbers, Overview says which one to update."
-msgstr ""
-
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
 msgid "When the gateway last heard the device: a message, an advert, or an answer to asking."
 msgstr ""
 
@@ -6048,6 +6036,11 @@ msgstr ""
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Your administrator keeps this contact on the radio on purpose."
+msgstr ""
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Your administrator makes this dashboard again after every update of the gateway; until then, Overview says that the versions differ."
 msgstr ""
 
 #: src/meshcore_home_gateway/dashboard.yaml

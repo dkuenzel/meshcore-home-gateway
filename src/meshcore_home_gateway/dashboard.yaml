@@ -37,8 +37,8 @@ views:
               {%- set paused = states('sensor.@gw@_telemetry_status') == 'paused' -%}
               {%- set reason = state_attr('sensor.@gw@_telemetry_status', 'reason') -%}
               {%- set running = (state_attr(radio, 'bridge_version') or '') | string -%}
-              {%- set numbers = running | regex_findall('^(\\d+)\\.(\\d+)') -%}
-              {%- set other = running != '' and (not numbers or (numbers[0][0] | int, numbers[0][1] | int) != (@major@, @minor@)) -%}
+              {#- the whole version: the dashboard is made again after every update -#}
+              {%- set other = running != '' and running != '@version@' -%}
               {%- set link = states(radio) -%}
               {#- who is silent: not heard for a day while the gateway listened, as the gateway tells it (its recent companions, ADR 0035); a gateway before 2.3 tells none, and all count (ADR 0025 errs to warn); the same lines in the status line and in the card of a position broadcast to everyone (#168) -#}
               {%- set e = 'binary_sensor.@gw@_advert_position' -%}
@@ -353,13 +353,11 @@ views:
               {#- problem: version -#}
               {%- macro m(x) -%}{{ (x or '') | string | regex_replace('[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]', '') | regex_replace('[\t\r\n\u2028\u2029]', ' ') | e }}{%- endmacro -%}
               {%- set running = (state_attr('binary_sensor.@gw@_radio', 'bridge_version') or '') | string -%}
-              {%- set numbers = running | regex_findall('^(\\d+)\\.(\\d+)') -%}
-              {%- set older = numbers and (numbers[0][0] | int, numbers[0][1] | int) < (@major@, @minor@) -%}
-              {%- if running != '' and (not numbers or (numbers[0][0] | int, numbers[0][1] | int) != (@major@, @minor@)) -%}
+              {%- if running != '' and running != '@version@' -%}
               {%- set running = m(running) -%}
               {#- Translators: version and running are versions of the gateway, such as 2.1.0 -#}
-              <div><ha-alert alert-type="warning"><b>_("This dashboard was made for version {version}; the gateway runs {running}.")</b> {% if older %}_("Ask your administrator to update the gateway to {version}."){% else %}_("Ask your administrator to make the dashboard again."){% endif %}</ha-alert></div>
-              <details><summary>_("What this means")</summary><p>_("A dashboard of another version can miss new cards or name entities that changed.")</p>{% if not older %}<p>_("Your administrator runs:") <code>meshcore-home-gateway dashboard</code></p>{% endif %}</details>{%- endif -%}
+              <div><ha-alert alert-type="warning"><b>_("This dashboard was made for version {version}; the gateway runs {running}.")</b> _("Ask your administrator to make the dashboard again.")</ha-alert></div>
+              <details><summary>_("What this means")</summary><p>_("A dashboard of another version can miss new cards or name entities that changed.")</p><p>_("Your administrator runs:") <code>meshcore-home-gateway dashboard</code></p></details>{%- endif -%}
       - type: grid
         cards:
           - type: heading
@@ -2393,7 +2391,7 @@ views:
               {#- Translators: the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one -#}
               <ul><li>_("This dashboard"): @version@</li><li>_("Gateway"): {{ m(state_attr(radio, 'bridge_version') or '–') }}</li>{% if u is mapping %}<li>_("Daily check for a new version"): {% if u.get('check') == true %}_("on"){% else %}_("off"){% endif %}{{ reviewed('updates.check') }}</li>{% endif %}<li>_("Radio firmware"): {{ m(state_attr(radio, 'firmware') or '–') }}</li><li>_("Radio model"): {{ m(state_attr(radio, 'model') or '–') }}</li></ul>
               {%- endif %}
-              <details><summary>_("Why versions matter")</summary><ul><li>_("When the dashboard and the gateway differ in the first two numbers, Overview says which one to update.")</li><li>_("Tell your administrator these versions when you report a problem.")</li></ul></details>
+              <details><summary>_("Why versions matter")</summary><ul><li>_("Your administrator makes this dashboard again after every update of the gateway; until then, Overview says that the versions differ.")</li><li>_("Tell your administrator these versions when you report a problem.")</li></ul></details>
           - type: markdown
             text_only: true
             content: |-
@@ -2432,7 +2430,7 @@ views:
           - type: markdown
             text_only: true
             content: |-
-              <details><summary>_("When something is wrong")</summary><ul><li>_("The first line of Overview names the problem; the card below it says what to do. Tell your administrator the time and what the card says.")</li><li><b>_("a fault in the gateway")</b>: _("A part of the gateway does not work as it should. Messages still go out.")</li><li><b>_("a node imitates a contact")</b>: _("A radio nearby has a key that starts like a contact's.")</li><li><b>_("remote access to the radio")</b>: _("A contact may change this home's radio over the air.")</li><li><b>_("a position broadcast to everyone")</b>: _("A person's device tells everyone in range where it is.") _("Until the gateway has read the device's newest advert, it goes by the position this home's radio still remembers for it.") _("A device the gateway has not heard for a day of listening does not count: the card lists it as not heard, with the time it was last heard.")</li><li><b>_("the radio's settings")</b>: _("The radio's settings could not be set, or someone changed them.")</li><li><b>_("asking for position and battery is paused")</b>: _("The gateway asks nobody for now; the card says why.")</li><li><b>_("the radio's clock")</b>: _("The radio's clock is far off.")</li><li><b>_("the contact table is full")</b>: _("The radio cannot add a new contact.")</li><li><b>_("the dashboard and the gateway are of different versions")</b>: _("Some cards may be missing or empty until your administrator updates one of them.")</li></ul></details>
+              <details><summary>_("When something is wrong")</summary><ul><li>_("The first line of Overview names the problem; the card below it says what to do. Tell your administrator the time and what the card says.")</li><li><b>_("a fault in the gateway")</b>: _("A part of the gateway does not work as it should. Messages still go out.")</li><li><b>_("a node imitates a contact")</b>: _("A radio nearby has a key that starts like a contact's.")</li><li><b>_("remote access to the radio")</b>: _("A contact may change this home's radio over the air.")</li><li><b>_("a position broadcast to everyone")</b>: _("A person's device tells everyone in range where it is.") _("Until the gateway has read the device's newest advert, it goes by the position this home's radio still remembers for it.") _("A device the gateway has not heard for a day of listening does not count: the card lists it as not heard, with the time it was last heard.")</li><li><b>_("the radio's settings")</b>: _("The radio's settings could not be set, or someone changed them.")</li><li><b>_("asking for position and battery is paused")</b>: _("The gateway asks nobody for now; the card says why.")</li><li><b>_("the radio's clock")</b>: _("The radio's clock is far off.")</li><li><b>_("the contact table is full")</b>: _("The radio cannot add a new contact.")</li><li><b>_("the dashboard and the gateway are of different versions")</b>: _("Some cards may be missing or empty until your administrator makes the dashboard again.")</li></ul></details>
           - type: markdown
             text_only: true
             content: |-
@@ -2470,7 +2468,7 @@ views:
             text_only: true
             content: |-
               {#- Translators: the menus and words of Home Assistant as its own translation names them #}
-              <details><summary>_("For your administrator")</summary><ul><li>_("For your administrator: make this dashboard again after an update of the gateway to another major or minor version, after adding a target, and after contacts got a device: each needs its chat page and its controls.")</li><li>_("For your administrator: Home Assistant records every message text, also the drafts, unless its recorder leaves them out.") <a href="@guide@#privacy">_("How, in the guide")</a></li><li>_("For your administrator: a second gateway needs its own dashboard and a contact prefix of its own.") <a href="@guide@#a-second-gateway">_("How, in the guide")</a></li><li>_("For your administrator: the links to the guide go to the guide of this version.")</li><li>_("For your administrator: this dashboard needs Home Assistant 2026.10 or later.")</li></ul></details>
+              <details><summary>_("For your administrator")</summary><ul><li>_("For your administrator: make this dashboard again after every update of the gateway, after adding a target, and after contacts got a device: each target and contact needs its chat page and its controls.")</li><li>_("For your administrator: Home Assistant records every message text, also the drafts, unless its recorder leaves them out.") <a href="@guide@#privacy">_("How, in the guide")</a></li><li>_("For your administrator: a second gateway needs its own dashboard and a contact prefix of its own.") <a href="@guide@#a-second-gateway">_("How, in the guide")</a></li><li>_("For your administrator: the links to the guide go to the guide of this version.")</li><li>_("For your administrator: this dashboard needs Home Assistant 2026.10 or later.")</li></ul></details>
 # @each chats
   - title: "@chats.title@"
     path: "@chats.path@"

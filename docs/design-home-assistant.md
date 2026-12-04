@@ -236,8 +236,8 @@ their way, a draft and its *Send* for each chat and the configuration
   contact with a device. A hint names a tracker of this gateway whose contact's key no listed
   tracker has.
 * **The template** is `src/meshcore_home_gateway/dashboard.yaml`, package data like the catalogs,
-  filled in as text, without a YAML parser (ADR 0005): `@gw@`, `@node@`, `@version@`,
-  `@major@` and `@minor@` (its first two numbers), `@guide@` (the address of the guide of this
+  filled in as text, without a YAML parser (ADR 0005): `@gw@`, `@node@`, `@version@` (which
+  the cards compare whole with the gateway's), `@guide@` (the address of the guide of this
   version), `@decimal@` (the decimal mark of the dashboard's language, which each card's `num()`
   writes in place of a number's point), `@clock_off_s@` (the seconds the radio's clock may be off
   before the gateway's finding names it, which every card that tells the clock off compares
@@ -297,7 +297,9 @@ Where the dashboard departs from ADR 0021:
    ("5 min ago") and no clock time; since 2.1 the cards show a time as a history does, "10:31",
    "yesterday 10:31" or "22 Oct 10:31", in Home Assistant's time zone.
 4. The version card of 2.0 said that the versions differ, not which is newer; since 2.1 it shows
-   only for another major or minor version and says which of the two to update.
+   only for another major or minor version and says which of the two to update; since 2.3 it
+   shows for any other version, a patch release too, and asks for the dashboard again: one
+   rule, make the dashboard again after every update.
 
 Deferred: release files per node and language, `--language` and `--output`, a second variant,
 more languages, a colour legend, a list of the gateways on the broker, and the right tracker IDs
