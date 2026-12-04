@@ -4,6 +4,7 @@ properties over any text and any bytes."""
 from __future__ import annotations
 
 import importlib.util
+import json
 import unicodedata
 from pathlib import Path
 from types import ModuleType
@@ -12,6 +13,7 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
+from meshcore_home_gateway.cli.common import _json_text, _safe_text
 from meshcore_home_gateway.core import confusables, untrusted
 from meshcore_home_gateway.core.contacts import name_key
 from meshcore_home_gateway.core.model import split_sender_name
@@ -21,6 +23,7 @@ from meshcore_home_gateway.core.untrusted import (
     DROPPED,
     IDEOGRAPHIC_SELECTORS,
     KEPT_JOINERS,
+    LINE_UNSAFE,
     MARK_CAP,
     SPACES,
     VARIATION_SELECTORS,
@@ -263,10 +266,31 @@ def test_a_line_holds_no_character_a_terminal_obeys(text: str) -> None:
     line = shown(text)
     kept = untrusted.kept_in_line(line)
     for i, ch in enumerate(line):
-        if unicodedata.category(ch) in {"Cc", "Cf", "Zl", "Zp"}:
+        if unicodedata.category(ch) in LINE_UNSAFE:
             assert i in kept, (text, line)
     assert "  " not in line
     assert line == line.strip(" ")
+
+
+@PROPERTY
+@given(TRICKY, st.sampled_from([None, 2]))
+def test_the_command_line_writes_no_character_a_terminal_obeys(
+    text: str, indent: int | None
+) -> None:
+    """ADR 0034: the command line's JSON keeps every value exact and writes each `LINE_UNSAFE`
+    character as a \\u escape; its lines show one as a space and keep every other character,
+    spaces too, for the columns. Both keep a joiner inside a sequence and a flag's tags."""
+    value = {"name": text, "texts": [text, "Alice"]}
+    written = _json_text(value, indent)
+    assert json.loads(written) == value
+    line = _safe_text(text)
+    assert len(line) == len(text)
+    assert all(shown in (came, " ") for shown, came in zip(line, text, strict=True))
+    for out in (written.replace("\n", " "), line):  # a line feed of JSON's indentation
+        kept = untrusted.kept_in_line(out)
+        for i, ch in enumerate(out):
+            if unicodedata.category(ch) in LINE_UNSAFE:
+                assert i in kept, (text, out)
 
 
 @PROPERTY
