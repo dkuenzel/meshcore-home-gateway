@@ -484,24 +484,25 @@ pct stop 105 && pct destroy 105
   offers its values as defaults: an empty password keeps the current one while the user name stays
   the same (with a new user name it means no password, so an answers file that changes
   `mqtt.username` gives `mqtt.password` too; an empty user name removes both), and settings the
-  dialogs do not ask for are kept. The broker login is checked before the service is stopped,
-  with the version installed in the container (one from before the check skips it). Selected targets keep their
-  aliases, all of them when several aliases name the same channel or contact. Targets and command
-  senders that the radio does not offer (a contact that is not a chat contact, a channel slot
-  without a name) are kept as well, and the log names them. Unticking a sender with a code secret
-  leaves the secret in the codes file, where the gateway ignores it: until
-  `meshcore-home-gateway commands revoke <key>` in the container and a restart, the commands of
-  the senders without a secret are refused as `code_missing`, and the self-test's report names
-  them ([configuration.md](configuration.md#commands)). The service is stopped while the script
-  reads the radio and started again afterwards, also when a step fails or the script is interrupted
-  (Ctrl-C, a closed SSH session). Until the settings review at its end is done, the configuration
-  and the password file before stay as `config.toml.reconfigure` and `mqtt-password.reconfigure`
-  next to them: a step that fails, *Cancel* on the review's final screen or an interruption puts
-  them back before the service starts again. Meanwhile the radio keeps up to 16 received messages for the
-  gateway; more are lost, so do not leave the dialogs open for long on a busy mesh. The container and the radio connection stay as installed:
-  answers for them (`radio.choice`, `ct.*`) stop the script. A TCP radio's address changes with
-  the settings `radio.host` and `radio.port` in an answers file; a serial radio under a new name is
-  passed through again by hand (see Troubleshooting).
+  dialogs do not ask for are kept. The broker login is checked before the service is stopped, with
+  the version installed in the container (one from before the check skips it). Selected targets keep
+  their aliases, all of them when several aliases name the same channel or contact. Targets and
+  command senders that the radio does not offer (a contact that is not a chat contact, a channel
+  slot without a name) are kept as well, and the log names them. Unticking a sender with a code
+  secret leaves the secret in the codes file, where the gateway ignores it: until
+  `meshcore-home-gateway commands revoke <key>` in the container and a restart, the commands of the
+  senders without a secret are refused as `code_missing`, and the self-test's report names them
+  ([configuration.md](configuration.md#commands)). The service is stopped while the script reads the
+  radio and started again afterwards, also when a step fails or the script is interrupted (Ctrl-C, a
+  closed SSH session). Until the settings review at its end is done, the configuration and the
+  password file before stay as `config.toml.reconfigure` and `mqtt-password.reconfigure` next to
+  them: a step that fails, *Cancel* on the review's final screen or an interruption puts them back
+  before the service starts again. Meanwhile the radio keeps up to 16 received messages for the
+  gateway; more are lost, so do not leave the dialogs open for long on a busy mesh. The container
+  and the radio connection stay as installed: answers for them (`radio.choice`, `ct.*`) stop the
+  script. A TCP radio's address changes with the settings `radio.host` and `radio.port` in an
+  answers file; a serial radio under a new name is passed through again by hand (see
+  Troubleshooting).
 * **Roll back** works for versions that are still in `/usr/local/lib/meshcore-home-gateway/`.
   An update keeps the files of other versions, but replaces the file of its own version: after an
   update with an unchanged version string (a checkout of `main` between two releases) there is
