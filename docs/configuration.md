@@ -565,21 +565,23 @@ The keys whose default changed during 2.x, and those with a recommended value: t
 asks about each where the file differs
 ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)). The
 effect says what a change does: *deletes* stored data, *grants* a right, *widens* what is
-published, kept or sent; *neutral* none of these. Written from the settings registry
-(`core/settings.py`).
+published, kept or sent; *neutral* none of these. *Changed by* says who changes the key: a dialog
+of the installer (`installer`), the file, by hand or through an answers file (`file`), or the
+gateway, which decides unless the file sets the key (`gateway`). Written from the settings
+registry (`core/settings.py`).
 
 <!-- recommendations: tools/recommendations.py -->
-| Key | Default | History of the default | Recommended | Why |
-| --- | --- | --- | --- | --- |
-| `[homeassistant] radio_controls` | `true` | `false` before 2.2.0, `true` (2.2.0, grants) | – | – |
-| `[messages] publish_channels` | `"targets"` | – | `"targets"` since 2.0.0 (privacy) | Only the channels of this home's chats: on the Public channel most messages are strangers'. |
-| `[messages] clean_received` | `true` | `false` (2.0.0), `true` (2.3.0) | `true` since 2.3.0 (security) | Removes control, direction and hidden characters from what strangers write; emoji stay. |
-| `[airtime] burst_s` | derived | `10.0` (2.0.0), derived (2.3.0) | derived since 2.3.0 (reliability) | The gateway fits it to the radio's settings, so that an advert and an alert fit in together. |
-| `[contacts] heard_nodes` | `"full"` | `"keys"` (2.0.0), `"full"` (2.2.0, widens) | `"full"` since 2.2.0 (feature) | Keeps the name, signal and time of each radio heard nearby, so Contacts can offer it to add. |
-| `[telemetry] last_known_days` | `7` | `0` before 2.3.0, `7` (2.3.0, widens) | `7` since 2.3.0 (feature) | A device no longer heard stays on the map where it was last, with its age, for a week; every user of Home Assistant sees it. |
-| `[diagnostics] publish_rx_log` | `false` | – | `false` since 2.0.0 (privacy) | Publishes every packet the radio hears, strangers' too, to the broker. |
-| `[diagnostics] log_level` | `"info"` | – | `"info"` since 2.0.0 (privacy) | Debug writes texts, positions and keys into the journal. |
-| `[updates] check` | `true` | `false` before 2.3.0, `true` (2.3.0, widens) | `true` since 2.3.0 (security) | Shows a new version in Home Assistant; GitHub sees this home's address once a day. |
+| Key | Default | Changed by | History of the default | Recommended | Why |
+| --- | --- | --- | --- | --- | --- |
+| `[homeassistant] radio_controls` | `true` | file | `false` before 2.2.0, `true` (2.2.0, grants) | – | – |
+| `[messages] publish_channels` | `"targets"` | file | – | `"targets"` since 2.0.0 (privacy) | Only the channels of this home's chats: on the Public channel most messages are strangers'. |
+| `[messages] clean_received` | `true` | file | `false` (2.0.0), `true` (2.3.0) | `true` since 2.3.0 (security) | Removes control, direction and hidden characters from what strangers write; emoji stay. |
+| `[airtime] burst_s` | derived | gateway | `10.0` (2.0.0), derived (2.3.0) | derived since 2.3.0 (reliability) | The gateway fits it to the radio's settings, so that an advert and an alert fit in together. |
+| `[contacts] heard_nodes` | `"full"` | file | `"keys"` (2.0.0), `"full"` (2.2.0, widens) | `"full"` since 2.2.0 (feature) | Keeps the name, signal and time of each radio heard nearby, so Contacts can offer it to add. |
+| `[telemetry] last_known_days` | `7` | file | `0` before 2.3.0, `7` (2.3.0, widens) | `7` since 2.3.0 (feature) | A device no longer heard stays on the map where it was last, with its age, for a week; every user of Home Assistant sees it. |
+| `[diagnostics] publish_rx_log` | `false` | file | – | `false` since 2.0.0 (privacy) | Publishes every packet the radio hears, strangers' too, to the broker. |
+| `[diagnostics] log_level` | `"info"` | file | – | `"info"` since 2.0.0 (privacy) | Debug writes texts, positions and keys into the journal. |
+| `[updates] check` | `true` | file | `false` before 2.3.0, `true` (2.3.0, widens) | `true` since 2.3.0 (security) | Shows a new version in Home Assistant; GitHub sees this home's address once a day. |
 <!-- end of the recommendations -->
 
 `meshcore-home-gateway config review [--config FILE] [--from-version X.Y.Z] [--state-dir DIR]`

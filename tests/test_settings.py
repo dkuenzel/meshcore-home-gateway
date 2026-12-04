@@ -164,7 +164,11 @@ def test_the_docs_table_of_recommendations_is_current() -> None:
     spec.loader.exec_module(tool)
     text = (ROOT / "docs" / "configuration.md").read_text(encoding="utf-8")
     assert tool.written(text) == text, "run python3 tools/recommendations.py"
-    assert "| `[messages] clean_received` | `true` | `false` (2.0.0), `true` (2.3.0) |" in text
+    # each key's `How`, the registry's field that nothing else reads: who changes it
+    assert "| Key | Default | Changed by | History of the default | Recommended | Why |" in text
+    clean = "| `[messages] clean_received` | `true` | file | `false` (2.0.0), `true` (2.3.0) |"
+    assert clean in text
+    assert "| `[airtime] burst_s` | derived | gateway | `10.0` (2.0.0), derived (2.3.0) |" in text
 
 
 def test_kept_marks() -> None:
