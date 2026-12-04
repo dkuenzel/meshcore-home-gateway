@@ -597,8 +597,8 @@ items are taken; anything else writes nothing, and answers that change nothing w
 With `--unattended`, DECISIONS holds an answers file's `review=recommended|keep|later` and
 `review.KEY=…` lines, and the rules of an update without a person decide the rest: a changed
 default applies, except one that grants or widens, whose old value is written (after a
-pre-release that had it, it stays); `review=recommended` takes only the items that grant, widen
-and delete nothing; the log names each item left open.
+pre-release that already had the new default, it stays); `review=recommended` takes only the
+items that grant, widen and delete nothing; the log names each item left open.
 `--list` and `--plan DECISIONS` print the Proxmox installer's dialogs and its final screen, in
 the language of `[homeassistant] language`. It exits with 0 when done, 2 on a usage error and 78
 for a file it cannot review.

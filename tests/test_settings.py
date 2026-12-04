@@ -79,6 +79,18 @@ def test_histories_are_ordered_and_say_what_changed() -> None:
             assert before.value != after.value, key.key
 
 
+def test_the_pre_release_that_brought_a_default_is_one_of_its_release() -> None:
+    """`Default.pre` (#186): only an installed pre-release from it on had the default."""
+    for key in REGISTRY:
+        for entry in key.defaults:
+            if entry.pre is not None:
+                assert settings.prerelease(entry.pre), key.key
+                assert settings.version(entry.pre) == settings.version(entry.since), key.key
+    check = settings.KEYS["updates.check"].defaults[-1]
+    last = settings.KEYS["telemetry.last_known_days"].defaults[-1]
+    assert (last.pre, check.pre) == ("2.3.0a2", "2.3.0a3")  # git show v2.3.0a1:…/settings.py
+
+
 def test_a_key_whose_default_changed_recommends_the_new_default() -> None:
     for key in REGISTRY:
         changed = list(key.defaults[1:]) + (

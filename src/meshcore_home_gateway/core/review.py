@@ -82,7 +82,7 @@ def review(
             if new is None and key.how is How.GATEWAY:
                 new = (derived or {}).get(key.key, old)  # unknown: no item
             if old != new:
-                had = early and settings.version(entry.since) == settings.version(installed or "")
+                had = early and _had(entry, installed or "")
                 items.append(
                     Item(
                         key,
@@ -118,6 +118,14 @@ def review(
             )
         )
     return sorted(items, key=lambda i: WEIGHT[i.effect])
+
+
+def _had(entry: settings.Default, installed: str) -> bool:
+    """Whether the installed pre-release already had the default `entry`: a pre-release of its
+    release, from the one that brought it on (#186)."""
+    if settings.version(entry.since) != settings.version(installed):
+        return False
+    return entry.pre is None or not settings.newer(entry.pre, installed)
 
 
 def _before(key: Key, entry: settings.Default) -> object:

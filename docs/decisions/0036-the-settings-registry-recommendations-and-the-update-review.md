@@ -959,6 +959,14 @@ Refinements of this record, for the review of this pull request:
   ask. The notes after an update compare whole versions, pre-releases in their order, so
   2.3.0a1 to 2.3.0a2 has them; after a pre-release, `broker acl --since` names the lines of its
   release too, since the table names releases, not the pre-release that brought a line.
+* Amended on 2026-12-04 (#186): a changed default that grants or widens records the
+  pre-release that brought it, where an earlier pre-release of its release did not have it
+  (`Default.pre`): `[telemetry] last_known_days` came with 2.3.0a2, `[updates] check` with
+  2.3.0a3. Only an installed pre-release from that one on counts as having the new default
+  (`Item.early`); a default without `pre` counts for every pre-release of its release, as
+  before. So an unattended update from 2.3.0a1 writes `last_known_days = 0` and `check = false`,
+  one from 2.3.0a2 writes `check = false`, and the log names each, as rule 3 says. Until then
+  every pre-release of 2.3.0 counted as having both, and an update without a person took them.
 
 ### Open decisions
 

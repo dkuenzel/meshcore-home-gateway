@@ -8,6 +8,16 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Fixed
+
+- An update without a person from 2.3.0a1 or 2.3.0a2 turned on what those pre-releases did not
+  have, without a question and without a line in the log: the daily update check (`[updates]
+  check`), and after 2.3.0a1 the last known positions (`[telemetry] last_known_days`). It now
+  writes their old values, `check = false` and `last_known_days = 0`, and logs each, as an
+  update from 2.2 does; a pre-release counts as having a new default only from the pre-release
+  that brought it on (#186,
+  [ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md#amendments)).
+
 ## [2.3.0a3] - 2026-12-03
 
 The third pre-release of 2.3: the daily update check and findings as codes (#185,

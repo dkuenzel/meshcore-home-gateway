@@ -331,6 +331,61 @@ def test_last_known_positions_wait_for_a_persons_answer() -> None:
     assert _items({}, installed="2.3.0a1")["telemetry.last_known_days"].kind is Kind.CHANGES_NOW
 
 
+LAST, CHECK = "telemetry.last_known_days", "updates.check"
+
+
+def test_an_installed_pre_release_had_only_the_defaults_it_brought() -> None:
+    """2.3.0a1 had neither `last_known_days` nor the update check, 2.3.0a2 `last_known_days`
+    alone: unattended, an update keeps the old behaviour of a default the installed pre-release
+    did not have yet (rule 3), and the value of one it had."""
+    for installed, had in (
+        ("2.3.0a1", set()),
+        ("2.3.0a2", {LAST}),
+        ("2.3.0a3", {LAST, CHECK}),
+    ):
+        items = _items({}, installed=installed)
+        both = [items[LAST], items[CHECK]]
+        assert {i.key.key for i in both if i.early} == had, installed
+        decisions, unmarked = unattended(both, None, {})
+        assert unmarked == {LAST, CHECK} - had, installed
+        values, kept = decided(both, decisions, [], unmarked)
+        old = {LAST: 0, CHECK: False}
+        assert values == {k: None if k in had else old[k] for k in (LAST, CHECK)}, installed
+        assert kept == [], installed
+
+
+@pytest.mark.parametrize(
+    ("installed", "written"),
+    [("2.3.0a1", {LAST: 0, CHECK: False}), ("2.3.0a2", {CHECK: False})],
+)
+def test_an_unattended_update_from_a_pre_release_writes_and_logs_what_it_did_not_have(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    installed: str,
+    written: dict[str, object],
+) -> None:
+    """`config review --unattended --apply`: the daily update check stays off after a
+    pre-release that did not have it, and the log names it."""
+    path, output, decisions = tmp_path / "config.toml", tmp_path / "new.toml", tmp_path / "none"
+    path.write_text(BASE, encoding="utf-8")
+    decisions.write_text("", encoding="utf-8")
+    argv = ["config", "review", "--config", str(path), "--from-version", installed]
+    argv += ["--unattended", "--apply", str(decisions), "--output", str(output)]
+    assert main(argv) == EX_OK
+    out = capsys.readouterr().out
+    config = parse_config(read_text(output))
+    assert (config.telemetry.last_known_days, config.updates.check) == (
+        written.get(LAST, 7),
+        written.get(CHECK, True),
+    )
+    assert config.settings.kept == ()
+    assert ("[telemetry] last_known_days stays 0" in out) is (LAST in written)
+    assert (
+        "review: [updates] check stays false, new default true since 2.3.0 (security); the old "
+        "value is written"
+    ) in out
+
+
 def test_an_unattended_run_follows_the_consent_rules() -> None:
     """Rules 2 to 4 and the table of *Unattended runs*."""
     items = _items(
