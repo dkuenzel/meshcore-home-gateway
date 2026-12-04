@@ -329,6 +329,10 @@ NAME_READ = re.compile(r"(?<!name_or\()(?:state_attr\(\w+, |\b\w+\.get\()'(?:sen
 # rule 17: Home Assistant's menus, which only a line for the administrator names
 MENUS = ("›", "Devices & services", "Developer tools")
 ADMINISTRATOR = "For your administrator:"
+# rule 24: a card's comparison of the radio clock's offset with a bound, and the bound the
+# gateway's findings use (findings.CLOCK_OFF_S), which dashboard.render fills in
+CLOCK_COMPARED = re.compile(r"\boffset \| abs (<=|>=|<|>|==|!=) ([^\s%}]+)")
+CLOCK_OFF = "@clock_off_s@"
 
 
 def items(**fields: str) -> dict[str, str]:
@@ -1462,6 +1466,26 @@ def rule_23(template: str, source: Any, loaded: Any, household: Household) -> li
     return found
 
 
+def rule_24(template: str, source: Any, loaded: Any, household: Household) -> list[str]:
+    """The radio's clock is off where the gateway's findings say so: a card tells it off beyond
+    `@clock_off_s@` (`findings.CLOCK_OFF_S`) and on time up to it, by no number of its own, so
+    that *Overview*, the parts of *Gateway* and its findings agree (ADR 0040, amended)."""
+    found = []
+    compared = 0
+    for card in cards(template):
+        for line in card.lines:
+            for operator, bound in CLOCK_COMPARED.findall(line):
+                compared += 1
+                if bound != CLOCK_OFF or operator not in (">", "<="):
+                    found.append(
+                        f"rule 24: {card.first}: the clock's offset {operator} {bound}, "
+                        f"not > or <= {CLOCK_OFF}"
+                    )
+    if not compared:
+        found.append("rule 24: no card compares the radio clock's offset")
+    return found
+
+
 def _assigned(point: int) -> bool:
     """A code point that this Python's Unicode assigns, or that the gateway drops from a name as
     invisible all the same (core.untrusted.INVISIBLE holds code points kept for more of them);
@@ -1516,6 +1540,7 @@ RULES: list[Rule] = [
     rule_21,
     rule_22,
     rule_23,
+    rule_24,
 ]
 
 

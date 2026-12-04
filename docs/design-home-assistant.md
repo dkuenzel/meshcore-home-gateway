@@ -239,7 +239,9 @@ their way, a draft and its *Send* for each chat and the configuration
   filled in as text, without a YAML parser (ADR 0005): `@gw@`, `@node@`, `@version@`,
   `@major@` and `@minor@` (its first two numbers), `@guide@` (the address of the guide of this
   version), `@decimal@` (the decimal mark of the dashboard's language, which each card's `num()`
-  writes in place of a number's point), `["@trackers@"]` (the map's trackers), `["@map@"]` (the map
+  writes in place of a number's point), `@clock_off_s@` (the seconds the radio's clock may be off
+  before the gateway's finding names it, which every card that tells the clock off compares
+  with), `["@trackers@"]` (the map's trackers), `["@map@"]` (the map
   card's entities: the trackers, then each companion's *Last known position* in blue-grey with its
   icon, ADR 0035), `["@chats@"]` (the chat pages, JSON objects
   that Jinja reads) and `["@models@"]` (each model of a contact's device with its node type).

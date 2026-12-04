@@ -946,7 +946,8 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   with what to do: another program took the radio's link (red), a fault in the gateway, a node
   nearby that imitates a contact (named after that contact), a contact with remote access to the
   radio, a position broadcast to everyone, the radio's settings changed or not set, asking for
-  position and battery paused, the radio's clock far off, a full contact table, and a gateway of
+  position and battery paused, the radio's clock more than a minute off (where the gateway's
+  finding says so, and the parts of *Gateway*), a full contact table, and a gateway of
   another major or minor version than the dashboard's (which of the two to update). The card of a
   position broadcast to everyone says to make sure in the MeshCore app that sharing the location
   in adverts is off, then to send an advert near this home's radio: until the gateway has read a

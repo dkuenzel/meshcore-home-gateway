@@ -8,12 +8,13 @@ The template is YAML as it stands, every branch of its conditionals included:
 * `@gw@` (the gateway's part of its entity IDs), `@node@`, `@version@`, `@major@` and `@minor@`
   (its first two numbers), `@guide@` (the address of the guide, docs/home-assistant.md, of this
   version), `@decimal@` (the decimal mark of the dashboard's language, i18n.DECIMAL_MARKS, which
-  each card's num() writes in place of the point), `["@trackers@"]` (the map's trackers, a JSON
-  list), `["@map@"]` (the map card's entities: the trackers, then each companion's *Last known
-  position* in blue-grey with its icon, ADR 0035), `["@chats@"]` (the chat pages,
-  a list of JSON objects, which Jinja reads) and `["@models@"]` (each model of a contact's
-  device as the gateway names it in this language, with its node type: pairs for Jinja's
-  dict()) are filled in. No placeholder gives the contacts' entity IDs: the cards find the
+  each card's num() writes in place of the point), `@clock_off_s@` (the seconds the radio's clock
+  may be off before the gateway's finding names it, findings.CLOCK_OFF_S), `["@trackers@"]` (the
+  map's trackers, a JSON list), `["@map@"]` (the map card's entities: the trackers, then each
+  companion's *Last known position* in blue-grey with its icon, ADR 0035), `["@chats@"]` (the
+  chat pages, a list of JSON objects, which Jinja reads) and `["@models@"]` (each model of a
+  contact's device as the gateway names it in this language, with its node type: pairs for
+  Jinja's dict()) are filled in. No placeholder gives the contacts' entity IDs: the cards find the
   contacts by their devices, and the lists' items carry their IDs.
 * `# @each <list>` … `# @end` repeats its lines for each item of `chats`, `switches` or
   `removes`, with `@<list>.<field>@` the item's field; no @each inside another. Each item value
@@ -51,6 +52,7 @@ from meshcore_home_gateway import __version__, i18n
 from meshcore_home_gateway.core import settings
 from meshcore_home_gateway.core.mesh import type_name
 from meshcore_home_gateway.core.model import MessageKind, Target
+from meshcore_home_gateway.findings import CLOCK_OFF_S
 from meshcore_home_gateway.mqtt.contact_devices import MODELS
 from meshcore_home_gateway.mqtt.discovery import DOCUMENTATION_URL, text_room
 from meshcore_home_gateway.protocol.codec import MAX_TEXT_BYTES
@@ -479,6 +481,7 @@ def render(
             .replace("@minor@", str(int(numbers.group(2))))
             .replace("@guide@", DOCUMENTATION_URL.replace("/blob/main/", f"/blob/v{version}/"))
             .replace("@decimal@", decimal)
+            .replace("@clock_off_s@", f"{CLOCK_OFF_S:g}")
         )
         # before any text goes in: no translation can trip it
         if '_("' in MARKER.sub("", line) or _PLACEHOLDER.search(line):

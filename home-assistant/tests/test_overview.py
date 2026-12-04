@@ -31,6 +31,7 @@ from meshcore_home_gateway import __version__
 from meshcore_home_gateway.config import Config, parse_config
 from meshcore_home_gateway.config_view import shown_settings
 from meshcore_home_gateway.core.mesh import Node
+from meshcore_home_gateway.findings import CLOCK_OFF_S
 from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.views import config_document, iso
 from test_contact_devices import ALICE, ALICE_NODE, COMPANION, HILL_NODE, Broker
@@ -358,15 +359,20 @@ async def test_each_problem_card_shows_while_its_problem_exists(  # noqa: PLR091
         hass, topics.state, health() | {"telemetry": "paused", "telemetry_reason": "no_radio"}
     )
     shows_nothing(hass, found["telemetry"])  # the status line says the radio is away
+    # off beyond the bound of the gateway's finding (ADR 0040, amended), and on time up to it
     for offset, verdict in (
+        (CLOCK_OFF_S + 1, "The radio's clock is 1 min ahead."),
         (900, "The radio's clock is 15 min ahead."),
         (-3 * 3600 - 60, "The radio's clock is 3 h behind."),
         (4 * 86400, "The radio's clock is 4 days ahead."),
     ):
         await fire(hass, topics.state, health() | {"radio_clock_offset_s": offset})
         assert (await shown("clock"))[1] == verdict, offset
-    await fire(hass, topics.state, health() | {"radio_clock_offset_s": 299})
-    shows_nothing(hass, found["clock"])
+        status = first(render(hass, card(loaded, STATUS)))
+        assert status[:2] == ("warning", "Needs a look: the radio's clock."), offset
+    for offset in (CLOCK_OFF_S, -CLOCK_OFF_S):
+        await fire(hass, topics.state, health() | {"radio_clock_offset_s": offset})
+        shows_nothing(hass, found["clock"])
     await fire(hass, topics.contacts, index(total=350))
     kind, verdict, after = await shown("full")
     assert verdict == "The contact table is full: 350 of 350."

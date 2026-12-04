@@ -328,6 +328,14 @@ format, the command line and Home Assistant discovery are public interfaces
   characters from received names and texts; emoji stay.* (de *Entfernt Steuer-, Richtungs- und
   versteckte Zeichen aus empfangenen Namen und Texten; Emoji bleiben.*). Make the dashboard again
   to get it ([ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md), #179).
+- The dashboard took the radio's clock for off from 5 minutes on, the gateway's finding from a
+  minute on: in between, *Gateway* said *on time* in its parts and listed the clock among its
+  findings, and *Overview* said nothing, though the gateway sends no advert while the radio's
+  clock is more than a minute ahead. *Overview*, its clock card and the parts of *Gateway* now
+  take the finding's bound, `findings.CLOCK_OFF_S`, when the dashboard is made. Make the
+  dashboard again after the update (#185,
+  [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments),
+  amended).
 
 ## [2.3.0a3] - 2026-12-03
 

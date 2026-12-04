@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from meshcore_home_gateway import __version__, config_view, dashboard, i18n, outbox
+from meshcore_home_gateway import __version__, config_view, dashboard, findings, i18n, outbox
 from meshcore_home_gateway.catalog import Entry, read_po
 from meshcore_home_gateway.config import Config, load_config, parse_config
 from meshcore_home_gateway.core import settings, telemetry
@@ -905,6 +905,7 @@ _PLACEHOLDERS = {
     "@reasons@",
     "@guide@",
     "@decimal@",
+    "@clock_off_s@",
 }
 _JINJA_NOTE = re.compile(r"\{#-?\s*Translators:.*-?#\}")
 _CLASS = re.compile(r"\{#- problem: \w+ -#\}")  # a problem card's class (rule 9)
@@ -1972,6 +1973,18 @@ def test_the_shipped_template_keeps_the_rules_of_2_1() -> None:
     assert rules.findings(shipped()) == []
 
 
+@pytest.mark.real_catalogs
+def test_the_radio_clock_is_off_beyond_the_bound_of_the_findings() -> None:
+    """Rule 24 (ADR 0040, amended): the status line and the clock card of *Overview* and the
+    parts of *Gateway* tell the radio's clock off where the gateway's finding does, beyond
+    findings.CLOCK_OFF_S, which the made dashboard holds as a number; between 60 and 300 s the
+    page said both *on time* and the finding."""
+    compared = rules.CLOCK_COMPARED
+    assert len(compared.findall(shipped())) == 4  # the status line, the card, the parts twice
+    bound = f"{findings.CLOCK_OFF_S:g}"
+    assert set(compared.findall(render(shipped()))) == {(">", bound), ("<=", bound)}
+
+
 def test_the_refused_line_under_the_thread_breaks_rules_8_and_18() -> None:
     """#143: under the thread, the footer, which sticks to the bottom of the screen, covered the
     refused line until the page was scrolled. Moved back there on the made dashboard, the line is
@@ -2467,6 +2480,10 @@ BROKEN = [
         card(MACRO, "<div>{{ name_or(states('sensor.x'), 'a1b2c3d4') }}</div>"),
         "rule 23: a card uses name_or() without defining it",
     ),
+    # rule 24: a bound of the radio clock's own, or one the clock reaches before it is off
+    (["@@", "offset | abs > @clock_off_s@", "offset | abs >= 300"], "rule 24: "),
+    (["@@", "offset | abs > @clock_off_s@", "offset | abs >= @clock_off_s@"], "rule 24: "),
+    (["@@", "offset | abs <= @clock_off_s@", "offset | abs < 300"], "rule 24: "),
 ]
 
 

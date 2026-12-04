@@ -181,8 +181,10 @@ lines of its own, which `dashboard.py` reads:
 * `# @if trackers`, `# @if chats` (a list that is not empty) or, inside its `@each`,
   `# @if chats.write` (a field that is not empty), then `# @else` and `# @end`.
 * `@gw@`, `@node@`, `@version@`, `@major@`, `@minor@`, `@guide@` (the guide of this
-  version, for a link to one of its sections) and `@decimal@` (the decimal mark of the
-  dashboard's language, `i18n.DECIMAL_MARKS`, which `num()` writes, rule 22) are filled in;
+  version, for a link to one of its sections), `@decimal@` (the decimal mark of the
+  dashboard's language, `i18n.DECIMAL_MARKS`, which `num()` writes, rule 22) and
+  `@clock_off_s@` (the seconds the radio's clock may be off before the gateway's finding names
+  it, `findings.CLOCK_OFF_S`, rule 24) are filled in;
   `["@trackers@"]` and `["@chats@"]` become JSON lists, `["@map@"]` the map card's entities (the
   trackers, then each companion's *Last known position* as an object with its colour and label),
   `["@models@"]` the pairs of each model of
@@ -304,6 +306,10 @@ its rule; the shipped template breaks none of them.
     *Latest of each kind* names a node by its key then, never by an empty bold name. The rule
     compares the code points this Python's Unicode assigns; one that a later Unicode makes a
     format character joins the class when CI's newest Python knows it.
+24. The radio's clock is off where the gateway's finding says so: a card compares the clock's
+    offset only with `@clock_off_s@` (`findings.CLOCK_OFF_S`), as `offset | abs > @clock_off_s@`
+    for off and `<= @clock_off_s@` for on time, never with a number of its own, so that the
+    status line, the clock card, the parts of *Gateway* and its findings agree.
 
 A translation of a dashboard text is used only when `dashboard.unsafe()` finds nothing in it (no
 Jinja, HTML, Markdown link or address, no line break); the catalog check applies the same test.

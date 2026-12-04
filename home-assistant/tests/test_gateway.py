@@ -30,7 +30,7 @@ from meshcore_home_gateway.core.commands import REFUSALS_KEPT, Refusal
 from meshcore_home_gateway.core.contacts import Contact
 from meshcore_home_gateway.core.mesh import Node
 from meshcore_home_gateway.core.model import InboundMessage, MessageKind, Position
-from meshcore_home_gateway.findings import CODES
+from meshcore_home_gateway.findings import CLOCK_OFF_S, CODES
 from meshcore_home_gateway.findings_board import FindingsBoard
 from meshcore_home_gateway.mqtt.payloads import received_payload
 from meshcore_home_gateway.views import config_document, contact_event, iso, refused_document
@@ -145,6 +145,14 @@ async def test_health_names_the_parts_that_need_a_look_and_counts_as_the_status_
     assert row(said, "Program errors, last hour") == "2"
     await fire(hass, topics.state, health(history="broken"))
     assert render(hass, health_card).startswith("<div>One part needs a look: Message history.")
+    # the radio's clock as the gateway's finding tells it (ADR 0040, amended): on time up to
+    # findings.CLOCK_OFF_S, off beyond it
+    await fire(hass, topics.state, health() | {"radio_clock_offset_s": CLOCK_OFF_S})
+    assert row(render(hass, health_card), "Radio clock") == "on time"
+    await fire(hass, topics.state, health() | {"radio_clock_offset_s": -2 * CLOCK_OFF_S})
+    said = render(hass, health_card)
+    assert said.startswith("<div>One part needs a look: Radio clock.")
+    assert row(said, "Radio clock") == "2 min behind"
     hass.states.async_remove(PENDING)
     assert row(render(hass, health_card), "Messages on their way") == NONE
     await fire(hass, topics.availability, "offline")
