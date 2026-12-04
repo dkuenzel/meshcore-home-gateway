@@ -749,7 +749,10 @@ Exit codes: 0 success, 1 failure, 2 usage error (invalid arguments), 78 configur
 systemd unit does not restart on it).
 
 Texts for people follow the language of the environment ([§6.12](#612-translations)); machine
-output, exit codes and `run` never change with it.
+output, exit codes and `run` never change with it. The texts of the installer's boxes that a
+machine output carries are texts for people: the `box` lines of `probe --list profile` and of
+`config review --notes`
+([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)).
 
 ### 6.10 Logging and observability
 
