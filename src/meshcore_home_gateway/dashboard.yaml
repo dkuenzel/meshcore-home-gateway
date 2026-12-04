@@ -70,7 +70,9 @@ views:
               {%- elif link == 'unavailable' -%}
               <div><ha-alert alert-type="error"><b>_("Gateway offline.")</b><br>_("Nothing is sent or received. Messages stay readable.") _("If this lasts more than a few minutes, tell your administrator.")</ha-alert></div>
               {%- elif link == 'off' -%}
-              <div><ha-alert alert-type="error"><b>_("Radio disconnected.")</b><br>_("The gateway runs but cannot reach its radio. Messages wait.") _("If this lasts more than a few minutes, tell your administrator.")</ha-alert></div>
+              {#- a problem the gateway found at the radio itself, which the household can fix there (ADR 0040, amended) -#}
+              {%- set found = state_attr('sensor.@gw@_findings', 'findings') -%}
+              <div><ha-alert alert-type="error"><b>_("Radio disconnected.")</b><br>_("The gateway runs but cannot reach its radio. Messages wait.") {% for x in (found if found is sequence else []) if x is mapping and x.get('level') == 'problem' and x.get('where') == 'radio' %}{% if x.get('code') == 'radio_download_mode' %}_("The radio waits for a firmware upload: press its reset button.") {% endif %}{% endfor %}_("If this lasts more than a few minutes, tell your administrator.")</ha-alert></div>
               {%- elif is_state('binary_sensor.@gw@_radio_link_contested', 'on') -%}
               <div><ha-alert alert-type="error"><b>_("Radio taken over by another program.")</b><br>_("Act now: see the red card below.")</ha-alert></div>
               {%- elif link != 'on' -%}

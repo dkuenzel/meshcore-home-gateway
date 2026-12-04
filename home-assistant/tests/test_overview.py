@@ -32,6 +32,7 @@ from meshcore_home_gateway.config import Config, parse_config
 from meshcore_home_gateway.config_view import shown_settings
 from meshcore_home_gateway.core.mesh import Node
 from meshcore_home_gateway.findings import CLOCK_OFF_S
+from meshcore_home_gateway.findings_board import FindingsBoard
 from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.views import config_document, iso
 from test_contact_devices import ALICE, ALICE_NODE, COMPANION, HILL_NODE, Broker
@@ -184,6 +185,22 @@ async def test_the_status_line_says_how_the_gateway_is(  # noqa: PLR0915 - situa
     await fire(hass, topics.availability, "online")
     assert (await situation("no report yet", "info", "No report yet.")).endswith(tell)
     await fire(hass, topics.state, state_document(known=False), retain=True)
+    assert (await situation("radio disconnected", "error", "Radio disconnected.")).endswith(tell)
+    board = FindingsBoard(config, lambda _: None, state_dir=None)
+    board.radio_failed(replugged=True)  # fixed in the container's system: the administrator's
+    board.radio_in_download_mode()  # fixed at the radio: by the household (ADR 0040, amended)
+    await fire(hass, topics.findings, board.document(), retain=True)
+    after = await situation("radio in its download mode", "error", "Radio disconnected.")
+    assert after == " ".join(
+        said(config, text)
+        for text in (
+            "The gateway runs but cannot reach its radio. Messages wait.",
+            "The radio waits for a firmware upload: press its reset button.",
+            "If this lasts more than a few minutes, tell your administrator.",
+        )
+    )
+    board.radio_connected()
+    await fire(hass, topics.findings, board.document(), retain=True)
     assert (await situation("radio disconnected", "error", "Radio disconnected.")).endswith(tell)
     await fire(hass, topics.state, health())
     await situation("all fine", "success", "All fine.")

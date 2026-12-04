@@ -1988,6 +1988,24 @@ def test_the_findings_card_leaves_out_what_the_parts_show() -> None:
     assert f'_("Below {DISK_LOW_MB} MB: free some space.")' in gateway
 
 
+PROBLEM_AT = ("problem", "radio")
+
+
+def test_a_disconnected_radio_says_what_is_fixed_at_the_radio() -> None:
+    """ADR 0040, amended: while the radio is disconnected, the red first line of *Overview* says
+    what the gateway found at the radio itself, a problem the household can fix there, such as
+    the download mode and its reset button; every such code of the findings has its words."""
+    overview = rules._view_ranges(shipped())["overview"]
+    branch = overview.split("{%- elif link == 'off' -%}")[1].split("{%- elif ")[0]
+    assert "x.get('level') == 'problem' and x.get('where') == 'radio'" in branch
+    at_radio = {
+        code for code, (level, where, _) in findings.CODES.items() if (level, where) == PROBLEM_AT
+    }
+    assert at_radio == {"radio_download_mode"}
+    worded = set(re.findall(r"x\.get\('code'\) == '(\w+)'", branch))
+    assert worded == at_radio
+
+
 @pytest.mark.real_catalogs
 def test_the_radio_clock_is_off_beyond_the_bound_of_the_findings() -> None:
     """Rule 24 (ADR 0040, amended): the status line and the clock card of *Overview* and the

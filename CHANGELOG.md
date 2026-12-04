@@ -63,6 +63,12 @@ format, the command line and Home Assistant discovery are public interfaces
   them all. Make the dashboard again after the update (#185,
   [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments),
   amended).
+- With the radio disconnected, the red first line of the dashboard's *Overview* says what the
+  gateway found at the radio itself, a problem the household can fix there: a radio in its
+  download mode, with its reset button. A radio plugged in again stays with the administrator.
+  Make the dashboard again after the update (#185,
+  [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments),
+  amended).
 
 ### Removed
 
