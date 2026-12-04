@@ -613,7 +613,8 @@ all ([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)).
  "position_at": "2026-10-18T08:40:05+00:00", "position_source": "telemetry",
  "position_accuracy_m": 15, "position_received_at": "2026-10-18T09:00:05+00:00",
  "position_state": "current", "position_reported_at": "2026-10-18T09:00:05+00:00",
- "advert_heard_at": null, "motion": "resting", "motion_since": "2026-10-18T08:40:12+00:00",
+ "advert_heard_at": "2026-10-18T08:55:01+00:00",
+ "motion": "resting", "motion_since": "2026-10-18T08:40:12+00:00",
  "advert_position": false, "advert_carries_position": false,
  "advert_checked_at": "2026-10-18T08:55:00+00:00", "telemetry_state": "answering",
  "telemetry_excluded": false,
@@ -830,12 +831,12 @@ look-alikes, and `name_taken` and `name_taken_total` the heard nodes whose name 
 
 ## History: `history`
 
-The latest messages in and out (up to 50), newest first. The whole document stays within 15 KiB
-(before 2.1 only its messages did, and it could pass the bound by up to 43 bytes, #111). The bound
-counts the bytes as published, in which a control character takes 6 (`\u0001`): a few long texts
-from senders whose names and texts are full of them leave about 10 messages in the document, long
-plain ones about 30. The database keeps each of them (`history export`, #114). They are
-kept in the gateway's history database, so they survive a restart ([ADR 0016](decisions/0016-history-in-a-local-sqlite-database.md),
+The latest messages in and out (up to 50), newest first. The whole document stays within 15 KiB. The
+bound counts the bytes as published, in which a control character takes 6 (`\u0001`): a few long
+texts from senders whose names and texts are full of them leave about 10 messages in the document,
+long plain ones about 30. The database keeps each of them (`history export`, #114). They are kept in
+the gateway's history database, so they survive a restart
+([ADR 0016](decisions/0016-history-in-a-local-sqlite-database.md),
 [configuration](configuration.md)).
 
 ```json
@@ -860,16 +861,15 @@ listed first came later: to list them oldest first, reverse the list, then sort 
 stable sort; or use the list's order. After the host's clock went back, a later message can have
 an earlier `at` and is listed below the earlier one.
 
-`name` is the sender's contact name, for channels the **claimed** name from the text; for
-outgoing messages the recipient. `state` is the final delivery state of an outgoing message
-(`confirmed`, `failed`, `expired`, or `sent` for a channel). Requests refused at once
-(`rejected`, `duplicate`) are not in the history. Of the messages received on channels, the
-document has only those of the channels that are published (`[messages] publish_channels`,
-`ignore_channels`): since 2.1 also at the start, when the history database still holds messages
-of other channels that an earlier version kept, and it then shows the newest of the rest (#103).
-Since 2.2, with `publish_channels = "targets"`, the start deletes those from the history database
-for good, and the log says how many (#136). The gateway's own messages to a channel target stay in
-both, also when that channel is ignored.
+`name` is the sender's contact name, for channels the **claimed** name from the text; for outgoing
+messages the recipient. `state` is the final delivery state of an outgoing message (`confirmed`,
+`failed`, `expired`, or `sent` for a channel). Requests refused at once (`rejected`, `duplicate`)
+are not in the history. Of the messages received on channels, the document has only those of the
+channels that are published (`[messages] publish_channels`, `ignore_channels`), also when the
+history database still holds others, and then shows the newest of the rest (#103); with
+`publish_channels = "targets"` every start deletes those from the history database for good, and the
+log says how many (#136). The gateway's own messages to a channel target stay in both, also when
+that channel is ignored.
 
 Since 2.1 every entry also has these keys, `null` when they do not apply or are not known (a
 message from an earlier version):
@@ -1088,7 +1088,7 @@ read, also when nothing was written. A bare key and a claim drawn as nothing alo
 | `event_type` | Meaning |
 | --- | --- |
 | `added`, `removed` | the table read shows the change: the request's result. The device, the documents and the recipient exist when it arrives |
-| `forgotten` | a remove with `forget` of a key the table lacks: the gateway forgot that former contact, after the events of the table read that found it gone; the radio was not asked, on any firmware |
+| `forgotten` | a remove with `forget` of a key the table lacks: the gateway forgot that former contact, after the events of the table read that found it gone; nothing was written to the radio, on any firmware |
 | `refused` | a check said no; **nothing was written** |
 | `failed` | the write went to the radio, and the change is not confirmed |
 

@@ -5,10 +5,10 @@ design is in [design §6.12](design.md#612-translations) and
 [ADR 0019](decisions/0019-internationalisation-with-gettext.md); the rules for code that shows a
 text are in [development.md](development.md#translations).
 
-2.1.0 ships English and German: the command line, the installer, the names in Home Assistant
-and the dashboard, each in both. Every other language comes as a contribution: the catalog files
-of [Adding a language](#adding-a-language), in one pull request. A language is offered only when
-its texts are complete.
+The gateway ships English and German: the command line, the installer, the names in Home Assistant
+and the dashboard, each in both. Every other language comes as a contribution: the catalog files of
+[Adding a language](#adding-a-language), in one pull request. A language is offered only when its
+texts are complete.
 
 ## What is translated
 
@@ -83,12 +83,10 @@ authentication) needs the note, or a place in the test's list of texts that are 
 (`tests/test_translations.py`).
 
 German is the project's own language: the project started in it, writes its catalogs and its
-maintainer reads them, so a German text needs no second speaker (the maintainer's decision for
-2.1.0). A new or changed German security text is still translated back by machine and compared
-with the English before it is merged. Other German texts are not read one by one: the maintainer
-opens an issue for a text to change when using the gateway, and a text without one stands (the
-maintainer's decision of 2026-12-03; from 2026-12-01 the agent's pull requests listed theirs in
-#206). Every other language is reviewed as above.
+maintainer reads them, so a German text needs no second speaker. A new or changed German security
+text is still translated back by machine and compared with the English before it is merged. Other
+German texts are not read one by one: the maintainer opens an issue for a text to change when using
+the gateway, and a text without one stands. Every other language is reviewed as above.
 
 ## Home Assistant names
 
