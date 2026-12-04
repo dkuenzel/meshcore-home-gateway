@@ -454,6 +454,7 @@ the decoder, `st.binary()`. Each rule has a test of its own:
 | The change is neutral: taken without a question by an unattended update | `tests/test_review.py::test_a_changed_default_the_file_does_not_set_changes_now` |
 | The update review carries no text from the mesh | `tests/test_review.py::test_no_item_carries_text_from_the_mesh` |
 | *Settings* explains the setting with the review's reason | `tests/test_dashboard.py::test_settings_explain_the_cleaning_of_received_text_with_the_reason_it_is_recommended` |
+| *Settings* gives that reason once while its recommendation is open | `home-assistant/tests/test_gateway.py::test_settings_mark_open_and_kept_recommendations` |
 
 The snapshot of the public interfaces records the changed default.
 
@@ -476,8 +477,8 @@ as kept; the room of a channel text from the decoded name; a link's claim, a lab
 node's name as it came; the key's digits in a result for no claimed name; the uncut claim when no
 whole character fits; the claimed name not canonical after its cut; a command's arguments as they
 came; `%s` for the radio's name or version; `LINE_UNSAFE` without format characters, or either
-command-line encoder with controls only; the *Settings* row with a text of its own; a run of tags
-kept. The run at acceptance is in its pull request.
+command-line encoder with controls only; the *Settings* row with a text of its own, or with its
+reason again as *Why*; a run of tags kept. The run at acceptance is in its pull request.
 
 ## Pros and Cons of the Options
 

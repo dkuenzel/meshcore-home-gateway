@@ -680,13 +680,14 @@ async def test_settings_mark_open_and_kept_recommendations(
     reason = (
         "Removes control, direction and hidden characters from received names and texts; emoji "
         "stay."
-    )  # the row's explanation is the reason of the recommendation (ADR 0034)
+    )  # the row's explanation is the reason of the recommendation (ADR 0034): not again as Why
     assert (
         f"<td>Received names and texts cleaned</td><td>off<br><small>{reason} "
         "<code>[messages]</code> <code>clean_received</code></small>"
+        "<br><small>Recommended since 2.3.0: on</small>"
+        "<br><small>Your administrator decides at the next update, or now with the installer"
     ) in said
-    assert f"<br><small>Recommended since 2.3.0: on</small><br><small>Why: {reason}" in said
-    assert "Your administrator decides at the next update, or now with the installer" in said
+    assert said.count(reason) == 1
     assert (
         "<br><small>This value is kept on purpose by your administrator; another is "
         "recommended since 2.2.0.</small>"
