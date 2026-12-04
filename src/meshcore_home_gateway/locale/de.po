@@ -2617,11 +2617,6 @@ msgctxt "dashboard"
 msgid "Another contact's key starts the same, so the radio could not tell them apart. Compare the whole key with the node's own screen."
 msgstr "Der Schlüssel eines anderen Kontakts beginnt genauso, daher konnte das Funkgerät die beiden nicht unterscheiden. Vergleiche den ganzen Schlüssel mit der Anzeige auf dem Knoten selbst."
 
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
-msgid "Another device took the radio's network link."
-msgstr "Ein anderes Gerät hat die Netzwerkverbindung zum Funkgerät übernommen."
-
 #. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -2670,20 +2665,13 @@ msgctxt "dashboard"
 msgid "Ask your administrator to make the dashboard again."
 msgstr "Bitte die Admins, das Dashboard neu zu erstellen."
 
-#. version and running are versions of the gateway, such as 2.1.0
-#: src/meshcore_home_gateway/dashboard.yaml
-#, python-brace-format
-msgctxt "dashboard"
-msgid "Ask your administrator to update the gateway to {version}."
-msgstr "Bitte die Admins, das Gateway auf {version} zu aktualisieren."
-
 #. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Asked, but no answer for a day: it does not allow this home, does not have it as a contact, or is out of range."
 msgstr "Abgefragt, aber seit einem Tag keine Antwort: Es lässt dieses Zuhause nicht zu, hat es nicht als Kontakt oder ist außer Reichweite."
 
-#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Asking"
@@ -2794,7 +2782,7 @@ msgctxt "dashboard"
 msgid "Bandwidth"
 msgstr "Bandbreite"
 
-#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
 #. volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3004,7 +2992,7 @@ msgctxt "dashboard"
 msgid "Contacts with a device"
 msgstr "Kontakte mit Gerät"
 
-#. the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one
+#. the versions of this dashboard, of the gateway and of the radio, a newer version of the gateway that its daily check found, and whether the gateway checks daily for a new one
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Daily check for a new version"
@@ -3164,6 +3152,11 @@ msgstr "Befunde: noch keine gemeldet."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "Findings: nothing beyond the parts above."
+msgstr "Befunde: nichts über die Teile oben hinaus."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "Findings: nothing found."
 msgstr "Befunde: nichts gefunden."
 
@@ -3177,13 +3170,6 @@ msgstr "Befunde: dieses Gateway meldet sie nicht (vor 2.3)."
 msgctxt "dashboard"
 msgid "Firmware"
 msgstr "Firmware"
-
-#. where is where a finding is fixed, such as the container's system
-#: src/meshcore_home_gateway/dashboard.yaml
-#, python-brace-format
-msgctxt "dashboard"
-msgid "Fixed in: {where}"
-msgstr "Behoben in: {where}"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3202,6 +3188,11 @@ msgstr "Für Admins"
 msgctxt "dashboard"
 msgid "For your administrator: Home Assistant has no entity of node {node}. Check MQTT discovery, or make this dashboard for the right node."
 msgstr "Für Admins: Home Assistant hat keine Entität des Knotens {node}. Prüfe die MQTT-Erkennung, oder erstelle dieses Dashboard für den richtigen Knoten."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "For your administrator: Home Assistant lists a newer version under Settings › System › Updates, with what it brings."
+msgstr "Für Admins: Home Assistant listet eine neuere Version unter Einstellungen › System › Updates auf, mit dem, was sie bringt."
 
 #. the menus and words of Home Assistant as its own translation names them
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -3224,8 +3215,8 @@ msgstr "Für Admins: Gib jedem Gateway ein eigenes Kontaktpräfix und erstelle d
 #. the menus and words of Home Assistant as its own translation names them
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "For your administrator: make this dashboard again after an update of the gateway to another major or minor version, after adding a target, and after contacts got a device: each needs its chat page and its controls."
-msgstr "Für Admins: Erstelle dieses Dashboard neu nach einem Update des Gateways auf eine andere Haupt- oder Nebenversion, nach dem Hinzufügen eines Ziels und nachdem Kontakte ein Gerät bekommen haben: Jedes Ziel und jeder Kontakt braucht seine Chatseite und seine Bedienelemente."
+msgid "For your administrator: make this dashboard again after every update of the gateway, after adding a target, and after contacts got a device: each target and contact needs its chat page and its controls."
+msgstr "Für Admins: Erstelle dieses Dashboard neu nach jedem Update des Gateways, nach dem Hinzufügen eines Ziels und nachdem Kontakte ein Gerät bekommen haben: Jedes Ziel und jeder Kontakt braucht seine Chatseite und seine Bedienelemente."
 
 #. who is a contact's name; real is the entity ID of the contact's switch or button on this gateway; the menus as Home Assistant's own translation names them
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -3299,7 +3290,7 @@ msgctxt "dashboard"
 msgid "GPS off, location not allowed in the app, sharing switched off, asking off (Contacts), or the last position is older than this home keeps one."
 msgstr "GPS aus, Standort in der App nicht erlaubt, Teilen ausgeschaltet, Abfrage aus (Kontakte) oder die letzte Position älter, als dieses Zuhause eine behält."
 
-#. the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one
+#. the versions of this dashboard, of the gateway and of the radio, a newer version of the gateway that its daily check found, and whether the gateway checks daily for a new one
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Gateway"
@@ -3340,12 +3331,6 @@ msgstr "Gateway: Funkeinstellungen"
 msgctxt "dashboard"
 msgid "Green: all fine."
 msgstr "Grün: alles in Ordnung."
-
-#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
-msgid "Heard"
-msgstr "Gehört"
 
 #. security text (docs/translations.md): what a tick proves and what it does not; a confirmation that came too soon may be forged
 #. Return (↵) is the keyboard's key: the same word as in the name beside a chat's Send button (Return, then Send); Add at once names the list above as its label begins
@@ -3511,6 +3496,11 @@ msgstr "Dauert das länger als ein paar Minuten, sag den Admins Bescheid."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "In a shell of the container, meshcore-home-gateway doctor lists them all, with those of the parts."
+msgstr "In einer Shell im Container listet meshcore-home-gateway doctor alle auf, auch die der Teile."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "In the MeshCore app: Contacts, Add, Scan QR code."
 msgstr "In der MeshCore-App: Kontakte, Hinzufügen, QR-Code scannen."
 
@@ -3652,6 +3642,12 @@ msgstr "Arten von Nachrichten"
 msgctxt "dashboard"
 msgid "Language of names"
 msgstr "Sprache der Namen"
+
+#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Last heard"
+msgstr "Zuletzt gehört"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3831,6 +3827,12 @@ msgctxt "dashboard"
 msgid "New: a message arrived less than 15 minutes ago."
 msgstr "Neu: Eine Nachricht kam vor weniger als 15 Minuten an."
 
+#. the versions of this dashboard, of the gateway and of the radio, a newer version of the gateway that its daily check found, and whether the gateway checks daily for a new one
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Newer version"
+msgstr "Neuere Version"
+
 #. reason says why, such as the radio did not answer
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
@@ -3959,6 +3961,11 @@ msgstr "Seit einer Zeit nicht gehört folgt, wenn das Gateway beim Zuhören län
 msgctxt "dashboard"
 msgid "Not listed here yet: {names}. Ask your administrator to make the dashboard again."
 msgstr "Hier noch nicht aufgeführt: {names}. Bitte die Admins, das Dashboard neu zu erstellen."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Not listed here: the radio's clock, its link and the free disk, which the parts above show."
+msgstr "Nicht hier aufgeführt: die Uhr des Funkgeräts, die Verbindung zu ihm und der freie Speicherplatz, die die Teile oben zeigen."
 
 #. names are the contacts' names, separated by commas
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -4187,13 +4194,6 @@ msgctxt "dashboard"
 msgid "Only turn it on for people who agreed."
 msgstr "Schalte die Abfrage nur für Personen ein, die zugestimmt haben."
 
-#. a finding of the gateway (ADR 0040); mb is a whole number of megabytes
-#: src/meshcore_home_gateway/dashboard.yaml
-#, python-brace-format
-msgctxt "dashboard"
-msgid "Only {mb} MB of disk left."
-msgstr "Nur noch {mb} MB Speicherplatz frei."
-
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Open the map"
@@ -4327,7 +4327,7 @@ msgctxt "dashboard"
 msgid "Radio disconnected."
 msgstr "Funkgerät getrennt."
 
-#. the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one
+#. the versions of this dashboard, of the gateway and of the radio, a newer version of the gateway that its daily check found, and whether the gateway checks daily for a new one
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Radio firmware"
@@ -4339,7 +4339,7 @@ msgctxt "dashboard"
 msgid "Radio link"
 msgstr "Verbindung zum Funkgerät"
 
-#. the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one
+#. the versions of this dashboard, of the gateway and of the radio, a newer version of the gateway that its daily check found, and whether the gateway checks daily for a new one
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Radio model"
@@ -4539,8 +4539,8 @@ msgstr "Langsamste Reaktion, letzte Stunde"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "Some cards may be missing or empty until your administrator updates one of them."
-msgstr "Manche Karten können fehlen oder leer sein, bis die Admins eines der beiden aktualisieren."
+msgid "Some cards may be missing or empty until your administrator makes the dashboard again."
+msgstr "Manche Karten können fehlen oder leer sein, bis die Admins das Dashboard neu erstellen."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -5272,20 +5272,6 @@ msgctxt "dashboard"
 msgid "The radio's clock is {d} behind."
 msgstr "Die Uhr des Funkgeräts geht {d} nach."
 
-#. a finding of the gateway (ADR 0040); seconds is a whole number
-#: src/meshcore_home_gateway/dashboard.yaml
-#, python-brace-format
-msgctxt "dashboard"
-msgid "The radio's clock is {seconds} s ahead."
-msgstr "Die Uhr des Funkgeräts geht {seconds} s vor."
-
-#. a finding of the gateway (ADR 0040); seconds is a whole number
-#: src/meshcore_home_gateway/dashboard.yaml
-#, python-brace-format
-msgctxt "dashboard"
-msgid "The radio's clock is {seconds} s behind."
-msgstr "Die Uhr des Funkgeräts geht {seconds} s nach."
-
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The radio's contact list changed: by a request here, in the MeshCore app, or by the radio itself."
@@ -5333,11 +5319,6 @@ msgstr "Die Einstellungen des Funkgeräts ließen sich nicht setzen."
 msgctxt "dashboard"
 msgid "The radio's settings: the words"
 msgstr "Einstellungen des Funkgeräts: die Begriffe"
-
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
-msgid "The same list shows in a shell of the container: meshcore-home-gateway doctor."
-msgstr "Dieselbe Liste zeigt eine Shell im Container: meshcore-home-gateway doctor."
 
 #. the help on writing. Return (↵) is the keyboard's key: the word the phone keyboards of your language show, with the sign ↵, and the same word as in the name beside the Send button (Return, then Send); Send and Write to {name} as their labels are translated. name is the chat's title; minutes, room, window and seconds are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -5429,10 +5410,10 @@ msgstr "Sie werden einzeln gesendet, sobald Funkgerät und Sendezeit es erlauben
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "Things easily missed that the gateway found: each says what it is and where it is fixed."
-msgstr "Leicht Übersehenes, das das Gateway gefunden hat: jeder Befund sagt, was er ist und wo er behoben wird."
+msgid "Things easily missed that the gateway found: each says what it is and where to fix it."
+msgstr "Leicht Übersehenes, das das Gateway gefunden hat: jeder Befund sagt, was er ist und wo er zu beheben ist."
 
-#. the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one
+#. the versions of this dashboard, of the gateway and of the radio, a newer version of the gateway that its daily check found, and whether the gateway checks daily for a new one
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "This dashboard"
@@ -5766,11 +5747,6 @@ msgstr "Wenn etwas nicht stimmt"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "When the dashboard and the gateway differ in the first two numbers, Overview says which one to update."
-msgstr "Unterscheiden sich Dashboard und Gateway in den ersten beiden Zahlen, sagt die Übersicht, welches aktualisiert werden muss."
-
-#: src/meshcore_home_gateway/dashboard.yaml
-msgctxt "dashboard"
 msgid "When the gateway last heard the device: a message, an advert, or an answer to asking."
 msgstr "Wann das Gateway das Gerät zuletzt gehört hat: eine Nachricht, ein Advert oder eine Antwort auf die Abfrage."
 
@@ -5811,6 +5787,13 @@ msgstr "Wo das Gerät bei seiner letzten Antwort war; der Name eines Orts, wenn 
 msgctxt "dashboard"
 msgid "Where the household's devices were in the last 24 hours."
 msgstr "Wo die Geräte des Haushalts in den letzten 24 Stunden waren."
+
+#. where is where to fix a finding, such as the container's system
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Where to fix it: {where}"
+msgstr "Zu beheben in: {where}"
 
 #. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -6067,6 +6050,11 @@ msgstr "Die Admins halten diesen Chat für Automatisierungen frei: Das Gateway s
 msgctxt "dashboard"
 msgid "Your administrator keeps this contact on the radio on purpose."
 msgstr "Die Admins behalten diesen Kontakt absichtlich auf dem Funkgerät."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Your administrator makes this dashboard again after every update of the gateway; until then, Overview says that the versions differ."
+msgstr "Die Admins erstellen dieses Dashboard nach jedem Update des Gateways neu; bis dahin sagt die Übersicht, dass sich die Versionen unterscheiden."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6714,28 +6702,28 @@ msgid "not asked: look-alike"
 msgstr "nicht abgefragt: ähnlicher Schlüssel"
 
 #. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
-#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "not heard for a day"
 msgstr "seit einem Tag nicht gehört"
 
 #. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
-#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
 msgid "not heard for {days} days"
 msgstr "seit {days} Tagen nicht gehört"
 
-#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
 msgid "not heard for {hours} h"
 msgstr "seit {hours} h nicht gehört"
 
-#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
@@ -6808,7 +6796,7 @@ msgctxt "dashboard"
 msgid "not taken by the radio"
 msgstr "vom Funkgerät nicht übernommen"
 
-#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "not yet"
@@ -6820,7 +6808,7 @@ msgstr "noch nicht"
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
 #. the settings of the radio; budget and burst are seconds, such as 36 and 2.5, written with this language's decimal mark
-#. the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one
+#. the versions of this dashboard, of the gateway and of the radio, a newer version of the gateway that its daily check found, and whether the gateway checks daily for a new one
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "off"
@@ -6855,7 +6843,7 @@ msgstr "alte Position vom Funkgerät gelöscht"
 #. the privacy settings; messages, positions and readings are whole numbers of days
 #. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
 #. the settings of the radio; budget and burst are seconds, such as 36 and 2.5, written with this language's decimal mark
-#. the versions of this dashboard, of the gateway and of the radio, and whether the gateway checks daily for a new one
+#. the versions of this dashboard, of the gateway and of the radio, a newer version of the gateway that its daily check found, and whether the gateway checks daily for a new one
 #. whether the gateway asks this person's device for its position and battery
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -7155,7 +7143,7 @@ msgctxt "dashboard"
 msgid "the gateway's own key"
 msgstr "der eigene Schlüssel des Gateways"
 
-#. where a finding is fixed, after "Fixed in:"
+#. where to fix a finding, after "Where to fix it:"
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "the gateway's settings"
@@ -7538,7 +7526,7 @@ msgctxt "dashboard"
 msgid "{total} ({waiting} waiting over a minute)"
 msgstr "{total} (davon {waiting} seit über einer Minute wartend)"
 
-#. Heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
 #. volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
@@ -8080,7 +8068,7 @@ msgid "Direct messages sent"
 msgstr "Gesendete Direktnachrichten"
 
 #. sensor of the gateway: how many findings it has, things easily missed
-#. such as automatic updates that are off, each saying where it is fixed (ADR 0040)
+#. such as automatic updates that are off, each saying where to fix it (ADR 0040)
 #: src/meshcore_home_gateway/mqtt/discovery.py
 msgctxt "home assistant"
 msgid "Findings"

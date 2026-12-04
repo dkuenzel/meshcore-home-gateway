@@ -24,7 +24,7 @@ and no closed lists of values: this page stays normative.
 | `stats` | gateway → | yes | JSON: the radio's own measurements |
 | `counts` | gateway → | yes | JSON: what the gateway did, counted across restarts ([activity counters](#activity-counters-counts)) |
 | `update` | gateway → | yes | JSON: the installed version and a newer one, which the daily check found ([update](#update-update)) |
-| `findings` | gateway → | yes | JSON: what is easily missed, as codes, each with where it is fixed ([findings](#findings-findings)) |
+| `findings` | gateway → | yes | JSON: what is easily missed, as codes, each with where to fix it ([findings](#findings-findings)) |
 | `contacts` | gateway → | yes | JSON index of the radio's contact table |
 | `contacts/<key>` | gateway → | yes | JSON per contact, `<key>` its full public key in lower-case hex; cleared (empty retained message) when the contact leaves the table |
 | `contacts/<key>/send` | → gateway | must not be | UTF-8 text for a companion in the contact table |
@@ -513,7 +513,7 @@ gateway running, the finding `update_check_failing` says so ([findings](#finding
 
 ## Findings: `findings`
 
-Retained; what is easily missed, as codes, each saying where it is fixed
+Retained; what is easily missed, as codes, each saying where to fix it
 ([ADR 0040](decisions/0040-findings-as-codes-where-the-household-is.md)). The same checks as
 `meshcore-home-gateway doctor`, which prints them in the command line's language; a front end
 words each code in its own. `doctor` runs the checks itself, except those only the running
@@ -537,7 +537,7 @@ takes clients without a user name.
 | `total` | how many findings there are; `findings` lists at most 32, within 15 KiB, the problems first, and `truncated` is `true` when it lists fewer |
 | `findings[].code` | what was found (below); a code keeps its meaning within a major version, and new ones come |
 | `findings[].level` | `warning` or `problem` |
-| `findings[].where` | where it is fixed: `gateway` (its configuration, `config review` or `config.toml` and a restart, or the gateway itself), `installer` (the installer on the Proxmox host: `--update`, `--reconfigure`), `host` (the container's system), `radio` (its firmware, its plug) or `meshcore_app` (a companion's app) |
+| `findings[].where` | where to fix it, so that the household knows whom to ask: `gateway` (its configuration, `config review` or `config.toml` and a restart), `installer` (the installer on the Proxmox host: `--update`, `--reconfigure`), `host` (the container's system, also a restart of the gateway or of the container), `radio` (the radio itself: its firmware, its reset button) or `meshcore_app` (a companion's app) |
 | `findings[].since` | when this run of the gateway first found it; a number it names may change meanwhile |
 | `findings[].values` | only what the code's text names, never more of a key than its first 12 digits, no password, host or address |
 
@@ -552,7 +552,7 @@ takes clients without a user name.
 | `mqtt_without_tls` | gateway | | a broker connection without TLS to another host |
 | `log_level_debug` | gateway | | `log_level = "debug"` |
 | `radio_over_tcp` | gateway | | a radio over TCP, which has no authentication |
-| `update_waits_for_restart` | gateway | | an update replaced what the service loaded; it restarts by itself once nothing is on its way |
+| `update_waits_for_restart` | host | | an update replaced what the service loaded; it restarts by itself once nothing is on its way |
 | `updates_not_installed` | installer | | unattended-upgrades is not installed: `--update` installs it |
 | `disk_low` | host | `free_mb` | less than 100 MB free where the state is kept (a problem) |
 | `updates_off` | host | `setting` | apt's setting that keeps the security updates from being installed |
@@ -562,7 +562,7 @@ takes clients without a user name.
 | `radio_untested_firmware` | radio | `firmware` | firmware the gateway is not tested with: it takes no contact requests |
 | `radio_clock_ahead`, `radio_clock_behind` | radio | `seconds` | the radio's clock more than 60 s off the host's |
 | `radio_link_contested` | radio | | another client took the radio's TCP link in the last hour |
-| `radio_replugged` | radio | | the radio was plugged in again and got another device number, which the container gets when it starts again (a problem) |
+| `radio_replugged` | host | | the radio was plugged in again and got another device number, which the container gets when it starts again (a problem) |
 | `radio_download_mode` | radio | | an ESP32 radio restarted into its download mode and waits for a firmware upload, until it answers again (a problem) |
 
 ## Contacts: `contacts` and `contacts/<key>`

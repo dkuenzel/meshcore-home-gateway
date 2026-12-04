@@ -24,15 +24,17 @@ from test_contract import RADIO, fire, make_config, problems, state_document
 from test_overview import health
 from visibility import household_viewer
 
-from meshcore_home_gateway import dashboard
+from meshcore_home_gateway import dashboard, i18n
 from meshcore_home_gateway.config_view import review_section, shown_settings, target_settings
 from meshcore_home_gateway.core.commands import REFUSALS_KEPT, Refusal
 from meshcore_home_gateway.core.contacts import Contact
 from meshcore_home_gateway.core.mesh import Node
 from meshcore_home_gateway.core.model import InboundMessage, MessageKind, Position
-from meshcore_home_gateway.findings import CODES
+from meshcore_home_gateway.core.release import Release
+from meshcore_home_gateway.findings import CLOCK_OFF_S, CODES
 from meshcore_home_gateway.findings_board import FindingsBoard
 from meshcore_home_gateway.mqtt.payloads import received_payload
+from meshcore_home_gateway.update_notice import document as update_document
 from meshcore_home_gateway.views import config_document, contact_event, iso, refused_document
 from test_contact_devices import ALICE, ALICE_NODE, COMPANION, Broker
 from test_dashboard import (
@@ -68,6 +70,8 @@ WHO = "Why can't I change this here?"  # the first card of Settings, by its help
 HINT = "set listed"
 WHERE = "Why someone is missing or not current"  # Where everyone is, by its help
 HOME = Position(52.37, 9.73)
+# the findings the parts of Health show, which the findings card leaves out (ADR 0040, amended)
+SHOWN_BY_THE_PARTS = {"radio_clock_ahead", "radio_clock_behind", "radio_link_contested", "disk_low"}
 # what a card that shows the gateway's reports says while it is offline: Home Assistant drops
 # the attributes of an unavailable entity, so its values would read as never reported
 GONE = "<div>The gateway is offline: this shows again when it is back.</div>"
@@ -145,6 +149,14 @@ async def test_health_names_the_parts_that_need_a_look_and_counts_as_the_status_
     assert row(said, "Program errors, last hour") == "2"
     await fire(hass, topics.state, health(history="broken"))
     assert render(hass, health_card).startswith("<div>One part needs a look: Message history.")
+    # the radio's clock as the gateway's finding tells it (ADR 0040, amended): on time up to
+    # findings.CLOCK_OFF_S, off beyond it
+    await fire(hass, topics.state, health() | {"radio_clock_offset_s": CLOCK_OFF_S})
+    assert row(render(hass, health_card), "Radio clock") == "on time"
+    await fire(hass, topics.state, health() | {"radio_clock_offset_s": -2 * CLOCK_OFF_S})
+    said = render(hass, health_card)
+    assert said.startswith("<div>One part needs a look: Radio clock.")
+    assert row(said, "Radio clock") == "2 min behind"
     hass.states.async_remove(PENDING)
     assert row(render(hass, health_card), "Messages on their way") == NONE
     await fire(hass, topics.availability, "offline")
@@ -154,7 +166,7 @@ async def test_health_names_the_parts_that_need_a_look_and_counts_as_the_status_
     assert problems(caplog) == []
 
 
-async def test_the_findings_say_what_was_found_and_where_it_is_fixed(
+async def test_the_findings_say_what_was_found_and_where_to_fix_it(
     hass: HomeAssistant,
     mqtt: Any,
     hass_ws_client: Any,
@@ -162,24 +174,38 @@ async def test_the_findings_say_what_was_found_and_where_it_is_fixed(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """ADR 0040: each finding in words with where it is fixed, a problem in bold; nothing
-    found, a gateway before 2.3 and an offline one each say so; every code has its words."""
+    """ADR 0040: each finding in words with where to fix it, a problem in bold; nothing
+    found, a gateway before 2.3 and an offline one each say so; every code has its words. The
+    radio's clock, its link and the free disk are left to the parts of *Health* above (ADR 0040,
+    amended): one cause, one message."""
     config = make_config()
     loaded = await made(hass, hass_ws_client, config, tmp_path)
     topics = await gateway(hass, config)
     findings_card = card(cards(loaded, "gateway"), FINDINGS)
     assert render(hass, findings_card).startswith("<div>Findings: none reported yet.</div>")
     board = FindingsBoard(config, lambda _: None, state_dir=None)
-    board.radio({"radio_clock_offset_s": 90.0}, None)
+    board.restart_waiting(("libssl3",))
+    board.radio({"radio_clock_offset_s": 90.0, "radio_link_contested": True}, None)
     await fire(hass, topics.findings, board.document(), retain=True)
     said = render(hass, findings_card)
-    assert "<li>The radio's clock is 90 s ahead.<br><small>Fixed in: the radio</small></li>" in said
+    waits = "An update waits: the gateway restarts once no message is on its way."
+    assert f"<li>{waits}<br><small>Where to fix it: the container's system</small></li>" in said
+    assert "clock" not in said.split("<details>")[0]
+    assert "link" not in said.split("<details>")[0]
     entry = {"level": "problem", "where": "host", "since": iso(time.time()), "values": {}}
     every = [entry | {"code": code, "values": {"free_mb": 42}} for code in CODES]
     await fire(hass, topics.findings, {"total": len(every), "findings": every})
     said = render(hass, findings_card)
     assert "<code>" not in said  # every code has its words
-    assert "<li><b>Only 42 MB of disk left.</b><br><small>Fixed in: the container's system" in said
+    listed = said.split("<details>")[0]
+    assert listed.count("<li>") == len(CODES) - len(SHOWN_BY_THE_PARTS)
+    replugged = "The radio was plugged in again: the container gets it when it starts again."
+    assert f"<li><b>{replugged}</b><br><small>Where to fix it: the container's system" in said
+    assert "disk" not in listed
+    shown = [entry | {"code": code} for code in sorted(SHOWN_BY_THE_PARTS)]
+    await fire(hass, topics.findings, {"total": len(shown), "findings": shown})
+    said = render(hass, findings_card)
+    assert said.startswith("<div>Findings: nothing beyond the parts above.</div>\n<details>")
     await fire(hass, topics.findings, {"total": 0, "findings": []})
     assert render(hass, findings_card).startswith("<div>Findings: nothing found.</div>")
     await fire(hass, topics.availability, "offline")
@@ -879,6 +905,40 @@ async def test_settings_without_the_configuration_say_what_is_missing(
     assert row(versions, "This dashboard") == dashboard.__version__
     assert "<li>Gateway: " not in versions
     assert [await viewer.shown(settings, s) for s in sections] == [False] * 4
+    assert problems(caplog) == []
+
+
+async def test_versions_name_a_newer_version_while_the_daily_check_found_one(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """ADR 0040, amended: while the gateway's update entity is on, *Versions* names the newer
+    version in one line after the gateway's own; its fold tells the administrator where Home
+    Assistant lists it (ADR 0039, amended), a menu only for the administrator (rule 17). No line
+    while none is found."""
+    config = make_config()
+    loaded = await made(hass, hass_ws_client, config, tmp_path)
+    topics = await gateway(hass, config)
+    versions = card(cards(loaded, "settings"), "Why versions matter")
+    running = state_document(known=True)["version"]
+    assert "Newer version" not in render(hass, versions)  # no check reported yet
+    found = Release("9.0.0", False, "2027-01-10", (), (), True, "2026.10", (14,), ())
+    checked = "2027-01-11T04:12:09+00:00"
+    newer = update_document(running, (found, checked), None, i18n.ENGLISH)
+    await fire(hass, topics.update, newer, retain=True)
+    said = render(hass, versions)
+    assert f"<li>Gateway: {running}</li><li>Newer version: 9.0.0</li>" in said
+    where = (
+        "For your administrator: Home Assistant lists a newer version under "
+        "Settings › System › Updates, with what it brings."
+    )
+    assert f"<li>{where}</li>" in said
+    await fire(hass, topics.update, update_document(running, (None, None), None, i18n.ENGLISH))
+    assert "Newer version" not in render(hass, versions)
     assert problems(caplog) == []
 
 

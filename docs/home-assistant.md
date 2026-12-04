@@ -79,7 +79,7 @@ firmware and public key (as serial number). Its entities, with their IDs for nod
 | `sensor.meshcore_home_gateway_radio1_queue` | diagnostic | messages waiting behind the one being sent: 0 while a single message waits for the radio, for airtime or for its acknowledgement; *Messages on their way* counts that one too (#112) |
 | `binary_sensor.meshcore_home_gateway_radio1_degraded` | problem, diagnostic | *Gateway degraded*: on while a part of the gateway is not as it should be (the history broken, the state file unwritable, an exclusion unsaved, a bug caught in the last hour, the host holding it up, the disk nearly full); the `health` section as attributes ([mqtt-api.md](mqtt-api.md#state-state), [what to do](deployment.md#5-troubleshooting)); unknown with a gateway of an earlier version |
 | `update.meshcore_home_gateway_radio1_update` | update, diagnostic; only while `[updates] check` is `true` | *Gateway update*: on while the daily check found a newer version ([configuration](configuration.md#updates)), with the release's page and a summary in the gateway's language: whether it fixes a security problem, how many new settings the update may ask about, the broker's new lines, the radio's firmware when the release is not tested with its code and takes no contact requests from it (with `[contacts] manage` on and `[radio.profile] manage` not `always`), and the dashboard, with the Home Assistant it needs when that is newer; attribute `checked_at`, when a check last succeeded. It offers no *Install*: the update runs as before ([deployment.md](deployment.md#update-reconfigure-remove)). So Home Assistant lists it only under *Settings → System → Updates*, not on the Settings page and not in the sidebar's badge, which count installable updates ([platform notes](platform-notes.md#home-assistant-mqtt)). With the check off the gateway removes the entity and clears its document |
-| `sensor.meshcore_home_gateway_radio1_findings` | diagnostic | *Findings*: how many things easily missed the gateway found, such as security updates that are off or a radio whose clock is off; the `findings` document as attributes, each finding with its code, level and where it is fixed (`gateway`, `installer`, `host`, `radio`, `meshcore_app`) ([mqtt-api.md](mqtt-api.md#findings-findings)); `meshcore-home-gateway doctor` shows the same in words |
+| `sensor.meshcore_home_gateway_radio1_findings` | diagnostic | *Findings*: how many things easily missed the gateway found, such as security updates that are off or a radio whose clock is off; the `findings` document as attributes, each finding with its code, level and where to fix it (`gateway`, `installer`, `host`, `radio`, `meshcore_app`) ([mqtt-api.md](mqtt-api.md#findings-findings)); `meshcore-home-gateway doctor` shows the same in words |
 | `event.meshcore_home_gateway_radio1_message` | event: `contact`, `channel` | every received message |
 | `event.meshcore_home_gateway_radio1_delivery` | event: `queued` … `rejected` | delivery steps of outgoing messages |
 | `sensor.meshcore_home_gateway_radio1_message_history` | timestamp | *Message history*: the time of the newest message in or out, `unknown` while there is none; the `history` document as attributes `messages` (the latest 50 at most, newest first, with their keys as in [mqtt-api.md](mqtt-api.md#history-history)), `total` and `truncated`. It stays available while the gateway is offline, so the messages stay readable |
@@ -940,28 +940,30 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
 
 * *Overview* answers whether everything is fine. Its first line says it in a colour: red for
   act now (the gateway not found or offline, the radio disconnected or taken over by another
-  program), blue for no report yet or messages that have waited over a minute, yellow when
-  something needs a look, naming the first problem, and green for *All fine*. Below it, the links
-  to *Map*, *Gateway*, *Settings* and *Help*, then a card for each problem while it exists, each
-  with what to do: another program took the radio's link (red), a fault in the gateway, a node
-  nearby that imitates a contact (named after that contact), a contact with remote access to the
-  radio, a position broadcast to everyone, the radio's settings changed or not set, asking for
-  position and battery paused, the radio's clock far off, a full contact table, and a gateway of
-  another major or minor version than the dashboard's (which of the two to update). The card of a
-  position broadcast to everyone says to make sure in the MeshCore app that sharing the location
-  in adverts is off, then to send an advert near this home's radio: until the gateway has read a
-  device's newest advert, it goes by the position the radio remembers, so the card can come back
-  after an update or a restart ([companions.md](companions.md#positions-in-adverts)). It lists
-  each device with its state and when it was last heard. The first line names the problem, the
-  card who and what to do. A device the gateway has not heard for a day of listening does not
-  count (#168): most likely it broadcasts nothing now. The gateway decides it (the attribute
-  `recent` of *Companion position in adverts*, [presence](mqtt-api.md#presence)): the time it
-  was stopped or its radio was away is no silence. Its row says how long it has not been heard
-  and since when, with the fact that its adverts carried its position until then, muted, or that
-  it was not heard yet; with only such devices the card turns blue, and the first line counts it
-  as a note. An advert the radio took whose report did not reach the gateway, such as one
-  dropped over TCP, does not count as heard: the card's fold says to send an advert from a
-  device listed as not heard that is on.
+  program; with the radio disconnected, what the gateway found at the radio itself, such as its
+  download mode and the reset button that ends it), blue for no report yet or messages that have
+  waited over a minute, yellow when something needs a look, naming the first problem, and green for
+  *All fine*. Below it, the links to *Map*, *Gateway*, *Settings* and *Help*, then a card for each
+  problem while it exists, each with what to do: another program took the radio's link (red), a
+  fault in the gateway, a node nearby that imitates a contact (named after that contact), a contact
+  with remote access to the radio, a position broadcast to everyone, the radio's settings changed or
+  not set, asking for position and battery paused, the radio's clock more than a minute off (where
+  the gateway's finding says so, and the parts of *Gateway*), a full contact table, and a gateway of
+  another version than the dashboard's, a patch release too (make the dashboard again, as after
+  every update). The card of a position broadcast to everyone says to make sure in the MeshCore app
+  that sharing the location in adverts is off, then to send an advert near this home's radio: until
+  the gateway has read a device's newest advert, it goes by the position the radio remembers, so the
+  card can come back after an update or a restart
+  ([companions.md](companions.md#positions-in-adverts)). It lists each device with its state and
+  when it was last heard. The first line names the problem, the card who and what to do. A device
+  the gateway has not heard for a day of listening does not count (#168): most likely it broadcasts
+  nothing now. The gateway decides it (the attribute `recent` of *Companion position in adverts*,
+  [presence](mqtt-api.md#presence)): the time it was stopped or its radio was away is no silence.
+  Its row says how long it has not been heard and since when, with the fact that its adverts carried
+  its position until then, muted, or that it was not heard yet; with only such devices the card
+  turns blue, and the first line counts it as a note. An advert the radio took whose report did not
+  reach the gateway, such as one dropped over TCP, does not count as heard: the card's fold says to
+  send an advert from a device listed as not heard that is on.
   *Latest chats* shows the three chats with the newest messages, each a link to its page, "new"
   for a message received in the last 15 minutes, and a message not sent yet as on its way.
   *Where everyone is* lists the contacts with a position, in words, and links to the map.
@@ -994,11 +996,11 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   (writing, below). A person whose device is gone, removed from
   the radio or hidden ([Contacts](#contacts)), keeps the page with the messages; its head says
   how to get the contact back.
-* *Contacts*: buttons to *Gateway*, *Settings* and *Help* at the top; *People and devices*,
-  this gateway's contacts by their devices, heard newest
-  first, each with its type (person, repeater, room or sensor), its battery and the column
-  *Asking*: whether the gateway asks its device for its position and battery and how it answers,
-  in the words of a chat's page;
+* *Contacts*: buttons to *Gateway*, *Settings* and *Help* at the top; *People and devices*, this
+  gateway's contacts by their devices, heard newest first, each with its type (person, repeater,
+  room or sensor), *Last heard* (when, as the device's sensor of that name says, and how long not
+  heard while it is quiet), its battery and the column *Asking*: whether the gateway asks its device
+  for its position and battery and how it answers, in the words of a chat's page;
   *Sensors*, the readings of the contacts that report some; *Ask for position and battery*, a
   switch for each person, and for each sensor asked for readings (`[telemetry] ask_types`);
   *Add or remove*: *Add at once: pick a node heard nearby* and *Add by key or contact link*
@@ -1035,8 +1037,9 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
 * *Gateway*: *Health*, each part of the gateway with its state, those that need a look named
   first, the messages on their way and those waiting over a minute, counted as the first line of
   *Overview* counts them, and the airtime left of the hour's budget; *Findings*, what the
-  gateway found easily missed, each in words with where it is fixed, as `doctor` lists it
-  ([mqtt-api.md](mqtt-api.md#findings-findings)); *Radio*, its name, model,
+  gateway found easily missed, each in words with where to fix it, as `doctor` lists it
+  ([mqtt-api.md](mqtt-api.md#findings-findings)), except the radio's clock, its link and the
+  free disk, which *Health* shows by the same bounds; *Radio*, its name, model,
   firmware and radio settings, how the gateway reaches it, its background noise and battery and
   a day of airtime; *Radio settings*, what the managed profile wants and what the radio has,
   with who may ask the radio for its battery, position and readings as the radio acts on it;
@@ -1062,9 +1065,10 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   button in Home Assistant* (off with `radio_controls` or `controls` off) and *Where a silent
   device was last* (how many days the map shows it, as on *Map*); and the versions of the
   dashboard, the gateway and the radio, with the *Daily check for a new version* (`[updates]`
-  `check`). A gateway before 2.1 reports no settings, and the page says so and shows only what it
-  can tell; offline, it says that instead. From 2.3, while a setting differs from what the
-  gateway's version recommends
+  `check`) and, while the check found one (*Gateway update* is on), the *Newer version*; its fold
+  tells the administrator where Home Assistant lists it with what it brings. A gateway before 2.1
+  reports no settings, and the page says so and shows only what it can tell; offline, it says that
+  instead. From 2.3, while a setting differs from what the gateway's version recommends
   ([configuration.md](configuration.md#recommended-values-and-changed-defaults)), a line at the top
   says how many, and that nothing is wrong and nothing changes until the administrator decides;
   under such a setting it says what is recommended since which version and why, for one that would
@@ -1181,8 +1185,8 @@ stays a text: written as `message: "{{ message }}"`, Home Assistant would read `
 `1.10` as numbers (sending `493023125000` and `1.1`), strip spaces around a text, and refuse
 `None`.
 
-**Make it again** after an update of the gateway to another major or minor version (*Overview*
-then shows a card with both versions) and after a roll back to one, with that version's command
+**Make it again** after every update of the gateway (until then *Overview* shows a card with
+both versions) and after a roll back, with that version's command
 ([deployment.md](deployment.md#update-reconfigure-remove)), after a target was added or a contact
 got a device that takes texts (each needs its chat page; *All chats* names the contacts without
 one), when the map's hint names a contact (one that got a position after the dashboard was made), and after the radio

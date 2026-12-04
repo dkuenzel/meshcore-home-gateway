@@ -939,8 +939,7 @@ to the administrator for now.
   ([What the script does](#what-the-script-does)).
 * **Updates.** `--update` runs on the Proxmox host
   ([Update, reconfigure, remove](#update-reconfigure-remove)); a new major version names its
-  steps in the changelog. After an update whose changelog says so (each minor and major version,
-  and each patch that changes the dashboard), after a new target and after contacts got a
+  steps in the changelog. After every update, after a new target and after contacts got a
   device, make the dashboard again and paste it into Home Assistant
   ([Dashboard](home-assistant.md#dashboard)). Making the dashboard again and updating recur with
   releases; #169 (the

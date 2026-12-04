@@ -195,9 +195,9 @@ their way, a draft and its *Send* for each chat and the configuration
   did not reach the gateway, such as one dropped over TCP or taken while the link to the radio
   was down, is no report, so the gateway takes the companion for silent until it is heard again;
   the card's fold says to send an advert from a device listed as not heard that is on.
-  *Contacts* says for each contact with *Heard* how long it was not heard, after the time, while
-  it is quiet, and *not yet* for one never heard. The rows of the other cards follow with the
-  positions of 2.3.
+  *Contacts* says for each contact under *Last heard*, after the time, how long it was not heard
+  while *Heard* says it is quiet, and *not yet* for one never heard. The rows of the other cards
+  follow with the positions of 2.3.
 * **Writing:** 2.0 offered the guide's script *Mesh message* (`script.mesh_message`) as a form
   in a tile, with a hint while the script was missing. Since 2.1 each chat page ends in the
   gateway's draft of that chat, the text entity *Write to …*, and its button *Send*: the gateway
@@ -236,10 +236,12 @@ their way, a draft and its *Send* for each chat and the configuration
   contact with a device. A hint names a tracker of this gateway whose contact's key no listed
   tracker has.
 * **The template** is `src/meshcore_home_gateway/dashboard.yaml`, package data like the catalogs,
-  filled in as text, without a YAML parser (ADR 0005): `@gw@`, `@node@`, `@version@`,
-  `@major@` and `@minor@` (its first two numbers), `@guide@` (the address of the guide of this
+  filled in as text, without a YAML parser (ADR 0005): `@gw@`, `@node@`, `@version@` (which
+  the cards compare whole with the gateway's), `@guide@` (the address of the guide of this
   version), `@decimal@` (the decimal mark of the dashboard's language, which each card's `num()`
-  writes in place of a number's point), `["@trackers@"]` (the map's trackers), `["@map@"]` (the map
+  writes in place of a number's point), `@clock_off_s@` (the seconds the radio's clock may be off
+  before the gateway's finding names it, which every card that tells the clock off compares
+  with), `["@trackers@"]` (the map's trackers), `["@map@"]` (the map
   card's entities: the trackers, then each companion's *Last known position* in blue-grey with its
   icon, ADR 0035), `["@chats@"]` (the chat pages, JSON objects
   that Jinja reads) and `["@models@"]` (each model of a contact's device with its node type).
@@ -295,7 +297,9 @@ Where the dashboard departs from ADR 0021:
    ("5 min ago") and no clock time; since 2.1 the cards show a time as a history does, "10:31",
    "yesterday 10:31" or "22 Oct 10:31", in Home Assistant's time zone.
 4. The version card of 2.0 said that the versions differ, not which is newer; since 2.1 it shows
-   only for another major or minor version and says which of the two to update.
+   only for another major or minor version and says which of the two to update; since 2.3 it
+   shows for any other version, a patch release too, and asks for the dashboard again: one
+   rule, make the dashboard again after every update.
 
 Deferred: release files per node and language, `--language` and `--output`, a second variant,
 more languages, a colour legend, a list of the gateways on the broker, and the right tracker IDs
