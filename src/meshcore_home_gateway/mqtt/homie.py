@@ -226,8 +226,8 @@ class HomieDevice:
             text = payload.decode("utf-8")
         except UnicodeDecodeError:  # refused (`invalid_utf8`); Homie's payloads are UTF-8
             return
-        # Homie 4.0.0 reflects "the assigned and processed payload": composed and canonical as
-        # every send takes it, whatever `clean_received` says (#254)
+        # Homie 4.0.0 asks the device to reflect "the assigned and processed payload": composed
+        # and canonical as every send takes it, whatever `clean_received` says (#254)
         self._publish(f"{self.base}/{key}/send", taken_text(text).encode(), False)
 
     # --- internals -------------------------------------------------------------------------------

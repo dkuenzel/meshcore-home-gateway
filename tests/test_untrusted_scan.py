@@ -33,7 +33,8 @@ What goes in (`feed`):
   press, the label of a heard node on *Add heard node*, during a window of Enrolling;
 * from the command line, on the bus: `send`, `contacts add` with a contact link that claims a
   name, with a contact card whose name's bytes are not UTF-8, and with the label of a heard node,
-  `contacts remove` and `contacts telemetry` of contacts with hostile names, and `advert`.
+  `contacts remove` and `contacts telemetry` of contacts with hostile names, a removal the radio
+  refuses among them, and `advert`.
 
 What comes out, and what each way out may hold, is `WAYS_OUT`: `scan` has a check under each of
 its names, and fails when the two differ. The command line's other commands print no name or
@@ -92,7 +93,7 @@ from meshcore_home_gateway.core.untrusted import (
 )
 from meshcore_home_gateway.mqtt import homie, manage_entities
 from meshcore_home_gateway.protocol.codec import MAX_NAME_BYTES, MAX_TEXT_BYTES
-from meshcore_home_gateway.protocol.codes import Command
+from meshcore_home_gateway.protocol.codes import Command, ErrorCode
 from meshcore_home_gateway.radio import session
 from meshcore_home_gateway.views import iso
 from meshcore_home_gateway.wiring import serve
@@ -185,6 +186,8 @@ CARD = EmulatedContact(
 ADDED_BY_SELECT = NAMES.index("\x1b[2J\x1b[31mred")
 ADDED_BY_LABEL = NAMES.index("\u202eecilA")
 REMOVED = NAMES.index("\u2066evil\u2069")  # a contact `contacts remove` removes
+# a contact whose removal the radio refuses: the result names it as the record has it
+NOT_REMOVED = NAMES.index("line\u2028break\u2029para\x85nel")
 EXCLUDED = NAMES.index("\x1b[2J\x1b[31mred")  # a companion `contacts telemetry` excludes
 CHANNEL_ROOM = 165  # bytes of a channel text in a frame of the radio (176 bytes, 11 before it)
 HOMIE_SETTLE_S = 1.0  # Homie describes the nodes again this long after a change (5 s)
@@ -382,10 +385,11 @@ WAYS_OUT = {
     "and keeps them",
     "state": "state.json, the refused commands among it: canonical with the setting",
     "cli": "listen, send, contacts list, contacts list --json, contacts add (a link, a card, a "
-    "label), contacts remove, contacts telemetry, contacts link, advert, status, status --json, "
-    "enrolling, history export (jsonl, csv), probe, probe --json, probe --list channels, "
-    "contacts and profile, and the notes of dashboard: each line, split at its line feeds only, "
-    "a line, a tab between the fields; a CSV cell that reads as a formula guarded",
+    "label), contacts remove (one the radio refuses too), contacts telemetry, contacts link, "
+    "advert, status, status --json, enrolling, history export (jsonl, csv), probe, probe --json, "
+    "probe --list channels, contacts and profile, and the notes of dashboard: each line, split "
+    "at its line feeds only, a line, a tab between the fields; a CSV cell that reads as a "
+    "formula guarded",
     "dashboard": "`dashboard`'s YAML, all of it: no character the template and ASCII do not hold, "
     "whatever the setting: names reach the cards only through Home Assistant's states",
 }
@@ -666,13 +670,15 @@ async def feed(
         ),
         "the refused commands",
     )
-    return await from_the_bus(bus, command)
+    return await from_the_bus(bus, server, emulated, command)
 
 
-async def from_the_bus(bus: OnTheBroker, command: Commands) -> dict[str, str]:
+async def from_the_bus(
+    bus: OnTheBroker, server: TcpRadioServer, emulated: EmulatedRadio, command: Commands
+) -> dict[str, str]:
     """The requests from the bus and from the command line: texts to send, one over the room, a
-    draft and its press, Enrolling with four adds (a link, a card, two heard nodes), a removal,
-    an exclusion; each until its result came."""
+    draft and its press, Enrolling with four adds (a link, a card, two heard nodes), a removal
+    and one the radio refuses, an exclusion; each until its result came."""
 
     def documents(topic: str) -> list[Any]:
         return bus.documents(f"{NODE}/{topic}")
@@ -709,6 +715,12 @@ async def from_the_bus(bus: OnTheBroker, command: Commands) -> dict[str, str]:
     outputs["contacts add label"] = await run("contacts", "add", by_label, "--wait", WAIT_S)
     removed = key(REMOVED).hex()
     outputs["contacts remove"] = await run("contacts", "remove", removed, "--wait", WAIT_S)
+    # the firmware's one error for it, "not found, or unable to remove" (MyMesh.cpp:1349-1358)
+    server.call(partial(emulated.errors.update, {Command.REMOVE_CONTACT: ErrorCode.NOT_FOUND}))
+    not_removed = key(NOT_REMOVED).hex()
+    outputs["contacts remove refused"] = await run(
+        "contacts", "remove", not_removed, "--wait", WAIT_S
+    )
     excluded = key(EXCLUDED).hex()
     outputs["contacts telemetry"] = await run(
         "contacts", "telemetry", excluded, "off", "--wait", WAIT_S
@@ -718,10 +730,10 @@ async def from_the_bus(bus: OnTheBroker, command: Commands) -> dict[str, str]:
     added = {LINK_KEY, CARD.public_key.hex()} | {
         heard_key(i).hex() for i in (ADDED_BY_SELECT, ADDED_BY_LABEL)
     }
-    wanted = {("added", k) for k in added} | {("removed", removed)}
+    wanted = {("added", k) for k in added} | {("removed", removed), ("failed", not_removed)}
     await bus.until(
         lambda: {(e["event_type"], e["key"]) for e in documents("contact")} >= wanted,
-        "the adds and the removal",
+        "the adds and the removals",
     )
     # a channel text ends with `sent`, a direct message with its acknowledgement
     final = {"confirmed", "failed", "rejected", "expired", "duplicate"}
