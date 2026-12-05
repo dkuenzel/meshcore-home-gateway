@@ -27,23 +27,26 @@ format, the command line and Home Assistant discovery are public interfaces
   the administrator that Home Assistant lists it under *Settings → System → Updates* with what it
   brings, a page only for the administrator. Make the dashboard again after the update (#185,
   [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments), amended).
-- *Enrolling* on MQTT: a request on `advert/send` with the key `enrolling` (`on`, `extend` or
-  `off`, with an `id`) opens a window of 30 minutes, extends it by 30 minutes up to 2 hours after
-  its start, or closes it. The window ends by itself, also across a restart, and is written to the
-  state file at once. While it is open the radio advertises its name and key zero hop, without a
-  position: when it opens, then every 10 minutes since its last advert, a press of *Send advert
-  nearby* included, at most 12 times in any 24 hours. The retained document `enrolling` says
-  whether a window is open, until when, when the next advert may go and, if it waits, why
+- *Enrolling* on MQTT and the command line: a request on `advert/send` with the key `enrolling`
+  (`on`, `extend` or `off`, with an `id`) opens a window of 30 minutes, extends it by 30 minutes up
+  to 2 hours after its start, or closes it. The window ends by itself, also across a restart, and is
+  written to the state file at once. While it is open the radio advertises its name and key zero
+  hop, without a position: when it opens, then every 10 minutes since its last advert, a press of
+  *Send advert nearby* included, at most 12 times in any 24 hours. The retained document `enrolling`
+  says whether a window is open, until when, when the next advert may go and, if it waits, why
   (`advert_waiting`); a copy of a request by its `id` within 10 minutes changes nothing, and more
-  than one request a second beyond a burst of 30 is refused as `rate_limited`. After the radio's
-  name changed, where the managed profile writes to the radio (`[radio.profile] manage =
-  "observe"` stops it), the gateway sends one such advert at the next status tick, counted in the
-  12, so that companions in range that have this home as a contact take the new name (an `advert`
-  event with the source `new_name`). After a factory reset or a replaced radio, which give it a new
-  key, it sends none: the finding `radio_key_changed` (a warning, fixed in the MeshCore app) names
-  the new key's first 12 digits, on the dashboard and in `doctor`, until a window opens, at most 7
-  days ([after a new name](docs/mqtt-api.md#after-a-new-name-after-a-new-key)). A contact the
-  household adds while a window is open is listed in the document (`added`, with its name, type,
+  than one request a second beyond a burst of 30 is refused as `rate_limited`.
+  `meshcore-home-gateway enrolling [on | extend | off]` sends such a request through the broker and
+  prints the document that answers it, without an action the one retained; it exits 1 when the
+  request was refused, the gateway is offline or no document came within `--wait` (30 s by default).
+  After the radio's name changed, where the managed profile writes to the radio (`[radio.profile]
+  manage = "observe"` stops it), the gateway sends one such advert at the next status tick, counted
+  in the 12, so that companions in range that have this home as a contact take the new name (an
+  `advert` event with the source `new_name`). After a factory reset or a replaced radio, which give
+  it a new key, it sends none: the finding `radio_key_changed` (a warning, fixed in the MeshCore
+  app) names the new key's first 12 digits, on the dashboard and in `doctor`, until a window opens,
+  at most 7 days ([after a new name](docs/mqtt-api.md#after-a-new-name-after-a-new-key)). A contact
+  the household adds while a window is open is listed in the document (`added`, with its name, type,
   presence, telemetry state and when the radio last asked it) and included in telemetry at once, a
   `contact` event `included` with the request `enrolling` after the add's own; a key the household
   excluded stays excluded. While the window lasts, each advert of such a device that has not

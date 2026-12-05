@@ -734,3 +734,7 @@ recommended:
   and the cap is `adverts_max_24h`, not a number of the dashboard. With `radio_controls` or
   `controls` off the switch is unavailable and Home Assistant keeps none of its attributes, so its
   row goes and the block says so in place of the steps.
+  The command line's `enrolling` with an action and `--wait 0` only sends the request and exits 0
+  once the broker took it, as `advert --wait 0` does; without an action it prints the document
+  retained, which comes with the subscription, also with `--wait 0`. A refused request prints its
+  `advert` event `refused`, as `advert` prints its event, and exits 1.

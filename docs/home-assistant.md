@@ -565,8 +565,8 @@ is no administrator, can switch *Enrolling* and press *30 minutes more*. It gran
 beyond that button and the switch *Telemetry*, which every user may switch for any contact.
 `[homeassistant] radio_controls = false`, and `controls = false` as for every control, make both
 unavailable, never removed ([configuration.md](configuration.md#homeassistant)); the request on
-MQTT keeps working. Both publish on `advert/send`, so the broker's line for *Send advert nearby*
-covers them, and Home Assistant needs no new one.
+MQTT and `meshcore-home-gateway enrolling` keep working. Both publish on `advert/send`, so the
+broker's line for *Send advert nearby* covers them, and Home Assistant needs no new one.
 
 ## Telemetry of the household's companions
 

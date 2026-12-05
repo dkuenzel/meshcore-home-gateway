@@ -1373,6 +1373,12 @@ A request is a JSON object on `advert/send` with the key `enrolling`, at most 1 
   while none is open it opens one, as `on` does.
 * `off` closes the open window at once; while none is open it changes nothing.
 
+Home Assistant's switch *Enrolling* publishes `on` and `off` without an `id`, its button
+*Enrolling: 30 minutes more* `extend`, at QoS 0 ([home-assistant.md](home-assistant.md#enrolling)).
+`meshcore-home-gateway enrolling [on | extend | off]` publishes one at QoS 1 with an `id` such as
+the one above, and prints the document with it, or without an action the one retained
+([design §6.9](design.md#69-command-line)).
+
 It is checked as an advert request is, up to `retained`: `too_large`, `invalid_utf8`,
 `invalid_request` (also for any value other than these three words, or an `id` that is no string
 as for an advert request) and `retained`; then `rate_limited`, more than one request for
