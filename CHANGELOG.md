@@ -8,6 +8,30 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+## [2.3.0a4] - 2026-12-05
+
+The fourth pre-release of 2.3: *Enrolling* (#268,
+[ADR 0038](docs/decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)), a household
+mode that ends by itself for bringing a new phone companion into this home's mesh. While the
+switch *Enrolling* is on, for 30 minutes and up to 2 hours, the radio advertises zero hop and
+without a position every 10 minutes, *Add heard node* offers the nodes heard meanwhile first, and
+a device added meanwhile is asked for telemetry at once. Also the finding `update_check_failing`
+and *Gateway update*'s line on security fixes (#185), the installer's notes after every update
+and the settings review without *Export first*
+([ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)),
+a companion's presence first and its position's state on every card of the dashboard (#184,
+[ADR 0035](docs/decisions/0035-the-companion-state-model.md)), and the fixes of a review of 2.2.1
+to 2.3.0a3: the update check, the release workflow, forgetting a contact, the bounds of received
+text, the installer and its review. It had no release check: CI, with the Home Assistant contract
+tests on 2026.10.2 and 2026.11.0, and the tests against the real firmware, checked it.
+
+For the administrator: update with the installer's `--update`. After a pre-release of 2.3 its
+review asks again about the two defaults of 2.3.0 that widen, `[telemetry] last_known_days` and
+`[updates] check`, with the value in effect preselected; an update without a person keeps what
+the pre-release had. Make the dashboard again after the update. A roll back to a pre-release
+before 2.3.0a4 clears the retained topic `enrolling` first
+([deployment.md](docs/deployment.md#update-reconfigure-remove)).
+
 ### Added
 
 - The finding `update_check_failing` (a warning, fixed in the container's system): a daily update
@@ -197,17 +221,14 @@ format, the command line and Home Assistant discovery are public interfaces
 - `config review`'s report says what taking an item does on a line of its own, in the words of
   the installer's dialog; it printed the effect's code in brackets inside a translated line
   (#273).
-
-### Removed
-
-- The settings review's answer *Export first* (`export`, also `review.<key>=export` in an
-  answers file): it took the item as *Take the recommended* does and exported nothing, and the
-  installer starts the service right after the switch, whose start deletes. The item that
-  deletes, `[messages] publish_channels = "targets"` taken from `"all"`, offers *Take*, *Keep*
-  and *Decide later* with *Keep* preselected and says how many messages the next start
-  deletes; its row in [configuration.md](docs/configuration.md#messages) says how to keep a
-  copy first. An answers file with `export` now stops the installer before it does anything
-  (#186).
+- The settings review no longer offers *Export first* (`export`, also `review.<key>=export` in
+  an answers file), which 2.3.0a1 to 2.3.0a3 had: it took the item as *Take the recommended*
+  does and exported nothing, and the installer starts the service right after the switch, whose
+  start deletes. The item that deletes, `[messages] publish_channels = "targets"` taken from
+  `"all"`, offers *Take*, *Keep* and *Decide later* with *Keep* preselected and says how many
+  messages the next start deletes; its row in [configuration.md](docs/configuration.md#messages)
+  says how to keep a copy first. An answers file with `export` now stops the installer before
+  it does anything (#186).
 
 ### Fixed
 

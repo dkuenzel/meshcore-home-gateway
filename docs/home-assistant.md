@@ -40,7 +40,7 @@ at the tag of an earlier release lists the versions of its series.
 
 | Gateway | Contract tests | Release check |
 | --- | --- | --- |
-| 2.3.0a1 – 2.3.0a3 | 2026.10.2, and 2026.11.0 from its own environment | not run (pre-releases) |
+| 2.3.0a1 – 2.3.0a4 | 2026.10.2, and 2026.11.0 from its own environment | not run (pre-releases) |
 
 ## Entities
 
