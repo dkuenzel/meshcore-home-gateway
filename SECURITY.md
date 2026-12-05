@@ -2,10 +2,9 @@
 
 ## Supported versions
 
-Fixes go into the next version of the current line. While a minor version is in pre-release (for
-example 2.3.0a4), a fix comes with its next pre-release; the latest release (for example 2.2.0)
-gets a patch release (2.2.1) unless a newer release already has the fix. Older versions get no
-fixes: update to the latest release. The changelog names the versions in scope with each release.
+Fixes go into the next version of the current line. While a minor version is in pre-release, a
+fix comes with its next pre-release; the latest release gets a patch release unless a newer
+release already has the fix. Older versions get no fixes: update to the latest release.
 
 We aim to acknowledge a report within seven days, to agree on a date for the disclosure with the
 reporter, and to publish a GitHub security advisory when the fix is released. The release's
@@ -108,12 +107,6 @@ system. The threat model, with its assets, actors and trust boundaries, is
 What GitHub enforces for this repository, as set on 2026-11-03 and 2026-11-05 (SUP-007). The
 rulesets are exported to [`.github/rulesets/`](.github/rulesets/); the settings themselves are
 the authority (`gh api repos/dkuenzel/meshcore-home-gateway/rulesets` lists them).
-
-From 2026-11-22 to 2026-12-01 the repository was private, on GitHub's free plan for personal
-accounts: GitHub enforced neither ruleset, and private vulnerability reporting, secret scanning
-and code scanning were off, as the plan offers them to public repositories only. Releases were
-tagged at once, and the one made then, 2.2.1, has no attestation (below). Since 2026-12-01 the
-repository is public again, and the list below holds again.
 
 - `main` (ruleset `main`): changes arrive by pull request and squash merge only, once the CI
   jobs passed; no force push, no deletion. No review is required: a second identity for the

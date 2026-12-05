@@ -1,6 +1,7 @@
 """Release notes come from the version's section of CHANGELOG.md, which must exist and be dated."""
 
 import importlib.util
+import re
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -136,3 +137,118 @@ def test_the_command_line_links_to_the_repository_of_the_project(
     source = release_notes.source_url()  # the project's Source URL in pyproject.toml
     assert source.startswith("https://github.com/")
     assert capsys.readouterr().out == f"- [Docs]({source}/blob/v1.0.0/docs/x.md).\n"
+
+
+# The form of a release's section (docs/development.md, Release, step 2): it opens with
+# paragraphs for the household, then for the administrator, then the known limits, and last
+# names the sections of its pre-releases, which list every change.
+FIRST_FORMED = (2, 1, 0)  # earlier releases' sections follow no form; they stay as tagged
+RELEASE = re.compile(r"^## \[(\d+)\.(\d+)\.(\d+)\] - \d{4}-\d{2}-\d{2}[ \t]*$", re.MULTILINE)
+ADMINISTRATOR, LIMITS = "For the administrator", "Known limits"
+
+
+def releases(changelog: str) -> list[str]:
+    """The releases, no pre-release, from FIRST_FORMED on that the changelog dates."""
+    found = [tuple(int(n) for n in m.groups()) for m in RELEASE.finditer(changelog)]
+    return [".".join(map(str, v)) for v in found if v >= FIRST_FORMED]
+
+
+def opening_faults(changelog: str, version: str) -> list[str]:
+    """What the opening of a release's section lacks: the text above its first ###, in
+    paragraphs: the household's changes, then For the administrator, then Known limits, and a
+    last paragraph that names its oldest and its newest pre-release."""
+    body = release_notes.section(changelog, version)
+    opening = re.split(r"^### ", body, maxsplit=1, flags=re.MULTILINE)[0]
+    paragraphs = [" ".join(p.split()) for p in re.split(r"\n[ \t]*\n", opening) if p.strip()]
+    kinds = "".join(
+        "A" if p.startswith(ADMINISTRATOR) else "L" if p.startswith(LIMITS) else "H"
+        for p in paragraphs
+    )
+    found = []
+    if not re.fullmatch(r"H+ALH?", kinds):
+        found.append(
+            f"{version}: opens with {kinds or 'nothing'} (H the household's changes, "
+            f"A '{ADMINISTRATOR}', L '{LIMITS}')"
+        )
+    pre = re.findall(rf"^## \[({re.escape(version)}(?:a|b|rc)\d+)\] - ", changelog, re.MULTILINE)
+    last = paragraphs[-1] if paragraphs else ""
+    found.extend(
+        f"{version}: its last paragraph does not name the section of {name}"
+        for name in sorted({pre[0], pre[-1]} if pre else set())
+        if not re.search(rf"(?<![\w.]){re.escape(name)}(?!\d)", last)
+    )
+    return found
+
+
+def test_a_release_section_opens_for_the_household() -> None:
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    checked = releases(text)
+    assert len(checked) >= 4, checked  # 2.1.0, 2.1.1, 2.2.0, 2.2.1
+    assert [f for v in checked for f in opening_faults(text, v)] == []
+
+
+FORMED = """\
+# Changelog
+
+## [Unreleased]
+
+## [1.1.0] - 2026-12-10
+
+The household's chats show who wrote. It ships the program of 1.1.0rc1.
+
+For the administrator: update with the installer's `--update`, then make the dashboard again.
+From 1.1.0a1, *Gateway update* cannot show this release.
+
+Known limits: a long name is cut (#1). The sections from 1.1.0a1 to 1.1.0rc1 list every change
+since 1.0.0.
+
+### Security
+
+- A fix.
+
+## [1.1.0rc1] - 2026-12-09
+
+### Fixed
+
+- A bug.
+
+## [1.1.0a1] - 2026-12-01
+
+### Added
+
+- A feature.
+
+## [1.0.0] - 2026-11-01
+
+### Added
+
+- The first release.
+"""
+
+
+def test_the_opening_check_passes_a_formed_section() -> None:
+    assert opening_faults(FORMED, "1.1.0") == []
+    assert releases(FORMED) == []  # below FIRST_FORMED
+
+
+BAD = {  # each one fault in FORMED
+    "the administrator first": FORMED.replace(
+        "The household's chats show who wrote. It ships the program of 1.1.0rc1.\n\n", ""
+    ),
+    "no known limits": FORMED.replace("Known limits: a long name is cut (#1). ", ""),
+    "limits before the administrator": FORMED.replace(
+        "For the administrator: update", "Known limits first. For the administrator: update"
+    ),
+    "no pointer to the oldest pre-release": FORMED.replace(
+        "from 1.1.0a1 to 1.1.0rc1", "of 1.1.0rc1"
+    ),
+    "entries only": FORMED.replace(
+        FORMED.partition("## [1.1.0] - 2026-12-10\n\n")[2].partition("### Security")[0], ""
+    ),
+}
+
+
+@pytest.mark.parametrize("name", sorted(BAD))
+def test_the_opening_check_finds_each_fault(name: str) -> None:
+    assert BAD[name] != FORMED, name
+    assert opening_faults(BAD[name], "1.1.0"), name

@@ -16,14 +16,13 @@ Public interface: see [compatibility](development.md#compatibility).
 * In the gateway configuration: `homeassistant.discovery = true` (the default), `prefix` equal to
   the discovery prefix and `status_topic` equal to the birth message topic in the MQTT options of
   Home Assistant (defaults `homeassistant` and `homeassistant/status`).
-* With a topic ACL on the broker, Home Assistant's user needs `readwrite` on `homeassistant/#`
-  ([mqtt-api.md](mqtt-api.md#securing-the-broker)), for the switch *Telemetry*
-  `topic write <base_topic>/<node_id>/contacts/+/telemetry`, and for writing and sending from
-  Home Assistant `topic write <base_topic>/<node_id>/homeassistant/draft/+/+/request`, and for
-  *Send advert nearby* `topic write <base_topic>/<node_id>/advert/send`, which the example ACL of
-  earlier versions lacks: without them the switch, *Send* and the advert button do nothing, and only
-  the broker's debug log shows why (`log_type debug` or `all`; in the Mosquitto add-on, `debug`
-  in its option `log_type`, not `debug: true`, which also logs passwords).
+* With a topic ACL on the broker, Home Assistant's user needs the lines that
+  `meshcore-home-gateway broker acl` prints where the gateway is installed for this configuration
+  ([mqtt-api.md](mqtt-api.md#securing-the-broker)); after an update, the installer's notes name the
+  lines that are new (`broker acl --since <old version>`). Without them the controls that write,
+  such as the switch *Telemetry*, *Send* and *Send advert nearby*, do nothing, and only the
+  broker's debug log shows why (`log_type debug` or `all`; in the Mosquitto add-on, `debug` in its
+  option `log_type`, not `debug: true`, which also logs passwords).
 * The generated dashboard ([below](#dashboard)) needs Home Assistant 2026.10 or newer: it shows
   cards by template conditions, which the frontend evaluates since 2026.10. The gateway and its
   entities keep 2026.8.
@@ -33,34 +32,15 @@ Why 2026.8: device-based discovery exists since 2024.11, the entity IDs below (f
 the `event.received` trigger without the Labs setting since 2026.7, and since 2026.8 every event
 is a state change of its own, also two events within the same millisecond.
 
-The Home Assistant releases each gateway release was tested with: the contract tests
-([testing.md](testing.md#home-assistant-contract-tests)) run against the one their environment
-pins, the release check against a real installation ([testing.md](testing.md#release-check); up to
-1.0.0 the hardware checklist). The pull request of a release adds its row.
+The Home Assistant releases each version of the current series was tested with: the contract
+tests ([testing.md](testing.md#home-assistant-contract-tests)) run against the one their
+environment pins, the release check against a real installation
+([testing.md](testing.md#release-check)). The pull request of each version adds its row; the guide
+at the tag of an earlier release lists the versions of its series.
 
 | Gateway | Contract tests | Release check |
 | --- | --- | --- |
-| 2.3.0a3 | 2026.10.2, and 2026.11.0 from its own environment | not run (pre-release) |
-| 2.3.0a2 | 2026.10.2, and 2026.11.0 from its own environment | not run (pre-release) |
-| 2.3.0a1 | 2026.10.2, and 2026.11.0 from its own environment | not run (pre-release) |
-| 2.2.1, the program of 2.2.1rc2 | 2026.10.2, and 2026.11.0 from its own environment | the maintainer's spot check of 2.2.1rc2 on Home Assistant 2026.11.3 (Home Assistant OS 18.4, frontend 20261028.8) |
-| 2.2.1rc2 | 2026.10.2, and 2026.11.0 from its own environment | none; the maintainer's use before 2.2.1 |
-| 2.2.1rc1 | 2026.10.2, and 2026.11.0 from its own environment | the browser check of #166 and #168 on 2026.10.2 and 2026.11.0; the maintainer's use before 2.2.1 |
-| 2.2.0, the program of 2.2.0rc2 | 2026.10.2, and 2026.11.0 from its own environment | the maintainer's use of 2.2.0rc2 on Home Assistant 2026.11.1 (Home Assistant OS 18.4, frontend 20261028.5) |
-| 2.2.0rc2 | 2026.10.2, and 2026.11.0 from its own environment | the browser check of 2.2.0rc1 on 2026.10.2 and 2026.11.0; the maintainer's use before 2.2.0 |
-| 2.2.0rc1 | 2026.10.2, and 2026.11.0 from its own environment | the browser check of #157, #159 and #163 on 2026.10.2 and 2026.11.0; not finished: a fix of the MQTT client followed in 2.2.0rc2 |
-| 2.1.1, the program of 2.1.1rc2 | 2026.10.2, and 2026.11.0 from its own environment | the maintainer's use of 2.1.1rc2 on Home Assistant 2026.11.1 (Home Assistant OS 18.4, frontend 20261028.5) |
-| 2.1.1rc2 | 2026.10.2, and 2026.11.0 from its own environment | the browser check of 2.1.1rc1 on 2026.10.2 and 2026.11.0; the maintainer's use before 2.1.1 |
-| 2.1.1rc1 | 2026.10.2, and 2026.11.0 from its own environment | the browser check on 2026.10.2 and 2026.11.0; not finished: the clock fixes followed in 2.1.1rc2 |
-| 2.1.0, the program of 2.1.0rc1 | 2026.10.2, and 2026.11.0 from its own environment | the browser check of 2.1.0rc1 on 2026.10.2 and 2026.11.0; the maintainer's use follows 2.1.0, as they decided |
-| 2.1.0rc1 | 2026.10.2, and 2026.11.0 from its own environment | the browser check on 2026.10.2 and 2026.11.0; the maintainer's use follows 2.1.0, as they decided |
-| 2.0.0, the program of 2.0.0rc3 | 2026.10.2 | 2026.11.0 |
-| 2.0.0rc2 | 2026.10.2 | not finished: the clock correction followed in 2.0.0rc3 |
-| 2.0.0rc1 | 2026.10.2 | stopped: the installer's self-test showed an empty report |
-| 2.0.0a1 | 2026.10.2 | not run (pre-release) |
-| 1.1.0a1 – 1.1.0a4 | 2026.10.0 | not run (pre-releases) |
-| 1.0.0, the program of 1.0.0rc1 | 2026.10.0 | 2026.10 |
-| 0.1.0a1 | 2026.10.0 | not run (pre-release) |
+| 2.3.0a1 – 2.3.0a3 | 2026.10.2, and 2026.11.0 from its own environment | not run (pre-releases) |
 
 ## Entities
 
@@ -92,7 +72,7 @@ firmware and public key (as serial number). Its entities, with their IDs for nod
 | `button.meshcore_home_gateway_radio1_write_<alias>_send` | button, one per target not in `hidden_targets` | *Send what is written to …*: sends that draft |
 | `sensor.meshcore_home_gateway_radio1_rx_rssi`, `..._rx_snr` | signal strength, diagnostic | last received packet (only with `diagnostics.publish_rx_log`; disabled until enabled in Home Assistant) |
 | `sensor.meshcore_home_gateway_radio1_contacts` | count | contacts in the radio's table; attribute `max`, and `manage_reason`: why requests to add or remove contacts are refused now (`management_off`, `no_radio`, `untested_firmware`; with `untested_firmware` a contact removed before is still forgotten), `null` while they are taken |
-| `sensor.meshcore_home_gateway_radio1_nodes` | count | nodes heard in the last 7 days that are not contacts; since 2.3 the `nodes` document as attributes: `nodes` (each with its key, name, type, times, signal, `adverts_7d` and `shares_position`), `total`, `truncated` and the look-alike and taken-name lists ([mqtt-api.md](mqtt-api.md#nodes-heard-nodes), [privacy](#privacy)) |
+| `sensor.meshcore_home_gateway_radio1_nodes` | count | nodes heard in the last 7 days that are not contacts; the `nodes` document as attributes: `nodes` (each with its key, name, type, times, signal, `adverts_7d` and `shares_position`), `total`, `truncated` and the look-alike and taken-name lists ([mqtt-api.md](mqtt-api.md#nodes-heard-nodes), [privacy](#privacy)) |
 | `event.meshcore_home_gateway_radio1_contact` | event: `added`, `removed`, `forgotten`, `hidden`, `shown`, `refused`, `failed`, `excluded`, `included`, `position_in_advert`, `position_cleared` | a contact added to or removed from the radio, a former contact forgotten, the result of a contact request (`refused`, `failed`, with `request`, `id` and `reason`), a contact excluded from telemetry or included again, a device hidden in Home Assistant and shown again, a household companion whose adverts carry its position ([example](#examples)), or the old advert position of a companion the gateway cleared from its radio's record |
 | `event.meshcore_home_gateway_radio1_node` | event: `new` | a node heard for the first time |
 | `sensor.meshcore_home_gateway_radio1_noise_floor` | signal strength (dBm), diagnostic | the radio's noise floor |
@@ -180,35 +160,34 @@ by another client of the radio, such as a phone app) gets it at once. The entiti
 | `sensor.mesh_alice_mcu_temperature` | temperature (°C), diagnostic | its processor's temperature |
 | `sensor.mesh_alice_ch2_temperature`, … | the reading's class and unit | each further reading of its answers, such as those of an environment sensor on channel 2 |
 
-Components exist only where they have data: repeaters and sensors get no notify, draft and
-message entities, room servers no notify and draft entities, and the tracker of a repeater or a
-room server appears with its first position, from its adverts; a companion's comes with its
-device and stays `unavailable` until it has a position, from its telemetry
-([companions.md](companions.md), `[telemetry]`) or its adverts.
-*Battery*, *MCU temperature* and the reading sensors appear with the first telemetry answer that
-carries them, at most 16 readings per contact. Every companion has the switch *Telemetry*,
-*Telemetry state*, *Heard*, *Last known position*, *Position in adverts* and the tracker at
-once, also while telemetry is off, so it can be included or excluded before it is asked; with
-`[telemetry] ask_types` a sensor has all but *Position in adverts*.
-Every contact has the remove button. A component, once there, stays as long as the
-contact does (Home Assistant would clear the whole device when the gateway removed a disabled
-one). The tracker is the only entity with coordinates,
-so Home Assistant's map shows each contact once; it turns `unavailable` while no position is known.
-Its attributes change when telemetry reports a confirmed move (a fix beyond `[telemetry]
-rest_radius_m` that the next answer confirms, then each fix of the trip), when an advert carries a
-changed position, and when the position switches between adverts and telemetry, so a companion at
-rest adds no state per answer. With `gps_accuracy` Home Assistant counts a companion up to 15 m
-outside a zone's radius as inside it. A position from telemetry expires when the companion stops
-answering ([below](#telemetry-of-the-households-companions)); one from adverts stays while the
-last advert the gateway checked carried it, or, before it has checked one (after the update),
-while the radio's record holds one (press *Advert* near the gateway after the update and after
-switching sharing off, [companions.md](companions.md#positions-in-adverts)).
+Components exist only where they have data: repeaters and sensors get no notify, draft and message
+entities, room servers no notify and draft entities, and the tracker of a repeater or a room server
+appears with its first position, from its adverts; a companion's comes with its device and stays
+`unavailable` until it has a position, from its telemetry ([companions.md](companions.md),
+`[telemetry]`) or its adverts. *Battery*, *MCU temperature* and the reading sensors appear with the
+first telemetry answer that carries them, at most 16 readings per contact. Every companion has the
+switch *Telemetry*, *Telemetry state*, *Heard*, *Last known position*, *Position in adverts* and the
+tracker at once, also while telemetry is off, so it can be included or excluded before it is asked;
+with `[telemetry] ask_types` a sensor has all but *Position in adverts*. Every contact has the
+remove button. A component, once there, stays as long as the contact does (Home Assistant would
+clear the whole device when the gateway removed a disabled one). At most one entity of a contact
+carries coordinates, the tracker or, while the position is last known, *Last known position*, so
+Home Assistant's map shows each contact once; the tracker turns `unavailable` while no position is
+known. Its attributes change when telemetry reports a confirmed move (a fix beyond
+`[telemetry] rest_radius_m` that the next answer confirms, then each fix of the trip), when an
+advert carries a changed position, and when the position switches between adverts and telemetry, so
+a companion at rest adds no state per answer. With `gps_accuracy` Home Assistant counts a companion
+up to 15 m outside a zone's radius as inside it. A position from telemetry expires when the
+companion stops answering ([below](#telemetry-of-the-households-companions)); one from adverts stays
+while the last advert the gateway checked carried it, or, before it has checked one, while the
+radio's record holds one (press *Advert* near the gateway after adding the companion from a key or a
+link and after switching sharing off, [companions.md](companions.md#positions-in-adverts)).
 
-* **Device names** are the contacts' names as the radio's table has them, with `[messages]
-  clean_received` (the default since 2.3) canonical. A name that shows nothing gives the
-  device the first 12 digits of the key, as an empty name always did; since 2.2 also a name made
-  only of invisible characters, such as a zero-width space, or drawn as nothing, such as a Hangul
-  filler. A name another device has gets 8 of them ([below](#adding-and-removing-contacts)).
+* **Device names** are the contacts' names as the radio's table has them, with
+  `[messages] clean_received` (the default) canonical. A name that shows nothing gives the device
+  the first 12 digits of the key: an empty name, one made only of invisible characters, such as a
+  zero-width space, or one drawn as nothing, such as a Hangul filler. A name another device has gets
+  8 digits of the key ([below](#adding-and-removing-contacts)).
 * **Entity IDs** start with `[homeassistant] contact_entity_prefix` (`mesh` by default, as in the
   table) and `_`, then the contact's name as it was when the device first
   appeared (letters and digits only, `ä` as `a`); a later rename changes the device's name, not the
@@ -344,7 +323,7 @@ sends when an acknowledgement got lost, is dropped without an answer.
 commands: each is refused as `code_locked`, without a look at its code, until the first of the
 five is an hour old. A restart of the gateway does not end it, and its log warns that someone may
 be guessing the codes. These count toward no lock: a message without a code (`code_missing`),
-such as chat that starts with a command word (since 2.2.1, #176); a code that served already
+such as chat that starts with a command word; a code that served already
 (`code_reused`); a command that came late with the right code of the time it was sent (it waited
 in the mesh or in the radio); and the commands refused while the lock holds. Chat that does not
 end in a 6-digit number cannot lock you.
@@ -594,7 +573,7 @@ advert no longer carries it.
 | Moment (EU/UK Narrow, next to the gateway) | In Home Assistant |
 | --- | --- |
 | added to the radio | its device with *Telemetry* off and *Telemetry state* `excluded` until it is switched on (a contact target or command sender: on and `waiting`); with `ask = "all"` on and `waiting`, or `no_path` if the radio has no path to it and has not heard it within 30 minutes |
-| first answer (about 76 s after the radio connects, then about every 15 minutes at rest) | *Battery*, *MCU temperature*, the readings and the tracker appear; `answering`; event `answered` |
+| first answer (about 76 s after the radio connects, then about every 15 minutes at rest) | *Battery*, *MCU temperature* and the readings appear, and the tracker shows the position; `answering`; event `answered` |
 | a lost answer | nothing: it is asked again 30 s later |
 | GPS off | `no_position` an hour after the last answer with a position; the tracker `unavailable`, the sensors stay |
 | leaves range right after an answer | at its next request and the retry: `away`, tracker and telemetry sensors `unavailable`, event `unanswered`; after about 16 minutes at rest, 2 while moving, 48 at rest behind two repeaters |
@@ -636,12 +615,11 @@ a new companion is off: the gateway asks only the companions you switch on, and 
 targets and command senders ([configuration.md](configuration.md#telemetry)). Switching one off
 excludes it as above. With `ask = "all"` every companion that is not excluded is asked.
 
-**The first hour.** With `ask = "all"`, where telemetry never ran (an update from 1.0.0, from
-1.1.0a1 with telemetry off, or a new installation), the gateway asks nobody for an hour after the
-radio first connects:
+**The first hour.** With `ask = "all"`, where telemetry never ran (a new installation, or one that
+never had telemetry on), the gateway asks nobody for an hour after the radio first connects:
 *Telemetry status* reads `paused` with the reason `first_start`, and its log names the number of
-companions it will ask. The switches and states are there meanwhile: exclude every companion that
-is not the household's. Then the status reads `on`.
+companions it will ask. The switches and states are there meanwhile: exclude every companion that is
+not the household's. Then the status reads `on`.
 
 **Telemetry status** (`sensor.meshcore_home_gateway_radio1_telemetry_status`) is `on`, `off` (in
 the configuration), `unsupported` (the radio's firmware does not take the request) or `paused`.
@@ -730,7 +708,7 @@ and shows a person instead of a tracker that is the person's current source.
 | `state`: `radio`, `battery_v`, `radio_clock_offset_s`, `radio_link_contested` (a radio over TCP), `airtime_1h_s`, `airtime_available_s`, `queue` | the sensors above |
 | `state`: `radio_name`, `public_key`, `model`, `firmware`, `frequency_mhz`, `bandwidth_khz`, `spreading_factor`, `coding_rate`, `tx_power_dbm`, `contact_link`, `version` | attributes of the radio link (`version` as `bridge_version`) |
 | `state`: `radio`; `contacts`: `manage`; `contacts/<key>`: `removable` | whether the controls that change the contacts are available |
-| `state`: `airtime_budget_s_per_hour`, `airtime_burst_s`, `airtime_burst_source` | attributes of *Airtime available*: `budget_s_per_hour`, `burst_s` and `burst_source` (`configured` or `derived`, since 2.3) |
+| `state`: `airtime_budget_s_per_hour`, `airtime_burst_s`, `airtime_burst_source` | attributes of *Airtime available*: `budget_s_per_hour`, `burst_s` and `burst_source` (`configured` or `derived`) |
 | `state`: `health` | *Gateway degraded*, with the section's keys as attributes |
 | `received`, `delivery`, `command` | every key becomes an attribute of the event entity, also the nested `command` object |
 | `rx`: `rssi_dbm`, `snr_db` | the packet sensors; `raw`, `length` and `received_at` stay on MQTT |
@@ -775,13 +753,13 @@ Assistant shows them as text, with these exceptions:
   Channels that are not targets are not published (`[messages] publish_channels = "targets"`,
   the default), and `heard_nodes = "keys"` keeps strangers' names out of Home Assistant
   ([configuration.md](configuration.md#contacts)).
-* **Characters that change how a name reads.** With `[messages] clean_received = false`, the
-  default before 2.3, names and texts keep control and direction characters: a right-to-left
-  override can make a contact's device name read as another contact's; since 2.3 such a name
-  carries the key digits that mark a name another device has. With `clean_received = true`, the
-  default since 2.3, the gateway makes texts and names canonical where they enter
-  ([configuration.md](configuration.md#messages)): without these characters, without hidden
-  Unicode tags, and with a character that draws as nothing only between two visible ones.
+* **Characters that change how a name reads.** With `[messages] clean_received = true`, the default,
+  the gateway makes texts and names canonical where they enter
+  ([configuration.md](configuration.md#messages)): without control and direction characters, without
+  hidden Unicode tags, and with a character that draws as nothing only between two visible ones.
+  With `clean_received = false`, names and texts keep control and direction characters: a
+  right-to-left override can make a contact's device name read as another contact's, though such a
+  name carries the key digits that mark a name another device has.
 * **Notifications to a phone.** An automation that passes a mesh text or name to the companion
   app hands it to an app that interprets its message: on Android it renders HTML tags in it, and
   a message that is exactly one of its command words, such as `request_location_update` or
@@ -823,8 +801,7 @@ sender's claimed one), so the card escapes them, replaces their line breaks with
 them in an HTML block on one line: in Markdown, even an escaped text such as
 `![](https://example.org/pixel.png)` or `[here](https://example.org)` becomes an image that the
 browser loads or a link, and a blank line would end the block
-([platform-notes.md](platform-notes.md#home-assistant-dashboards)). The card of 1.1.0a3 and
-earlier kept the line breaks of the sender's name: paste it again.
+([platform-notes.md](platform-notes.md#home-assistant-dashboards)).
 
 **Send a message.** Each target is a notify entity, *Send to <alias>*; it shows *unknown* until it
 sends for the first time. It has no input field of its own: it sends with the action
@@ -864,7 +841,7 @@ says that the acknowledgement's code arrived, which a stranger who guesses a fix
 too: for alerts, set `[messages] confirm_nonce` and let the recipient answer
 ([what it proves](mqtt-api.md#what-confirmed-proves)). The dashboard marks a confirmation that
 came sooner than the path allows (the attribute `suspect`). The same
-test without Home Assistant, in the gateway's container:
+test without Home Assistant, where the gateway is installed:
 `meshcore-home-gateway send --wait 60 alerts "test"`.
 
 ## How discovery behaves
@@ -977,13 +954,13 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   with their time and ✓ (sent) or ✓✓ (delivered, which the person's radio confirmed);
   a message not delivered, not sent or maybe forged in yellow, with the reason in words; one on
   its way in italics. The newest stay open as far as they fit above the field on a phone, at
-  most six, the older ones in a fold. The delivery code that `[messages] confirm_nonce` adds to every direct message is
-  hidden: the gateway publishes it only in the final delivery event and the history (#87), and
-  since 2.2 each sent message of the history says whether the gateway added it (`nonce`, #142).
-  The cards cut ` #` and 8 hex digits where it did, whatever the setting is now, and nowhere
-  else: a text of the household's that ends that way shows whole, also one sent while the
-  setting was off and still in the history after it was switched on. A message sent by 2.1 does
-  not say; for it the cards follow the setting of now, as 2.1 did: they cut while
+  most six, the older ones in a fold. The delivery code that `[messages] confirm_nonce` adds to
+  every direct message is hidden: the gateway publishes it only in the final delivery event and the
+  history (#87), and each sent message of the history says whether the gateway added it
+  (`nonce`, #142). The cards cut ` #` and 8 hex digits where it did, whatever the setting is now,
+  and nowhere else: a text of the household's that ends that way shows whole, also one sent while
+  the setting was off and still in the history after it was switched on. A message kept from a
+  version before 2.2 does not say; for it the cards follow the setting of now: they cut while
   *Configuration* says the setting is on, or while the gateway is offline and Home Assistant has
   dropped *Configuration*'s attributes, so such a message can show the other way until it leaves
   the history.
@@ -1000,29 +977,27 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   gateway's contacts by their devices, heard newest first, each with its type (person, repeater,
   room or sensor), *Last heard* (when, as the device's sensor of that name says, and how long not
   heard while it is quiet), its battery and the column *Asking*: whether the gateway asks its device
-  for its position and battery and how it answers, in the words of a chat's page;
-  *Sensors*, the readings of the contacts that report some; *Ask for position and battery*, a
-  switch for each person, and for each sensor asked for readings (`[telemetry] ask_types`);
-  *Add or remove*: *Add at once: pick a node heard nearby* and *Add by key or contact link*
-  (paste it, then tap Return), the result of the last request below them, which names a node
-  whose name shows nothing by the first 12 digits of its key,
-  the QR code of the gateway under *Let someone add this home*
-  ([above](#adding-and-removing-contacts)), and below it *Advert to radios nearby* with *Send*
-  while the button can be pressed, and a line that says for 10 minutes what became of the last
-  advert: sent, with its time and the name it carried; a press within the 10 minutes, when the
-  last went and from when the next one may go; or why not, in words, and whether it may have
-  gone out ([advert nearby](#advert-nearby)); with `radio_controls` or `controls` off a blue line
-  says so instead. Its help names the first digits of the radio's key to compare with, and,
-  unless `radio_controls` or `controls` is off, that everyone here can send it. Then a *Remove*
-  for each contact, which asks first and says that the chat and the gateway's history of the
-  contact stay ([what a removal keeps](#adding-and-removing-contacts)), and *Hidden contacts*
-  with *Show again*; and
-  *Nodes heard nearby*, the nodes you can add. While the
-  controls cannot act, a line above them says why: the gateway offline or the radio disconnected
-  (in red, as on *Overview*), `controls = false`, contact management off, the radio not reported
-  yet, or firmware the gateway is not tested with; above the switches also asking turned off in
-  the settings, while the switches still keep who would be asked. A list whose rows all hide
-  shows no empty frame.
+  for its position and battery and how it answers, in the words of a chat's page; *Sensors*, the
+  readings of the contacts that report some; *Ask for position and battery*, a switch for each
+  person, and for each sensor asked for readings (`[telemetry] ask_types`); *Add or remove*:
+  *Add at once: pick a node heard nearby* and *Add by key or contact link* (paste it, then tap
+  Return), the result of the last request below them, which names a node whose name shows nothing by
+  the first 12 digits of its key, the QR code of the gateway under *Let someone add this home*
+  ([above](#adding-and-removing-contacts)), and below it *Advert to radios nearby* with *Send* while
+  the button can be pressed, and a line that says for 10 minutes what became of the last advert:
+  sent, with its time and the name it carried; a press within the 10 minutes, when the last went and
+  from when the next one may go; or why not, in words, and whether it may have gone out
+  ([advert nearby](#advert-nearby)); with `radio_controls` or `controls` off a blue line says so
+  instead. Its help names the first digits of the radio's key to compare with, and, unless
+  `radio_controls` or `controls` is off, that everyone here can send it. Then a *Remove* for each
+  contact, which asks first and says that the gateway deletes the chat and what it kept of the
+  contact (*Remove and delete*, [Adding and removing contacts](#adding-and-removing-contacts)), and
+  *Hidden contacts* with *Show again*; and *Nodes heard nearby*, the nodes you can add. While the
+  controls cannot act, a line above them says why: the gateway offline or the radio disconnected (in
+  red, as on *Overview*), `controls = false`, contact management off, the radio not reported yet, or
+  firmware the gateway is not tested with; above the switches also asking turned off in the
+  settings, while the switches still keep who would be asked. A list whose rows all hide shows no
+  empty frame.
 * *Map*: the contacts with a position and their traces of the last 24 hours
   ([Traces on the map](#traces-on-the-map)), and below it *Where everyone is*, in words. A
   companion not heard from shows where it was last, in blue-grey with a clock (its *Last known
@@ -1034,31 +1009,28 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   position of its line. *Where everyone is* says where each contact is and since when; "position
   from 10:31" when no new position came for two rounds of asking; "last known 3 h ago", with the
   zone it lies in, for a last known position; and "no position", with the reasons in its fold.
-* *Gateway*: *Health*, each part of the gateway with its state, those that need a look named
-  first, the messages on their way and those waiting over a minute, counted as the first line of
-  *Overview* counts them, and the airtime left of the hour's budget; *Findings*, what the
-  gateway found easily missed, each in words with where to fix it, as `doctor` lists it
-  ([mqtt-api.md](mqtt-api.md#findings-findings)), except the radio's clock, its link and the
-  free disk, which *Health* shows by the same bounds; *Radio*, its name, model,
-  firmware and radio settings, how the gateway reaches it, its background noise and battery and
-  a day of airtime; *Radio settings*, what the managed profile wants and what the radio has,
-  with who may ask the radio for its battery, position and readings as the radio acts on it;
-  *Latest of each kind*, the newest contact, telemetry, setting, node and command event, each
-  node by its name, or by the first digits of its key where the name shows nothing, as where it
-  has none: 12 in the rows *Contact* and *Position and battery*, 8 in *New node* and *Command*;
-  a command the gateway refused after the newest accepted one shows in its place, with its
-  sender and the reason in words, such as *too many wrong codes* for `code_locked`, until the
-  gateway accepts a command after it. It comes from *Refused commands*, which leaves out the
-  command's word; a message that is no command no longer hides it, as it did in 2.1, which read
-  the refusal from the newest message (#141). The
-  gateway gives both times in whole seconds: of a refusal and an accepted command within one
-  second, the row shows the one Home Assistant got later, except after a restart of Home
-  Assistant or after it got the broker back (a broker restart, a reload of the MQTT
-  integration), which set the refusal's time of arrival anew: then the refusal shows until a
-  command is accepted again. The gateway's log warns of a sender refused for too many wrong
-  codes. While
-  the gateway is offline, these cards say so instead of values: Home Assistant keeps no
-  attributes of an unavailable entity, so they would read as never reported.
+* *Gateway*: *Health*, each part of the gateway with its state, those that need a look named first,
+  the messages on their way and those waiting over a minute, counted as the first line of *Overview*
+  counts them, and the airtime left of the hour's budget; *Findings*, what the gateway found easily
+  missed, each in words with where to fix it, as `doctor` lists it
+  ([mqtt-api.md](mqtt-api.md#findings-findings)), except the radio's clock, its link and the free
+  disk, which *Health* shows by the same bounds; *Radio*, its name, model, firmware and radio
+  settings, how the gateway reaches it, its background noise and battery and a day of airtime;
+  *Radio settings*, what the managed profile wants and what the radio has, with who may ask the
+  radio for its battery, position and readings as the radio acts on it; *Latest of each kind*, the
+  newest contact, telemetry, setting, node and command event, each node by its name, or by the first
+  digits of its key where the name shows nothing, as where it has none: 12 in the rows *Contact* and
+  *Position and battery*, 8 in *New node* and *Command*; a command the gateway refused after the
+  newest accepted one shows in its place, with its sender and the reason in words, such as
+  *too many wrong codes* for `code_locked`, until the gateway accepts a command after it. It comes
+  from *Refused commands*, which leaves out the command's word; a message that is no command does
+  not hide it. The gateway gives both times in whole seconds: of a refusal and an accepted command
+  within one second, the row shows the one Home Assistant got later, except after a restart of Home
+  Assistant or after it got the broker back (a broker restart, a reload of the MQTT integration),
+  which set the refusal's time of arrival anew: then the refusal shows until a command is accepted
+  again. The gateway's log warns of a sender refused for too many wrong codes. While the gateway is
+  offline, these cards say so instead of values: Home Assistant keeps no attributes of an
+  unavailable entity, so they would read as never reported.
 * *Settings*: what your administrator set, read only, from the gateway's *Configuration*: chats
   and messages, privacy, contacts and Home Assistant, the radio and airtime, each setting with its
   section and key of the configuration file, such as `[messages]` `truncate`, among them *Advert
@@ -1092,8 +1064,8 @@ of a change, renders again each minute: a contact that gets its device, or a tra
 within a minute. Every name and text from the mesh shows as text: no name or message can add a link or load
 an image ([platform-notes.md](platform-notes.md#home-assistant-dashboards)).
 
-**Make it** in the gateway's container, as root (it reads the service's state, read only, for the
-contacts on the map; `--state-dir` names another directory):
+**Make it** where the gateway is installed, as root (it reads the service's state, read only, for
+the contacts on the map; `--state-dir` names another directory):
 
 ```sh
 meshcore-home-gateway dashboard > mesh.yaml
@@ -1587,7 +1559,7 @@ user hide cards, not the entities behind them.
   delete* and *Telemetry*
   unavailable: nobody operates them in Home Assistant, which leaves unavailable entities out of
   its actions too. An administrator uses `meshcore-home-gateway contacts` and
-  `meshcore-home-gateway advert` in the container, or MQTT
+  `meshcore-home-gateway advert` where the gateway is installed, or MQTT
   ([mqtt-api.md](mqtt-api.md#managing-contacts-add_contact-and-contactskeyremove)); the broker's
   ACL decides which clients may write those topics.
 * `[homeassistant] radio_controls = false` keeps *Send advert nearby* alone unavailable, so that
@@ -1636,18 +1608,17 @@ and kept; with `"all"` every channel's messages become events, history rows and 
 like the household's own. `ignore_channels` leaves out single channels
 ([configuration.md](configuration.md#messages)).
 
-The nodes heard are other people's radios: *Nodes heard*, the *New node* event, *Look-alike node
-heard* and the select *Add heard node*. By default (`[contacts] heard_nodes = "full"`, since 2.2)
-the *New node* event carries the name its owner chose, when it was heard and its signal, which
-the recorder keeps, and *Add heard node* offers the nodes by name; *Nodes heard* holds them all
-as attributes since 2.3, which the recorder stores again with every change; `"keys"` shows their
-keys and types only, `"off"` keeps nothing but the look-alikes' keys
-([configuration.md](configuration.md#contacts)). The recorder leaves the options of *Add heard
-node* out, but `.storage/core.restore_state` keeps the last of them with the names, as it keeps
-the last *New node* event and the last attributes of *Nodes heard*, and no recorder exclusion
-reaches it. What the gateway keeps, of whom and for how long, and the pattern that keeps the
-*New node* events and *Nodes heard* out of the recorder, are in
-[privacy.md](privacy.md#other-people).
+The nodes heard are other people's radios: *Nodes heard*, the *New node* event,
+*Look-alike node heard* and the select *Add heard node*. By default
+(`[contacts] heard_nodes = "full"`) the *New node* event carries the name its owner chose, when it
+was heard and its signal, which the recorder keeps, and *Add heard node* offers the nodes by name;
+*Nodes heard* holds them all as attributes, which the recorder stores again with every change;
+`"keys"` shows their keys and types only, `"off"` keeps nothing but the look-alikes' keys
+([configuration.md](configuration.md#contacts)). The recorder leaves the options of *Add heard node*
+out, but `.storage/core.restore_state` keeps the last of them with the names, as it keeps the last
+*New node* event and the last attributes of *Nodes heard*, and no recorder exclusion reaches it.
+What the gateway keeps, of whom and for how long, and the pattern that keeps the *New node* events
+and *Nodes heard* out of the recorder, are in [privacy.md](privacy.md#other-people).
 
 Message texts, sender keys and sender names are attributes of the event entities, so Home
 Assistant stores them in its history database, and the last event of each entity also in

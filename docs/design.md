@@ -2,8 +2,6 @@
 
 | | |
 | --- | --- |
-| Status | Accepted for 0.1; the observer (§13) accepted 2026-10-23 |
-| Date | 2026-10-18, extended 2026-10-23 |
 | Decisions | [`docs/decisions/`](decisions/README.md) |
 
 ## 1 Summary
@@ -46,7 +44,7 @@ status, Home Assistant discovery, deployment on Proxmox VE and on any systemd-ba
 household's **mesh observer**: it harvests what the radio reports (positions, heard nodes, the
 radio's own statistics), manages the radio's contacts, pulls telemetry and positions from the
 household's own companions, keeps a local history, and offers all of it as provider-neutral
-documents for Home Assistant and later front ends (§13).
+documents for Home Assistant and later front ends (#125).
 
 ## 3 Goals and non-goals
 
@@ -162,6 +160,12 @@ flowchart TB
 | `core.contacts` | Resolve 6-byte key prefixes to full keys; detect ambiguity. |
 | `core.commands` | Decide whether a message is an authorised command. |
 | `core.mesh` | The observer's view of the mesh: contacts with when they were heard and where they are, nodes heard but not added; the radio's measured airtime over an hour. |
+| `core.companion` | Each contact's presence, position state and movement, from every report of it ([ADR 0035](decisions/0035-the-companion-state-model.md)). |
+| `core.untrusted` | Every rule for text the gateway did not write: canonical texts and names, names that identify, the encoders of the sinks ([ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md)); `core.confusables` is its generated table. |
+| `core.settings` | The settings registry: each key's default history, recommendation and what a change does ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)). |
+| `core.review` | The update review: what a version changed or recommends, against one configuration file (ADR 0036). |
+| `core.counts` | The activity counters of the `counts` document (#170). |
+| `core.release` | `release.json` and what it means for the installed version ([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md)). |
 | `core.model` | Data classes shared by all layers. |
 | `protocol.framing` | Frame encoder and incremental decoder. |
 | `protocol.codec` | Command encoders and response decoders. |
@@ -176,6 +180,9 @@ flowchart TB
 | `announcer` | Announcements to Home Assistant: the discovery document, the controls that add contacts, the contacts' devices; again after a birth message or a cleared device (§6.7). |
 | `drafts` | The drafts of Home Assistant's chats: one per chat in memory, published retained; a text or a press from Home Assistant, the press handed to the outbox at once (§6.7). |
 | `advertiser` | Advert requests: checks each at once, sends one zero-hop advert of the radio at a time, at most one every 10 minutes, charged to the airtime budget, and publishes an `advert` event for each ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)). |
+| `contact_manager` | Contact requests: add to and remove from the radio's table, forget, exclude from telemetry and include again (ADR 0017, ADR 0018, [ADR 0037](decisions/0037-forgetting-a-contact.md)). |
+| `findings`, `findings_board` | Findings as codes: what `doctor` prints and the service publishes as the `findings` document ([ADR 0040](decisions/0040-findings-as-codes-where-the-household-is.md)). |
+| `updates`, `units`, `update_notice` | The daily update check in units of its own, which the program carries, and the update entity the service shows from its result (ADR 0039). |
 | `status` | The state document with its health section, and systemd's status line. |
 | `radio_link` | The radio as the parts see it: the session while connected, what the radio said it is, whether another client took the TCP link. |
 | `config_checks` | What a configuration implies: the contacts it protects, the warnings that the start logs and `check-config` shows. |
@@ -191,7 +198,7 @@ flowchart TB
 | `state` | The state file, read once and held in memory, its sections written together and atomically (§5.2); ledger of accepted command timestamps. |
 | `systemd` | Readiness, watchdog and status notifications; whether systemd started the service. |
 | `replaced` | What an update replaced under the running service: a file it started with (the interpreter, the standard library, paho-mqtt) with another inode or gone, a mapped library marked deleted; the bridge restarts the service once quiet (#185). |
-| `cli` | Command line: the parser and `main` (`cli/__init__.py`), a module per group of commands (`run`, `config_cmd`, `probe`, `messages`, `contacts`, `codes`, `dashboard`, `status`, `doctor`, `backup`, `retire`, `history`) and what they share (`common`: exit codes, language; `broker`: the commands' MQTT client). |
+| `cli` | Command line: the parser and `main` (`cli/__init__.py`), a module per group of commands (`run`, `config_cmd`, `probe`, `messages`, `contacts`, `codes`, `dashboard`, `status`, `doctor`, `backup`, `retire`, `history`, `advert`, `install`, `review`, `update`) and what they share (`common`: exit codes, language; `broker`: the commands' MQTT client). |
 
 ### 5.2 Concurrency
 
@@ -216,6 +223,13 @@ Long-running tasks on the loop, supervised by a task group:
 * **advert requests** and the **advertiser's worker**: each request on `advert/send` checked at
   once, the one that passes sent by the worker, one at a time
   ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md));
+* **contact requests** and the **contact manager's worker**: each request to add, remove or forget
+  a contact, or to exclude or include one in telemetry, checked at once; the queued ones carried
+  out by the worker one at a time, each with a fresh table read
+  ([ADR 0017](decisions/0017-contacts-on-the-radio-each-with-its-own-device.md));
+* **findings**: the host's findings at the start and then hourly, with the daily update check's,
+  and the `findings` document published on change
+  ([ADR 0040](decisions/0040-findings-as-codes-where-the-household-is.md));
 * **lag probe**: sleeps a second at a time and measures how late it wakes. A host that gives the
   gateway no CPU, or a disk that holds it up, shows there (`health.loop_lag_max_s`, a warning from
   1 s) before it shows as a radio that does not answer. A command whose timeout falls in such a
@@ -505,29 +519,28 @@ reproduces published reference values and RadioLib's own calculation (`tests/tes
 
 The budget is a token bucket over seconds of airtime
 ([ADR 0008](decisions/0008-outbound-safety-targets-airtime-budget-deduplication.md)): it holds at
-most `burst_s` and refills at `budget_s_per_hour` (default 36 s, 1 % of an hour). Up to 2.2
-`burst_s` defaults to 10 s. Since 2.3, unless the file sets it, the bridge derives it at each
-connect from the radio's preset ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)): the airtime of an advert with a 31-byte name
-and of a long flooded direct message beside it, rounded up, at least 10 s and at most
-`max(10, budget_s_per_hour)`. EU/UK Narrow and every faster preset keep 10 s; slower presets get
-what an advert and an alert need. A new size keeps the bucket's level, at most the new capacity,
-and never adds to it. The state file keeps the effective burst and the radio's modulation, so a
-start before the radio connects uses the last one; `state` publishes the value in effect and
-whether the file set it or the bridge derived it.
-Over any interval *T* the airtime the bridge counts for its own transmissions is bounded by
-`burst_s + budget × T / 3600`, plus at most one long message per restart: the bucket's level is
-written to the state file at once after each transmission and at the stop, and a start takes it
-back, refilled for the time stopped, but at least what a direct message of 160 bytes needs at the
-radio's settings when it was last connected, so that the first alert after a restart goes out at
-once (ARC-005). The count is exact except for a flooded attempt to a recipient more than 4 path
-bytes away, whose returned path packet is longer than estimated (protocol.md §6).
-Each attempt of a direct message counts. An advert the gateway asks the radio for
-([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)) is counted like
-a message, and sent only when the budget holds it and one long message beside it at once, and no
-message is on its way. The radio's other transmissions (acknowledgements it sends, adverts from
-its board's button, path returns) are not counted; the default leaves 9 percentage points of the 10 %
-EU duty cycle for them. Telemetry has two budgets of its own, which never take from this one
-(§6.11).
+most `burst_s` and refills at `budget_s_per_hour` (default 36 s, 1 % of an hour). Unless the file
+sets `burst_s`, the bridge derives it at each connect from the radio's preset
+([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)): the
+airtime of an advert with a 31-byte name and of a long flooded direct message beside it, rounded up,
+at least 10 s and at most `max(10, budget_s_per_hour)`. EU/UK Narrow and every faster preset keep 10
+s; slower presets get what an advert and an alert need. A new size keeps the bucket's level, at most
+the new capacity, and never adds to it. The state file keeps the effective burst and the radio's
+modulation, so a start before the radio connects uses the last one; `state` publishes the value in
+effect and whether the file set it or the bridge derived it. Over any interval *T* the airtime the
+bridge counts for its own transmissions is bounded by `burst_s + budget × T / 3600`, plus at most
+one long message per restart: the bucket's level is written to the state file at once after each
+transmission and at the stop, and a start takes it back, refilled for the time stopped, but at least
+what a direct message of 160 bytes needs at the radio's settings when it was last connected, so that
+the first alert after a restart goes out at once (ARC-005). The count is exact except for a flooded
+attempt to a recipient more than 4 path bytes away, whose returned path packet is longer than
+estimated (protocol.md §6). Each attempt of a direct message counts. An advert the gateway asks the
+radio for ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)) is
+counted like a message, and sent only when the budget holds it and one long message beside it at
+once, and no message is on its way. The radio's other transmissions (acknowledgements it sends,
+adverts from its board's button, path returns) are not counted; the default leaves 9 percentage
+points of the 10 % EU duty cycle for them. Telemetry has two budgets of its own, which never take
+from this one (§6.11).
 
 ### 6.4 Inbound path
 
@@ -540,7 +553,7 @@ EU duty cycle for them. Telemetry has two budgets of its own, which never take f
    read again first.
 4. `core.commands` decides: not a command, accepted, or rejected with a reason.
 5. The bridge publishes the message on `received` (with the verdict), and an accepted command on
-   `command`. With `[messages] clean_received`, the default since 2.3, the text and the names it
+   `command`. With `[messages] clean_received`, the default, the text and the names it
    carries are published canonical, after the command was judged on the text as it came (§6.14).
    The newest accepted timestamp per sender goes to the state file before the event is
    published, so a crash cannot turn into a replay; if the file cannot be written, the command is
@@ -592,7 +605,7 @@ there).
   so one sent in that time is lost instead of being resent after the reconnect. The sender then
   gets no answer and can send the command again.
 * No topic carries a name or a text: contacts appear by key, chats by alias or key. Payloads are
-  JSON, and with `[messages] clean_received`, the default since 2.3, their names and texts hold no
+  JSON, and with `[messages] clean_received`, the default, their names and texts hold no
   control, escape or direction character (§6.14). MQTT 5 asks the same of its own strings
   (§1.5.4 of the standard).
 * With MQTT 5 the adapter adds what the protocol carries and the core never sees
@@ -618,19 +631,20 @@ statistics, the packet log), every received message and every final delivery
 ([ADR 0014](decisions/0014-the-gateway-as-the-households-mesh-observer.md)). The observer keeps the
 core's view of the mesh, writes the history
 ([ADR 0016](decisions/0016-history-in-a-local-sqlite-database.md)) and publishes the providers'
-documents ([ADR 0015](decisions/0015-provider-neutral-documents-on-the-bus.md)): `stats`,
-`contacts` and `contacts/<key>`, `nodes`, `history`, `pending` (the outbox's messages on their
-way), `config` (the settings in effect, which the bridge hands it at the start and at each radio
-connect), `refused_commands` (the latest refused commands, which the bridge hands it at the start
-and the inbox after each refusal, §6.4), and the events `contact`, `node` and `telemetry`.
+documents ([ADR 0015](decisions/0015-provider-neutral-documents-on-the-bus.md)): `stats`, `contacts`
+and `contacts/<key>`, `nodes`, `history`, `pending` (the outbox's messages on their way), `config`
+(the settings in effect, which the bridge hands it at the start and at each radio connect),
+`refused_commands` (the latest refused commands, which the bridge hands it at the start and the
+inbox after each refusal, §6.4), `counts` (the activity counters, #170), `update` (what the daily
+update check found, ADR 0039), `findings` (the findings as codes, ADR 0040), and the events
+`contact`, `node` and `telemetry`.
 
-Since 2.3 one pure module, `core/companion.py`, decides for every contact whether it is heard,
-where it is and whether it moves ([ADR 0035](decisions/0035-the-companion-state-model.md)). Every report enters it with its precise
-time; the observer's tick moves the states that change by time alone. A position ages by
-silence and ends at once by withdrawal; the last known one stays, dated, for
-`[telemetry] last_known_days` (7 by default). The gateway
-clears a companion's old advert position from the radio's record by itself, under the managed
-profile.
+One pure module, `core/companion.py`, decides for every contact whether it is heard, where it is and
+whether it moves ([ADR 0035](decisions/0035-the-companion-state-model.md)). Every report enters it
+with its precise time; the observer's tick moves the states that change by time alone. A position
+ages by silence and ends at once by withdrawal; the last known one stays, dated, for
+`[telemetry] last_known_days` (7 by default). The gateway clears a companion's old advert position
+from the radio's record by itself, under the managed profile.
 
 The detail is in [design-observer.md](design-observer.md#66-observer-documents-and-history).
 
@@ -641,8 +655,8 @@ The bridge publishes one device-based discovery document for itself
 contact ([ADR 0017](decisions/0017-contacts-on-the-radio-each-with-its-own-device.md)); entities
 and example automations are in [`home-assistant.md`](home-assistant.md).
 
-Since 2.3 each companion's device also has *Heard* (its presence) and *Last known position*,
-which carries coordinates only while the companion is silent, so a `person` never follows it
+Each companion's device also has *Heard* (its presence) and *Last known position*, which carries
+coordinates only while the companion is silent, so a `person` never follows it
 ([ADR 0035](decisions/0035-the-companion-state-model.md)).
 
 The detail is in [design-home-assistant.md](design-home-assistant.md#67-home-assistant).
@@ -657,7 +671,7 @@ file of its own). Unknown keys are errors. Every setting is in
 creates a missing directory with mode 0755 whatever the umask, so that the service user reaches
 the file. The service only reads it: its sandbox makes `/etc` read-only.
 
-**The settings registry** (since 2.3, [ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)). `core.settings` holds one entry per
+**The settings registry** ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)). `core.settings` holds one entry per
 key. It knows what the parser does not:
 
 * the installer answer's type (it replaces `config._ANSWER_TYPES`);
@@ -721,7 +735,7 @@ never as a warning. Home Assistant changes nothing in the file.
 | Command | Purpose |
 | --- | --- |
 | `meshcore-home-gateway run` | Run the bridge (systemd service). |
-| `meshcore-home-gateway check-config` | Validate the configuration (and load the TLS files) and print a summary. |
+| `meshcore-home-gateway check-config [--broker]` | Validate the configuration (and load the TLS files) and print a summary; `--broker` also logs in to the broker with it. |
 | `meshcore-home-gateway probe --serial DEV` / `--tcp HOST[:PORT]` | Connect to a radio directly (service stopped) and print device info, contacts and channels; `--list` gives tab-separated lists for the installer, `--json` everything. IPv6 addresses go in brackets: `[ADDRESS]:PORT`. |
 | `meshcore-home-gateway send [--wait S] ALIAS TEXT` | Publish a send request through the broker (only to a configured alias); with `--wait`, wait for the delivery result and exit 0 only on `sent` (channels) or a `confirmed` that is not `suspect`. |
 | `meshcore-home-gateway listen [--topic T] [--count N]` | Print events from the broker as JSON lines (`received`, `command`, `delivery`, `state`, `contact`, `node`, `telemetry`, `advert`). |
@@ -741,9 +755,10 @@ never as a warning. Home Assistant changes nothing in the file.
 | `meshcore-home-gateway history export [--table T] [--format F] [--since DATE] [--contact KEY] [--state-dir DIR]` | Print a table of the history (`messages`, `positions` or `readings`) as JSON lines (`jsonl`) or CSV, oldest first, read only while the service runs; `--contact` only the rows of one contact (its full key). Times in ISO 8601 and UTC; `--since` takes a date or a date and time in ISO 8601 (UTC without a zone). In CSV, a text is one line as `shown` makes it (control characters become spaces), and one that begins with `=`, `+`, `-` or `@`, also after spaces or as a fullwidth sign, gets a leading `'`, so that a spreadsheet shows it rather than computes it. CSV is for reading in a spreadsheet: Excel may drop the `'` when it saves the file as CSV and opens it again. Programs read `jsonl`, the default, which keeps every text exact (escaped for the terminal). Columns that a history not yet migrated lacks stay empty. Since 2.1 `messages` ends with `target`, `delivery_id`, `queued_at` (a time), `suspect` (`true` or `false`) and `reason`, since 2.2 then `nonce` (`true` or `false`), the keys of the `history` document ([mqtt-api.md](mqtt-api.md#history-history)). Exit 1 without a history or with one of a newer version. |
 | `meshcore-home-gateway config render` | Write a validated configuration (TLS files loaded) from `key=value` answers (installer). |
 | `meshcore-home-gateway config answers` | Print a configuration as answers, the inverse of `render` (installer, reconfigure). |
-| `meshcore-home-gateway config review [--from-version V] [--state-dir DIR] [--json \| --list \| --plan D \| --notes \| --apply D --output FILE]` | Since 2.3: compare the configuration with this version's defaults and recommendations ([§6.8](#68-configuration)): without a mode a report for people, `--json` the items, `--list` tab-separated lines with finished texts for the installer, `--plan` the text of the installer's final screen, `--notes` what to do after an update from `--from-version` as tab-separated lines, `log` ones in English and `box` ones for the update's last box, `--apply` a new configuration from one `review.KEY=recommended\|keep\|later` line per open item, the line the report prints and an installer's answers file takes (other keys are a usage error). Read only but for `--output`; it never connects to the radio or the broker and never prints a secret. Exit 0, also with open items; 2 on a usage error; 78 when the file cannot be reviewed. |
-| `meshcore-home-gateway install switch [--unit FILE] [--config-new FILE --keep FILE]` | Since 2.3: run as root by a staged zipapp in `/usr/local/lib/meshcore-home-gateway/`: with `--config-new` first keep the configuration as `config.toml.<old version>` (`--keep`); then put itself under its versioned name, point `current.pyz` and `/usr/local/bin/meshcore-home-gateway` at it, move the new configuration in place, and only then install the units and reload systemd (the installer, later the updater). |
-| `meshcore-home-gateway broker acl [--role homeassistant]` | Since 2.3: print the broker ACL lines the role needs for this configuration's topics, from the table the gateway subscribes with; each line knows the version it appeared in, so the update review names the new ones. |
+| `meshcore-home-gateway config review [--from-version V] [--state-dir DIR] [--json \| --list \| --plan D \| --notes \| --apply D --output FILE [--unattended] [--group G]]` | Since 2.3: compare the configuration with this version's defaults and recommendations ([§6.8](#68-configuration)): without a mode a report for people, `--json` the items, `--list` tab-separated lines with finished texts for the installer, `--plan` the text of the installer's final screen, `--notes` what to do after an update from `--from-version` as tab-separated lines, `log` ones in English and `box` ones for the update's last box, `--apply` a new configuration from one `review.KEY=recommended\|keep\|later` line per open item, the line the report prints and an installer's answers file takes (other keys are a usage error); with `--unattended` an answers file's review lines and the rules for a run without a person decide, and `--group` names the group that may read the new file. Read only but for `--output`; it never connects to the radio or the broker and never prints a secret. Exit 0 when done, 2 on a usage error or refused answers, 1 when `--apply` cannot write its output or finds no such group, 78 for a file it cannot review. |
+| `meshcore-home-gateway install switch [--unit FILE] [--config-new FILE --keep FILE]` | Since 2.3: run as root by a staged zipapp in `/usr/local/lib/meshcore-home-gateway/`: with `--config-new` first keep the configuration as `config.toml.<old version>` (`--keep`); then put itself under its versioned name, point `current.pyz` and `/usr/local/bin/meshcore-home-gateway` at it, move the new configuration in place, and only then install the unit and the two units of the daily update check, which the program carries, reload systemd and start the check's timer (the installer, later the updater). |
+| `meshcore-home-gateway broker acl [--config F] [--since VERSION]` | Since 2.3: print the broker ACL lines Home Assistant's user needs for this configuration's topics, from the table the gateway subscribes with; with `--since`, only those new after that version, which the update's notes name. |
+| `meshcore-home-gateway update check [--state-dir DIR]` | Since 2.3: the daily update check, run by its own timer unit and refused as root (exit 2): fetch the newest release's `release.json`, write the result for the service and print the newest and the installed version; exit 1 when the check failed ([ADR 0039](decisions/0039-the-daily-update-check-and-the-update-entity.md)). |
 
 Exit codes: 0 success, 1 failure, 2 usage error (invalid arguments), 78 configuration error (the
 systemd unit does not restart on it).
@@ -779,15 +794,15 @@ the `box` lines of `config review --notes`
 [ADR 0018](decisions/0018-telemetry-pulled-from-the-households-companions.md): the gateway asks the
 household's companions for battery, readings and position with `SEND_TELEMETRY_REQ`; a companion
 answers only contacts it allows (denial is silence). On by default (`[telemetry] enabled`); the
-household includes its companions (`[telemetry] ask = "household"`, the default since 2.0.0,
-SEC-016): a contact is asked only once included, or as a contact target or command sender, and
-the first start holds nothing. With `ask = "all"` it excludes every companion that is not its
-own instead. Values expire when a companion stops
-answering ([ADR 0024](decisions/0024-telemetry-values-in-home-assistant-expire.md)).
+household includes its companions (`[telemetry] ask = "household"`, the default, SEC-016): a contact
+is asked only once included, or as a contact target or command sender, and the first start holds
+nothing. With `ask = "all"` it excludes every companion that is not its own instead. Values expire
+when a companion stops answering
+([ADR 0024](decisions/0024-telemetry-values-in-home-assistant-expire.md)).
 
-Since 2.3 the interval counts from the companion's last report, and one movement rule decides
-both how often it is asked and which fixes are published: a companion at rest keeps the fix where
-it came to rest, and only a move that a second answer confirms draws a line
+The interval counts from the companion's last answer, and one movement rule decides both how often
+it is asked and which fixes are published: a companion at rest keeps the fix where it came to rest,
+and only a move that a second answer confirms draws a line
 ([ADR 0035](decisions/0035-the-companion-state-model.md)).
 
 The detail is in [design-telemetry.md](design-telemetry.md#611-telemetry).
@@ -795,10 +810,9 @@ The detail is in [design-telemetry.md](design-telemetry.md#611-telemetry).
 ### 6.12 Translations
 
 The command line, the installer and the names sent to Home Assistant are translatable through
-gettext catalogs ([ADR 0019](decisions/0019-internationalisation-with-gettext.md)). 2.1.0 ships
-English and German: `i18n.LANGUAGES` is `{"en": "English", "de": "Deutsch"}`; 2.0.0 shipped the
-machinery and English only. Another language comes as a contribution of its catalog files
-([translations.md](translations.md#adding-a-language)).
+gettext catalogs ([ADR 0019](decisions/0019-internationalisation-with-gettext.md)). The gateway
+ships English and German (`i18n.LANGUAGES`). Another language comes as a contribution of its catalog
+files ([translations.md](translations.md#adding-a-language)).
 
 | Output | Reader | Language from |
 | --- | --- | --- |
@@ -827,15 +841,16 @@ machinery and English only. Another language comes as a contribution of its cata
   given values and names only the fields of its English text; a text argparse %-formats (help and
   description texts, argparse's own words) only when its `%` directives equal the English ones.
   Otherwise the English text. The catalog checks hold the shipped catalogs to the same rules.
-* **Codes in documents, texts in catalogs** (since 2.3). A document or event publishes codes with
-  their parameters, never prose. Every code has a text in the program's catalog in every shipped
-  language, and every reader renders that text: the dashboard, the installer's review (through
-  `config review --list`) and later the strategy module. One guard test walks every enum the
-  gateway publishes and fails on a code without a text in a shipped language. 2.3 adds
-  `presence`, `position_state` and `motion` ([ADR 0035](decisions/0035-the-companion-state-model.md)),
-  the review's `kind`, `concern` and `effect`, `airtime_burst_source`
-  ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)), and
-  the `contact` event `position_cleared`; the codes of later records join the same test.
+* **Codes in documents, texts in catalogs.** A document or event publishes codes with their
+  parameters, never prose, and each reader gives a code a text from the program's catalog: the
+  dashboard, whose mapping macros rule 2 of the dashboard rules checks against the lists of codes
+  ([development.md](development.md#translations)), the installer's review through
+  `config review --list`, and `doctor`. Such codes are `presence`, `position_state` and `motion`
+  ([ADR 0035](decisions/0035-the-companion-state-model.md)), the review's `kind`, `concern` and
+  `effect` and `airtime_burst_source`
+  ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)), the
+  `contact` event `position_cleared`, and the findings
+  ([ADR 0040](decisions/0040-findings-as-codes-where-the-household-is.md)).
 * **Home Assistant.** Every name goes through `ha_name` (`msgctxt "home assistant"`); entity IDs,
   unique IDs, event types, options, attribute keys and units stay. The default device name
   `MeshCore radio` is translated whenever the setting equals it. `[homeassistant] language` is
@@ -847,9 +862,8 @@ machinery and English only. Another language comes as a contribution of its cata
   which the generator fills in for `@decimal@` and each card's `num()` writes in place of the
   point; a whole number has no `.0`, a text or a name from the mesh keeps its points
   ([development.md](development.md#translations), rule 22).
-* **Whole messages.** One text per line or sentence, with named fields (`{alias}`), plurals
-  through `trn`, the program's prefix outside every text; never an f-string. English output stays
-  as it was, except two lines of `check-config` (`1 sender`, the language of the names).
+* **Whole messages.** One text per line or sentence, with named fields (`{alias}`), plurals through
+  `trn`, the program's prefix outside every text; never an f-string.
 * **The installer** keeps its texts in its own catalog (`deploy/proxmox/locale/installer.pot`).
   Each language's catalog gives a plain-text pack (`<language>.messages`), whose SHA-256 the
   script carries in a block that `make translations` writes. The pack is fetched from where the
@@ -869,17 +883,18 @@ machinery and English only. Another language comes as a contribution of its cata
 
 ### 6.13 Dashboard
 
-`meshcore-home-gateway dashboard` writes one Home Assistant dashboard for the gateway it runs
-beside ([home-assistant.md](home-assistant.md#dashboard)), with only the cards Home Assistant has
-([ADR 0021](decisions/0021-generated-dashboards-for-desktop-and-mobile.md)). Since 2.1 the
-gateway announces entities for it: the message history, the messages on their way, a draft and its
-*Send* for each chat, and the configuration ([ADR 0031](decisions/0031-household-chat-problems-and-settings-on-the-generated-dashboard.md)).
-Since 2.2 *Contacts* has *Advert to radios nearby* under the QR code
+`meshcore-home-gateway dashboard` writes one Home Assistant dashboard for the gateway it runs beside
+([home-assistant.md](home-assistant.md#dashboard)), with only the cards Home Assistant has
+([ADR 0021](decisions/0021-generated-dashboards-for-desktop-and-mobile.md)). The gateway announces
+entities for it: the message history, the messages on their way, a draft and its *Send* for each
+chat, and the configuration
+([ADR 0031](decisions/0031-household-chat-problems-and-settings-on-the-generated-dashboard.md)).
+*Contacts* has *Advert to radios nearby* under the QR code
 ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)).
 
-Since 2.3 every card that names a companion reads its state: a silent companion says so with its
-age, and its older facts show muted, without raising a problem; the map shows a last known
-position in blue-grey with a clock ([ADR 0035](decisions/0035-the-companion-state-model.md)).
+Every card that names a companion reads its state: a silent companion says so with its age, and its
+older facts show muted, without raising a problem; the map shows a last known position in blue-grey
+with a clock ([ADR 0035](decisions/0035-the-companion-state-model.md)).
 
 The detail is in [design-home-assistant.md](design-home-assistant.md#613-dashboard).
 
@@ -892,7 +907,7 @@ for them, and every sink takes them through it.
 
 Two controls stand side by side, and neither relies on the other:
 
-* **Canonical where it enters.** With `[messages] clean_received`, the default since 2.3, the
+* **Canonical where it enters.** With `[messages] clean_received`, the default, the
   core takes a text or a name as `canonical_text` or `canonical_name` gives it:
   * without C0 and C1 controls and DEL, except the line feed of a text;
   * without the nine explicit direction formatting characters (UAX #9), the byte order mark, the
@@ -944,22 +959,21 @@ Who sent a text decides what it may do, never how it is escaped:
 | A telemetry answer | the key prefix the firmware matches; by default only the companions the household included are asked | position, battery and readings of the household's companions (§6.11) |
 | A contact's name | the contact's key; its owner changes it with every newer advert | its device's name, with key digits when another has it |
 | A heard node's name | its own key, which anyone can make | a label in *Add heard node*, marked when taken |
-| A name a channel message claims | nothing: anyone with the channel's secret writes any name | text; one "claimed" look and never a link on the dashboard (2.4) |
+| A name a channel message claims | nothing: anyone with the channel's secret writes any name | text; one "claimed" look and never a link on the dashboard (a claimed look: #170, #171) |
 
 **Names that identify.** `name_key` compares names as a person reads them. It starts with
-`canonical_name`, whatever the setting says, so a control character drops out instead of counting
-as a space, as it did up to 2.2. Then invisible characters left out, the UTS #39 skeleton for
-characters that look like Latin letters or digits as the standard defines it (NFD, the 1,454
-entries of `confusables.txt` 15.1.0 whose prototype is ASCII letters and digits, NFD; 15.1.0 is
-the Unicode version of Debian 13's Python), NFKD and case folding. The skeleton comes first, so
-that a Cyrillic or Greek letter with marks compares as the Latin letter with the same marks, and
-NFKD turns no look-alike into another letter (the long s, which reads as `f`, into `s`). The
-skeleton maps a capital `I` to `l`, so the key takes the skeleton of the case-folded skeleton and
-counts `i` as `l`: `AIice`, `A1ice` and `ALICE` compare as `Alice`, `B0b` as `Bob`, and so do
-`Ilse` and `Lise`, the cost of the fold. A name that holds an explicit direction embedding,
-override or isolate counts as taken whatever its letters: with `false` it keeps them, and a
-screen may then show its letters in another order than the key compares. A taken name only gains
-a mark (§7.2), never a refusal.
+`canonical_name`, whatever the setting says, so a control character drops out instead of counting as
+a space. Then invisible characters left out, the UTS #39 skeleton for characters that look like
+Latin letters or digits as the standard defines it (NFD, the 1,454 entries of `confusables.txt`
+15.1.0 whose prototype is ASCII letters and digits, NFD; 15.1.0 is the Unicode version of Debian
+13's Python), NFKD and case folding. The skeleton comes first, so that a Cyrillic or Greek letter
+with marks compares as the Latin letter with the same marks, and NFKD turns no look-alike into
+another letter (the long s, which reads as `f`, into `s`). The skeleton maps a capital `I` to `l`,
+so the key takes the skeleton of the case-folded skeleton and counts `i` as `l`: `AIice`, `A1ice`
+and `ALICE` compare as `Alice`, `B0b` as `Bob`, and so do `Ilse` and `Lise`, the cost of the fold. A
+name that holds an explicit direction embedding, override or isolate counts as taken whatever its
+letters: with `false` it keeps them, and a screen may then show its letters in another order than
+the key compares. A taken name only gains a mark (§7.2), never a refusal.
 
 **The setting.** With `clean_received = false`, texts and names stay as they came, and the
 encoders at the sinks keep them inert. `name_key`, `shown`, the CSV guard and the dropped cut
@@ -976,10 +990,10 @@ it does not clean the meaning.
 
 **Tests.** One hostile corpus (`tests/hostile_corpus.py`) feeds the unit and property tests of the
 module and the codec, and each rule has a test named in the record's *Confirmation*. The Home
-Assistant contract tests render hostile names and texts of their own in every card, and the check
-of the frontend's Markdown pipeline, which CI runs for every pinned Home Assistant series, reads
-those cards (§10). A scan of every publication on the emulated radio fed from the corpus, which
-catches a sink that leaks what a rule drops, follows before 2.3.0 (#254).
+Assistant contract tests render hostile names and texts of their own in every card, and the check of
+the frontend's Markdown pipeline, which CI runs for every pinned Home Assistant series, reads those
+cards (§10). A scan of every publication on the emulated radio fed from the corpus, which catches a
+sink that leaks what a rule drops, is tracked in #254.
 
 ## 7 Security
 
@@ -1003,8 +1017,8 @@ boundaries and what stands in the way of each; this section is its summary.
 | --- | --- |
 | Spoofed command over the air | Commands only from direct messages, which the firmware authenticates with the key shared between sender and radio; channel messages never command (anyone with the channel secret can write any name). |
 | Look-alike contact with the same 6-byte key prefix | Permissions and targets bind full public keys. The sender must be the only contact with its prefix in the table read after the message arrived, and no other key with that prefix may have been seen on the radio in the last 24 hours, so a look-alike that came and went counts. Commands that waited in the radio before the bridge connected are rejected (§7.3). Recommended radio settings, warned about at connect: manual adding, no contact type added automatically. |
-| A node named like a contact or the gateway (anyone chooses a node's name; look-alike letters from other scripts, digits for letters, a capital I for an l; direction overrides) | Names are compared as a person reads them (the UTS #39 skeleton of characters that look like Latin letters or digits, also with their marks, then NFKD and case folding, with a capital I and a lower-case i as an l, characters drawn as nothing left out: Unicode's default ignorables of any category, such as variation selectors and Hangul fillers, and every format character; the braille blank as a space; a name of such characters alone is no name, #89); with `[messages] clean_received`, the default since 2.3, a name holds no direction override, so it displays as it compares, and with `false` a name that holds one counts as taken (§6.14). Such a heard node is `name_taken` in `nodes` and the `node` event and marked in *Add heard node*; a contact named like the gateway's device or a contact added before gets a device named with its key's first 8 digits. Labels start with the key's digits, which a person compares with the node's screen (SEC-007, [ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md)). |
-| Characters in a name or text that steer what reads it: terminal escapes, direction overrides, tags hidden from people but read by a language model | With `[messages] clean_received`, the default since 2.3, names and texts lose them where they enter, and keep emoji and every script; every sink encodes what it prints (§6.14). |
+| A node named like a contact or the gateway (anyone chooses a node's name; look-alike letters from other scripts, digits for letters, a capital I for an l; direction overrides) | Names are compared as a person reads them (the UTS #39 skeleton of characters that look like Latin letters or digits, also with their marks, then NFKD and case folding, with a capital I and a lower-case i as an l, characters drawn as nothing left out: Unicode's default ignorables of any category, such as variation selectors and Hangul fillers, and every format character; the braille blank as a space; a name of such characters alone is no name, #89); with `[messages] clean_received`, the default, a name holds no direction override, so it displays as it compares, and with `false` a name that holds one counts as taken (§6.14). Such a heard node is `name_taken` in `nodes` and the `node` event and marked in *Add heard node*; a contact named like the gateway's device or a contact added before gets a device named with its key's first 8 digits. Labels start with the key's digits, which a person compares with the node's screen (SEC-007, [ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md)). |
+| Characters in a name or text that steer what reads it: terminal escapes, direction overrides, tags hidden from people but read by a language model | With `[messages] clean_received`, the default, names and texts lose them where they enter, and keep emoji and every script; every sink encodes what it prints (§6.14). |
 | Replayed command packet | Sender timestamp must be newer than the last accepted one of that sender (persisted; a command refused because the broker was unreachable counts too) and within `max_age_s` of the bridge clock. Exact repeats are dropped for an hour, also those of a rejected command. |
 | Command injection into the automation system | Only configured single words become event types; arguments are data. The bridge executes nothing. Automations must treat `args` as untrusted. |
 | Abuse of the send topic by any broker client | Broker authentication and topic ACLs; only configured targets exist; airtime budget, queue limit, duplicate suppression; the events of refused requests are rate-limited. paho reads a message whole before the bridge can check its size, so a broker limit on the packet size keeps huge payloads out of the bridge's memory (mqtt-api.md, last section). |
@@ -1071,44 +1085,40 @@ whatever the radio hears. The checks run in this order:
 A read costs about 150 bytes per contact, about 4.6 s for 350 contacts over a USB-UART bridge at
 115200 baud. The rejection reasons are published, so misconfiguration and attacks are visible.
 
-**Codes** (IMP-002). The sender checks rest on the firmware's decryption and the prefix; whoever
-can hand the bridge frames (a host that took the radio's TCP address) or has a look-alike added
-defeats them. A sender with a code secret (`[commands] codes_file`) therefore ends each command
-with the 6-digit code of an authenticator app: RFC 6238's TOTP with SHA-1 and 30-second steps, as
-the apps compute it. After the checks above, the last word must be the code of the bridge
-clock's step or of the step before or after (`code_missing`, `code_invalid`), of a step newer
-than the sender's last accepted code (`code_reused`); `args` leaves it out. The step is stored
-with the timestamp, before the event goes out, so a code serves once, also across a restart.
-After 5 wrong codes of a sender within an hour (`code_invalid`), its commands are refused
-without a look at the code (`code_locked`, RFC 4226 section 7.3) until the first of them is an
-hour old, and the log warns each time the sender reaches the limit; their times are
-in the state file, so a restart does not end it (§7.4). A command that came late (it waited in
-the radio through a restart, an update or a re-plug, or in the mesh) ends with the sender's code
-of the time it was sent, which the bridge clock no longer accepts. It is refused as
-`code_invalid`, but it is no guess and is not counted: its code is the sender's for the step of
-its own timestamp, or the step before or after, and that step is older than those the bridge
-accepts. A guess that hits such a code gains nothing: the command is refused all the same, and
-the code of a past step serves no later command. A step ahead of the bridge's never counts as
-late, so the count tells a guesser no code it could use once its time came. A `code_missing`
-is no guess either: the code is read from the last word only, so a command without one (chat
-that starts with a command word, #176) tells nothing about the secret. It is refused and does
-not count; counting it locked a sender out after five casual messages and warned of guessing
-where nobody guessed.
-The code shows that the sender's app made it in that time window, whatever frame carries it: it
-comes from the secret, which neither the radio, the link nor the mesh carries. It does not bind
-the text (§7.4). The secret is 160 random bits from
-`meshcore-home-gateway commands enrol`; the file is read once, at the start, and a missing one
-stops the service rather than let commands pass without codes. The secret of a key that is not
-in `senders` is ignored, with a warning at the start: removing a lost phone's sender ends its
-commands, and `commands revoke` removes its secret. A sender's key corrected by hand leaves its
-secret behind the same way, and the corrected key has none. So while a secret is ignored, the
-commands of each sender without one are refused (`code_missing`, no wrong code),
-and the warnings name it, until `commands revoke` removes the ignored secret or `commands enrol`
-gives the sender one, and the service restarts. 2.0 did not start then (exit 78); now the rest
-of the gateway keeps running, and the commands still fail closed. The revoke of the last ignored
-secret ends the refusal of every sender without one, a corrected key's too if it was not
-enrolled: so `commands revoke` names those senders, and the warnings say to enrol a corrected
-key first.
+**Codes** (IMP-002). The sender checks rest on the firmware's decryption and the prefix; whoever can
+hand the bridge frames (a host that took the radio's TCP address) or has a look-alike added defeats
+them. A sender with a code secret (`[commands] codes_file`) therefore ends each command with the
+6-digit code of an authenticator app: RFC 6238's TOTP with SHA-1 and 30-second steps, as the apps
+compute it. After the checks above, the last word must be the code of the bridge clock's step or of
+the step before or after (`code_missing`, `code_invalid`), of a step newer than the sender's last
+accepted code (`code_reused`); `args` leaves it out. The step is stored with the timestamp, before
+the event goes out, so a code serves once, also across a restart. After 5 wrong codes of a sender
+within an hour (`code_invalid`), its commands are refused without a look at the code (`code_locked`,
+RFC 4226 section 7.3) until the first of them is an hour old, and the log warns each time the sender
+reaches the limit; their times are in the state file, so a restart does not end it (§7.4). A command
+that came late (it waited in the radio through a restart, an update or a re-plug, or in the mesh)
+ends with the sender's code of the time it was sent, which the bridge clock no longer accepts. It is
+refused as `code_invalid`, but it is no guess and is not counted: its code is the sender's for the
+step of its own timestamp, or the step before or after, and that step is older than those the bridge
+accepts. A guess that hits such a code gains nothing: the command is refused all the same, and the
+code of a past step serves no later command. A step ahead of the bridge's never counts as late, so
+the count tells a guesser no code it could use once its time came. A `code_missing` is no guess
+either: the code is read from the last word only, so a command without one (chat that starts with a
+command word, #176) tells nothing about the secret. It is refused and does not count; counting it
+locked a sender out after five casual messages and warned of guessing where nobody guessed. The code
+shows that the sender's app made it in that time window, whatever frame carries it: it comes from
+the secret, which neither the radio, the link nor the mesh carries. It does not bind the text
+(§7.4). The secret is 160 random bits from `meshcore-home-gateway commands enrol`; the file is read
+once, at the start, and a missing one stops the service rather than let commands pass without codes.
+The secret of a key that is not in `senders` is ignored, with a warning at the start: removing a
+lost phone's sender ends its commands, and `commands revoke` removes its secret. A sender's key
+corrected by hand leaves its secret behind the same way, and the corrected key has none. So while a
+secret is ignored, the commands of each sender without one are refused (`code_missing`, no wrong
+code), and the warnings name it, until `commands revoke` removes the ignored secret or
+`commands enrol` gives the sender one, and the service restarts. The rest of the gateway keeps
+running, and the commands still fail closed. The revoke of the last ignored secret ends the refusal
+of every sender without one, a corrected key's too if it was not enrolled: so `commands revoke`
+names those senders, and the warnings say to enrol a corrected key first.
 
 **Answers** (EXT-009). With `[commands] reply`, the bridge answers the sender of a published
 command (`ok: <word>`) and, with `all`, of a command it refused after the sender checks passed
@@ -1210,40 +1220,39 @@ command's packet first, so a replay costs at most one answer per rate-limit toke
   contacts* unavailable in Home Assistant, which then leaves them out of service calls; every
   Home Assistant user still sees every entity, the map included (home-assistant.md, *Shared
   households*).
-* The check for positions in adverts cannot read every advert: a report the radio dropped over
-  TCP, a log too long for a frame (non-default repeaters), an advert made while the gateway was
-  stopped, a companion added from a key or a link before the gateway heard it. Until the newest
-  advert is checked the radio's record decides: a companion that stopped sharing warns again after
-  an unchecked advert, until its next checked advert; one that starts sharing while unchecked is
-  missed only if its record holds no position, until its next advert: it never had one (0, 0); the
-  gateway added it before 1.1.0a3, or after a restart between hearing and adding it; or it was
-  added from a key or a link before the gateway heard it. A second advert during the table read
-  that the first one started goes unchecked when no log of its own is directly before its push (a
-  receive delay above 0 or not known, or a log too long for a frame): the read shows the first,
-  and the gateway cannot tell that it is old. Two adverts between two table reads, sharing switched
-  off in between, read as sharing when the first one changed the record's position; another
-  client of the radio that writes a contact with a newer advert time and another position does
-  the same.
-  A forged copy without the flag decides only when the real advert's log was too long for a frame
-  and the forgery is the adjacent or only copy, or when another client raised the receive delay
-  during a session (the gateway reads it at connect): a wrong "no position" until the next advert.
+* The check for positions in adverts cannot read every advert: a report the radio dropped over TCP,
+  a log too long for a frame (non-default repeaters), an advert made while the gateway was stopped,
+  a companion added from a key or a link before the gateway heard it. Until the newest advert is
+  checked the radio's record decides: a companion that stopped sharing warns again after an
+  unchecked advert, until its next checked advert; one that starts sharing while unchecked is missed
+  only if its record holds no position, until its next advert: it never had one (0, 0); the gateway
+  added it after a restart between hearing and adding it; or it was added from a key or a link
+  before the gateway heard it. A second advert during the table read that the first one started goes
+  unchecked when no log of its own is directly before its push (a receive delay above 0 or not
+  known, or a log too long for a frame): the read shows the first, and the gateway cannot tell that
+  it is old. Two adverts between two table reads, sharing switched off in between, read as sharing
+  when the first one changed the record's position; another client of the radio that writes a
+  contact with a newer advert time and another position does the same. A forged copy without the
+  flag decides only when the real advert's log was too long for a frame and the forgery is the
+  adjacent or only copy, or when another client raised the receive delay during a session (the
+  gateway reads it at connect): a wrong "no position" until the next advert.
 * Excluding a contact does not purge Home Assistant's own history: its recorder keeps the states
   until it purges them, and the long-term statistics of `measurement` sensors until they are
   deleted by hand (home-assistant.md, *Privacy*). The gateway's history of the contact goes with
   `forget`.
 * The radio firmware and its key storage are trusted.
-* Messages on the radio are only as confidential as MeshCore's encryption; channel secrets of
-  public or hashtag channels are known to everyone. With `publish_channels = "all"` strangers'
-  texts on such channels reach the bus, the history and Home Assistant's recorder; `"targets"`,
-  the default since 2.0.0, keeps only the channels the household chose, and since 2.2 deletes at
-  every start what the history kept of the others (#136, §6.6).
+* Messages on the radio are only as confidential as MeshCore's encryption; channel secrets of public
+  or hashtag channels are known to everyone. With `publish_channels = "all"` strangers' texts on
+  such channels reach the bus, the history and Home Assistant's recorder; `"targets"`, the default,
+  keeps only the channels the household chose, and deletes at every start what the history kept of
+  the others (#136, §6.6).
 * Every radio in range is a heard node with its key, type, its owner's chosen name, when it was
   heard and its signal on the bus, in the history and in Home Assistant's recorder and its
-  `core.restore_state` (`[contacts] heard_nodes = "full"`, the default since 2.2,
-  [ADR 0032](decisions/0032-heard-nodes-kept-with-name-signal-and-time-by-default.md));
-  `"keys"`, the default of 2.0 and 2.1, and `"off"` keep less. The
-  opt-in `rx` diagnostics publish every packet as received, other people's positions in their
-  adverts included: redacting them would make the diagnostics wrong ([privacy.md](privacy.md)).
+  `core.restore_state` (`[contacts] heard_nodes = "full"`, the default,
+  [ADR 0032](decisions/0032-heard-nodes-kept-with-name-signal-and-time-by-default.md)); `"keys"` and
+  `"off"` keep less. The opt-in `rx` diagnostics publish every packet as received, other people's
+  positions in their adverts included: redacting them would make the diagnostics wrong
+  ([privacy.md](privacy.md)).
 
 ## 8 Reliability and failure modes
 
@@ -1330,29 +1339,29 @@ command's packet first, so a replay costs at most one answer per rate-limit toke
   `/usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-<version>.pyz`, the symlink
   `current.pyz` to the active version, `/usr/local/bin/meshcore-home-gateway` pointing to it. The
   zipapp runs with `/usr/bin/python3 -I` (isolated mode: no user site, no environment variables).
-* **Update:** `meshcore-home-gateway-lxc.sh --update <id>` downloads the new zipapp (from a
-  release, checked against its `SHA256SUMS` and the digest the installer carries) or builds it,
-  under a temporary name next to the old one, checks the current configuration with it, then
-  moves it to its versioned name, switches the symlink and restarts; a failed check leaves the old
-  version active, also when the version string did not change. Since 2.3 the staged version first
-  reviews the configuration ([§6.8](#68-configuration), [ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)): with a terminal and
-  something to decide, the installer asks (whiptail when installed, numbered prompts otherwise)
-  and shows one final screen with what changes, what was answered and what is left to do; without
-  a terminal it follows the consent rules. Nothing is written before the final answer, and the old
-  version keeps running meanwhile. The staged version then switches itself first and the
-  configuration second (`install switch`), keeping the old file as `config.toml.<old version>`
-  when an answer changed it. `--review <id>` asks the same questions of the installed version
-  without an update. Rollback switches the symlink back to a version still installed, by hand
-  ([deployment.md](deployment.md#update-reconfigure-remove)). Since 2.3 an update keeps the old
-  file as `config.toml.<old version>`, and a roll back by hand puts it back with the symlink,
-  because a version before 2.3 refuses a file with `[settings]`; `--rollback` (2.5) will do both.
-  An update with an unchanged version string replaces that version's file, and the unit file the
-  update installed stays in place (it is not rolled back; a release's unit names its version in a
-  comment).
+* **Update:** `meshcore-home-gateway-lxc.sh --update <id>` downloads the new zipapp (from a release,
+  checked against its `SHA256SUMS` and the digest the installer carries) or builds it, under a
+  temporary name next to the old one, checks the current configuration with it, then moves it to its
+  versioned name, switches the symlink and restarts; a failed check leaves the old version active,
+  also when the version string did not change. The staged version first reviews the configuration
+  ([§6.8](#68-configuration),
+  [ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)): with a
+  terminal and something to decide, the installer asks (whiptail when installed, numbered prompts
+  otherwise) and shows one final screen with what changes, what was answered and what is left to do;
+  without a terminal it follows the consent rules. Nothing is written before the final answer, and
+  the old version keeps running meanwhile. The staged version then switches itself first and the
+  configuration second (`install switch`), which also installs the units of the daily update check,
+  keeping the old file as `config.toml.<old version>` when an answer changed it. `--review <id>`
+  asks the same questions of the installed version without an update. Rollback switches the symlink
+  back to a version still installed and puts the kept configuration back, by hand
+  ([deployment.md](deployment.md#update-reconfigure-remove)), because an older version may refuse
+  what the review wrote (a version before 2.3 refuses `[settings]`); a rollback command is #185. An
+  update with an unchanged version string replaces that version's file, and the unit file the update
+  installed stays in place (it is not rolled back; a release's unit names its version in a comment).
   `--reconfigure <id>` runs the dialogs again with the current settings as defaults
   (`meshcore-home-gateway config answers`) and keeps the settings it does not ask for, and targets
-  or command senders the radio no longer offers; since 2.3 it ends with the review.
-  `--answers <file>` installs without dialogs.
+  or command senders the radio no longer offers; it ends with the review. `--answers <file>`
+  installs without dialogs.
 * **Backup:** the configuration file, `/var/lib/meshcore-home-gateway/state.json` and
   `telemetry-excluded.json` next to it, and the history (`history.sqlite3`).
 * **Releases** ([ADR 0013](decisions/0013-signed-releases-with-github-artifact-attestations.md)):
@@ -1382,7 +1391,7 @@ command's packet first, so a replay costs at most one answer per rate-limit toke
 | Installer | Proxmox host script | runs with stub commands for `pct`, `pveam`, `pvesm`, `pvesh`, `pveversion`, `dpkg-query` and `whiptail`, which answer in the formats of Proxmox VE 9 and parse options like the real whiptail; a model of whiptail's line wrapping checks that every text fits its box and every menu row its line in every language; manual checks drive the real whiptail |
 | Static | style, types, shell, workflows, unit file, translations | ruff, mypy --strict, shellcheck, zizmor, systemd-analyze (verify, exposure score); the catalog checks of `tools/i18n.py` as tests, the compiler against GNU `msgfmt` |
 | Installation | every real installation | the installer's self-test: `doctor` in the container after an installation, a reconfiguration and an update, until it passes ([deployment.md](deployment.md#install)) |
-| Release | the release candidate on the maintainer's installation | its self-test and the maintainer's use of Home Assistant ([testing.md](testing.md#release-check), [ADR 0030](decisions/0030-release-checked-by-ci-self-test-and-use.md)); the hardware checklist describes the behaviour on real radios and is no longer run before a release |
+| Release | the release candidate on the maintainer's installation | its self-test and the maintainer's use of Home Assistant ([testing.md](testing.md#release-check), [ADR 0030](decisions/0030-release-checked-by-ci-self-test-and-use.md)); the hardware checklist describes the behaviour on real radios; it is not run before a release, and [testing.md](testing.md#where-each-step-is-checked) says which tests check each step |
 
 `make check` runs everything except the contract and firmware tests and the run under systemd,
 which have their own targets and CI jobs; `make matrix` runs the tests with every supported Python
@@ -1431,12 +1440,12 @@ version, like the CI matrix, and fails if one is missing.
 Decided in the design and the code; each paragraph says why, so that a change starts from the
 reasons (security review 2026-11, ARC-017).
 
-* **Telemetry is on by default, with a first-start hour.** It reversed ADR 0018's "off by default
-  for now" in 1.1.0a2: telemetry is the reason most households run the gateway. An update to it
-  has no moment of opt-in, so the first start asks nobody for an hour and says whom it will ask
-  (§6.11). Who is asked is the household's choice since `[telemetry] ask = "household"`, the
-  default since 2.0.0 ([ADR 0029](decisions/0029-what-a-contact-is-trusted-with.md)); the
-  first-start hour remains for `ask = "all"`.
+* **Telemetry is on by default, with a first-start hour.** Telemetry is the reason most households
+  run the gateway. Neither an installation nor an update has a moment of opt-in, so the first start
+  asks nobody for an hour and says whom it will ask (§6.11). Who is asked is the household's choice
+  with `[telemetry] ask = "household"`, the default
+  ([ADR 0029](decisions/0029-what-a-contact-is-trusted-with.md)); the first-start hour remains for
+  `ask = "all"`.
 * **The contact table is read again after adverts, paths and table changes.** A full read is the
   only list of the table the protocol offers, and the look-alike memory of §7.3 relies on it; a
   read costs about 150 bytes per contact (4.6 s for 350 over USB). Adverts of nodes the radio did
@@ -1466,96 +1475,24 @@ reasons (security review 2026-11, ARC-017).
 
 ## 12 Open questions and future work
 
-* BLE transport as a further adapter, for radios without USB data or WiFi.
+* A radio over Bluetooth (BLE) as a further adapter, for radios without USB data or WiFi (#121).
 * An acknowledgement proves knowledge of the text, not receipt
   ([protocol.md](protocol.md#5-semantics)); proving receipt needs a change of the firmware
   (SEC-001).
 * Radio clocks drift and jump. MeshCore's clock on nRF52 boards without a clock chip follows the
-  board's oscillator and jumps 100,663.296 s ahead every 48.5 days of uptime (MeshCore #3565; its
-  fix, #3595, is not merged). The gateway sets a clock that runs fast back at most once a day,
-  and whole jumps at once (§6.1); the *Radio clock offset* of real installations over days shows
-  whether a day is often enough. Open pull requests in MeshCore would let a client set the clock
-  back (#1349, #3195), or stop the start from setting it back (#3741), which would leave the
-  restart without effect: the firmware tests of the next release show which came
-  (`tests/firmware/test_clock.py`).
+  board's oscillator and jumps 100,663.296 s ahead every 48.5 days of uptime (MeshCore #3565). The
+  gateway sets a clock that runs fast back at most once a day, and whole jumps at once (§6.1); the
+  *Radio clock offset* of real installations over days shows whether a day is often enough. The
+  firmware tests of each pinned release show whether a client can set the clock back
+  (`tests/firmware/test_clock.py`); the proposal to MeshCore is #133.
 * Drafts of proposals for MeshCore wait in their issues, #132 and #133.
 * What the security and architecture review of 2026-11 deferred is tracked as issues with the
   label `audit-2026-11`.
 
 ## 13 Roadmap: the mesh observer
 
-The observer ([ADR 0014](decisions/0014-the-gateway-as-the-households-mesh-observer.md)) is built
-in slices, each a release-ready step with its own tests, Home Assistant first:
-
-| Slice | Content | Records |
-| --- | --- | --- |
-| 1 | Read what the radio already sends: positions in contact records and adverts, nodes heard, contact flags, the radio's settings, statistics and duty-cycle factor | – |
-| 2 | Documents and history: radio statistics, contact index and one document per contact, heard nodes, recent messages, contact and node events; SQLite history | 0015, 0016 |
-| 3 | Home Assistant: one device per contact with its entities, created and removed with the contact; every companion a recipient; statistics and contact sensors on the gateway's device | 0017 |
-| 4 | Managed radio profile: the observer reveals nothing, adds contacts only on request, keeps the regional duty cycle; installer dialog | 0020 |
-| 5 | Contact management: the gateway, the MQTT requests, the command line and the Home Assistant controls (add a heard node, add by key or link, remove; the gateway's QR code) | 0017 |
-| 6 | Telemetry and positions of the household's companions, with traces on the map. **6a**: the requests, the schedule and its lanes, positions in the documents and trackers, off by default; **6b**: readings, the answer's time and state, expiry, events, exclusion of a contact, on by default with a first-start hour; **6c**: the check for positions in adverts, traces on Home Assistant's map | 0018, 0024, 0025 |
-| 7 | Translations of the command line, the installer and the Home Assistant names. **The machinery** (1.1.0a4), English only at first; German with 2.1.0, more languages by contribution ([translations.md](translations.md#adding-a-language)). The first language is the machinery's proof: after it, review whether the installer's language packs (fetched, pinned, size-limited) are worth keeping, or whether the installer stays English and only the program and Home Assistant are translated | 0019, 0027 |
-| 8 | Generated dashboards for desktop and mobile. **MVP** (1.1.0a4): four views on the existing entities, English, `meshcore-home-gateway dashboard`; deferred: [§6.13](#613-dashboard). **2.1**: the household's chats with a draft and *Send*, the problems with what to do, the settings and help, on three tabs and pages without a tab, from entities the gateway announces for it | 0021, 0031 |
-
-Later: a terminal dashboard and a web dashboard on the same documents, Home Assistant as a
-control surface for selected radio settings, the household's own repeaters.
-
-### 13.1 Release 2.3: the foundations, and updates that ask
-
-On 2026-11-15 the maintainer accepted the analyses of the feedback on 2.2 (#166 to #189) and the
-plan built from them for 2.3 to 2.5, except two decisions that stay open (below). 2.2.1, a patch,
-first finishes what was decided for 2.2. 2.3 then builds the data contracts that later views,
-automations and releases read, and the update into 2.3 is the first that asks instead of needing
-hand edits. It ships as four pre-releases, then a release candidate:
-
-| Slice | Content | Records |
-| --- | --- | --- |
-| 2.3.0a1: updates that ask | the installer stops pinning preference defaults; the settings registry with its recommendations and guard tests; the module for untrusted text and `clean_received = true`; `burst_s` derived from the radio's preset; the update review (`config review`, `broker acl`, the installer's dialogs, `--review`); release information checked daily by a unit of its own and shown as an update entity | [0034](decisions/0034-untrusted-text-from-the-mesh.md), [0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md), [0039](decisions/0039-the-daily-update-check-and-the-update-entity.md) |
-| 2.3.0a2: the companion state | presence, positions that age, confirmed movement and the automatic clear of old advert positions, in one module; the advert check that survives firmware which clears withdrawn positions; every companion's tracker announced from the start; why a contact is protected (`protected_as`) | [0035](decisions/0035-the-companion-state-model.md) |
-| 2.3.0a3: new data and privacy | forgetting a contact; the `counts` document and node details for the redesign; findings as codes; a restart at a quiet moment after Debian replaced Python or paho-mqtt, and the detection of a replugged radio; the boot messages of ESP32 radios | [0037](decisions/0037-forgetting-a-contact.md) (forgetting a contact); an amendment of 0015 |
-| 2.3.0a4: *Enrolling* | a household mode that ends by itself: a zero-hop advert every 10 minutes, never with a position, for 30 minutes (up to 2 hours, at most 12 a day), new devices first in *Add heard node*, devices added meanwhile asked at once, with the device's own permission as the consent | [0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md) |
-
-a1 comes first: the review must exist before 2.3's own changed defaults ship. a2 comes before a4,
-because *Enrolling* reads the companion state. If 2.3 runs long, a3's findings, the restart, the
-replug detection and the boot messages move to 2.4; the counts and node details stay, because the
-redesign shows them. 2.4 redesigns the dashboard once, with the commands and the maintenance port
-(after its spike, [platform notes](platform-notes.md#meshcores-command-line-client-and-python-library)).
-2.5 brings the dashboard strategy and updates installed from Home Assistant.
-
-**Decisions of 2026-11-15**, numbered as the records cite them:
-
-1. **Release shape:** as above. Decided.
-2. **Household overrides** (values Home Assistant may change, kept beside the configuration):
-   **open**. Recommended: defer until a setting that households change often needs them; the
-   radio's name and transmit power go through the maintenance port meanwhile (ADR 0036).
-3. ***Enrolling*:** as designed above, behind `radio_controls`, kept across restarts, its adverts
-   zero hop and never with a position, one zero-hop advert after a new name inside the daily cap,
-   and only a suggestion after a new radio key. A device added during the window is asked at once:
-   the device's own permission stays the consent, and the per-person switch undoes it. Decided.
-4. ***Pause asking*:** deferred until a household asks. Decided.
-5. **The update review's consent rules:** as ADR 0036 lists them; *deletes* means stored data.
-   Decided.
-6. **The update check:** a daily check in a sandboxed timer unit of its own, on for new
-   installations with a privacy note, offered to existing ones by the review as a change that
-   widens (ADR 0036). Decided.
-7. **The maintenance port** (#187): in 2.4 after its spike, as designed, with the command
-   catalogue without the answers' grammar and the firewall rule printed rather than written.
-   Decided.
-8. **Updates installed from Home Assistant** (2.5): by its administrators, opt-in with *No*
-   preselected, checked by HTTPS and the release's `SHA256SUMS`, and by its attestation where
-   `gh` is present; unattended only after two releases. Decided.
-9. **Codes made easy** (2.4): the codes file by default, a reload instead of a restart, the QR
-   code from Debian's `qrencode`, each sender's code state on the dashboard, never the secret.
-   Decided.
-10. **The upstream firmware route:** **open**. Recommended: three small contributions in order
-    (an advert without a position clears the stored one; push subscriptions for companions, after
-    an issue; a motion wake later), the household's trackers on a release tag with the patch, the
-    gateway's radio on official firmware (ADR 0035). The gateway's own part, an advert check that
-    survives such firmware, comes in 2.3 either way.
-11. **The duty cycle derived from the band:** a default the file can change, not a limit. Decided.
-12. **Replacing a target's key from Home Assistant** (#167, 2.5): the opt-in
-    `[contacts] replace_targets`, off by default and never preselected. Decided.
-
-Two automatic actions need no right and report themselves, so they have no decision of their own:
-the restart after Debian replaced Python or paho-mqtt, and the detection of a replugged radio.
+The observer ([ADR 0014](decisions/0014-the-gateway-as-the-households-mesh-observer.md)) was built
+in slices from 0.1.0a1 to 2.1.0, each a release-ready step with its own tests; the
+[changelog](../CHANGELOG.md) says what each release brought. What comes next is tracked in issues: a
+web front end (#125), configuration from the user interface (#174), the radio's transmit power
+(#175), logging in to repeaters (#122) and the dashboard's visual language (#170).

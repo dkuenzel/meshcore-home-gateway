@@ -1,4 +1,4 @@
-"""What an update replaced under the running service (#185, design §13.1).
+"""What an update replaced under the running service (#185, design §5.1).
 
 Debian's daily updates (unattended-upgrades) install new versions of Python, paho-mqtt and the
 libraries they load, such as OpenSSL, while the service runs; it goes on with the old ones until

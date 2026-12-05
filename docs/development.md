@@ -94,16 +94,15 @@ broker. The code keeps them data everywhere they go, and new code follows the sa
   names and texts as they are published (MQTT, below), and Home Assistant's own pages show them:
   as text, except that its more-info dialog makes a link of an attribute that starts with `http`
   ([platform notes](platform-notes.md#home-assistant-dashboards)).
-* **MQTT:** JSON only. By default (`[messages] clean_received`, since 2.3) texts are canonical where
-  they enter (`core.untrusted.canonical_text`), as outgoing texts always are, and so are a command's
-  `args`, the names of contacts and heard nodes (`canonical_name`: the observer's records and
-  restored rows, the inbox's sender, the state file's names, a removal's result) and the messages of
-  the `history` document, also those the history kept before, so that every document, event and
-  front end has the same name; commands are judged on the text as received. With `false` texts and
-  names are passed on as received (`docs/mqtt-api.md`: consumers treat them as plain data, never as
-  markup), and only the sinks above keep them inert. A name a contact link or card claims is on its
-  way to the radio: `protocol.links` reads it as an add writes it (`contact_name`), whatever the
-  setting says.
+* **MQTT:** JSON only. By default (`[messages] clean_received`) texts are canonical where they enter
+  (`core.untrusted.canonical_text`), as outgoing texts always are, and so are a command's `args`,
+  the names of contacts and heard nodes (`canonical_name`: the observer's records and restored rows,
+  the inbox's sender, the state file's names, a removal's result) and the messages of the `history`
+  document, also those the history kept before, so that every document, event and front end has the
+  same name; commands are judged on the text as received. With `false` texts and names are passed on
+  as received (`docs/mqtt-api.md`: consumers treat them as plain data, never as markup), and only
+  the sinks above keep them inert. A name a contact link or card claims is on its way to the radio:
+  `protocol.links` reads it as an add writes it (`contact_name`), whatever the setting says.
 
 ### Adding a protocol message
 
@@ -216,7 +215,7 @@ lines of its own, which `dashboard.py` reads:
 4. `on`, `off` and versions are quoted (YAML 1.1 reads `on` as true).
 5. `_("` and `@word@` appear only as markers and placeholders.
 
-The dashboard of 2.1 follows the numbered rules below as well. `tests/dashboard_rules.py` checks
+The generated dashboard follows the numbered rules below as well. `tests/dashboard_rules.py` checks
 them on the dashboard made for a household with one chat of every kind, and each finding names
 its rule; the shipped template breaks none of them.
 
@@ -469,13 +468,11 @@ and the dashboard's template.
 **How it is checked.**
 
 - `tests/public_interface.json` records the structural part of the four interfaces, computed from
-  the code by `tests/public_interface.py`. `tests/test_public_interface.py` fails when the code
-  and the snapshot differ. The bounds and choices of a setting are those the parser takes. The
-  slugs of contact entity IDs are recorded for example names; a slug made otherwise is breaking.
-  The device and state classes are recorded since 1.1.0a2: against an older release each reads
-  as added. The telemetry value lists are `Literal` types in `core/telemetry.py`, which mypy
-  checks every producer against; Home Assistant's options are built from them, and the snapshot
-  checks that they are.
+  the code by `tests/public_interface.py`. `tests/test_public_interface.py` fails when the code and
+  the snapshot differ. The bounds and choices of a setting are those the parser takes. The slugs of
+  contact entity IDs are recorded for example names; a slug made otherwise is breaking. The
+  telemetry value lists are `Literal` types in `core/telemetry.py`, which mypy checks every producer
+  against; Home Assistant's options are built from them, and the snapshot checks that they are.
 - After a deliberate change, `make interface` writes the snapshot again and lists what changed
   against the committed snapshot: breaking, changed (a default, a wider range) or added, one
   finding per fact (each value removed from a list is one). Review its diff like code. A merge
@@ -509,14 +506,13 @@ and the dashboard's template.
   with whether one of them is required, each option by all its names: a new exclusion between
   options that existed, or a required group that a call of before need not satisfy, is breaking.
 - The snapshot does not see, so review keeps:
-  - the JSON types and nullability of keys (1.1.0a3 added `advert_carries_position`, a boolean or
-    `null`, and `advert_checked_at`, a string or `null`, to `contacts/<key>`);
+  - the JSON types and nullability of keys (such as `advert_carries_position` of `contacts/<key>`, a
+    boolean or `null`);
   - the size limits and list bounds of MQTT;
   - the value lists that are not under `mqtt > values` or `cli > values`: the `reason` of
-    deliveries, contact and setting events (1.1.0a2 added `not_a_companion`, `too_many`,
-    `not_saved` and `not_forgotten` to those of contact events, and uses `rate_limited` and
-    `state_unwritable` for telemetry requests too), each setting's `state`, `heard_via`,
-    `position_source`, and `direction`, `kind` and `state` in the history;
+    deliveries, contact and setting events (such as `not_a_companion` or `not_forgotten` of contact
+    events), each setting's `state`, `heard_via`, `position_source`, and `direction`, `kind` and
+    `state` in the history;
   - the string formats of settings;
   - the forms an option's value takes: `--tcp`'s HOST[:PORT], the keys, labels, links and cards
     `contacts add` accepts;
@@ -526,11 +522,11 @@ and the dashboard's template.
   - publishing again after a reconnect;
   - the exit status of each case;
   - the platform floors: Python, paho-mqtt, Home Assistant, the firmware and protocol versions;
-  - meanings and units of values, rules between settings, and the texts a request accepts (such
-    as `on`, `off` and `forget` of `contacts/<key>/telemetry`). Since 1.1.0a3 the state of
+  - meanings and units of values, rules between settings, and the texts a request accepts (such as
+    `on`, `off` and `forget` of `contacts/<key>/telemetry`). For one, the state of
     *Companion position in adverts* follows `advert_carries_position…` of the `contacts` index,
-    while `advert_position` keeps its meaning: the radio's record holds a position from one of the
-    contact's adverts.
+    while `advert_position` means that the radio's record holds a position from one of the contact's
+    adverts.
 
 ## Release
 
@@ -542,54 +538,63 @@ release files by hand. The tools that decide what a release is and contains,
 reviewed like the security-relevant parts of the program: a change to them changes what every
 installation gets.
 
-Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from 1.0.0 on, for
-the four public interfaces of [Compatibility](#compatibility): an incompatible change raises the
-major version, a feature (a slice of the roadmap,
-[design §13](design.md#13-roadmap-the-mesh-observer)) the minor version, fixes the patch version.
+Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from 1.0.0 on, for the
+four public interfaces of [Compatibility](#compatibility): an incompatible change raises the major
+version, a feature the minor version, fixes the patch version.
 
 Every finished increment is published as a pre-release, so each step is visible, signed and
-installable: the increments of a feature as `X.Y.0aN` of the minor version it leads to (the
-telemetry slices 6a, 6b and 6c as `1.1.0a1`, `1.1.0a2`, `1.1.0a3`), fixes as `X.Y.ZaN`. A
-release candidate `X.Y.ZrcN` is what the [release check](testing.md#release-check) runs with
-([ADR 0030](decisions/0030-release-checked-by-ci-self-test-and-use.md)); the release follows when
-it passes. `releases/latest` and the installer's default never pick a pre-release
-([deployment.md](deployment.md)), nor an older release published later (step 4). Nobody tags by
-hand ([ADR 0022](decisions/0022-releases-tagged-by-ci-on-main.md)):
+installable: the increments of a feature as `X.Y.0aN` of the minor version it leads to (`X.Y.0a1`,
+`X.Y.0a2`, … one per increment), fixes as `X.Y.ZaN`. A release candidate `X.Y.ZrcN` is what the
+[release check](testing.md#release-check) runs with
+([ADR 0030](decisions/0030-release-checked-by-ci-self-test-and-use.md)); the release follows when it
+passes. `releases/latest` and the installer's default never pick a pre-release
+([deployment.md](deployment.md)), nor an older release published later (step 4). Nobody tags by hand
+([ADR 0022](decisions/0022-releases-tagged-by-ci-on-main.md)):
 
-1. For a release (not a pre-release): the release check with the release candidate. CI passed on
-   it; the maintainer updates their installation with the candidate's installer, its self-test
-   passes, and they use Home Assistant as every day (checks R1–R5 of
-   [testing.md](testing.md#release-check)); the pull request of the release names the Home
-   Assistant version. The release ships the program of that candidate: only `__version__`
-   may differ in `src/`, `deploy/`, `pyproject.toml` and `tools/build_pyz.py`. So before the
-   candidate, and at the latest with the first version written after a release, a pre-release
-   too (a test checks it), a change raises `RELEASED_AFTER` in
-   `src/meshcore_home_gateway/radio/session.py` to the date of the last release: the gateway
-   takes a host clock before it, or more than ten years after it, as wrong and does not write it
-   to the radio (design §6.1). One left behind only weakens that check; one in the future would
-   refuse every host clock, which a test catches.
+1. For a release (not a pre-release): the release check with the release candidate. CI passed on it;
+   the maintainer updates their installation with the candidate's installer, its self-test passes,
+   and they use Home Assistant as every day (checks R1–R5 of
+   [testing.md](testing.md#release-check)); the release's changelog section names the Home Assistant
+   version (step 2). The release ships the program of that candidate: only `__version__` may differ
+   in `src/`, `deploy/`, `pyproject.toml` and `tools/build_pyz.py`. So before the candidate, and at
+   the latest with the first version written after a release, a pre-release too (a test checks it),
+   a change raises `RELEASED_AFTER` in `src/meshcore_home_gateway/radio/session.py` to the date of
+   the last release: the gateway takes a host clock before it, or more than ten years after it, as
+   wrong and does not write it to the radio (design §6.1). One left behind only weakens that check;
+   one in the future would refuse every host clock, which a test catches.
 2. The pull request that finishes the increment sets `__version__` in
    `src/meshcore_home_gateway/__init__.py`, runs `make interface` (the AsyncAPI document names the
    version), adds its row to the table of Home Assistant releases tested with
-   ([home-assistant.md](home-assistant.md#requirements)) and moves the *Unreleased* entries of
-   `CHANGELOG.md` under `## [X.Y.Z] - YYYY-MM-DD` (a pre-release's section says that it had no
-   release check). The date is the day the tag is due: the day of the merge, for a release the
-   day after it while releases wait a day (step 3); once the day of the merge is known, the
-   section is dated again if it moved. The version must be the next one, which
-   `make release-plan` and the CI job *release plan* check: the kind of change comes from the
-   changelog entries since the last
-   release (an entry that starts with `**Breaking:**` or a `### Removed` section: major; Added,
-   Changed or Deprecated: minor; Fixed or Security only: patch), the stage from the version
-   written; pre-releases count up from 1. Only Keep a Changelog's six headings are allowed. The
-   same check compares the public interface with that of the last release
-   ([Compatibility](#compatibility)), also when the version does not change. The sections since
-   the last release stay as they were tagged: after merging `main`, the branch's entries must
+   ([home-assistant.md](home-assistant.md#requirements); the first version of a new minor series
+   replaces the rows of the series before, which the guide at their tags keeps) and moves the
+   *Unreleased* entries of `CHANGELOG.md` under `## [X.Y.Z] - YYYY-MM-DD`. The section opens with
+   paragraphs, not entries (the release plan refuses an entry outside a `###` heading). A
+   pre-release's opening says what it brings and that it had no release check. A release's opening
+   has, in this order: what changes for the household, in plain words, and what checked it (the Home
+   Assistant versions of the contract tests and of the maintainer's use); a paragraph that starts
+   with *For the administrator*: the steps of the update in order, making the dashboard again named
+   once, what differs for installations of its pre-releases (one whose update check cannot show the
+   release updates with the installer's `--update`), and the versions it cannot be updated from
+   directly (from 1.x: update to 2.2.1 first); a paragraph that starts with *Known limits*; and last
+   a sentence that names the sections of its oldest and its newest pre-release, which list every
+   change. `tests/test_release_notes.py` checks this form for every release from 2.1.0 on. The
+   *Unreleased* entries say what an administrator has to do and what testers of the pre-releases
+   need to know, so that the opening can be written from them. The date is the day the tag is due:
+   the day of the merge, for a release the day after it while releases wait a day (step 3); once the
+   day of the merge is known, the section is dated again if it moved. The version must be the next
+   one, which `make release-plan` and the CI job *release plan* check: the kind of change comes from
+   the changelog entries since the last release (an entry that starts with `**Breaking:**` or a
+   `### Removed` section: major; Added, Changed or Deprecated: minor; Fixed or Security only:
+   patch), the stage from the version written; pre-releases count up from 1. Only Keep a Changelog's
+   six headings are allowed. The same check compares the public interface with that of the last
+   release ([Compatibility](#compatibility)), also when the version does not change. The sections
+   since the last release stay as they were tagged: after merging `main`, the branch's entries must
    still be under *Unreleased* (git can move them into the newest section without a conflict).
    `git fetch --tags origin && make release-plan` runs the check locally (it needs the tags; on a
    branch that does not contain the last release it refuses: merge `origin/main` first). It reads
-   the commit, not the working tree, so commit first.
-   `RELEASE_TAG=vX.Y.Z make release` builds the release files into `dist/release/` as the
-   workflow does. A pull request that keeps `__version__` releases nothing.
+   the commit, not the working tree, so commit first. `RELEASE_TAG=vX.Y.Z make release` builds the
+   release files into `dist/release/` as the workflow does. A pull request that keeps `__version__`
+   releases nothing.
 3. After the merge of a version, CI on `main` tags the merge commit once every job passed on it,
    and starts `release.yml` on the tag (job *tag and release*). A push of several commits (past
    the ruleset) runs CI on its last commit only: a pre-release written in it is tagged on that
@@ -609,22 +614,21 @@ hand ([ADR 0022](decisions/0022-releases-tagged-by-ci-on-main.md)):
    tagged, the release plan of every other change refuses ("no tag vX.Y.Z here"): merge other
    changes before the version change or after the tag, and run it again once the tag is there.
 
-   A release waits a day after its version commit (SUP-001), time to stop a merged change
-   before it is signed and published: `COOLDOWN_S` in `tools/release_plan.py`. While the
-   repository was private (2026-12-01) it was 0 and `release-due.yml` had no schedule; a test
-   holds the two together. With the day set, CI's job tags only a pre-release, a release
-   candidate too, and `release-due.yml` looks every hour and tags the commit that wrote the
-   version once it has been on `main` for 24 hours and CI passed on it, then starts the release
-   the same way, once: a release that failed is followed by the next version. Once the tag's
-   release is out, an hourly run asks GitHub that alone; it asks each question again after 10,
-   20 and 40 s while GitHub's API fails (an HTTP 502 at times), and fails only when the API failed
-   each time. Until the tag is made, disabling the workflow stops the release
-   (`gh workflow disable release-due.yml`, or *Disable workflow* in the Actions tab; enable it
-   again for the next version). A revert of the version does not stop it: the release plan
-   refuses it, because the tag of the version it goes back to is on another commit. Everything
-   a release is built from was then on `main` for a day, and its program was tagged as the
-   candidate before; a pre-release reaches only an installation that names it, so a faulty
-   candidate is followed by the next one as soon as CI passed on it.
+   A release waits a day after its version commit (SUP-001), time to stop a merged change before it
+   is signed and published: `COOLDOWN_S` in `tools/release_plan.py`. `release-due.yml` has its
+   hourly schedule exactly while `COOLDOWN_S` is above 0, which a test holds. With the day set, CI's
+   job tags only a pre-release, a release candidate too, and `release-due.yml` looks every hour and
+   tags the commit that wrote the version once it has been on `main` for 24 hours and CI passed on
+   it, then starts the release the same way, once: a release that failed is followed by the next
+   version. Once the tag's release is out, an hourly run asks GitHub that alone; it asks each
+   question again after 10, 20 and 40 s while GitHub's API fails (an HTTP 502 at times), and fails
+   only when the API failed each time. Until the tag is made, disabling the workflow stops the
+   release (`gh workflow disable release-due.yml`, or *Disable workflow* in the Actions tab; enable
+   it again for the next version). A revert of the version does not stop it: the release plan
+   refuses it, because the tag of the version it goes back to is on another commit. Everything a
+   release is built from was then on `main` for a day, and its program was tagged as the candidate
+   before; a pre-release reaches only an installation that names it, so a faulty candidate is
+   followed by the next one as soon as CI passed on it.
 4. The workflow's first job, *admit*, checks the tag (`tools/release_plan.py admit`): its commit
    must be on `main`. A release must be where `main` tags it, which `admit` asks the same way
    (`release_plan.py due` on `main`): on the commit that wrote the version `main` has, once it is
@@ -669,10 +673,10 @@ hand ([ADR 0022](decisions/0022-releases-tagged-by-ci-on-main.md)):
    the latest one); a pre-release, never. In a private repository it attests nothing, as GitHub
    attests in a private repository of a personal account only on Enterprise Cloud (#201): the
    job asks the repository's visibility, and then publishes the files without an attestation and
-   adds to the notes that the release has none and to check its files against `SHA256SUMS`
-   (2.2.1, made while the repository was private from 2026-11-22 to 2026-12-01).
-5. Check the result like a user: download a file and run (not for a release made while the
-   repository was private, which has no attestation)
+   adds to the notes that the release has none and to check its files against `SHA256SUMS`, as
+   for 2.2.1, made while the repository was private.
+5. Check the result like a user: download a file and run (not for a release without an
+   attestation)
 
    ```sh
    gh attestation verify meshcore-home-gateway-X.Y.Z.pyz --repo dkuenzel/meshcore-home-gateway \
@@ -680,16 +684,14 @@ hand ([ADR 0022](decisions/0022-releases-tagged-by-ci-on-main.md)):
      --source-ref refs/tags/vX.Y.Z --deny-self-hosted-runners
    ```
 
-The release tags are protected by a repository ruleset for `v*`: only its bypass actor, a
-repository role of the maintainer's login, can move or delete them (for emergencies), and by
-policy nobody does, so the attestation's tag names one commit. The agent works through that
-login, so the ruleset does not hold against it, nor does the one of `main`
-([SECURITY.md](../SECURITY.md#how-the-repository-and-the-releases-are-protected)), and while the
-repository was private (2026-11-22 to 2026-12-01) GitHub enforced neither ruleset. Creating them
-is open to write access, which only the
-maintainer and the workflows of this repository have (pull requests from forks get read-only
-tokens); *admit* refuses a release that `main` would not tag. A release that failed is
-followed by the next version, never by a moved tag.
+The release tags are protected by a repository ruleset for `v*`: only its bypass actor, a repository
+role of the maintainer's login, can move or delete them (for emergencies), and by policy nobody
+does, so the attestation's tag names one commit. The agent works through that login, so the ruleset
+does not hold against it, nor does the one of `main`
+([SECURITY.md](../SECURITY.md#how-the-repository-and-the-releases-are-protected)). Creating them is
+open to write access, which only the maintainer and the workflows of this repository have (pull
+requests from forks get read-only tokens); *admit* refuses a release that `main` would not tag. A
+release that failed is followed by the next version, never by a moved tag.
 
 The rulesets of `main` and of the release tags are set in the repository's settings, which are
 the authority ([SECURITY.md](../SECURITY.md#how-the-repository-and-the-releases-are-protected));

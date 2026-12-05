@@ -94,13 +94,12 @@ gh attestation verify meshcore-home-gateway-lxc.sh --repo dkuenzel/meshcore-home
 bash meshcore-home-gateway-lxc.sh && rm meshcore-home-gateway-lxc.sh
 ```
 
-The installer of a release carries the SHA-256 of that release's zipapp and unit and installs
-only those files: the check of the installer covers the program it installs. 2.2.1, released while
-the repository was private (2026-11-22 to 2026-12-01), has no attestation: check its installer
-against the release's `SHA256SUMS` instead. Whoever could
-replace a file of the release could replace its `SHA256SUMS` too, but not the installer's
-attestation; the repository's releases are also immutable once published. If you trust GitHub's
-TLS and the release's files as served, run the installer straight from its address instead:
+The installer of a release carries the SHA-256 of that release's zipapp and unit and installs only
+those files: the check of the installer covers the program it installs. 2.2.1, made while the
+repository was private, has no attestation: check its installer against the release's `SHA256SUMS`
+instead. Whoever could replace a file of the release could replace its `SHA256SUMS` too, but not the
+installer's attestation; the repository's releases are also immutable once published. If you trust
+GitHub's TLS and the release's files as served, run the installer straight from its address instead:
 
 ```sh
 bash -c "$(wget -qO- https://github.com/dkuenzel/meshcore-home-gateway/releases/latest/download/meshcore-home-gateway-lxc.sh)"
@@ -129,15 +128,14 @@ Options follow a `--`, for example `bash -c "$(wget -qO- URL)" -- --answers FILE
 them. If the command does nothing at all, the address could not be downloaded (`bash -c` gets an
 empty script): `wget -O- URL` shows why.
 
-The installer speaks English and German (since 2.1.0; 2.0.0 offered English only): the first
-dialog chooses its language, preselected from your session (`LANGUAGE`, `LC_ALL`,
-`LC_MESSAGES`, `LANG`). The script reads that language's pack from where the script comes from
-(its release, the checkout next to it, else `main`) into memory, stores nothing, and uses it only
-when its SHA-256 is the one the script carries (the release attests the script); else the dialogs
-stay English and a box says so. The dialogs, their buttons and boxes, and the program's messages
-they show then follow the language; on a new installation it becomes the default of the
-language of the names in Home Assistant. The script's own log lines, `--help`, errors before the
-menu and runs with `--answers` stay English. `--update` and `--review` have no menu: in a
+The installer speaks English and German: the first dialog chooses its language, preselected from
+your session (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`). The script reads that language's pack
+from where the script comes from (its release, the checkout next to it, else `main`) into memory,
+stores nothing, and uses it only when its SHA-256 is the one the script carries (the release attests
+the script); else the dialogs stay English and a box says so. The dialogs, their buttons and boxes,
+and the program's messages they show then follow the language; on a new installation it becomes the
+default of the language of the names in Home Assistant. The script's own log lines, `--help`, errors
+before the menu and runs with `--answers` stay English. `--update` and `--review` have no menu: in a
 terminal, a settings review that asks and the update's last box speak the language of
 `[homeassistant] language`, as a review that asks does after an English menu.
 
@@ -165,18 +163,17 @@ the command senders. **Advanced** asks for every setting in the table.
 | Commands without a user name or TLS: accept (`mqtt.insecure`) | no: no commands | both, only then |
 
 Without a question, an installation keeps of other people's radios their keys, types, names,
-when they were heard and their signal (the default `contacts.heard_nodes = full`, since 2.2;
+when they were heard and their signal (the default `contacts.heard_nodes = full`;
 [what the gateway keeps](privacy.md)) and asks only the companions the household includes for
 telemetry (`telemetry.ask = household`); the answer `contacts.heard_nodes=keys` or
 `contacts.heard_nodes=off` in an answers file keeps less of other people's radios, and
 `telemetry.ask=all` and `messages.publish_channels=all` keep more.
 
-The installer writes Home Assistant discovery, the device name and ASCII only into the
-configuration only when an answer, a dialog or the file before set another value than the
-default, or the answers file names them: otherwise the file follows the program's defaults, also
-when a later version changes one (since 2.3.0, ADR 0036). The base topic, the node id, the
-broker port, TLS and the language of the names are always written: the broker, its ACL and the
-entity IDs depend on them.
+The installer writes Home Assistant discovery, the device name and ASCII only into the configuration
+only when an answer, a dialog or the file before set another value than the default, or the answers
+file names them: otherwise the file follows the program's defaults, also when a later version
+changes one (ADR 0036). The base topic, the node id, the broker port, TLS and the language of the
+names are always written: the broker, its ACL and the entity IDs depend on them.
 
 The script asks for confirmation before it creates anything. Then it downloads the newest Debian
 13 template if needed, creates and starts the container, installs the program, checks the
@@ -259,10 +256,8 @@ mkdir -p /root/src /usr/local/lib/meshcore-home-gateway
 tar -C /root/src -xzf /root/meshcore-home-gateway-src.tar.gz
 python3 /root/src/tools/build_pyz.py --source /root/src/src --interpreter '/usr/bin/python3 -I' \
   --output /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-<version>.pyz
-ln -sfn meshcore-home-gateway-<version>.pyz /usr/local/lib/meshcore-home-gateway/current.pyz
-ln -sfn /usr/local/lib/meshcore-home-gateway/current.pyz /usr/local/bin/meshcore-home-gateway
-install -m 0644 /root/src/deploy/systemd/meshcore-home-gateway.service /etc/systemd/system/
-systemctl daemon-reload
+python3 -I /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-<version>.pyz install switch \
+  --unit /root/src/deploy/systemd/meshcore-home-gateway.service
 meshcore-home-gateway probe --serial /dev/serial/by-id/usb-<radio>-if00
 install -D -m 0640 -g meshcore-home-gateway /root/src/deploy/config.example.toml \
   /etc/meshcore-home-gateway/config.toml
@@ -272,7 +267,9 @@ systemctl enable --now meshcore-home-gateway
 
 The script writes the configuration from its answers instead (`meshcore-home-gateway config render
 --answers FILE --output /etc/meshcore-home-gateway/config.toml --group meshcore-home-gateway`, with
-the keys of the next section), which gives the same file with the same mode.
+the keys of the next section), which gives the same file with the same mode. `install switch`
+links the program, installs the units and starts the update check's timer, as
+[Other Linux systems](#3-other-linux-systems) describes.
 
 * **Unprivileged and with nesting, both set explicitly:** on Proxmox VE 8, `pct create` makes a
   privileged container unless `--unprivileged 1` is given, and on both versions only the web
@@ -337,7 +334,7 @@ starting with `#` are ignored. There are two kinds of keys:
   invalid values: when the script installs a clone, before anything is created; otherwise in the
   new container right after the program is installed, before the radio is read (the message says
   how to remove the container). `homeassistant.language` sets the language of the names in Home
-  Assistant (`en` when missing); a version before 1.1.0a4 refuses it.
+  Assistant (`en` when missing).
 
 Missing keys take the defaults above; without a broker address (or a radio address for TCP) the
 script stops before it creates anything. Without `mqtt.username` the gateway logs in without a
@@ -379,154 +376,94 @@ pct stop 105 && pct destroy 105
 
 * **Update** downloads (or builds) the new zipapp under a temporary name next to the old one and
   checks the current configuration with it; only then it moves it to
-  `meshcore-home-gateway-<version>.pyz`, switches the `current.pyz` link and restarts the service. If the configuration does not pass, the old
-  version stays active, also when the version string did not change. A newer version can refuse
-  a configuration that an older one accepted (see the changelog); fix the setting it names, for
-  example with `--reconfigure`, and update again (a setting the installed version does not know
-  yet: see the next point). The `latest` address serves the latest release,
-  never a pre-release (`a`, `b`, `rc`, `dev`): it does not find one, or installs an older release
-  over it. Install or update to a pre-release with its own installer
+  `meshcore-home-gateway-<version>.pyz`, switches the `current.pyz` link and restarts the service.
+  If the configuration does not pass, the old version stays active, also when the version string did
+  not change. A newer version can refuse a configuration that an older one accepted (see the
+  changelog); fix the setting it names, for example with `--reconfigure`, and update again; a
+  setting that only the new version knows goes into the file by hand right before the update,
+  because the installed version refuses it at its next start. The `latest` address serves the latest
+  release, never a pre-release (`a`, `b`, `rc`, `dev`): it does not find one, or installs an older
+  release over it. Install or update to a pre-release with its own installer
   (`releases/download/vX.Y.Zrc1/meshcore-home-gateway-lxc.sh`) or with `--release X.Y.Zrc1`; the
-  final message of a pre-release names its own installer. An update also installs the packages
-  and the journal limit of [What the script does](#what-the-script-does) again, so an older
-  installation gets `unattended-upgrades` with it. After the restart it runs the same self-test
-  as an installation; with problems the new version keeps running, and the log shows the report
-  and points to [Roll back](#update-reconfigure-remove). Last, every update names what to do
-  after it, whether or not its review asked anything: with a topic ACL on the broker, the lines
-  Home Assistant's user needs since the old version (`meshcore-home-gateway broker acl --since
-  <old version>` prints them), and the dashboard to make again. The log lists them; in a
+  final message of a pre-release names its own installer. An update also installs the packages and
+  the journal limit of [What the script does](#what-the-script-does) again. After the restart it
+  runs the same self-test as an installation; with problems the new version keeps running, and the
+  log shows the report and points to [Roll back](#update-reconfigure-remove). Last, every update
+  names what to do after it, whether or not its review asked anything: with a topic ACL on the
+  broker, the lines Home Assistant's user needs since the old version (`meshcore-home-gateway broker
+  acl --since <old version>` prints them), and the dashboard to make again. The log lists them; in a
   terminal with whiptail a last box shows the version that runs, the self-test's result and these
-  notes, in the language of `[homeassistant] language` (the new version's `config review
-  --notes`). An installation whose version cannot be read (`meshcore-home-gateway --version`
-  fails in the container) gets no settings review and no notes: the box shows the version and the
-  self-test only.
-* **The settings review** (from 2.3.0,
-  [ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)):
-  before the switch, the new version reads the configuration and lists what it changed since the
-  installed version and what it recommends otherwise
-  ([configuration.md](configuration.md#recommended-values-and-changed-defaults)). In a terminal,
-  each setting whose change gives a right, shares more or deletes stored data, and each
+  notes, in the language of `[homeassistant] language` (the new version's `config review --notes`).
+  An installation whose version cannot be read (`meshcore-home-gateway --version` fails in the
+  container) gets no settings review and no notes: the box shows the version and the self-test only.
+* **The settings review**
+  ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md); an
+  update to a version before 2.3 has none): before the switch, the new version reads the
+  configuration and lists what it changed since the installed version and what it recommends
+  otherwise ([configuration.md](configuration.md#recommended-values-and-changed-defaults)). In a
+  terminal, each setting whose change gives a right, shares more or deletes stored data, and each
   recommendation, gets a menu in the language of `[homeassistant] language`, with the answer chosen
   that leaves the value in effect, unless taking the recommended one changes none of these; a final
   screen lists the changes and the answers, with *Update now*, *Go through the changes one by one*
   and *Cancel*, which leaves the old version running. Without whiptail the same texts come as
   numbered prompts. Without a terminal, or with `--answers`, a changed default applies unless it
-  gives a right or shares more (then its old value is written), and only the answers' `review`
-  lines decide the rest; the log names what was left open. A new configuration is checked with the
-  new version and put in place after the program, the old one kept as `config.toml.<old version>`.
+  gives a right or shares more (then its old value is written), and only the answers' `review` lines
+  decide the rest; the log names what was left open. A new configuration is checked with the new
+  version and put in place after the program, the old one kept as `config.toml.<old version>`.
   `--review 105` asks the same with the installed version and keeps the old file as
-  `config.toml.<version>.review`; `--reconfigure` ends with it. Configuration settings in an
-  answers file are ignored by `--update`, with a line in the log.
-* **A setting that only the new version knows:** from 1.x to 2.0, a radio over TCP needs
-  `tcp_unauthenticated = true` in `[radio]`, and commands over a broker connection without a user
-  name, or without TLS to a broker beyond the gateway's host, need `insecure = true` in `[mqtt]`.
-  `--reconfigure` cannot write them: it asks with the installed version, which does not know
-  them, and `--update` asks nothing. Read first what each one accepts
-  ([configuration.md](configuration.md#radio),
-  [mqtt-api.md](mqtt-api.md#securing-the-broker)); a radio over USB, or a broker with credentials
-  and TLS, needs neither. Then add the line by hand and update at once, because the installed
-  version refuses the unknown setting at its next start:
-
-  ```sh
-  pct exec 105 -- sed -i '/^\[radio\]/a tcp_unauthenticated = true' /etc/meshcore-home-gateway/config.toml
-  pct exec 105 -- sed -i '/^\[mqtt\]/a insecure = true' /etc/meshcore-home-gateway/config.toml
-  bash -c "$(wget -qO- $installer)" -- --update 105
-  ```
-
-* **The privacy defaults after an update to 2.0.0:** only the messages of the channels that are a
-  target are published, of other people's radios only their keys and types, and telemetry asks
-  only the companions the household includes, and the contact targets and command senders, at
-  once. Switch *Telemetry* on for each of the household's
-  companions (or `meshcore-home-gateway contacts telemetry KEY on`); the changelog's
-  **Breaking:** entries name the settings that keep the old behaviour. The messages that 1.x
-  received on other channels stay in the history database (and in `history export` and `backup`)
-  until they are `messages_days` old, 30 days by default; since 2.1 the `history` document and
-  Home Assistant's *Message history* leave them out, and since 2.2 the start deletes them (below).
-  To be rid of them at once with 2.0 or 2.1, stop the service and delete
-  `/var/lib/meshcore-home-gateway/history.sqlite3` with its `-wal` and `-shm` files: the gateway
-  starts a new history, without the rest of the old one.
-* **The history after an update to 2.2:** with `[messages] publish_channels = "targets"`, the
-  default, every start deletes from the history database, for good, the messages received on a
-  channel that is no target's or that `ignore_channels` names: those that 1.x kept of every
-  channel, and those kept while `publish_channels` was `"all"`. The gateway's own messages stay.
-  The log says how many went (`history: received messages of channels not published deleted`).
-  Check the targets' `channel_index` before the update: a mistyped one deletes the messages of
-  the channel meant. To keep a copy, export the messages in the container before the update
-  (`meshcore-home-gateway history export > messages.jsonl`;
-  [privacy.md](privacy.md#other-people)).
-* **The heard nodes after an update to 2.2:** a configuration that does not set `[contacts]
-  heard_nodes` keeps and publishes of other people's radios their names, when they were heard and
-  their signal again (`"full"`,
-  [ADR 0032](decisions/0032-heard-nodes-kept-with-name-signal-and-time-by-default.md)); a node
-  kept under 2.0's or 2.1's default gets its name back with its next advert. A configuration that
-  sets `heard_nodes` keeps its value; one that set `"full"` can drop the line. To keep what 2.0
-  and 2.1 kept, add `heard_nodes = "keys"` to `[contacts]` in
-  `/etc/meshcore-home-gateway/config.toml` before the update: both know the setting
-  ([privacy.md](privacy.md#other-people)).
-* **The advert button after an update to 2.2:** Home Assistant gets *Send advert nearby*, which
-  anyone who uses it can press ([home-assistant.md](home-assistant.md#advert-nearby)). With a
-  broker ACL, Home Assistant's user needs `topic write <base_topic>/<node_id>/advert/send` for it
-  ([mqtt-api.md](mqtt-api.md#securing-the-broker)): the example ACL of earlier versions lacks it,
-  and without it the button does nothing. To keep it from Home Assistant's users, add
-  `radio_controls = false` to `[homeassistant]` in `/etc/meshcore-home-gateway/config.toml` right
-  before the update and update at once: the installed 2.0 or 2.1 does not know the setting and
-  refuses it at its next start.
-* **Telemetry after an update** from 1.0.0, or from 1.1.0a1 with telemetry off, with
-  `[telemetry] ask = "all"`: telemetry is on from 1.1.0a2 on, and the first time it runs on the
-  state directory it asks nobody for an hour
-  after the radio connects (*Telemetry status* `paused`, reason `first_start`; the log names the
-  number of companions it will ask). Exclude every companion that is not the household's in that
-  hour ([companions.md](companions.md)). With a broker ACL, Home Assistant's user needs
-  `topic write <base_topic>/<node_id>/contacts/+/telemetry` for the switch *Telemetry*
-  ([mqtt-api.md](mqtt-api.md#securing-the-broker)): the example ACL of earlier versions lacks it,
-  and without it the switch does nothing. To update from 1.0.0 without any request, switch
-  telemetry off right before the update; 1.0.0 refuses the `[telemetry]` table when it starts, so
-  update at once:
-
-  ```sh
-  pct exec 105 -- sh -c 'grep -q "^\[telemetry\]" /etc/meshcore-home-gateway/config.toml || printf "\n[telemetry]\nenabled = false\n" >> /etc/meshcore-home-gateway/config.toml'
-  bash -c "$(wget -qO- $installer)" -- --update 105
-  ```
-
-  A configuration copied from the 1.1.0a1 example says `enabled = false`: remove that line to follow
-  the new default.
+  `config.toml.<version>.review`; `--reconfigure` ends with it. Configuration settings in an answers
+  file are ignored by `--update`, with a line in the log.
+* **From an older version:** from 2.0 on, `--update` goes straight to this version. The settings
+  review asks about every default changed since the installed version, the notes after the update
+  name the broker's new lines, and the paragraph *For the administrator* of each release since, in
+  the [changelog](../CHANGELOG.md), says what else to do. From 2.0 or 2.1, with `[messages]
+  publish_channels = "targets"` (the default), the first start deletes from the history database,
+  for good, the messages that version kept of channels that are not published
+  ([`publish_channels`](configuration.md#messages)); the log says how many (`history: received
+  messages of channels not published deleted`). Check the targets' `channel_index` before the
+  update, because a mistyped one deletes the messages of the channel meant; to keep a copy, export
+  the messages in the container before the update (`meshcore-home-gateway history export >
+  messages.jsonl`; [privacy.md](privacy.md#other-people)). From 1.x, update to 2.2.1 first with its
+  own installer (`releases/download/v2.2.1/meshcore-home-gateway-lxc.sh`; it has no attestation, so
+  check it against that release's `SHA256SUMS`, [Install](#install)), following
+  [the update steps of its guide](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.2.1/docs/deployment.md#update-reconfigure-remove)
+  and the **Breaking:** entries of 2.0.0a1 in the changelog; then update again.
 * **Reconfigure** reads the current configuration (`meshcore-home-gateway config answers`) and
   offers its values as defaults: an empty password keeps the current one while the user name stays
   the same (with a new user name it means no password, so an answers file that changes
   `mqtt.username` gives `mqtt.password` too; an empty user name removes both), and settings the
   dialogs do not ask for are kept. The broker login is checked before the service is stopped, with
-  the version installed in the container (one from before the check skips it). Selected targets keep
-  their aliases, all of them when several aliases name the same channel or contact. Targets and
-  command senders that the radio does not offer (a contact that is not a chat contact, a channel
-  slot without a name) are kept as well, and the log names them. Unticking a sender with a code
-  secret leaves the secret in the codes file, where the gateway ignores it: until
-  `meshcore-home-gateway commands revoke <key>` in the container and a restart, the commands of the
-  senders without a secret are refused as `code_missing`, and the self-test's report names them
-  ([configuration.md](configuration.md#commands)). The service is stopped while the script reads the
-  radio and started again afterwards, also when a step fails or the script is interrupted (Ctrl-C, a
-  closed SSH session). Until the settings review at its end is done, the configuration and the
-  password file before stay as `config.toml.reconfigure` and `mqtt-password.reconfigure` next to
-  them: a step that fails, *Cancel* on the review's final screen or an interruption puts them back
-  before the service starts again. Meanwhile the radio keeps up to 16 received messages for the
-  gateway; more are lost, so do not leave the dialogs open for long on a busy mesh. The container
-  and the radio connection stay as installed: answers for them (`radio.choice`, `ct.*`) stop the
-  script. A TCP radio's address changes with the settings `radio.host` and `radio.port` in an
-  answers file; a serial radio under a new name is passed through again by hand (see
-  Troubleshooting).
-* **Roll back** works for versions that are still in `/usr/local/lib/meshcore-home-gateway/`.
-  An update keeps the files of other versions, but replaces the file of its own version: after an
+  the version installed in the container. Selected targets keep their aliases, all of them when
+  several aliases name the same channel or contact. Targets and command senders that the radio does
+  not offer (a contact that is not a chat contact, a channel slot without a name) are kept as well,
+  and the log names them. Unticking a sender with a code secret leaves the secret in the codes file,
+  where the gateway ignores it: until `meshcore-home-gateway commands revoke <key>` in the container
+  and a restart, the commands of the senders without a secret are refused as `code_missing`, and the
+  self-test's report names them ([configuration.md](configuration.md#commands)). The service is
+  stopped while the script reads the radio and started again afterwards, also when a step fails or
+  the script is interrupted (Ctrl-C, a closed SSH session). Until the settings review at its end is
+  done, the configuration and the password file before stay as `config.toml.reconfigure` and
+  `mqtt-password.reconfigure` next to them: a step that fails, *Cancel* on the review's final screen
+  or an interruption puts them back before the service starts again. Meanwhile the radio keeps up to
+  16 received messages for the gateway; more are lost, so do not leave the dialogs open for long on
+  a busy mesh. The container and the radio connection stay as installed: answers for them
+  (`radio.choice`, `ct.*`) stop the script. A TCP radio's address changes with the settings
+  `radio.host` and `radio.port` in an answers file; a serial radio under a new name is passed
+  through again by hand (see Troubleshooting).
+* **Roll back** works for versions that are still in `/usr/local/lib/meshcore-home-gateway/`. An
+  update keeps the files of other versions, but replaces the file of its own version: after an
   update with an unchanged version string (a checkout of `main` between two releases) there is
-  nothing to roll back to. The unit file is not rolled back: the one the update installed stays;
-  a release's unit names its version in its second line
+  nothing to roll back to. The unit file is not rolled back: the one the update installed stays; a
+  release's unit names its version in its second line
   (`pct exec 105 -- head -2 /etc/systemd/system/meshcore-home-gateway.service`).
   Check the configuration with the old version first (`pct exec 105 -- python3 -I
   /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-<old version>.pyz check-config`):
   settings added later are refused by older versions, and a refused file keeps the service
-  stopped. Since 2.3 an update that wrote a new configuration kept the one before as
-  `config.toml.<old version>` (the log of the update says so): put it back before the restart,
-  as above, because a version before 2.3 refuses what the review writes (`[settings]`,
-  `[telemetry] last_known_days`, `[updates] check`). Changes made since the update, with
-  `--review` or `--reconfigure`, go with it.
+  stopped. An update that wrote a new configuration keeps the one before as
+  `config.toml.<old version>` (the log of the update says so): put it back before the restart, as
+  above, because an older version may refuse what the review wrote; a version before 2.3 refuses
+  `[settings]`, `[telemetry] last_known_days` and `[updates] check`. Changes made since the update,
+  with `--review` or `--reconfigure`, go with it.
 * **Roll back to 2.2** from 2.3: put back the configuration the update kept, as above; 2.2
   refuses the settings 2.3 added, such as the table `[updates]`. The daily update check's timer stays
   and stops checking: its unit runs only while the gateway's runtime directory holds
@@ -547,59 +484,13 @@ pct stop 105 && pct destroy 105
   Then make the dashboard again with 2.2's `meshcore-home-gateway dashboard` and paste it
   ([home-assistant.md](home-assistant.md#dashboard)): the dashboard of 2.3 names entities that
   2.2 does not announce. A later update to 2.3 installs the check again.
-* **Roll back to 2.1** from 2.2 leaves the retained topic `refused_commands` on the broker, which
-  2.1 neither publishes nor clears. Once 2.1 runs, clear it with an empty retained message, as
-  the changelog of 2.2 gives it; for node `radio1`, with the broker's address and a user that may
-  write it (`-h`, `-u`, `-P`):
-
-  ```sh
-  mosquitto_pub -r -n -t meshcore/radio1/refused_commands
-  ```
-
-  Then make the dashboard again with 2.1's `meshcore-home-gateway dashboard` and paste it
-  ([home-assistant.md](home-assistant.md#dashboard)): the dashboard of 2.2 reads the refusals
-  from *Refused commands*, which 2.1 removes from Home Assistant as it removes every entity its
-  discovery no longer has. The refusals stay in the state file, where 2.2 finds them again. The
-  history database keeps working; 2.1 leaves the column `nonce` empty in the rows it adds, and
-  the dashboard of 2.2 shows those as it shows a message of 2.1: it cuts their delivery code by
-  the setting of `confirm_nonce` of the time it shows them.
-* **Roll back to 2.0** from 2.1 leaves three kinds of retained topics on the broker that 2.0
-  neither publishes nor clears: `pending`, `config` and the drafts of Home Assistant's chats,
-  `homeassistant/draft/<kind>/<chat>`, which the stop of 2.1 empties but leaves retained. Once 2.0
-  runs (2.1 would publish them again), clear them with an empty retained message on each, as the
-  changelog of 2.1 gives them; for node `radio1`, with the broker's address and a user that may
-  write them (`-h`, `-u`, `-P`):
-
-  ```sh
-  mosquitto_pub -r -n -t meshcore/radio1/pending
-  mosquitto_pub -r -n -t meshcore/radio1/config
-  mosquitto_sub -t 'meshcore/radio1/homeassistant/draft/#' --retained-only --remove-retained -W 2
-  ```
-
-  Then make the dashboard again with 2.0's `meshcore-home-gateway dashboard` and paste it
-  ([home-assistant.md](home-assistant.md#dashboard)): the dashboard of 2.1 names entities that
-  2.0 does not announce, and its version card asks to update the gateway. An entity of 2.1 that
-  Home Assistant keeps afterwards can be deleted under *Settings → Entities*. The history
-  database keeps working; 2.0 leaves the columns 2.1 added empty.
-* **Roll back to 1.x** from 2.0 or later keeps the state directory, which 1.x reads in its own
-  way (#95). 1.x knows no inclusions (`[telemetry] ask` is 2.0's): it asks every companion that
-  is not excluded, other people's too. And the first exclusion made under 1.x writes
-  `telemetry-excluded.json` without the household's inclusions, so that 2.0, back again, asks
-  none of the household's companions (*Telemetry* off on each). Before the roll back, keep a
-  copy of the file and switch telemetry off for 1.x (`enabled = false` in `[telemetry]`, removed
-  again after the return; 1.0.0 refuses the table, and has no telemetry):
-
-  ```sh
-  pct exec 105 -- cp -p /var/lib/meshcore-home-gateway/telemetry-excluded.json /root/
-  ```
-
-  Back on 2.0 or later, with the service stopped, put the copy back (`cp -p
-  /root/telemetry-excluded.json /var/lib/meshcore-home-gateway/`) if 1.x changed the file; an
-  exclusion made under 1.x is gone then, and a companion the household did not include is not
-  asked anyway.
-  Messages that the stop kept for the next start (`outbox` in `state.json`, with their texts)
-  stay there while 1.x runs, which ignores them; the next start of 2.0 or later ends those whose
-  `queue_ttl_s` has passed, `expired` or `failed`, as their final delivery event.
+* **Roll back further**, to 2.1, 2.0 or 1.x: do what the roll back to 2.2 says (the configuration
+  put back, the three topics cleared), then the steps that
+  [the guide of 2.2.1](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.2.1/docs/deployment.md#update-reconfigure-remove)
+  gives for each version on the way back: 2.1 leaves `refused_commands` to clear, 2.0 also
+  `pending`, `config` and the drafts of Home Assistant's chats, and before a roll back to 1.x keep
+  a copy of `telemetry-excluded.json` and switch telemetry off. Make the dashboard again with the
+  version that runs then.
 
 ## 3 Other Linux systems
 
@@ -648,18 +539,38 @@ daily update check, which the program carries ([configuration.md](configuration.
 reloads systemd and starts the check's timer. The check runs only while the service has
 written that `[updates] check` is on.
 
-To update, check the configuration with the new version first, then switch to it with the unit
-of its tag. The unit changes with releases: since 2.0 it gives a stop 90 s
-(`TimeoutStopSec`), which the gateway needs to wait for the acknowledgement of a message in
-flight; the unit of 1.x gives 20 s.
+To update, stage the new version, check and review the configuration with it, then switch to it
+with the unit of its tag (the unit changes with releases; it gives a stop 90 s,
+`TimeoutStopSec`, which the gateway needs to wait for the acknowledgement of a message in flight):
 
 ```sh
+installed=$(meshcore-home-gateway --version); installed=${installed##* }
+new=/usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-X.Y.Z.pyz
 install -m 0755 meshcore-home-gateway-X.Y.Z.pyz /usr/local/lib/meshcore-home-gateway/
-python3 -I /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-X.Y.Z.pyz check-config
-python3 -I /usr/local/lib/meshcore-home-gateway/meshcore-home-gateway-X.Y.Z.pyz install switch \
-  --unit deploy/systemd/meshcore-home-gateway.service
+python3 -I $new check-config
+python3 -I $new config review --from-version "$installed" --state-dir /var/lib/meshcore-home-gateway
+editor answers
+python3 -I $new config review --from-version "$installed" --state-dir /var/lib/meshcore-home-gateway \
+  --apply answers --unattended --output /etc/meshcore-home-gateway/config.toml.new \
+  --group meshcore-home-gateway
+python3 -I $new check-config --config /etc/meshcore-home-gateway/config.toml.new
+python3 -I $new install switch --unit deploy/systemd/meshcore-home-gateway.service \
+  --config-new /etc/meshcore-home-gateway/config.toml.new \
+  --keep /etc/meshcore-home-gateway/config.toml.$installed
 systemctl restart meshcore-home-gateway
+meshcore-home-gateway broker acl --since "$installed"
+meshcore-home-gateway doctor
 ```
+
+The review's report gives each question an `Answer:` line; write the answers you decide into
+`answers`, one `review.KEY=WORD` per line (an empty file is fine). With `--unattended`, a question
+left unanswered keeps the old value where the new default would give a right or share more, as the
+installer does without a terminal. When `--apply` prints `nothing to write`, skip the check of the
+new file and switch without `--config-new` and `--keep`. `--apply` writes the file anew, without
+comments added by hand; the old one stays as `config.toml.<installed version>` for a
+[roll back](#update-reconfigure-remove). With a topic ACL on the broker, add the lines
+`broker acl --since` prints for Home Assistant's user; then make the dashboard again
+([home-assistant.md](home-assistant.md#dashboard)).
 
 The command line's texts follow `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`
 ([configuration.md](configuration.md#language-of-the-command-line)); `LANGUAGE=en` keeps them
@@ -692,15 +603,15 @@ name as `device` in `[radio]` ([Boards](#boards)).
 | Forget a contact | `meshcore-home-gateway contacts remove --forget <key>` ([what goes](privacy.md)); without `--forget` the contact's chat, positions and readings stay until they age out |
 | Before the container goes | `systemctl stop meshcore-home-gateway && meshcore-home-gateway retire --yes` |
 
-`status` exits with 1 while the gateway is offline or its health section degraded, `doctor` when
-a check finds a problem; both suit a monitoring script. `doctor` checks what is easily missed:
-the broker login and whether the broker takes clients without one,
-TLS, a radio over TCP, the radio's clock, a contested TCP link, firmware the gateway is not
-tested with, the health section, the free space, automatic security updates and a restart that
-updates wait for. From the gateway's findings it also names what only the running gateway
-knows: a radio plugged in again under another device number, a radio in its download mode, the
-gateway's own restart that an update waits for, and a daily update check that has not succeeded
-for three days.
+`status` exits with 1 while the gateway is offline or its health section degraded, `doctor` when a
+check finds a problem; both suit a monitoring script. `doctor` checks what is easily missed: the
+configuration's warnings, such as an ignored code secret or the debug log level, the broker login
+and whether the broker takes clients without one, TLS, a radio over TCP, the radio's clock, a
+contested TCP link, firmware the gateway is not tested with, the health section, the free space,
+automatic security updates and a restart that updates wait for. From the gateway's findings it also
+names what only the running gateway knows: a radio plugged in again under another device number, a
+radio in its download mode, the gateway's own restart that an update waits for, and a daily update
+check that has not succeeded for three days.
 
 * **Service:** `Type=notify` with a 60 s watchdog; restart after 5 s on failure, not on
   configuration errors (exit code 78). Each further automatic restart waits longer, up to 5
@@ -746,8 +657,7 @@ for three days.
   apt-daily-upgrade.timer` shows the next run, and `apt-config dump APT::Periodic` must show
   `APT::Periodic::Update-Package-Lists` and `APT::Periodic::Unattended-Upgrade` with `"1"` (the
   package switches itself on when it is installed without dialogs); `doctor` warns when either
-  is `"0"` or missing. An installation from before this version gets the package with its
-  next `--update`.
+  is `"0"` or missing.
 * **Disk:** the container has 2 GB. The installer limits the journal to 100 MB
   (`/etc/systemd/journald.conf.d/meshcore-home-gateway.conf`; Debian's default is a tenth of the
   file system); the history is bounded by its own limits ([configuration](configuration.md#history)),
@@ -798,10 +708,9 @@ for three days.
   meshcore-home-gateway`), or use a Proxmox backup of the whole container (`vzdump`): a backup of
   the running container holds the files as a power cut would leave them, which both survive
   (`state.json` is replaced atomically, the history uses SQLite's write-ahead log). Keep backups
-  private and encrypted: `mqtt-password` (or, on an installation from before 2.0, the
-  configuration) holds the broker password, `state.json` and `history.sqlite3` hold positions of
-  the household's companions and message texts, and the history also other people's names, keys
-  and channel texts
+  private and encrypted: `mqtt-password` (or the configuration, while the password is still in it)
+  holds the broker password, `state.json` and `history.sqlite3` hold positions of the household's
+  companions and message texts, and the history also other people's names, keys and channel texts
   ([what the gateway keeps](privacy.md)). Restore the three state files together and with the
   service stopped, and remove the old history's `-wal` and `-shm` first, as above; a Proxmox
   backup brings back the whole container, the log with its history. The service holds
@@ -890,11 +799,13 @@ to the administrator for now.
   restart, systemd restarts a crashed or hung service, and a stop keeps the queue for the next
   start ([Operations](#4-operations)). After an update replaced Python, paho-mqtt or a library
   the service loaded, it restarts itself once no message is on its way (above).
-* **Warnings** go to the log, to `state` and to Home Assistant (*Gateway degraded*, and the
-  problems on the dashboard's *Overview*); `doctor` checks what is easily missed. At every connect
-  the log says when the burst cannot hold an alert and an advert at the radio's preset: a
-  `[airtime] burst_s` set too small, or the derived one held at its cap at the slowest presets
-  ([Radio presets](configuration.md#radio-presets)).
+* **Findings** go to the log and to the retained `findings` document
+  ([mqtt-api.md](mqtt-api.md#findings-findings)): Home Assistant's *Findings* counts them, the
+  dashboard's *Gateway* page shows them, and `doctor` prints them with what to do.
+  *Gateway degraded* and the dashboard's *Overview* say when a part of the gateway is not as it
+  should be. At every connect the log says when the burst cannot hold an alert and an advert at the
+  radio's preset: a `[airtime] burst_s` set too small, or the derived one held at its cap at the
+  slowest presets ([Radio presets](configuration.md#radio-presets)).
 * **Cleanup:** the history ages out by its limits ([`[history]`](configuration.md#history)); a
   draft unchanged for 15 minutes is emptied
   ([Writing and sending](home-assistant.md#writing-and-sending)); a retained document that
@@ -935,9 +846,12 @@ to the administrator for now.
   ([companions.md](companions.md#on-each-companion)). Whom it asks is the household's switch
   *Telemetry* on each companion
   ([Telemetry](home-assistant.md#telemetry-of-the-households-companions)).
-* **Deleting.** Removing a contact keeps its chat and the history of it;
-  `contacts telemetry --forget KEY off` deletes its readings and its positions from telemetry at
-  once ([what the gateway keeps](privacy.md)). Home Assistant keeps a record of its own
+* **Deleting.** *Remove* on the dashboard's *Contacts*, *Remove and delete* on a contact's device
+  and `contacts remove --forget KEY` take the contact off the radio and delete its chat, positions
+  and readings from the gateway ([ADR 0037](decisions/0037-forgetting-a-contact.md);
+  [what is kept after it](privacy.md)); *Remove from radio* and `contacts remove` without `--forget`
+  keep them until they age out. `contacts telemetry --forget KEY off` keeps the contact and deletes
+  its readings and its positions from telemetry at once. Home Assistant keeps a record of its own
   ([Privacy](home-assistant.md#privacy)).
 * **The radio's identity, firmware and settings.** The gateway never replaces or exports the
   radio's key and never flashes firmware: a factory reset gives the radio a new key, which every
@@ -1031,7 +945,7 @@ was written against meshcore-cli 1.6.10 from its source; the project does not te
 | Symptom | Cause and remedy |
 | --- | --- |
 | `pct start` fails: `Device /dev/serial/by-id/... does not exist` | The radio is unplugged or has a different name (another radio, other firmware): plug it in, or pass the new path with `pct set <id> --dev0 path=<path>,gid=20,mode=0660` and set the same path as `device` in `[radio]` of `/etc/meshcore-home-gateway/config.toml` |
-| Installer: `… is already passed through to another container (ID …)` | That container can open the radio: often one made by a setup script that gets every `/dev/ttyACM*` and `/dev/ttyUSB*` by name. If it needs none, take those lines out of its configuration ([Install](#install)) |
+| Installer: `… is already passed through to another container (ID …)` | That container can open the radio: often one made by a setup script that gets every `/dev/ttyACM*` and `/dev/ttyUSB*` by name. Take the radio out there (`pct set <ID> --delete dev0`, or remove its `lxc.mount.entry`; a script's lines as [Install](#install) says), or choose another radio |
 | `radio: cannot connect (... No such file or directory)` | Device not passed through: check `pct config <id>` for `dev0` |
 | `radio: cannot connect (... the radio's device ... is no longer on the host ...)` | The radio was unplugged, or plugged in again and numbered anew by the host's kernel; the container keeps the number it got at its start. Plug it in, and restart the container on the Proxmox host: `pct reboot <id>` ([device passthrough](#what-the-script-does)) |
 | `radio: it restarted into its download mode (...)` | An ESP32 radio was reset while its BOOT button was held, or something on the board held that pin low: it waits for a firmware upload and answers nothing. Press its reset button, or switch it off and on, without holding BOOT; the gateway connects again by itself once it answers |
@@ -1060,8 +974,8 @@ was written against meshcore-cli 1.6.10 from its source; the project does not te
 | `MQTT: another client wrote …; restoring the gateway's payload` | Another client wrote one of the gateway's retained topics, and the gateway wrote its own again ([mqtt-api.md](mqtt-api.md#securing-the-broker)). A second gateway with the same `node_id` and `base_topic` (an old container, a test install), a tool that cleared retained messages, or a client whose ACL lets it write below the gateway's topics: only the gateway's user may. Once for `availability` as the broker stops is harmless: the broker sends the gateway its own last will ([platform-notes.md](platform-notes.md#mosquitto)) |
 | `MQTT: the broker refused the subscription to …` | The broker's ACL does not let the gateway's user read these topics: requests there do not arrive, and what other clients write on its documents stays. Give the gateway's user `readwrite` below its topics ([mqtt-api.md](mqtt-api.md#securing-the-broker)) |
 | ``MQTT: the gateway's `online` on … did not come back within 10 s`` | The same with Mosquitto's `acl_file`, which grants every subscription and leaves out what the user may not read: give the gateway's user `readwrite` below its topics, not only `write` |
-| `radio.tcp_unauthenticated: the radio's TCP interface has no authentication` | A radio over TCP needs `tcp_unauthenticated = true` in `[radio]` since 2.0: read what the interface exposes ([configuration.md](configuration.md#radio)), then add the setting, or connect the radio over USB. After an update from 1.x, add it by hand ([Update](#update-reconfigure-remove)) |
-| `mqtt.insecure: commands are configured and the broker connection has no credentials` (or `no TLS`) | Since 2.0, commands (`[commands] senders`) need a broker connection with a user name, and TLS to a broker beyond the gateway's host: any client that reaches the broker could publish command events. Add credentials and TLS, or read [Securing the broker](mqtt-api.md#securing-the-broker) and set `insecure = true` in `[mqtt]`. After an update from 1.x, add it by hand ([Update](#update-reconfigure-remove)) |
+| `radio.tcp_unauthenticated: the radio's TCP interface has no authentication` | A radio over TCP needs `tcp_unauthenticated = true` in `[radio]`: read what the interface exposes ([configuration.md](configuration.md#radio)), then add the setting, or connect the radio over USB |
+| `mqtt.insecure: commands are configured and the broker connection has no credentials` (or `no TLS`) | Commands (`[commands] senders`) need a broker connection with a user name, and TLS to a broker beyond the gateway's host: any client that reaches the broker could publish command events. Add credentials and TLS, or read [Securing the broker](mqtt-api.md#securing-the-broker) and set `insecure = true` in `[mqtt]` |
 | `radio: the radio closed the TCP connection and kept running` | Another client connected to the radio's TCP port, and the gateway took the link back (`radio_link_contested` in `state`, *Radio link taken over* in Home Assistant, for an hour). If it was you (the phone app over WiFi, `meshcore-cli`), stop the gateway first next time, or use USB. If not, treat the radio's private key as read: put the radio in a network of its own, give it a new key (a factory reset formats its storage, and at the next start it makes a new key, without its contacts, channels and settings), re-add the gateway on every companion, and set the radio up again. Nothing protects the direct messages recorded before (no forward secrecy) |
 | `radio: the radio closed the TCP connection, then restarted` | The same as the line above, and the radio restarted before the gateway took the link back. A restart does not close the link: another client did, and any client can restart the radio, also to hide that it read the key (`radio_link_contested` is on for an hour). If you restarted it yourself after connecting another client, nothing more is wrong; if not, do what the line above says |
 | Commands rejected with `broker_unavailable` | The gateway could not reach the broker when the command arrived; check the broker connection (`availability`, the log), then send the command again |
@@ -1073,5 +987,4 @@ was written against meshcore-cli 1.6.10 from its source; the project does not te
 | The dashboard has no chat page for a target or a contact | It was made before the target was added, before the contact got a device that takes texts, or before the service wrote its state with that contact: make it again ([home-assistant.md](home-assistant.md#dashboard)). Besides the contact targets, at most 30 contacts get a page; `meshcore-home-gateway dashboard` says on standard error how many contacts have none and which pages it skipped because a name does not fit a page's address, and *Chats* lists the contacts without a page |
 | A chat's message field is empty after a restart | The gateway keeps the drafts in memory only: a stop or restart of the gateway empties every field, as does a draft left unchanged for 15 minutes. Nothing was sent; the thread shows what was. After a restart of the broker or of Home Assistant, the field shows the draft the gateway kept, not what was typed meanwhile ([Writing and sending](home-assistant.md#writing-and-sending)) |
 | Home Assistant's controls to add and remove contacts unavailable after a firmware update of the radio; log: `radio: firmware … is not tested with this version of the gateway` | The gateway writes nothing to firmware it is not tested with ([ADR 0020](decisions/0020-managed-radio-profile-for-the-observer.md)): the radio profile is only observed and add and remove requests are refused; forgetting a contact removed before still works, as it writes nothing to the radio. The *Contacts* sensor's attribute `manage_reason` says `untested_firmware`, and so does `meshcore-home-gateway contacts list`. Update the gateway once a version tested with that firmware is out ([testing.md](testing.md#testing-another-firmware-release) says how soon the project aims to test one), or set `manage = "always"` in `[radio.profile]` to write to it anyway, at your own risk |
-| Installer: `… is already passed through to another container (ID …)` | Another container of the host has the same radio: take it out there (`pct set <ID> --delete dev0`, or remove its `lxc.mount.entry`), or choose another radio |
 | `systemctl status` shows `activating (auto-restart)`, with longer pauses each time | A crash loop: the service fails at every start, and systemd waits longer each time, up to 5 minutes. `journalctl -u meshcore-home-gateway -p err` shows why; after the fix, `systemctl restart meshcore-home-gateway` starts it at once |

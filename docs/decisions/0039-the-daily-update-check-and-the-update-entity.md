@@ -15,7 +15,7 @@ first among the steps that remove manual work: Home Assistant shows the new vers
 update brings, from one `release.json` per release.
 
 The maintainer decided on 2026-11-15 (decision 6 of the 2.3 plan,
-[design §13.1](../design.md#131-release-23-the-foundations-and-updates-that-ask)): *a daily
+[design §13.1](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.3.0a3/docs/design.md#131-release-23-the-foundations-and-updates-that-ask)): *a daily
 check in a sandboxed timer unit of its own, on for new installations with a privacy note, offered
 to existing ones by the review as a change that widens*
 ([ADR 0036](0036-the-settings-registry-recommendations-and-the-update-review.md)). ADR 0036

@@ -43,25 +43,25 @@ flowchart LR
   without its own log gets no signal, as an advert that was not logged. With a receive delay
   above 0, or one not known, a logged advert of the key within 10 s before the push gives them.
   The logged content itself is never trusted on its own (protocol.md, section 4).
-* **Positions** come from contact records (the radio keeps the position of a contact's newest
-  advert that carried one, also after the contact stopped sharing it) and from the contacts' own
-  telemetry ([design §6.11](design.md#611-telemetry)). A position from adverts exists only while the record holds one and the
-  contact's last checked advert, if any, carried one (next item); a record without a position
-  drops an advert position of any contact, and a telemetry position is never touched. A telemetry
-  position replaces the fix only when the movement rule publishes it (since 2.3, *The companion
-  state*, below; from 20 m before): on a confirmed move, with each fix of a trip, and where there
-  is none. The rule measures from the published telemetry fix, so the next fix after an advert
-  took its place is published at once, and a fix the rule holds replaces no position, one from
-  adverts neither. Its time is when it changed, so a companion at rest writes nothing per
-  answer, neither in the history nor in Home Assistant's recorder. It carries an accuracy of
-  15 m (the cell of 0.0001° the encoder truncates to, and the receiver's own error). A changed advert position replaces a
+* **Positions** come from contact records (the radio keeps the position of a contact's newest advert
+  that carried one, also after the contact stopped sharing it) and from the contacts' own telemetry
+  ([design §6.11](design.md#611-telemetry)). A position from adverts exists only while the record
+  holds one and the contact's last checked advert, if any, carried one (next item); a record without
+  a position drops an advert position of any contact, and a telemetry position is never touched. A
+  telemetry position replaces the fix only when the movement rule publishes it
+  (*The companion state*, below): on a confirmed move, with each fix of a trip, and where there is
+  none. The rule measures from the published telemetry fix, so the next fix after an advert took its
+  place is published at once, and a fix the rule holds replaces no position, one from adverts
+  neither. Its time is when it changed, so a companion at rest writes nothing per answer, neither in
+  the history nor in Home Assistant's recorder. It carries an accuracy of 15 m (the cell of 0.0001°
+  the encoder truncates to, and the receiver's own error). A changed advert position replaces a
   telemetry fix, also at the check that shows a companion shares it again; an unchanged one does
   not. A position from telemetry expires ([design §6.11](design.md#611-telemetry)):
-  `position_current` says whether it is current, and since 2.3 `position_state` how it ages; the
-  document keeps it. Nodes that are not contacts keep none. A latitude outside ±90° or a longitude
-  outside ±180° is no position, from a record, a logged advert, the radio's own or a telemetry
-  answer: one check decides for all (`core.model.on_earth`), because the firmware passes on and
-  stores what a node sends (#179).
+  `position_current` says whether it is current, and `position_state` how it ages; the document
+  keeps it. Nodes that are not contacts keep none. A latitude outside ±90° or a longitude outside
+  ±180° is no position, from a record, a logged advert, the radio's own or a telemetry answer: one
+  check decides for all (`core.model.on_earth`), because the firmware passes on and stores what a
+  node sends (#179).
 * **Positions in adverts** ([ADR 0025](decisions/0025-positions-in-adverts-checked-from-the-packet-log.md),
   `core/adverts.py`): the observer keeps each logged advert (at most 64, at most 40 s) and, at a
   contact's `ADVERT`, its pending advert with the key's logs. The next table read whose record
@@ -84,20 +84,17 @@ flowchart LR
   no position); a logged position is held at most about three minutes (its log up to 40 s before
   the push, which is held up to 70 s, until the next minute tick) and never stored or published.
 * **Messages** in and out go to the `history` document (the latest 50, newest first, the whole
-  document within 15 KiB, #111) and to the history's table `message`. Since 2.1 each entry also
-  names the target it came through or went to (the inbox's, as `received` names it; none for
-  `contacts/<key>/send`, whose key is `contact_key`), and a sent one the id of its delivery
-  events, when the gateway accepted it, `suspect` and the reason it failed or expired. The
-  acceptance time is the wall clock (the queue counts with the monotonic one): the delivery
-  carries it in its events, not on the `delivery` topic, and a message kept across a stop keeps it
-  in the state file. The table gets the columns `target`, `delivery_id` (it has an `id`),
-  `queued_at`, `suspect` and `reason` after a look at its columns, in version 2 as the table
-  `reading` was: 2.0 names its columns in every statement, so a downgrade leaves them empty and
-  keeps the history. Since 2.2 a sent entry also says whether the gateway added
-  `confirm_nonce`'s suffix to its text (`nonce`, #142): the outbox keeps it with each message
-  (`Outgoing.nonce`, in the state file across a stop) and gives it to the delivery's events, not
-  on the `delivery` topic, as the acceptance time; the table gets the column `nonce` the same
-  way, empty in the rows of earlier versions.
+  document within 15 KiB, #111) and to the history's table `message`. Each entry also names the
+  target it came through or went to (the inbox's, as `received` names it; none for
+  `contacts/<key>/send`, whose key is `contact_key`), and a sent one the id of its delivery events,
+  when the gateway accepted it, `suspect`, the reason it failed or expired, and whether the gateway
+  added `confirm_nonce`'s suffix to its text (`nonce`, #142). The acceptance time is the wall clock
+  (the queue counts with the monotonic one), and the outbox keeps `nonce` with each message
+  (`Outgoing.nonce`, in the state file across a stop); the delivery carries both in its events, not
+  on the `delivery` topic, and a message kept across a stop keeps them in the state file. The table
+  gets the columns `target`, `delivery_id` (it has an `id`), `queued_at`, `suspect`, `reason` and
+  `nonce` after a look at its columns, as the table `reading` did: an earlier version names its
+  columns in every statement, so a downgrade leaves them empty and keeps the history.
 * **Channels not published** (#136): with `publish_channels = "targets"` only the messages of the
   targets' channels are published and stored, but an earlier version kept every channel's, and
   so does `"all"`. At the start, before the first `history` document, the observer deletes from
@@ -107,16 +104,16 @@ flowchart LR
   log says how many rows went. With `"all"` nothing is deleted: the documents leave the ignored
   channels out (#103) and their age removes them.
 * **The settings in effect** go to the `config` document: `config_view` takes them from the
-  configuration by an allowlist, and the bridge hands them over at the start and again at each
-  radio connect, as a channel text's room depends on the radio's name. The targets are a list in
-  ADR 0015's form, cut from the end so that the whole document stays within 15 KiB (the
-  configuration allows any number of targets). `started_at` is when the observer was made, at the
-  service's start, which is when the configuration was read. Since 2.3 the document also carries
-  the `review` section ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)): the recommendations of this version that the file
-  does not follow, and those the administrator kept, for the keys the document shows, as codes
-  and values; the others are counted. It is computed at the same moments, because a
-  recommendation can depend on the radio (the derived burst). The document's 15 KiB bound counts
-  it; the targets give way first.
+  configuration by an allowlist, and the bridge hands them over at the start and again at each radio
+  connect, as a channel text's room depends on the radio's name. The targets are a list in ADR
+  0015's form, cut from the end so that the whole document stays within 15 KiB (the configuration
+  allows any number of targets). `started_at` is when the observer was made, at the service's start,
+  which is when the configuration was read. The document also carries the `review` section
+  ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)): the
+  recommendations of this version that the file does not follow, and those the administrator kept,
+  for the keys the document shows, as codes and values; the others are counted. It is computed at
+  the same moments, because a recommendation can depend on the radio (the derived burst). The
+  document's 15 KiB bound counts it; the targets give way first.
 * **Messages on their way** go to the `pending` document (oldest first, the whole document within
   8 KiB): the outbox keeps the messages it accepted until their final event, the one it delivers
   included, which the queue's count in `state` leaves out (#112). An entry follows its delivery
@@ -145,23 +142,23 @@ flowchart LR
   history stay until their age removes them and are not restored while it is excluded. `forget`
   deletes its readings and positions from telemetry in one transaction; its advert positions and
   when it was last heard stay.
-* **Heard nodes**: the 50 most recently heard of the last 7 days. When 50 are kept, a node
-  heard once makes room first; one heard again (a newer advert than its first, or a former
-  contact) only when no other is left, so adverts with invented keys, which cost nothing, do not
-  push out the nodes the household knows. The `nodes` document goes out at once when a contact
-  joins or leaves the table; while only heard nodes change, at most every 30 seconds (with the
-  minute tick after that), so a flood of adverts does not republish it (up to 15 KiB) per advert.
-  The history keeps the rows of the contacts and of the heard nodes the gateway keeps: the hourly
-  purge removes the others, and every row after 7 days. Heard nodes are other people's radios:
-  by default (`[contacts] heard_nodes = "full"`, since 2.2) the gateway publishes and stores
-  their names, when and how they were heard and their signal; `"keys"` publishes their keys and
-  types only and stores besides them when and how they were heard and the time their last advert
-  carried, `"off"` nothing; the memory still holds them, for the look-alike check, whose keys stay
-  published ([privacy.md](privacy.md)).
-* **Last heard** follows adverts and messages at once, and since 2.3 path updates; a contact
-  heard only by its telemetry answers moves it at most once an hour while it is heard, and once
-  more, to its last report, when it turns quiet. It keeps the signal of its last advert or message
-  (an answer or a path reports none).
+* **Heard nodes**: the 50 most recently heard of the last 7 days. When 50 are kept, a node heard
+  once makes room first; one heard again (a newer advert than its first, or a former contact) only
+  when no other is left, so adverts with invented keys, which cost nothing, do not push out the
+  nodes the household knows. The `nodes` document goes out at once when a contact joins or leaves
+  the table; while only heard nodes change, at most every 30 seconds (with the minute tick after
+  that), so a flood of adverts does not republish it (up to 15 KiB) per advert. The history keeps
+  the rows of the contacts and of the heard nodes the gateway keeps: the hourly purge removes the
+  others, and every row after 7 days. Heard nodes are other people's radios: by default
+  (`[contacts] heard_nodes = "full"`) the gateway publishes and stores their names, when and how
+  they were heard and their signal; `"keys"` publishes their keys and types only and stores besides
+  them when and how they were heard and the time their last advert carried, `"off"` nothing; the
+  memory still holds them, for the look-alike check, whose keys stay published
+  ([privacy.md](privacy.md)).
+* **Last heard** follows adverts and messages at once, and path updates; a contact heard only by its
+  telemetry answers moves it at most once an hour while it is heard, and once more, to its last
+  report, when it turns quiet. It keeps the signal of its last advert or message (an answer or a
+  path reports none).
 * **Failures stay local**: an exception in the observer is logged and does not stop messages,
   deliveries or commands; a history that cannot be written switches itself off for the run. Such
   a bug is counted and its traceback logged at most once a minute per place, with how many came
@@ -174,12 +171,12 @@ flowchart LR
 
 ### The companion state
 
-[ADR 0035](decisions/0035-the-companion-state-model.md), since 2.3: one pure, total module, `core/companion.py`, keeps a record per
-contact of the radio's table and decides three things apart from each other: whether the contact
-is heard (`presence`, and `recent` for the last 24 hours), where it is (`position_state`), and
-whether it moves (`motion`). The
-scheduler keeps `telemetry_state` (ADR 0024), and the contact manager keeps membership: a removed
-contact has no document.
+[ADR 0035](decisions/0035-the-companion-state-model.md): one pure, total module,
+`core/companion.py`, keeps a record per contact of the radio's table and decides three things apart
+from each other: whether the contact is heard (`presence`, and `recent` for the last 24 hours),
+where it is (`position_state`), and whether it moves (`motion`). The scheduler keeps
+`telemetry_state` (ADR 0024), and the contact manager keeps membership: a removed contact has no
+document.
 
 **Reports.** Every sign of life enters through one call, `reported(key, at, source)`, with the
 gateway's precise time:
@@ -191,7 +188,6 @@ gateway's precise time:
 | `message` | a direct message from the contact | its `received_at` |
 | `telemetry` | an accepted answer, with or without a fix | the answer |
 | `path` | `PATH_UPDATED`, except the path of the gateway's own flood | the push |
-| `pushed` | a pushed report, once a subscription exists (not in 2.3) | the push |
 
 `heard_at` follows these sources too: at once for adverts, messages and paths (`heard_via`
 `path` is new), at most hourly for telemetry answers while the companion is heard, and once more
@@ -216,13 +212,12 @@ while a contact is silent less than 24 h, asked or not: an asked companion is `q
 hour or more and still `recent` until the day is over. The advert warning reads it
 ([design-home-assistant.md](design-home-assistant.md#613-dashboard), *A companion's state*).
 
-**A start without saved ages** (the first start of 2.3 after 2.2, a lost state file, a contact
-added while the gateway was stopped): the contact's last report is the newest of the `heard` time
-and `heard_via` restored from the history, the last answer of the saved schedule, and the
+**A start without saved ages** (the first start after an update from 2.2, a lost state file, a
+contact added while the gateway was stopped): the contact's last report is the newest of the `heard`
+time and `heard_via` restored from the history, the last answer of the saved schedule, and the
 record's `last_advert` when it is not in the future. Its silence runs from that report to the
 gateway's stop, the newest `saved_at` of the state file, and the stop is not silence; without a
-saved stop it runs to the start, which errs to quiet. Only a contact with none of these is
-`never`.
+saved stop it runs to the start, which errs to quiet. Only a contact with none of these is `never`.
 
 **Positions.** Every published position has a report time, `position_reported_at`: for
 telemetry it is `position_received_at` (the newest answer that carried a position), for adverts

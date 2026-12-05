@@ -60,12 +60,8 @@ devices current ([design-home-assistant.md](design-home-assistant.md)); `status`
 ## What runs
 
 One asyncio event loop runs everything but paho's network thread, which hands each message to the
-loop and nothing else ([design §5.2](design.md#52-concurrency)). The tasks: the radio supervisor
-(connect, reconnect with back-off), the outbox worker, the radio's events, the message handler,
-the request reader, the status reporter (also the watchdog and the state file), the telemetry
-poller and the lag probe; each radio session adds a reader and a maintenance task. The queues: the
-bus's send requests and contact requests, the outgoing queue of the outbox (alerts first), the
-contact manager's work.
+loop and nothing else. The tasks on the loop, their queues and the order in which a stop ends them
+are in [design §5.2](design.md#52-concurrency).
 
 ## The interfaces
 
@@ -76,9 +72,8 @@ contact manager's work.
 | Configuration | [configuration.md](configuration.md) | the snapshot |
 | Command line | [design §6.9](design.md#69-command-line) | the snapshot |
 
-Events (not retained): `delivery`, `received`, `command`, `contact`, `node`, `telemetry`,
-`setting`, `rx`. Documents (retained): `availability`, `state`, `stats`, `contacts` and
-`contacts/<key>`, `nodes`, `history`, `settings`.
+The topics, which of them are events and which retained documents, are in
+[mqtt-api.md](mqtt-api.md).
 
 ## What is kept
 

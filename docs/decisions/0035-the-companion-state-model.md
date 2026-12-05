@@ -813,7 +813,7 @@ Each carries a dated amendment line of 2026-11-15 that names this record as a pr
 
 Decided by the maintainer on 2026-11-15, as recommended in the analyses on #168, #177 and #184
 and in the 2.3 plan, whose decisions
-[design §13.1](../design.md#131-release-23-the-foundations-and-updates-that-ask) numbers:
+[design §13.1](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.3.0a3/docs/design.md#131-release-23-the-foundations-and-updates-that-ask) numbers:
 
 | Decision | Outcome |
 | --- | --- |
@@ -1015,7 +1015,7 @@ decided, with these readings of the text:
 ### Open decisions
 
 Two decisions of the release plan for 2.3 are still open
-([design §13.1](../design.md#131-release-23-the-foundations-and-updates-that-ask)). This record
+([design §13.1](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.3.0a3/docs/design.md#131-release-23-the-foundations-and-updates-that-ask)). This record
 depends on neither.
 
 * **Household overrides** (decision 2 of the 2.3 plan) is recorded in

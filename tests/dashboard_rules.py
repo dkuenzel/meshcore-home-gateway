@@ -170,8 +170,8 @@ QUOTES: dict[str, tuple[str, ...]] = {
         "Contacts",
     ),
     (
-        "On Contacts: takes a contact off the radio; its chat and the gateway's history of it "
-        "stay. It asks first."
+        "On Contacts: takes a contact off the radio and deletes the chat and the messages, "
+        "positions and readings the gateway kept of it. It asks first."
     ): ("Contacts",),
     ("On Contacts: brings back every contact whose device was deleted in Home Assistant."): (
         "Contacts",

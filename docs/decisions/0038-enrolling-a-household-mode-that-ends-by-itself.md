@@ -41,7 +41,7 @@ research). So any advert the gateway sends by itself must be zero hop, limited i
 and safe across restarts.
 
 On 2026-11-15 the maintainer decided *Enrolling* in outline (decision 3 of the 2.3 plan,
-[design §13.1](../design.md#131-release-23-the-foundations-and-updates-that-ask)): behind
+[design §13.1](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.3.0a3/docs/design.md#131-release-23-the-foundations-and-updates-that-ask)): behind
 `radio_controls`, kept across restarts, its adverts zero hop and never with a position, one
 zero-hop advert after a new name inside the daily cap, and only a suggestion after a new radio
 key; a device added during the window is asked at once, the device's own permission stays the
@@ -604,7 +604,7 @@ and [mqtt-api.md](../mqtt-api.md#advert-nearby-advertsend-and-advert)'s advert s
 
 * [#174](https://github.com/dkuenzel/meshcore-home-gateway/issues/174): the analysis of the
   settings and situations, and the maintainer's decisions of 2026-11-15;
-  [design §13.1](../design.md#131-release-23-the-foundations-and-updates-that-ask): the slice
+  [design §13.1](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.3.0a3/docs/design.md#131-release-23-the-foundations-and-updates-that-ask): the slice
   2.3.0a4 and decision 3. *Pause asking* (decision 4) is deferred; it would be the second
   situation that ends by itself and can reuse the window's rules.
 * Firmware lines are at the pinned release (`tests/firmware/sources.toml`), MeshCore

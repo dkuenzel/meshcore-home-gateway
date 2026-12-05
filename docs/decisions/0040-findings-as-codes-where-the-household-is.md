@@ -17,7 +17,7 @@ reach Home Assistant scattered (*Gateway degraded*, the radio's state), others n
 security updates are off, or that a contact's code secret is ignored.
 
 The analysis of #185 (fewer manual steps), accepted with the plan for 2.3 on 2026-11-15
-([design §13.1](../design.md#131-release-23-the-foundations-and-updates-that-ask)), decided
+([design §13.1](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.3.0a3/docs/design.md#131-release-23-the-foundations-and-updates-that-ask)), decided
 *diagnosis where the household is*: `doctor`'s checks run in the service and publish findings as
 codes, each saying where it is fixed: here, the installer, the app or the host. It also named the
 reason of the last failed start, the recent warnings, a dashboard note when a press never reached
@@ -133,7 +133,7 @@ sensor; the Home Assistant contract test of the sensor.
 ## More Information
 
 [#185](https://github.com/dkuenzel/meshcore-home-gateway/issues/185) has the analysis;
-[design §13.1](../design.md#131-release-23-the-foundations-and-updates-that-ask) the plan of 2.3.
+[design §13.1](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.3.0a3/docs/design.md#131-release-23-the-foundations-and-updates-that-ask) the plan of 2.3.
 
 **Decision of the review:** the maintainer accepted this record on 2026-12-03 with its three
 points as recommended:

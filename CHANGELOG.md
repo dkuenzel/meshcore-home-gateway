@@ -110,6 +110,14 @@ format, the command line and Home Assistant discovery are public interfaces
   it runs is the fix. *Help*, the fold of *Versions*,
   [home-assistant.md](docs/home-assistant.md#dashboard) and
   [deployment.md](docs/deployment.md) state the rule alike (#185).
+- The guides and the design describe the current version: what earlier versions did is in this
+  changelog and the decision records, and the update steps from 1.x are in the guide of 2.2.1. An
+  installation of 1.x updates to 2.2.1 first
+  ([deployment.md](docs/deployment.md#update-reconfigure-remove)). The table of Home Assistant
+  releases tested with lists the current minor series; the guide at each release's tag keeps its
+  rows ([home-assistant.md](docs/home-assistant.md#requirements)). A release's changelog section
+  opens with what changes for the household, then *For the administrator*, then *Known limits*,
+  then where its pre-releases' sections are ([development.md](docs/development.md#release)).
 
 ### Removed
 
@@ -395,6 +403,17 @@ format, the command line and Home Assistant discovery are public interfaces
   dashboard again after the update (#185,
   [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments),
   amended).
+- The dashboard's help and the guides said that *Remove* on *Contacts* keeps the chat and the
+  gateway's history of the contact; it deletes them, as its question says (#166). Make the
+  dashboard again after the update.
+- The manual installation of the README and of deployment.md's *What the script does* linked the
+  program and installed the unit by hand, without the daily update check's units, so
+  `update_check_failing` (`not_run`) followed after three days; they use `install switch` now.
+  The manual update of other Linux systems reviews the settings and switches with the reviewed
+  configuration ([deployment.md](docs/deployment.md#3-other-linux-systems)).
+- privacy.md said that a sender's newest accepted command time is kept while it is a sender; it
+  is kept without end, also after a forget. configuration.md did not name exit 1 of
+  `config review`, and the design named an option `--role` of `broker acl`, which has none.
 
 ## [2.3.0a3] - 2026-12-03
 

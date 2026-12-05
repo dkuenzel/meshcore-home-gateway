@@ -4,14 +4,16 @@ Each contact gets its own discovery document on `<prefix>/device/<gateway>/conta
 one level below the gateway's device ID, so one subscription sees all of them and a removal touches
 one contact only. Rules checked against Home Assistant 2026.10 (home-assistant/tests):
 
-* Components only with data: a position tracker once the contact has a position, sending and
-  messages only for node types that send texts, a sensor for the battery, the MCU temperature
-  and each reading once a companion's telemetry answer has the value (at most 16 readings). The
-  button that removes the contact from the radio is on every one and available while a request
-  would be taken (not for a protected contact, not with management off, not while the radio is
-  away). Every companion has the switch that excludes it from telemetry, its telemetry state and
-  whether its adverts carry its position at once (ADR 0018). Only the tracker carries
-  coordinates, because the map shows every entity with `latitude` and `longitude` attributes.
+* Components only with data: a position tracker from the start for a companion or an asked
+  contact, and once another contact has a position, sending and messages only for node types
+  that send texts, a sensor for the battery, the MCU temperature and each reading once a
+  companion's telemetry answer has the value (at most 16 readings). The button that removes the
+  contact from the radio is on every one and available while a request would be taken (not for
+  a protected contact, not with management off, not while the radio is away). Every companion
+  has the switch that excludes it from telemetry, its telemetry state and whether its adverts
+  carry its position at once (ADR 0018); a companion or an asked contact also has *Heard* and
+  *Last known position* (ADR 0035). At most one entity carries coordinates at a time, because
+  the map shows every entity with `latitude` and `longitude` attributes.
   A tracker of a telemetry position and the telemetry sensors are unavailable while the answers
   are not current (ADR 0024).
   None is disabled by default:

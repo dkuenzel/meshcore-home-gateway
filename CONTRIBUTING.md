@@ -115,8 +115,9 @@ A second speaker of the language reads a translation before it is merged
   hardware where relevant (the steps of the feature in the checklist of
   [`docs/testing.md`](docs/testing.md#hardware-checklist)); the pull
   request template lists the points.
-- The maintainer reviews every change; [`.github/CODEOWNERS`](.github/CODEOWNERS) names the
-  security-relevant paths, whose diff the template's review checklist asks to read line by line.
+- [`.github/CODEOWNERS`](.github/CODEOWNERS) names the security-relevant paths, whose diff the
+  template's review checklist asks to read line by line; who reviews and merges a change is in
+  [Changes written by an agent](#changes-written-by-an-agent).
 
 ## Changes written by an agent
 
@@ -129,16 +130,15 @@ that it is right. A review of every change by a second identity would make each 
 maintainer, who decided against it (SUP-001, 2026-11-05); what stands between the agent and a
 signed release instead:
 
-- The required jobs, and a release that ships the program of a release candidate tagged before.
-  A release is tagged a day after its version reached `main`: time for the maintainer, or anyone
-  watching, to stop it (only 2.2.1 was tagged at once, on 2026-12-01, while the repository was
-  private) ([SECURITY.md](SECURITY.md#how-the-repository-and-the-releases-are-protected)).
+- The required jobs, and a release that ships the program of a release candidate tagged before. A
+  release is tagged a day after its version reached `main`: time for the maintainer, or anyone
+  watching, to stop it
+  ([SECURITY.md](SECURITY.md#how-the-repository-and-the-releases-are-protected)).
 - A review follows the pull request template's checklist, not the agent's report of what it
   did.
-- Work in progress is pushed to its branch after every commit: a local clone is never the only
-  copy (a restart of an agent's machine lost the work of several days on 2026-11-21). A branch
-  without a pull request runs no CI; its pull request is opened once the change is complete, so
-  that CI runs on it once.
+- Work in progress is pushed to its branch after every commit: a local clone is never the only copy
+  (a restart of the machine can lose the work of days). A branch without a pull request runs no CI;
+  its pull request is opened once the change is complete, so that CI runs on it once.
 - Dependabot's pull requests are the agent's to decide (the maintainer, 2026-12-01): it merges
   one once CI passed, or closes it with the reason and does the update itself where Dependabot
   cannot (a lock that `make ha-lock` writes).
@@ -165,9 +165,7 @@ the agent, and for anyone who reviews this repository:
 - **The maintainer decides each finding.** No security finding goes to a public place without the
   maintainer's explicit decision for that finding. The agent does not merge such content on its
   own, opens no public issue for it and does not discuss the weakness where someone else made it
-  public, in an issue, a comment or a pull request; it tells the maintainer. While the repository
-  was private (2026-11-22 to 2026-12-01), the maintainer had decided in advance for the findings
-  in this repository's own code; that ended with its publication.
+  public, in an issue, a comment or a pull request; it tells the maintainer.
 - **A past publication is an incident.** An agent that finds a vulnerability, ours or another
   project's, published before its time reports it to the maintainer at once as an incident, with
   the places and the dates, not as a line of status in a document, and adds nothing public about
