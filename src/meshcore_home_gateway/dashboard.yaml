@@ -1349,16 +1349,17 @@ views:
               {#- Translators: Add at once names the list under Add a contact below, as its label begins #}
               <div>_("This home keeps only the keys of nodes heard: in Add at once below, those heard since it was switched on come first, by their digits.")</div>
               {%- elif open %}
-              {#- the window's nodes (ADR 0038): heard since it opened, the newest first as the nodes document lists them; no look-alike, as Add at once offers none -#}
+              {#- the window's nodes (ADR 0038): heard since it opened, the newest first as the nodes document lists them; only those Add at once offers, so no look-alike and no repeater -#}
               {%- set ns = namespace(nodes=[]) -%}
-              {%- for n in (state_attr('sensor.@gw@_nodes', 'nodes') or []) if n is mapping and n.get('look_alike') != true -%}{%- set t = (n.get('heard_at') or '') | as_datetime(default=none) -%}{%- if t is not none and t >= started -%}{%- set ns.nodes = ns.nodes + [n] -%}{%- endif -%}{%- endfor -%}
+              {%- for n in (state_attr('sensor.@gw@_nodes', 'nodes') or []) if n is mapping and n.get('look_alike') != true and n.get('type') in ['chat', 'room', 'sensor'] -%}{%- set t = (n.get('heard_at') or '') | as_datetime(default=none) -%}{%- if t is not none and t >= started -%}{%- set ns.nodes = ns.nodes + [n] -%}{%- endif -%}{%- endfor -%}
               {%- set since = m((started | as_local).strftime('%H:%M')) -%}
               {%- set more = ((ns.nodes | count) - ([ns.nodes | count, 10] | min)) | int -%}
               {#- Translators: since is a clock time such as 10:31, when Enrolling was switched on #}
               <div><b>_("Nodes heard since {since}:")</b>{% if not ns.nodes %} _("none yet."){% endif %}</div>
               {%- if ns.nodes %}
+              {#- each node as Add at once's label shows it, its marks untranslated as there (core.contacts.node_label) -#}
               {#- Translators: after a node's digits and name: whether its adverts carry its position; more is a whole number of nodes not listed #}
-              <ul>{%- for n in ns.nodes[:10] -%}<li><code>{{ m(n.get('prefix')) }}…{{ m((n.get('key') or '')[-8:]) }}</code> <bdi>{{ name_or(n.get('name'), '–') }}</bdi>{% if n.get('shares_position') == true %} · _("its adverts carry its position"){% elif n.get('shares_position') == false %} · _("no position in its adverts"){% endif %}</li>{%- endfor -%}{% if more > 0 %}<li>_("and {more} more")</li>{% endif %}</ul>
+              <ul>{%- for n in ns.nodes[:10] -%}<li><code>{{ m(n.get('prefix')) }}…{{ m((n.get('key') or '')[-8:]) }}</code> <bdi>{{ name_or(n.get('name'), '–') }}</bdi>{% if n.get('type') == 'room' %} (room){% elif n.get('type') == 'sensor' %} (sensor){% endif %}{% if n.get('name_taken') == true %} (name taken){% endif %}{% if n.get('shares_position') == true %} · _("its adverts carry its position"){% elif n.get('shares_position') == false %} · _("no position in its adverts"){% endif %}</li>{%- endfor -%}{% if more > 0 %}<li>_("and {more} more")</li>{% endif %}</ul>
               {#- Translators: Add at once and Add by key or contact link name the list and the field under Add a contact below, as their labels begin #}
               <div>_("Pick the new device in Add at once below once its digits match its own screen. If it is not there, paste its key or contact link into Add by key or contact link.")</div>
               {%- endif %}
@@ -1366,8 +1367,9 @@ views:
               {%- if added %}
               {%- set more = (((state_attr(e, 'added_total') or 0) | int) - (added | count)) | int -%}
               <div><b>{% if open %}_("Added while it is on:"){% else %}_("Added the last time it was on:"){% endif %}</b></div>
+              {#- heard since its add by its contact's heard_at, as the advert that led to the add makes its presence heard already; asked since its add (asked_at) and not answering: never answered since, as the add forgets its answers -#}
               {#- Translators: each device added: whether it was heard since, then after Asking what asking for its position and battery found; Advert is the button of the MeshCore app; more is a whole number of devices not listed #}
-              <ul>{%- for x in added -%}{%- set s = x.get('telemetry_state') -%}<li><b><bdi>{{ name_or(x.get('name'), x.get('prefix')) }}</bdi></b>{% if x.get('presence') == 'never' %} · _("not heard since it was added"){% elif x.get('presence') %} · _("heard since it was added"){% endif %}<br><small>_("Asking"): {% if s == 'waiting' and x.get('asked_at') %}_("asked, no answer yet: on the device, check that it added this home and allows it telemetry, then press Advert"){% elif s %}{{ telemetry(s) }}{% else %}–{% endif %}</small></li>{%- endfor -%}{% if more > 0 %}<li>_("and {more} more")</li>{% endif %}</ul>
+              <ul>{%- for x in added -%}{%- set s = x.get('telemetry_state') -%}{%- set heard_at = (x.get('heard_at') or '') | as_datetime(default=none) -%}{%- set added_at = (x.get('added_at') or '') | as_datetime(default=none) -%}<li><b><bdi>{{ name_or(x.get('name'), x.get('prefix')) }}</bdi></b>{% if x.get('presence') and added_at is not none %} · {% if heard_at is not none and heard_at >= added_at %}_("heard since it was added"){% else %}_("not heard since it was added"){% endif %}{% endif %}<br><small>_("Asking"): {% if x.get('asked_at') and s in ['waiting', 'no_answer', 'no_path'] %}_("asked, no answer yet: on the device, check that it added this home and allows it telemetry, then press Advert"){% elif s %}{{ telemetry(s) }}{% else %}–{% endif %}</small></li>{%- endfor -%}{% if more > 0 %}<li>_("and {more} more")</li>{% endif %}</ul>
               {%- elif open %}
               <div><b>_("Added while it is on:")</b> _("none yet.")</div>
               {%- endif %}

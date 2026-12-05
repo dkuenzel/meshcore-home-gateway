@@ -808,6 +808,7 @@ def test_a_device_added_during_the_window_is_listed_at_once_with_its_contacts_do
                         "type": "chat",
                         "added_at": iso(NOW),
                         "asked_at": None,  # telemetry is off: never asked
+                        "heard_at": contact["heard_at"],
                         "presence": contact["presence"],
                         "telemetry_state": contact["telemetry_state"],
                     }
@@ -835,6 +836,41 @@ def test_an_entry_follows_its_contacts_document(tmp_path: Path) -> None:
             contact_request(bus, "telemetry", {"telemetry": "off", "id": "x"}, key=BOB_KEY)
             await contact_result(bus, "x")
             assert document(bus)["added"][0]["telemetry_state"] == "excluded"
+
+    scenario(main)
+
+
+def test_an_entry_says_when_its_device_was_last_heard(tmp_path: Path) -> None:
+    """Its contact's `heard_at` beside `added_at`, so that a front end tells a device heard since
+    its add from one heard only before it: the advert that led to the add already makes its
+    presence `heard`."""
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+    clocks = Clocks()
+
+    async def main() -> None:
+        async with running(
+            make_config(),
+            radio,
+            tmp_path,
+            monotonic=clocks.monotonic,
+            wall_clock=clocks.wall,
+            sessions=clocks.sessions,
+        ) as (bridge, bus, _n):
+            await contacts_published(bus, BOB_KEY)
+            enrol(bus, "on", "a")
+            await taken(bus, "a")
+            clocks.advance(60)
+            bridge.enrolling.added(BOB_KEY)
+            (entry,) = document(bus)["added"]
+            before = contact_document(bus, BOB_KEY)
+            assert before is not None
+            assert (entry["added_at"], entry["heard_at"]) == (iso(NOW + 60), before["heard_at"])
+            clocks.advance(60)
+            radio.send_advert(BOB.public_key)
+            await until(lambda: document(bus)["added"][0]["heard_at"] == iso(NOW + 120))
+            after = contact_document(bus, BOB_KEY)
+            assert after is not None
+            assert after["heard_at"] == iso(NOW + 120)
 
     scenario(main)
 

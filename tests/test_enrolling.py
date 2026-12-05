@@ -365,6 +365,7 @@ ENTRY_KEYS = {
     "type",
     "added_at",
     "asked_at",
+    "heard_at",
     "presence",
     "telemetry_state",
 }
@@ -397,7 +398,8 @@ def test_the_document_of_an_open_window_as_the_record_shows_it() -> None:
         advert_at=T0 + 1,
         added=((KEY, T0 + 400.4),),
     )
-    devices = {KEY: AddedDevice("Handheld", "chat", T0 + 401, "heard", "no_answer")}
+    heard = "2026-12-04T10:06:50+00:00"
+    devices = {KEY: AddedDevice("Handheld", "chat", T0 + 401, "heard", "no_answer", heard)}
     document = enrolling_document(stored, T0 + 420, next_advert_at=T0 + 601, devices=devices)
     assert document == {
         "state": "on",
@@ -418,6 +420,7 @@ def test_the_document_of_an_open_window_as_the_record_shows_it() -> None:
                 "type": "chat",
                 "added_at": "2026-12-04T10:06:40+00:00",
                 "asked_at": "2026-12-04T10:06:41+00:00",
+                "heard_at": heard,
                 "presence": "heard",
                 "telemetry_state": "no_answer",
             }
@@ -464,7 +467,9 @@ def test_16_devices_with_the_longest_names_stay_below_16_kib_without_a_position(
         advert_at=T0 + 11,
         added=tuple((key, T0 + n + 0.123456789) for n, key in enumerate(KEYS[:ADDED_MAX])),
     )
-    worst = AddedDevice("\x01" * 31, "type_255", T0 + 1e6, "long_quiet", "look_alike")
+    worst = AddedDevice(
+        "\x01" * 31, "type_255", T0 + 1e6, "long_quiet", "look_alike", "2026-12-04T10:00:00+00:00"
+    )
     document = enrolling_document(
         stored,
         T0 + 60,

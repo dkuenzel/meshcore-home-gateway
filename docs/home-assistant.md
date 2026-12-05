@@ -536,18 +536,17 @@ device*, with the switch, *30 minutes more*, the state of each step, the nodes h
 window opened and the devices added ([Dashboard](#dashboard)).
 
 The switch's attributes are the `enrolling` document
-([mqtt-api.md](mqtt-api.md#enrolling-advertsend-with-enrolling-and-enrolling)), its `state`
-aside: `until` when the window ends and `until_max` the latest end *30 minutes more* can reach;
+([mqtt-api.md](mqtt-api.md#enrolling-advertsend-with-enrolling-and-enrolling)), its `state` aside:
+`until` when the window ends and `until_max` the latest end *30 minutes more* can reach;
 `advert_at`, the last advert of any source, `next_advert_at`, when the gateway's next advert of
 its own may go, and `advert_waiting`, why it has not gone (such as `messages_waiting`,
-`airtime_budget`, `no_radio` or `daily_cap`); `adverts_24h` of `adverts_max_24h`; and `added`,
-the devices added during the window, newest first, at most 16, each with `name`, `type`,
-`added_at`, `asked_at` (when it was last asked, `null` before), `presence` and
-`telemetry_state`. Each advert of the
-window ends in an *Advert nearby* event with the `source` `enrolling`. The gateway sends at most
-12 adverts of its own in any 24 hours, presses of *Send advert nearby* not counted; a window
-that opens with them spent still opens, and its adverts wait. A press counts for the 10 minutes
-between adverts.
+`airtime_budget`, `no_radio` or `daily_cap`); `adverts_24h` of `adverts_max_24h`; and `added`, the
+devices added during the window, newest first, at most 16, each with `name`, `type`, `added_at`,
+`asked_at` (when it was last asked, `null` before), `presence`, `telemetry_state` and `heard_at`
+(when it was last heard). Each advert of the window ends in an *Advert nearby* event with the
+`source` `enrolling`. The gateway sends at most 12 adverts of its own in any 24 hours, presses of
+*Send advert nearby* not counted; a window that opens with them spent still opens, and its adverts
+wait. A press counts for the 10 minutes between adverts.
 
 The switch does not wait for the radio: a window opened while the radio is away advertises once
 it is back. A radio that adds contacts by itself (the firmware's default, which the managed
@@ -1062,13 +1061,16 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   itself (the window's last advert, why the next one waits, in words, from when it may go, and how
   many adverts of the most in any 24 hours went), and on the new device adding this home, with
   the first digits of the radio's key to compare, allowing it telemetry and pressing *Advert*;
-  while it is on, the nodes heard since it was switched on, newest first, each by the digits of its
-  label, its name and whether its adverts carry its position, ten of them and how many more, no
-  look-alike, and how to add the new device with the controls below it (with `heard_nodes` `keys`
-  or `off` a line that points to them instead); and the devices added during the window, or the
-  last one, each by its name with whether it was heard since and what asking for its position and
-  battery found, "asked, no answer yet" with what to check on the device for one asked without an
-  answer, told from "not asked yet". A radio that adds contacts by itself shows as a warning that
+  while it is on, the nodes heard since it was switched on that *Add at once* offers (companions,
+  rooms and sensors, no look-alike), newest first, each by the digits of its label, its name with
+  "(room)", "(sensor)" or "(name taken)" as *Add at once* marks it, and whether its adverts carry
+  its position, ten of them and how many more, and how to add the new device with the controls
+  below it (with `heard_nodes` `keys` or `off` a line that points to them instead); and the
+  devices added during the window, or the last one, each by its name with whether it was heard
+  since its add (its `heard_at`, not its presence, which an advert before the add sets already)
+  and what asking for its position and battery found, "asked, no answer yet" with what to check
+  on the device for one asked since its add that has not answered (waiting, no answer or no path),
+  told from "not asked yet". A radio that adds contacts by itself shows as a warning that
   names the administrator in place of the lists; with `radio_controls` or `controls` off a blue
   line says so in place of the switch and the steps, and its help leaves out that everyone here
   can switch it on. Then *Add at once: pick a node heard nearby* and *Add by key or contact link*

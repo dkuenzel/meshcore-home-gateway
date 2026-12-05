@@ -2705,6 +2705,7 @@
     "added",
     "added[].added_at",
     "added[].asked_at",
+    "added[].heard_at",
     "added[].key",
     "added[].name",
     "added[].prefix",

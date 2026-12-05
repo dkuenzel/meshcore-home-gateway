@@ -44,10 +44,10 @@ this is the part that keeps them and acts on them.
   leaves the table (`contacts_read`, which a forget follows). While the window lasts, each advert
   of a listed device (`advert_heard`) asks it again (`telemetry.ask_again`); at the window's end,
   noticed at a request, a connect or a tick, the waivers not used go (`end_asking_again`). Each
-  entry shows its contact's last `contacts/<key>` document (`contact_document`: name, type,
-  presence, telemetry state) and when the radio last sent it a telemetry request
-  (`telemetry.asked_at`), refreshed at each tick. `added_total` counts in memory from the entries
-  stored at the start.
+  entry shows its contact's last `contacts/<key>` document (`contact_document`: name, type, when
+  it was last heard, presence, telemetry state) and when the radio last sent it a telemetry
+  request (`telemetry.asked_at`), refreshed at each tick. `added_total` counts in memory from the
+  entries stored at the start.
 * **The document** `enrolling`, retained: published when it changes (a request, the window's
   end, an advert written, a press too, `advert_waiting`, the count of the last 24 hours, a
   device listed or its contact's document), again for each request taken, and at every broker
@@ -285,6 +285,7 @@ class Enrolling:
             self._seen[key] = AddedDevice(
                 name=document.get("name"),
                 type=document.get("type"),
+                heard_at=document.get("heard_at"),
                 presence=document.get("presence"),
                 telemetry_state=document.get("telemetry_state"),
             )

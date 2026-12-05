@@ -725,24 +725,28 @@ recommended:
   the inclusion; a key the household excluded gets none. The waiver of the flood gap is kept in
   memory only, once per advert, and an answer, an exclusion or inclusion, a forget and the
   window's end drop it: a restart during a window loses only a waiver not used, which the next
-  advert gives again. An entry's `name`, `type`, `presence` and `telemetry_state` are those of its
-  contact's last `contacts/<key>` document, and its `asked_at` is refreshed at the status tick, so
-  that the document does not change at every request. `added_total` counts in memory the devices
-  added during the window that are still contacts, also beyond the 16 listed; after a restart it
-  counts those listed.
+  advert gives again. An entry's `name`, `type`, `presence`, `telemetry_state` and `heard_at`, an
+  added key, are those of its contact's last `contacts/<key>` document, and its `asked_at` is
+  refreshed at the status tick, so that the document does not change at every request.
+  `added_total` counts in memory the devices added during the window that are still contacts, also
+  beyond the 16 listed; after a restart it counts those listed.
   The dashboard's block is the part *Enrolling a new device* under *Add or remove*, above *Add a
   contact*, so that the nodes it lists stand right above the list and the field that add them; the
   line of `radio_key_changed` is its first card, above the switch. With `heard_nodes = "keys"` the
   `nodes` document has no names, times or position flags, so the block lists none of the window's
   nodes and points to *Add heard node*, where they come first by their digits; with `"off"` it
-  points to *Add contact (key or link)*. It lists no look-alike, as *Add heard node* offers none,
-  and at most 10 nodes, with how many more; their names, from *Nodes heard*, pass `m()` as the
-  added devices' do (B4). "asked, no answer yet" is a device whose `telemetry_state` is still
-  `waiting` with an `asked_at`; any other state reads as on a chat page. The last advert shows
-  only from 10 minutes before the window's start, as a clock time of another day would mislead,
-  and the cap is `adverts_max_24h`, not a number of the dashboard. With `radio_controls` or
-  `controls` off the switch is unavailable and Home Assistant keeps none of its attributes, so its
-  row goes and the block says so in place of the steps.
+  points to *Add contact (key or link)*. It lists only the nodes *Add heard node* offers, so no
+  look-alike and no repeater, each with the marks of its option, "(room)", "(sensor)" and "(name
+  taken)", and at most 10 nodes, with how many more; their names, from *Nodes heard*, pass `m()`
+  as the added devices' do (B4). A device added reads as heard since its add by its entry's
+  `heard_at` from `added_at` on, not by its `presence`: an advert before the add, as the one that
+  led to it, makes it `heard` already. As the add forgets the device's answers, "asked, no answer
+  yet" is a device with an `asked_at` whose `telemetry_state` is `waiting`, `no_answer` or
+  `no_path`; any other state reads as on a chat page. The last advert shows only from 10 minutes
+  before the window's start, as a clock time of another day would mislead, and the cap is
+  `adverts_max_24h`, not a number of the dashboard. With `radio_controls` or `controls` off the
+  switch is unavailable and Home Assistant keeps none of its attributes, so its row goes and the
+  block says so in place of the steps.
   The command line's `enrolling` with an action and `--wait 0` only sends the request and exits 0
   once the broker took it, as `advert --wait 0` does; without an action it prints the document
   retained, which comes with the subscription, also with `--wait 0`. A refused request prints its

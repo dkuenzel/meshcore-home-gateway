@@ -63,6 +63,7 @@ from meshcore_home_gateway.views import (
     AddedDevice,
     config_document,
     enrolling_document,
+    iso,
     nodes_document,
 )
 from test_contact_devices import ALICE_NODE, COMPANION
@@ -518,9 +519,10 @@ async def test_the_nodes_heard_since_it_was_switched_on_are_listed_with_add_besi
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """While it is on, the nodes heard since it was switched on, the newest first, each by its
-    label's digits and its name and whether its adverts carry its position; ten of them and how
-    many more, no look-alike; then how to add the new device with the controls of Add a
-    contact under the block. Not one heard before, and none while it is off."""
+    label as Add at once shows it (digits, name and marks) and whether its adverts carry its
+    position; ten of them and how many more; only those Add at once offers, so no look-alike
+    and no repeater; then how to add the new device with the controls of Add a contact under
+    the block. Not one heard before, and none while it is off."""
     config = make_config()
     loaded, _ = await household_page(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
     block = card(cards(loaded, "contacts"), BLOCK)
@@ -547,6 +549,16 @@ async def test_the_nodes_heard_since_it_was_switched_on_are_listed_with_add_besi
     nodes["nodes"][0]["look_alike"] = True  # Eve imitates a contact: not offered
     await fire(hass, topics.nodes, nodes)
     assert "<bdi>Eve</bdi>" not in render(hass, block)
+    nodes["nodes"][0]["look_alike"] = False
+    nodes["nodes"][0]["type"] = "repeater"  # offered only by key or link
+    nodes["nodes"][1].update(type="room", name_taken=True)
+    await fire(hass, topics.nodes, nodes)
+    output = render(hass, block)
+    assert "<bdi>Eve</bdi>" not in output
+    assert (
+        f"<ul><li><code>{'d2' * 6}…{'d2' * 4}</code> <bdi>Dora</bdi> (room) (name taken)"
+        " · no position in its adverts</li></ul>"
+    ) in output
     many = [(f"{0xE0 + i:02x}" * 32, f"Node {i}", start + 10 + i, False) for i in range(12)]
     await fire(hass, topics.nodes, heard(*many))
     output = render(hass, block)
@@ -616,7 +628,7 @@ async def test_without_the_names_of_nodes_heard_the_block_points_to_the_controls
 
 
 @pytest.mark.parametrize("language", ["en", "de"])
-async def test_each_device_added_says_whether_it_was_heard_and_what_asking_found(
+async def test_each_device_added_says_whether_it_was_heard_since_and_what_asking_found(
     hass: HomeAssistant,
     mqtt: Any,
     hass_ws_client: Any,
@@ -626,37 +638,47 @@ async def test_each_device_added_says_whether_it_was_heard_and_what_asking_found
     caplog: pytest.LogCaptureFixture,
     language: str,
 ) -> None:
-    """Each device added during the window by its name: heard since it was added or not, and
-    what asking for its position and battery found. Asked without an answer it says what to
-    check on the device, told by `asked_at` from one not asked yet; the devices beyond the list
-    counted. Once it is off, the last window's."""
+    """Each device added during the window by its name: heard since it was added or not, by its
+    contact's `heard_at` (the advert that led to the add makes its presence `heard` already),
+    and what asking for its position and battery found. Asked since its add without an answer
+    (`asked_at` with `no_answer`, as the gateway publishes it once the first request went
+    unanswered, or `no_path` once it was not heard for 30 minutes) it says what to check on the
+    device; not asked yet, it says so. The devices beyond the list counted. Once it is off, the
+    last window's."""
     config = speaking(language, monkeypatch)
     loaded, _ = await household_page(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
     block = card(cards(loaded, "contacts"), BLOCK)
     topics = topics_of(config)
     start = float(int(time.time())) - 600
-    keys = ["a1" * 32, "a2" * 32, "a3" * 32]
-    added = ((keys[2], start + 50), (keys[1], start + 40), (keys[0], start + 30))
-    devices = {
-        keys[0]: AddedDevice("Asked", "chat", start + 35, "heard", "waiting"),
+    keys = ["a1" * 32, "a2" * 32, "a3" * 32, "a4" * 32]
+    added = (
+        (keys[3], start + 50),
+        (keys[2], start + 45),
+        (keys[1], start + 40),
+        (keys[0], start + 30),
+    )
+    devices = {  # name, type, asked_at, presence, telemetry state, heard_at
+        keys[0]: AddedDevice("Asked", "chat", start + 35, "heard", "no_answer", iso(start + 20)),
         keys[1]: AddedDevice("Fresh", "chat", None, "never", "waiting"),
-        keys[2]: AddedDevice("Answers", "chat", start + 55, "heard", "answering"),
+        keys[2]: AddedDevice("Gone", "chat", start + 46, "quiet", "no_path", iso(start + 10)),
+        keys[3]: AddedDevice("Answers", "chat", start + 55, "heard", "answering", iso(start + 56)),
     }
     stored = opened_at(start, added=added)
     published = enrolling_document(stored, start + 60, devices=devices, added_total=5)
     await fire(hass, topics.enrolling, published)
     asking = said(config, "Asking")
-    heard_since = said(config, "heard since it was added")
+    not_heard = said(config, "not heard since it was added")
 
     def item(name: str, presence: str, found: str) -> str:
         return f"<li><b><bdi>{name}</bdi></b> · {presence}<br><small>{asking}: {found}</small></li>"
 
     items = (
-        item("Answers", heard_since, said(config, "answering"))
-        + item("Fresh", said(config, "not heard since it was added"), said(config, "not asked yet"))
-        + item("Asked", heard_since, said(config, NO_ANSWER))
+        item("Answers", said(config, "heard since it was added"), said(config, "answering"))
+        + item("Gone", not_heard, said(config, NO_ANSWER))
+        + item("Fresh", not_heard, said(config, "not asked yet"))
+        + item("Asked", not_heard, said(config, NO_ANSWER))
         + "<li>"
-        + said(config, "and {more} more", more="2")
+        + said(config, "and {more} more", more="1")
         + "</li>"
     )
     output = render(hass, block)

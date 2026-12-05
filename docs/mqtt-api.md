@@ -1432,7 +1432,7 @@ a connect to the broker. The gateway restores it when another client writes it
 | `next_advert_at` | while a window is open or an advert after a new name is due: when the gateway's next advert of its own may go, the later of 10 minutes after the last advert (or after an attempt that waits, above) and the time the cap frees one; `null` while nothing holds it back, and when the window ends first |
 | `advert_waiting` | why the gateway's due advert of its own, the window's or the one after a new name, has not gone: `daily_cap`, `state_file` (the state file cannot take its time) or a reason of the advert's table (`no_radio`, `untested_firmware`, `advert_location`, `no_name`, `busy`, `messages_waiting`, `airtime_budget`, `clock_unknown`, `clock_ahead`); `null` otherwise. Never `too_soon`: `next_advert_at` says when the 10 minutes end |
 | `adverts_24h`, `adverts_max_24h` | the gateway's own adverts in the last 24 hours, and the cap, 12 |
-| `added` | the devices added during the open or the last window, newest first, at most 16: `key`, `prefix`, `name`, `type`, `added_at`, `asked_at`, `presence` and `telemetry_state` ([below](#the-devices-added-during-a-window)) |
+| `added` | the devices added during the open or the last window, newest first, at most 16: `key`, `prefix`, `name`, `type`, `added_at`, `asked_at`, `presence`, `telemetry_state` and `heard_at` ([below](#the-devices-added-during-a-window)) |
 | `added_total`, `truncated` | as in every bounded list |
 
 After a roll back to a version before 2.3.0a4 the document stays retained until it is cleared
@@ -1468,14 +1468,17 @@ once per advert, within the gateway's 4 floods an hour. *Advert*, the last step 
 the retry. After the window the usual schedule holds again; an advert asks nothing more.
 
 **Each entry** shows `name`, `type` (as `contacts/<key>` names it, `chat` for a companion),
-`presence` and `telemetry_state` as its contact's document last showed them; `added_at`, when the
-add's result came; and `asked_at`, when the radio last sent the device a telemetry request, which
-the telemetry schedule keeps across a restart, refreshed at each status tick: `null` before a
-request after the add (a contact removed and added again within a day keeps its last time), and
-with telemetry off. An entry goes when its contact leaves the radio's table, a removal or a forget;
-a forget writes that to the state file at once, with its other steps. `added_total` counts the
-devices added during the window that are still contacts, also beyond the 16 listed; after a
-restart it counts from the list. A new window starts with none.
+`presence`, `telemetry_state` and `heard_at` as its contact's document last showed them;
+`added_at`, when the add's result came; and `asked_at`, when the radio last sent the device a
+telemetry request, which the telemetry schedule keeps across a restart, refreshed at each status
+tick: `null` before a request after the add (a contact removed and added again within a day keeps
+its last time), and with telemetry off. A `heard_at` from `added_at` on tells a device heard since
+its add, as its `presence` can be `heard` from an advert before the add. As the add forgets the
+device's answers, an `asked_at` with `telemetry_state` `waiting`, `no_answer` or `no_path` is a
+device asked that has not answered since its add. An entry goes when its contact leaves the
+radio's table, a removal or a forget; a forget writes that to the state file at once, with its
+other steps. `added_total` counts the devices added during the window that are still contacts,
+also beyond the 16 listed; after a restart it counts from the list. A new window starts with none.
 
 ### After a new name, after a new key
 

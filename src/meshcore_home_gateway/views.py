@@ -541,14 +541,15 @@ def self_advert_event(
 @dataclass(frozen=True, slots=True)
 class AddedDevice:
     """What the gateway knows of a device added during a window, beside its key and when: its
-    name and type as the observer keeps them, when the telemetry schedule last asked it, and
-    its presence and telemetry state."""
+    name and type as the observer keeps them, when the telemetry schedule last asked it, when
+    it was last heard, and its presence and telemetry state."""
 
     name: str | None = None
     type: str | None = None  # as `contacts/<key>` names it
     asked_at: float | None = None
     presence: Presence | None = None
     telemetry_state: TelemetryState | None = None
+    heard_at: str | None = None  # as `contacts/<key>` gives it, ISO 8601
 
 
 def enrolling_document(
@@ -563,9 +564,11 @@ def enrolling_document(
     """`enrolling`: the open or the last window, the adverts, and the devices added during it
     (`stored.added`, at most enrolling.ADDED_MAX, with what `devices` knows of each); never a
     position. `asked_at` shows a request from the device's add on: an earlier one (a contact
-    removed and added again within a day) was not this enrolment's. `added_total` counts the
-    devices beyond the bound too. It needs no cut to stay below 16 KiB: 16 entries with the
-    longest names do (tests/test_enrolling.py)."""
+    removed and added again within a day) was not this enrolment's. `heard_at` beside
+    `added_at` tells a device heard since its add from one heard only before it, whose
+    presence already reads `heard`. `added_total` counts the devices beyond the bound too. It
+    needs no cut to stay below 16 KiB: 16 entries with the longest names do
+    (tests/test_enrolling.py)."""
     known = devices or {}
     added = []
     for key, added_at in stored.added:
@@ -579,6 +582,7 @@ def enrolling_document(
                 "type": device.type,
                 "added_at": iso(added_at),
                 "asked_at": iso(asked) if asked is not None and asked >= added_at else None,
+                "heard_at": device.heard_at,
                 "presence": device.presence,
                 "telemetry_state": device.telemetry_state,
             }

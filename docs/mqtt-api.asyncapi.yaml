@@ -905,6 +905,7 @@
                   "properties": {
                     "added_at": {},
                     "asked_at": {},
+                    "heard_at": {},
                     "key": {},
                     "name": {},
                     "prefix": {},

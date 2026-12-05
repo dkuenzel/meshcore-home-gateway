@@ -2017,8 +2017,10 @@ def test_the_enrolling_block_is_one_range_under_add_or_remove() -> None:
     contact, as one range of the template that alone names the switch and its button. The
     finding radio_key_changed is its first card, above the switch. Its waiting reasons have
     words for each of views.ADVERT_WAITING; the cap, the times and the devices come from the
-    document, the window's nodes by their heard_at against started_at, "asked, no answer yet"
-    by asked_at; names pass name_or(), and no text holds the cap as a number."""
+    document, the window's nodes by their heard_at against started_at and of the types Add at
+    once offers, "heard since it was added" by the entry's heard_at against its added_at,
+    "asked, no answer yet" by asked_at with a state that is no answer; names pass name_or(),
+    and no text holds the cap as a number."""
     template = shipped()
     contacts = rules._view_ranges(template)["contacts"]
     start = contacts.index('heading: _("Enrolling a new device")')
@@ -2038,7 +2040,9 @@ def test_the_enrolling_block_is_one_range_under_add_or_remove() -> None:
     assert "state_attr('sensor.@gw@_nodes', 'nodes')" in text
     assert "(n.get('heard_at') or '') | as_datetime(default=none)" in text
     assert "t >= started" in text
-    assert "s == 'waiting' and x.get('asked_at')" in text
+    assert "n.get('type') in ['chat', 'room', 'sensor']" in text
+    assert "heard_at >= added_at" in text
+    assert "x.get('asked_at') and s in ['waiting', 'no_answer', 'no_path']" in text
     assert "{{ name_or(x.get('name'), x.get('prefix')) }}" in text
     assert "{{ name_or(n.get('name'), '\u2013') }}" in text
     assert not [t for t in rules.msgids(block) if re.search(r"\b12\b", t)]
