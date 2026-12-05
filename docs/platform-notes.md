@@ -2457,7 +2457,7 @@ The entries below are what that page does not cover.
   moment before. A replacement whose `CONTACT_DELETED` came before the write withdraws the write,
   unsent; if the radio replaced it after the write was sent, in the pass that handles the write,
   the write pushes another contact out of a full table, and the clear's `REMOVE_CONTACT` does not
-  bring that one back ([ADR 0035](decisions/0035-the-companion-state-model.md#amendments)).
+  bring that one back ([ADR 0035](decisions/0035-the-companion-state-model.md#amendments), #293).
   *Check:* in the firmware tree,
   `sed -n '194,217p;1328,1358p' examples/companion_radio/MyMesh.cpp` and
   `sed -n '88,103p;129,139p' src/helpers/BaseChatMesh.cpp`.
@@ -2489,9 +2489,9 @@ The entries below are what that page does not cover.
   -5 dB, with a delay of about 550 ms, is queued and pushes after the `OK`, and the path stands.
   Over TCP the interface sends pushes and answers from one queue in that order and drops a frame
   while the queue is full (`src/helpers/wifi/SerialWifiInterface.cpp:22-38, 84-100`); not run
-  here. *Here:* the clear of an old advert position reads the record and writes it back in one
-  hold of the command lock, and undoes its own effect for a push for that contact between the
-  read's answer and the write's `OK`
+  here (#296). *Here:* the clear of an old advert position reads the record and writes it back
+  in one hold of the command lock, and undoes its own effect for a push for that contact between
+  the read's answer and the write's `OK`
   ([ADR 0035](decisions/0035-the-companion-state-model.md#the-automatic-clear-184)); it relies
   only on the order of the frames, which holds with any receive delay. *Check:* in the firmware
   tree, `sed -n '273,276p;2415,2421p' examples/companion_radio/MyMesh.cpp` and

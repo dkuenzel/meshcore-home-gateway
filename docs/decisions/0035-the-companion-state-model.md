@@ -833,18 +833,21 @@ clocks, and the reasons for what stays. Accepted on 2026-12-04.
   signal, queued for about 550 ms, pushes after it and its path stands. While the radio sends a
   packet of its own a pass serves the command without taking a packet, and the packet's change
   and its push come after the `OK` as well. Either way the order of the frames says when the
-  record changed. In the service (`tests/firmware/test_advert_check.py`) the advert of
-  the race counts as carrying a position until B's next advert is checked, with one
-  `position_cleared` and no `position_in_advert`. Not shown: `CONTACT_DELETED`, which needs a
-  full table and is written at once in the pass of the advert that overwrites the contact
-  (`MyMesh.cpp:342-349`), and a radio over TCP, whose interface sends pushes and answers from one
-  queue in that order and drops a frame while the queue is full; for that the *Neutral*
-  consequence above stands. Step 4's undo of `CONTACT_DELETED` falls short when the table is
-  full and overwrite-oldest is on: the write then adds the contact again in the place of the
-  oldest other non-favourite, which the radio deletes and reports with a `CONTACT_DELETED` for
-  that one (`MyMesh.cpp:1338-1342`, `BaseChatMesh.cpp:88-101`), and `REMOVE_CONTACT` frees the
-  place without bringing that contact back. It takes a new node's advert within the few
-  milliseconds of a clear while the cleared contact is the oldest non-favourite. The facts are in
+  record changed. In the service (`tests/firmware/test_advert_check.py`) the advert of the race
+  counts as carrying a position until B's next advert is checked, with one `position_cleared`
+  and no `position_in_advert`. `tests/test_contact_manager.py` shows that the contact manager
+  counts the advert as not checked after a clear with an `ADVERT` push, and not after one
+  without a push or with a `PATH_UPDATED` only (#295). Not shown: `CONTACT_DELETED`, which needs
+  a full table and is written at once in the pass of the advert that overwrites the contact
+  (`MyMesh.cpp:342-349`, #294), and a radio over TCP, whose interface sends pushes and answers
+  from one queue in that order and drops a frame while the queue is full (#296); for that the
+  *Neutral* consequence above stands. Step 4's undo of `CONTACT_DELETED` falls short when the
+  table is full and overwrite-oldest is on: the write then adds the contact again in the place
+  of the oldest other non-favourite, which the radio deletes and reports with a
+  `CONTACT_DELETED` for that one (`MyMesh.cpp:1338-1342`, `BaseChatMesh.cpp:88-101`), and
+  `REMOVE_CONTACT` frees the place without bringing that contact back. It takes a new node's
+  advert within the few milliseconds of a clear while the cleared contact is the oldest
+  non-favourite. The decision on it is open (#293). The facts are in
   [platform-notes.md](../platform-notes.md#meshcore-companion-firmware).
 
 ### Amended records

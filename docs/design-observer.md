@@ -314,7 +314,8 @@ the radio-work budget's burst to the requests, the worker has the session:
    the radio made that change before the write, since it writes pushes and answers in the order
    it handles them ([platform notes](platform-notes.md#meshcore-companion-firmware)); undo its
    effect: `CONTACT_DELETED` → `REMOVE_CONTACT` (another contact that the write pushed out of a
-   full table stays gone, [ADR 0035](decisions/0035-the-companion-state-model.md#amendments));
+   full table stays gone, [ADR 0035](decisions/0035-the-companion-state-model.md#amendments),
+   #293);
    `PATH_UPDATED` → `RESET_PATH`; `ADVERT` → that advert counts as not checked: the contact's
    adverts count as carrying its position until the next one is checked, which errs to warn.
 
