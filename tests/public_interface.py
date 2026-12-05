@@ -60,6 +60,7 @@ from meshcore_home_gateway.cli import run as cli_run
 from meshcore_home_gateway.config import Config, ProfileConfig, parse_config
 from meshcore_home_gateway.contact_manager import Job
 from meshcore_home_gateway.core import lpp, profile
+from meshcore_home_gateway.core import settings as registry
 from meshcore_home_gateway.core.commands import Rejection
 from meshcore_home_gateway.core.contacts import Contact, ContactBook
 from meshcore_home_gateway.core.lpp import Named
@@ -1092,6 +1093,8 @@ def config() -> dict[str, dict[str, Any]]:
                 " setting that is gone"
             )
         settings[key]["answer"] = answer.__name__
+    for row in registry.REGISTRY:  # the release plan refuses a default changed in place
+        settings[row.key]["since"] = row.defaults[-1].since
     return settings
 
 

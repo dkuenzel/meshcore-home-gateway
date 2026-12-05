@@ -6,6 +6,7 @@ from __future__ import annotations
 import dataclasses
 import importlib.util
 import itertools
+import json
 import re
 from pathlib import Path
 
@@ -181,6 +182,15 @@ def test_the_docs_table_of_recommendations_is_current() -> None:
     clean = "| `[messages] clean_received` | `true` | file | `false` (2.0.0), `true` (2.3.0) |"
     assert clean in text
     assert "| `[airtime] burst_s` | derived | gateway | `10.0` (2.0.0), derived (2.3.0) |" in text
+
+
+def test_the_snapshot_records_the_version_of_each_newest_default() -> None:
+    """The release plan refuses a default that differs from the last release's while its newest
+    `Default` is not newer (#255): it reads that version from the public-interface snapshot,
+    which records it for every key of the registry, and for no other setting."""
+    records = json.loads((ROOT / "tests" / "public_interface.json").read_text(encoding="utf-8"))
+    since = {key: r["since"] for key, r in records["config"].items() if "since" in r}
+    assert since == {key.key: key.defaults[-1].since for key in REGISTRY}
 
 
 def test_kept_marks() -> None:

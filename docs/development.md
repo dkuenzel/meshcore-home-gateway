@@ -490,6 +490,13 @@ and the dashboard's template.
   growth nor a change ships in a patch. A release must contain the snapshot, so the releases
   after it are compared with it. Only these findings need a changelog entry: removing what no
   release had needs none.
+- A setting whose default differs from the one of the last release needs a `Default` of a later
+  version in the settings registry (`core/settings.py`), or the update review would never ask
+  an existing installation about it
+  ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)):
+  the snapshot records the version of each key's newest default (`since`, which nothing else
+  compares), and the release plan refuses a changed default whose `since` is not newer than
+  that release.
 - Once the changelog makes the next release a major one, further breaks pass; the log lists every
   break the release takes, and review gives each its own `**Breaking:**` entry.
 - A false alarm (something recorded that was never interface, or a fix that adds what was
