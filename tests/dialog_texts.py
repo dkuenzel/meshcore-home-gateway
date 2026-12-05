@@ -459,7 +459,11 @@ FIELD_VALUES: Final[Mapping[str, Worst]] = {
     "hostname": Worst("meshcore-home-gateway", "the container host name the installer suggests"),
     "id": Worst("1000", "as ctid"),
     "ip": Worst("192.0.2.200/24", "an IPv4 address with its prefix"),
-    "key": Worst("homeassistant.device_name", "the longest answer key"),
+    "key": Worst(
+        "homeassistant.device_name",
+        "the longest answer key; of a review line, the longest key the review asks about",
+        ("review.homeassistant.radio_controls",),
+    ),
     "kind": Worst("checklist", "the longest kind of dialog"),
     "line": Worst("1000", "a line number of four digits"),
     "memory": Worst("10000", "memory of five digits in MB"),

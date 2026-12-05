@@ -302,6 +302,10 @@ msgstr ""
 msgid "answers file: {key}: expected recommended, keep or later"
 msgstr ""
 
+#, python-brace-format
+msgid "answers file: {key}: expected recommended, keep or later, with @X.Y.Z or without"
+msgstr ""
+
 msgid "cancelled"
 msgstr ""
 
