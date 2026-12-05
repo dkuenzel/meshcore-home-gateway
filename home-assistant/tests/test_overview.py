@@ -829,6 +829,59 @@ async def test_where_everyone_is_lists_the_contacts_with_a_position(
     assert problems(caplog) == []
 
 
+async def test_where_everyone_is_says_first_that_a_companion_was_not_heard(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """ADR 0035, What the dashboard shows: a companion's presence comes first, as on Contacts,
+    and its position after it, in the words it had: one cause, one message. On Overview and on
+    Map alike; a heard companion, and one whose gateway tells no presence (before 2.3), as
+    before."""
+    config = make_config()
+    loaded, _ = await household_of(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
+    tracker, last = "device_tracker.mesh_alice", "sensor.mesh_alice_last_position"
+    now = time.time()
+
+    def rows() -> list[tuple[str, str]]:
+        found = []
+        for view in ("overview", "map"):
+            where = render(hass, card(cards(loaded, view), WHERE))
+            found += re.findall(r"<li><b><bdi>(.*?)</bdi></b> · (.*?)</li>", where)
+        assert found[0] == found[1]  # the same row on both
+        # a time three hours ago is yesterday's in the first three hours of the test's day
+        return [
+            (name, re.sub(r"(?:yesterday )?\d\d:\d\d", "10:31", said)) for name, said in found[:1]
+        ]
+
+    def presence(state: str, ago_s: float | None) -> None:  # Alice's Heard and Last heard
+        options = {"options": ["heard", "quiet", "long_quiet", "never"], "recent": False}
+        hass.states.async_set("sensor.mesh_alice_heard", state, options)
+        at = iso(now - ago_s) if ago_s is not None else "unknown"
+        hass.states.async_set("sensor.mesh_alice_last_heard", at, {"device_class": "timestamp"})
+
+    hass.states.async_set(tracker, "Work")
+    hass.states.async_set(last, "unknown")
+    presence("heard", 120)
+    assert rows() == [("Alice", "at Work · <small>since 10:31</small>")]
+    hass.states.async_set(tracker, "unavailable")  # quiet: its position last known
+    hass.states.async_set(last, iso(now - 3 * 3600 - 60), {"latitude": 48.0, "longitude": 11.0})
+    presence("quiet", 3 * 3600 + 60)
+    assert rows() == [("Alice", "not heard for 3 h · <small>last known 3 h ago</small>")]
+    hass.states.async_set(last, "unknown")  # past the horizon: no position
+    presence("long_quiet", 3 * 86400 + 60)
+    assert rows() == [("Alice", "not heard for 3 days · no position")]
+    hass.states.async_set(tracker, "unknown")
+    presence("never", None)
+    assert rows() == [("Alice", "not heard yet · no position")]
+    presence("unknown", 3 * 86400 + 60)  # a gateway before 2.3 tells no presence
+    assert rows() == [("Alice", "no position")]
+    assert problems(caplog) == []
+
+
 async def test_the_map_says_how_long_a_last_known_position_shows(
     hass: HomeAssistant,
     mqtt: Any,

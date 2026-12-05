@@ -46,6 +46,7 @@ from test_dashboard import (
     BOB,
     CONFIGURATION,
     HISTORY,
+    LANGUAGES,
     NONE,
     PENDING,
     SHOWS_NOTHING,
@@ -64,8 +65,11 @@ from test_dashboard import (
     refused_line,
     render,
     shows_nothing,
+    speaking,
     topics_of,
+    widths,
 )
+from test_dashboard import said as said_in
 
 ROW = re.compile(r"<div>((?:(?!</div>).)*)</div>|<dl><dd>(.*?)</dd></dl>")
 TWO = (
@@ -728,6 +732,120 @@ async def test_about_a_person_and_the_target_lines_of_a_chat(
     assert "<div>Text after messages:  -Ops</div>" in render(hass, about)
     channel = render(hass, card(cards(loaded, "alerts"), "Change on Contacts"))
     assert channel.startswith("<div>About 158 letters per message.</div>")
+    assert problems(caplog) == []
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+async def test_about_says_where_the_person_is_as_where_everyone_is(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    language: str,
+) -> None:
+    """ADR 0035: the row Where of About says the position with its state and age, in the words
+    of Where everyone is: the place and since when, the place and the time of an ageing
+    position, a last known one with how long ago and its zone, or no position; a contact
+    without Last known position (a gateway before 2.3) as before. Its rows keep two columns on
+    a phone 360 pixels wide (tests/text_widths.py), and the help explains each word."""
+    config = speaking(language, monkeypatch)
+    loaded = await chats_of(hass, hass_ws_client, tmp_path, config)
+    about = card(cards(loaded, "alice"), "{{ position(r) }}")
+    tracker, last = "device_tracker.mesh_alice", "sensor.mesh_alice_last_position"
+    now = time.time()
+    home = hass.states.get("zone.home")
+    assert home is not None
+    at_home = {"latitude": home.attributes["latitude"], "longitude": home.attributes["longitude"]}
+
+    def where() -> str:
+        said = render(hass, about)
+        found = re.search(r"<tr><td>[^<]*</td><td>(.*?)</td></tr>", said)
+        assert found is not None, said
+        table = re.search(r'<table role="presentation" width="100%">.*?</table>', said)
+        assert table is not None
+        assert widths.table_px(table.group(0)) <= widths.TABLE_ROOM, widths.widest(table.group(0))
+        return re.sub(clock, "10:31", found.group(1))
+
+    # a time as the cards say it, today, yesterday or older, in the language of the dashboard
+    forms = (
+        said_in(config, "yesterday {time}", time="TIME"),
+        said_in(config, "{day} {month} {time}", day="DAY", month="MONTH", time="TIME"),
+        "TIME",
+    )
+    clock = "|".join(
+        re.escape(form)
+        .replace("TIME", r"\d\d:\d\d")
+        .replace("DAY", r"\d+")
+        .replace("MONTH", r"[^<·]+?")
+        for form in forms
+    )
+    since = said_in(config, "since {since}", since="10:31")
+    hass.states.async_set(tracker, "home")
+    hass.states.async_set(last, "unknown")  # current
+    assert where() == f"{said_in(config, 'at home')} · <small>{since}</small>"
+    hass.states.async_set(tracker, "Work")
+    hass.states.async_set(last, iso(now - 3 * 3600))  # ageing
+    reported = said_in(config, "position from {reported}", reported="10:31")
+    assert where() == f"{said_in(config, 'at {zone}', zone='Work')} · <small>{reported}</small>"
+    hass.states.async_set(tracker, "unavailable")  # last known, at home
+    hass.states.async_set(last, iso(now - 3 * 3600 - 60), at_home)
+    known = said_in(config, "last known {hours} h ago", hours="3")
+    assert where() == f"<small>{known} · {said_in(config, 'at home')}</small>"
+    hass.states.async_set(last, "unknown")  # withdrawn, or past the horizon
+    assert where() == said_in(config, "no position")
+    er.async_get(hass).async_update_entity(last, device_id=None)  # none before 2.3
+    assert where() == f"{said_in(config, 'position not current')} · <small>{since}</small>"
+    er.async_get(hass).async_update_entity(tracker, device_id=None)  # none, as for a room
+    assert where() == said_in(config, "no position yet")  # and no time after it
+    explained = render(hass, about).split("<details>", 1)[1]
+    for word in ("position from", "last known", "no position", "position not current"):
+        assert f"<b>{said_in(config, word)}</b>" in explained
+    assert problems(caplog) == []
+
+
+async def test_a_chats_head_says_how_long_the_person_was_not_heard(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """ADR 0035, What the dashboard shows: a person not heard lately says so in the head of
+    the chat's page, as on Contacts, and since when, in small print; never heard: not heard
+    yet; heard: when, as before. The same on a page with its field (Bob) and on one without
+    (Alice, whose contact target is hidden)."""
+    hidden = TWO + '[homeassistant]\nhidden_targets = ["operator"]\n'
+    loaded = await chats_of(hass, hass_ws_client, tmp_path, make_config(hidden))
+    heads = {
+        "Bob": card(cards(loaded, "bob"), "How to write"),
+        "Alice": card(cards(loaded, "alice"), "Who reads this chat"),
+    }
+    now = time.time()
+
+    def head(name: str, state: str, ago_s: float | None) -> str:
+        options = {"options": ["heard", "quiet", "long_quiet", "never"], "recent": False}
+        hass.states.async_set(f"sensor.mesh_{name.lower()}_heard", state, options)
+        at = iso(now - ago_s) if ago_s is not None else "unknown"
+        hass.states.async_set(
+            f"sensor.mesh_{name.lower()}_last_heard", at, {"device_class": "timestamp"}
+        )
+        line = render(hass, heads[name]).split("\n")[0]
+        return re.sub(r"(?:yesterday |\d+ \S+ )?\d\d:\d\d", "10:31", line)
+
+    for name in heads:
+        assert head(name, "heard", 120) == f"<div><b>{name}</b> · heard 10:31</div>"
+        assert head(name, "quiet", 3 * 3600 + 60) == (
+            f"<div><b>{name}</b> · not heard for 3 h · <small>since 10:31</small></div>"
+        )
+        assert head(name, "long_quiet", 3 * 86400 + 60) == (
+            f"<div><b>{name}</b> · not heard for 3 days · <small>since 10:31</small></div>"
+        )
+        assert head(name, "never", None) == f"<div><b>{name}</b> · not heard yet</div>"
+        assert head(name, "unknown", 120) == f"<div><b>{name}</b> · heard 10:31</div>"  # 2.2
     assert problems(caplog) == []
 
 

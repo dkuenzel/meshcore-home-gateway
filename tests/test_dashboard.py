@@ -1189,8 +1189,9 @@ QR = '<ha-qr-code data="{{ m(link) }}" scale="4"></ha-qr-code>'
 QR_ = "a value of <ha-qr-code> outside its data attribute"
 TITLE = (
     "<div><b>{{ m('@chats.title@') }}</b>{% if chan >= 0 %} · "
-    '_("channel · everyone with the channel\'s key reads it"){% elif fresh %} · '
-    '_("heard {heard}"){% endif %}</div>'
+    '_("channel · everyone with the channel\'s key reads it"){% elif unheard(ns.presence, at) %} · '
+    '{{ unheard(ns.presence, at) }}{% if fresh %} · <small>_("since {since}")</small>{% endif %}'
+    '{% elif fresh %} · _("heard {heard}"){% endif %}</div>'
 )
 OUTSIDE = "a value outside one whole element"
 
@@ -3078,12 +3079,13 @@ def test_contacts_lists_people_then_asks_adds_and_removes() -> None:
     assert "<table>" not in listed  # a phone has no room for four columns (#195)
     assert "<li><b><bdi>{% if r.path %}" in listed
     # the Last heard fact follows the contact's presence (ADR 0035): not yet, or how long not
-    # heard; it says when, as the device's own Last heard in Home Assistant does
+    # heard (unheard(), as on every card that names a companion); it says when, as the device's
+    # own Last heard in Home Assistant does
     assert (
         "<small>Last heard: {% if r.presence == 'never' %}not yet{% else %}{{ when(r.heard) }}"
         in listed
     )
-    assert "{% if r.presence in ['quiet', 'long_quiet'] and t is not none %} · " in listed
+    assert "{% if unheard(r.presence, r.heard) %} · {{ unheard(r.presence, r.heard) }}" in listed
     assert "{%- elif 'long_quiet' in (state_attr(e, 'options') or []) -%}" in listed
     nearby = contacts["sections"][-1]["cards"]
     assert nearby[0]["heading"] == "Nodes heard nearby"
@@ -3571,6 +3573,83 @@ def test_the_card_of_a_position_broadcast_to_everyone_says_how_old_each_advert_i
         '<small>_("heard {heard}")</small>{% endif %}'
     ) in line
     assert "{%- set time = when(x.advert) -%}" in line
+
+
+# --- a companion's state on every card that names one (ADR 0035, #184) -------------------------
+
+HEARD = "'long_quiet' in (state_attr(e, 'options') or [])"  # how a card finds a contact's Heard
+
+
+def _macro(card: list[str], name: str) -> str:
+    """A card's macro, from its first line to its end."""
+    start = next(n for n, text in enumerate(card) if text.startswith(f"{{%- macro {name}("))
+    end = next(n for n in range(start, len(card)) if "endmacro" in card[n])
+    return "\n".join(card[start : end + 1])
+
+
+def _outside_macros(card: list[str]) -> str:
+    """A card without its macros."""
+    kept, inside = [], False
+    for text in card:
+        if text.startswith("{%- macro ") or inside:
+            inside = "endmacro" not in text
+        else:
+            kept.append(text)
+    return "\n".join(kept)
+
+
+def _defining(name: str) -> list[list[str]]:
+    """The cards that define a macro."""
+    start = f"{{%- macro {name}("
+    return [card for card in _cards(shipped()) if any(t.startswith(start) for t in card)]
+
+
+def test_every_card_that_reads_a_companions_presence_says_it_through_one_macro() -> None:
+    """ADR 0035, What the dashboard shows: a companion not heard lately says so first, on every
+    card that reads its Heard: People and devices, Sensors (a companion or a sensor node that
+    reports readings), Where everyone is on Overview and on Map, and a chat page's head, with
+    and without its field. One macro, unheard(), reads the same in each: not heard yet, or how
+    long not heard in minutes, hours or days; no card that reads Heard counts it itself."""
+    reading = [card for card in _cards(shipped()) if any(HEARD in t for t in card)]
+    assert len(reading) == 6
+    assert _defining("unheard") == reading
+    (macro,) = {_macro(card, "unheard") for card in reading}
+    assert macro.startswith("{%- macro unheard(p, at=none) -%}")
+    assert "{%- if p == 'never' -%}_(\"not heard yet\")" in macro
+    assert "{%- elif p in ['quiet', 'long_quiet'] and t is not none -%}" in macro
+    for text in ("{minutes} min", "{hours} h", "a day", "{days} days"):
+        assert f'_("not heard for {text}")' in macro
+    for card in reading:
+        body = _outside_macros(card)
+        assert "{{ unheard(" in body
+        assert not re.search(r'_\("not heard for [{a]', body)  # the macro alone counts it
+        assert "{%- set hours = " not in body
+
+
+def test_every_card_that_says_where_a_companion_is_says_it_in_the_same_words() -> None:
+    """ADR 0035, Positions in lists: Where everyone is on Overview and on Map and a chat page's
+    About say a position through one macro, position(): its place and since when, the time of
+    an ageing one, a last known one with how long ago and its zone, or no position. People and
+    devices says the position's age beside the presence while it is not current, in the same
+    words (ago(), position from). The cards find the zone by the same line."""
+    found = _defining("position")
+    assert len(found) == 3
+    (macro,) = {_macro(card, "position") for card in found}
+    assert macro.startswith("{%- macro position(r) -%}")
+    about = next(card for card in found if any("Change on Contacts" in t for t in card))
+    assert any('<tr><td>_("Where")</td><td>{{ position(r) }}</td></tr>' in t for t in about)
+    for card in found:
+        assert "{{ position(r) }}" in _outside_macros(card)
+    ages = _defining("ago")
+    assert len(ages) == 4  # and People and devices
+    assert len({_macro(card, "ago") for card in ages}) == 1
+    zones = {t for card in found for t in card if t.startswith("{%- for y in (states.zone")}
+    assert len(zones) == 1
+    (people,) = [card for card in ages if card not in found]
+    row = next(t for t in people if '_("Battery"): ' in t)
+    assert ' · _("Where"): _("position from {reported}")' in row
+    assert ' · _("Where"): {{ ago(r.last) }}' in row
+    assert row.index('_("Where")') < row.index('_("Battery")')
 
 
 def test_help_names_every_page_and_every_control() -> None:
