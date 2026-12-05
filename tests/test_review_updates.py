@@ -180,8 +180,11 @@ def test_an_answers_file_passed_again_skips_the_questions_it_answered(tmp_path: 
     assert (status, "mqtt.host" in err.getvalue()) == (EX_USAGE, True)
     assert not (tmp_path / "x.toml").exists()
     out, again = _run(tmp_path, written, _version(), "review.contacts.heard_nodes=keep@2.2.0\n")
-    assert again is None  # with its version, too
-    assert "review: review.contacts.heard_nodes answers no question of this review" in out
+    assert again is None  # with its version, too, which it names (#281)
+    assert (
+        "review: review.contacts.heard_nodes=keep@2.2.0 answers no question of this review; it "
+        "waits for the question of 2.2.0\n"
+    ) in out
 
 
 def _asked_again(monkeypatch: pytest.MonkeyPatch, key: str, since: str) -> None:
@@ -201,9 +204,10 @@ def test_a_versioned_line_answers_only_the_question_of_its_version(
     """#281 (the maintainer, 2026-12-05): an answers file's line written for one question,
     `review.messages.publish_channels=recommended@2.0.0`, takes that one; once a later release
     asks about the key again, with an answer that deletes as well, it does not: the item stays
-    open, and the log names the line and why. A line without a version answers every question
-    of its key, as before; a neutral question of another version is decided as if the line were
-    absent, so `review=recommended` takes it."""
+    open, and the log names the line and why; so does a later recommendation that widens, also
+    beside `review=recommended`. A line without a version answers every question of its key, as
+    before, and of two lines of one key the last counts; a neutral question of another version
+    is decided as if the line were absent, so `review=recommended` takes it."""
     text = MINIMAL + '[messages]\npublish_channels = "all"\n'
     versioned = "review.messages.publish_channels=recommended@2.0.0\n"
     out, written = _run(tmp_path, text, "2.2.1", versioned)
@@ -226,6 +230,19 @@ def test_a_versioned_line_answers_only_the_question_of_its_version(
     plain = "review.messages.publish_channels=recommended\n"
     _, written = _run(tmp_path, text, "2.2.1", plain)
     assert parse_config(written or text).messages.publish_channels == "targets"
+    # two lines of one key: the last one counts, its version too
+    for lines, value in ((versioned + plain, "targets"), (plain + versioned, "all")):
+        _, written = _run(tmp_path, text, "2.2.1", lines)
+        assert parse_config(written or text).messages.publish_channels == value, lines
+    # a later recommendation that widens, with review=recommended too: open, as without the line
+    wide = MINIMAL + '[contacts]\nheard_nodes = "keys"\n'
+    earlier = "review=recommended\nreview.contacts.heard_nodes=recommended@2.2.0\n"
+    _, written = _run(tmp_path, wide, "2.2.1", earlier)
+    assert parse_config(written or wide).contacts.heard_nodes == "full"
+    _asked_again(monkeypatch, "contacts.heard_nodes", "2.4.0")
+    out, written = _run(tmp_path, wide, "2.2.1", earlier)
+    assert parse_config(written or wide).contacts.heard_nodes == "keys"
+    assert "review.contacts.heard_nodes=recommended@2.2.0 answers the question of 2.2.0" in out
     neutral = MINIMAL + "[messages]\nclean_received = false\n"
     newer = "review.messages.clean_received=keep@2.4.0\n"  # newer than its question
     for general, taken in (("", False), ("review=recommended\n", True)):

@@ -1693,7 +1693,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
-msgid "write the answers of a file of review.KEY=recommended|keep|later lines (- for stdin)"
+msgid "write the answers of a file of review.KEY=recommended|keep|later[@X.Y.Z] lines (- for stdin)"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py

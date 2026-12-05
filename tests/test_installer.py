@@ -2201,6 +2201,10 @@ VERSION_REFUSED = (
         ("review.contacts.heard_nodes=recommended@2.2", VERSION_REFUSED),
         ("review.contacts.heard_nodes=keep@2.2.0rc1", VERSION_REFUSED),
         ("review.contacts.heard_nodes=keep@", VERSION_REFUSED),
+        (
+            "review.contacts.heard_nodes=keep@\uff12.\uff12.\uff10",
+            VERSION_REFUSED,
+        ),  # as the program
         ("review=recommended@2.3.0", "answers file: review: expected recommended, keep or later"),
     ],
 )

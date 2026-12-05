@@ -1697,8 +1697,8 @@ msgstr "mit --apply: Die Datei enthält Antworten review= und review.KEY=, niema
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
-msgid "write the answers of a file of review.KEY=recommended|keep|later lines (- for stdin)"
-msgstr "die Antworten einer Datei mit Zeilen review.KEY=recommended|keep|later schreiben (- für stdin)"
+msgid "write the answers of a file of review.KEY=recommended|keep|later[@X.Y.Z] lines (- for stdin)"
+msgstr "die Antworten einer Datei mit Zeilen review.KEY=recommended|keep|later[@X.Y.Z] schreiben (- für stdin)"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format

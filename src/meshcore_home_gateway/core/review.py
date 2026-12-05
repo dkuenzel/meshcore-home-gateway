@@ -173,7 +173,7 @@ def unattended(
     items: Iterable[Item],
     general: Answer | None,
     named: Mapping[str, Answer],
-    versions: Mapping[str, str] | None = None,
+    versions: Mapping[str, str],
 ) -> tuple[dict[str, Answer], set[str]]:
     """The answers of a run without a person (rules 2 to 4, the table of *Unattended runs*):
     `general` is the answers file's `review`, `named` its `review.KEY` lines, `versions` the
@@ -182,12 +182,13 @@ def unattended(
     nothing records it. An answers file is passed again at each update, so a line for a key the
     review asks about, but not in this run, waits for the next (`asked_about`); one the review
     never asks about stops the run. A line that names a version answers the question of that
-    version only (`unanswered`): the rules decide another as if the line were absent."""
+    version only (`unanswered`): the rules decide another as if the line were absent.
+    `versions` has no default, so that no caller passes such lines as lines without one."""
     items = list(items)
     unknown = sorted(set(named) - {item.key.key for item in items} - asked_about())
     if unknown:
         raise KeyError(", ".join(unknown))
-    other = {item.key.key for item in unanswered(items, versions or {})}
+    other = {item.key.key for item in unanswered(items, versions)}
     decisions: dict[str, Answer] = {}
     unmarked: set[str] = set()
     for item in items:

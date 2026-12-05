@@ -1066,24 +1066,38 @@ Accepted on 2026-12-04.
   with nobody present. Rule 4 keeps a general `review=recommended` from consenting to a later
   release's grants, because an answers file is passed again at every update; the same reasoning
   holds per key.
-  * The report prints each item's line as `review.KEY=WORD@X.Y.Z`, with the version of its
+  * The report prints each item's lines as `review.KEY=WORD@X.Y.Z`, with the version of its
     question: the recommendation's `since`, or the changed default's. It names a version as a
-    kept mark `KEY@X.Y.Z` does. Every word carries it, not only `recommended`: one form is
-    simpler to read and to parse, and `keep` or `later` written for one question has no reason
-    to answer the next one either.
+    kept mark `KEY@X.Y.Z` does. Every word carries it, the preselected answer and the others the
+    report lists, not only `recommended`: one form is simpler to read and to parse, and `keep`
+    or `later` written for one question has no reason to answer the next one either. `--json`
+    gives the version as `since`, so that another tool can write the line.
   * Such a line answers the question of that version only: the column `review.KEY=…` of the
     table of *Unattended runs* holds for a line of the item's version, or one without a version.
     Any other question about its key, later or earlier, is decided as if the line were absent,
     by rules 2 to 4 and the table's other columns. So a recommendation that grants, widens or
-    deletes stays open, a changed default that grants or widens keeps its old value (rule 3),
-    and a neutral item goes as without the line: `review=recommended` takes it. The log names
-    the line and why it does not answer, in English as the log's other review lines. A person's
-    `--apply` and `--plan` refuse such a line, as any line that answers no question of the
-    review.
+    deletes stays open, unless `review=keep` keeps it as it keeps every item without a line; a
+    changed default that grants or widens keeps its old value (rule 3); a changed default that
+    deletes applies as released, since the release decided it and the key, unset, follows the
+    new default either way; and a neutral item goes as without the line: `review=recommended`
+    takes it. The decision said such a question "stays open: no decision"; `review=keep` and the
+    changed defaults are read as the table reads them without the line, which takes nothing a
+    person did not answer.
+  * The log names the line and why it does not answer: "review:
+    review.messages.publish_channels=recommended@2.0.0 answers the question of 2.0.0, not this
+    one of 2.4.0; decided as if the line were absent". The decision asked for it translated like
+    the log's other review lines; those name open items in English (*Unattended runs*), so this
+    line is English too. The hint of an open item now names the line with its version
+    (`review.messages.clean_received=recommended@2.3.0 in --answers`), and a line with a version
+    that waits names it: "it waits for the question of 2.2.0". A person's `--apply` and `--plan`
+    refuse a line of another version's question, in the command line's language, as any line
+    that answers no question of the review.
   * A line without a version keeps its meaning: it answers every question of its key, and it
-    waits while the review does not ask about the key. The version is a release, X.Y.Z, and only
-    a `review.KEY` line names one; any other is refused as a malformed line, by the program and
-    by the installer while it reads the answers file.
+    waits while the review does not ask about the key. Of two lines of one key the last counts,
+    with its version or without. The version is a release, X.Y.Z in ASCII digits, and only a
+    `review.KEY` line names one; any other is refused as a malformed line, by the program and by
+    the installer while it reads the answers file. The programs of 2.3.0a4 and earlier refuse a
+    line with a version ([deployment.md](../deployment.md#unattended-installation)).
 
 ### Amended records
 

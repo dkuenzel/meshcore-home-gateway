@@ -63,8 +63,9 @@ HISTORY_FILE = "history.sqlite3"
 DELETING = "messages.publish_channels"  # the one item of 2.3 whose taking deletes stored data
 BURST = "airtime.burst_s"  # derived since 2.3 (#181)
 # an answer's word (recommended, keep, later), and after an @ the version of the question it
-# answers, as the report prints it (#281): a release, as a kept mark writes one
-ANSWER = re.compile(rf"({'|'.join(a.value for a in Answer)})(?:@(\d+\.\d+\.\d+))?")
+# answers, as the report prints it (#281): a release, as a kept mark writes one, in ASCII digits
+# as the installer takes it
+ANSWER = re.compile(rf"({'|'.join(a.value for a in Answer)})(?:@([0-9]+\.[0-9]+\.[0-9]+))?")
 
 
 def file_keys(text: str) -> dict[str, object]:
@@ -107,6 +108,7 @@ def _item_json(item: Item) -> dict[str, object]:
         "effect": str(item.effect),
         "preselected": str(item.preselected),
         "answers": [str(a) for a in item.answers],
+        "since": item.since,  # the version an answer line names (#281)
         "title": tr_text(title) if title is not None else None,
         "reason": tr_text(reason) if reason is not None else None,
     }
@@ -138,13 +140,15 @@ def _report(items: list[Item]) -> list[str]:
             lines.append("  " + tr("Why: {reason}", reason=tr_text(item.key.recommended.reason)))
         if (effect := _effect_text(item, None)) is not None:  # as the dialog says it
             lines.append("  " + effect)
-        answers = " | ".join(str(a) for a in item.answers)
+        # each answer with its question's version (#281), so that every word written answers
+        # this question only, the one that consents too
+        answers = " | ".join(f"{a}@{item.since}" for a in item.answers)
         lines.append(
             "  "
             + tr(
                 "Answer: {key}={answer} (or {answers})",
                 key=f"review.{item.key.key}",
-                answer=f"{item.preselected}@{item.since}",  # its question's version (#281)
+                answer=f"{item.preselected}@{item.since}",
                 answers=answers,
             )
         )
@@ -743,6 +747,18 @@ def _open_items(items: list[Item], decisions: dict[str, Answer], unmarked: set[s
     return lines
 
 
+def _waiting(key: str, answer: Answer, version: str | None) -> str:
+    """The log's line on a `review.KEY` line that answers no question of this review: it waits
+    for the key's next question, or one that names a version for the question of that version
+    (#281). In English, as the open items."""
+    if version is None:
+        return f"review: review.{key} answers no question of this review; it waits for one"
+    return (
+        f"review: review.{key}={answer}@{version} answers no question of this review; it waits "
+        f"for the question of {version}"
+    )
+
+
 def _apply(args: argparse.Namespace, text: str, config: Config, items: list[Item]) -> int:
     """`--apply DECISIONS --output FILE`: only keys of open items; anything else writes nothing.
     With `--unattended`, DECISIONS holds an answers file's review lines, and the rules of a run
@@ -777,7 +793,7 @@ def _apply(args: argparse.Namespace, text: str, config: Config, items: list[Item
         for line in _open_items(items, decisions, unmarked):
             print(_safe_text(line))
         for key in sorted(set(named) - {item.key.key for item in items}):
-            print(f"review: review.{key} answers no question of this review; it waits for one")
+            print(_safe_text(_waiting(key, named[key], versions.get(key))))
     values = _changing(file_keys(text), values)
     if not values and kept == list(config.settings.kept):
         print(tr("nothing to write: the configuration stays as it is"))
@@ -903,7 +919,8 @@ def add_parser(
         type=Path,
         default=None,
         help=tr_help(
-            "write the answers of a file of review.KEY=recommended|keep|later lines (- for stdin)"
+            "write the answers of a file of review.KEY=recommended|keep|later[@X.Y.Z] lines (- for "
+            "stdin)"
         ),
     )
     parser.add_argument(

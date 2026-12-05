@@ -591,21 +591,23 @@ reports each such key where the file differs, with the line that settles it, suc
 `review.messages.clean_received=recommended@2.3.0`: the line the installer's answers file takes
 ([deployment.md](deployment.md#unattended-installation)) and `--apply` too. After the `@` it names
 the version of the question, the recommendation's or the changed default's, and the line answers
-that question only (#281). It never connects to the radio or the broker. `--from-version` names
-the installed version, so that the defaults changed since then are reported too; a pre-release
-counts as its release, but as the release before it for a default that grants or widens, so that
-such a change is asked about again. `--state-dir` (read only) adds how many stored messages taking
-`publish_channels = "targets"` deletes at the next start. `--json` prints the items for other
-tools. `--apply DECISIONS --output FILE` writes the answers of `review.KEY=recommended|keep|later`
-lines, each with `@X.Y.Z` or without (`review.` may be left out; `-` reads them from the standard
-input), through the same round trip as `config answers` and `config render`: *keep* records the
-key in `[settings] kept`, and for a changed default also writes its old value; taking a value
-equal to the default removes the line. Only keys of the review's open items are taken, a line with
-a version only for the question of that version; anything else writes nothing, and answers that
-change nothing write no file. With `--unattended`, DECISIONS holds an answers file's
-`review=recommended|keep|later` and `review.KEY=…` lines, and the rules of an update without a
-person decide the rest: a changed default applies, except one that grants or widens, whose old
-value is written (after a pre-release that already had the new default, it stays);
+that question only (#281); the report gives every answer so. The command never connects to the
+radio or the broker. `--from-version` names the installed version, so that the defaults changed
+since then are reported too; a pre-release counts as its release, but as the release before it
+for a default that grants or widens, so that such a change is asked about again. `--state-dir`
+(read only) adds how many stored messages taking `publish_channels = "targets"` deletes at the
+next start. `--json` prints the items for other tools, each with the version of its question
+(`since`). `--apply DECISIONS --output FILE` writes the answers of
+`review.KEY=recommended|keep|later` lines, each with `@X.Y.Z` or without (`review.` may be left
+out; `-` reads them from the standard input), through the same round trip as `config answers` and
+`config render`: *keep* records the key in `[settings] kept`, and for a changed default also
+writes its old value; taking a value equal to the default removes the line. Only keys of the
+review's open items are taken, a line with a version only for the question of that version;
+anything else writes nothing, and answers that change nothing write no file. With
+`--unattended`, DECISIONS holds an answers file's `review=recommended|keep|later` and
+`review.KEY=…` lines, and the rules of an update without a person decide the rest: a changed
+default applies, except one that grants or widens, whose old value is written (after a
+pre-release that already had the new default, it stays);
 `review=recommended` takes only the items that grant, widen and delete nothing; the log names each
 item left open, and each `review.KEY` line for a key that the review asks about but not now, which
 waits for a later update. A line without a version answers the key's next question then; one with

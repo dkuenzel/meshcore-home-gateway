@@ -329,8 +329,11 @@ starting with `#` are ignored. There are two kinds of keys:
   ([configuration.md](configuration.md#recommended-values-and-changed-defaults)): write the line
   so. It answers the question of that version only (#281): a later question about the key, such
   as a later release's recommendation, is decided as if the line were absent
-  ([below](#update-reconfigure-remove)), so a recommendation that gives a right, shares more or
-  deletes stored data waits for a person, and the log names the line and why it does not answer.
+  ([below](#update-reconfigure-remove)). So a recommendation that gives a right, shares more or
+  deletes stored data waits for a person, unless `review=keep` keeps it as it keeps every item
+  without a line, and the log names the line and why it does not answer. The programs of 2.3.0a4
+  and earlier refuse a line with a version: for `--update --release` with such a version, and
+  for `--review` or `--reconfigure` of a container that runs one, write the line without it.
   Another word, or a version that is no X.Y.Z, stops the script before it does anything; a key
   that the review never asks about stops it before anything is written. A key it asks about, but
   not at this update, waits for a later one, with a line in the log, so that the same answers
