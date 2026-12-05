@@ -19,7 +19,8 @@ loop until the stop; wiring.py builds it with its parts and connects them.
   each connect, the radio's key and name;
 * telemetry, if enabled: asks the radio's companions one at a time, after the messages
   (telemetry_poller.py, ADR 0018); it gives the observer each companion's state and hears of
-  every exclusion;
+  every exclusion; a checked advert is a sign of life to it, and then, for a device added
+  during an open window of Enrolling, a reason to ask again (ADR 0038);
 * the observer gets every report of the radio, every received message and every delivery, for
   the documents of the providers and the history (observer.py).
 """
@@ -366,7 +367,9 @@ class Bridge:
         if isinstance(event, PacketLogged):
             observe(telemetry.packet_logged, event.rx)
         elif isinstance(event, AdvertHeard) and _may_be_asked(event.advert):
-            observe(telemetry.heard, event.advert.public_key.hex())
+            key = event.advert.public_key.hex()
+            observe(telemetry.heard, key)
+            observe(self.enrolling.advert_heard, key)  # after it: a sign of life (ADR 0038)
 
     # --- status ---------------------------------------------------------------------------------
 

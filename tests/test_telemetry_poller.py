@@ -1991,6 +1991,60 @@ def test_ask_again_makes_a_silent_device_due_at_once_and_wakes_the_task(
     asyncio.run(main())
 
 
+HANNA = EmulatedContact(bytes.fromhex("a7" * 32), "Hanna", last_advert=int(NOW) - 30)
+
+
+def test_a_device_added_during_a_window_is_flooded_at_once_and_again_at_its_adverts(
+    tmp_path: Path,
+) -> None:
+    """End to end: with `ask = "household"`, Hanna, heard and added during a window, is
+    included and flooded at once, as the radio knows no path to her. She does not answer yet,
+    and ADR 0018 would flood her again only a day later; her advert while the window is open
+    floods her again, inside her own flood gap. After the window, her advert asks nothing."""
+    path = tmp_path / EXCLUSIONS_FILE
+    radio = EmulatedRadio(contacts=[DANA], remotes={HANNA.public_key: RemoteCompanion(lpp=None)})
+    key = HANNA.public_key.hex()
+
+    def observer(bus: FakeBus) -> Observer:
+        exclusions = TelemetryExclusions(path, household=True)
+        return Observer(
+            bus, Topics("meshcore", "radio1"), exclusions=exclusions, wall_clock=lambda: NOW
+        )
+
+    def floods() -> list[tuple[bytes, bool]]:
+        return [r for r in radio.telemetry_requests if r[0] == HANNA.public_key]
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path, observer=observer, telemetry_lanes=wide) as (
+            bridge,
+            bus,
+            _notes,
+        ):
+            radio.advertise(HANNA)
+            await bus.wait_for("/nodes", lambda d: any(n["key"] == key for n in d["nodes"]))
+            bridge.enrolling.request("on", "w1")
+            bus.contact_requests.put_nowait(
+                ContactRequest("add", json.dumps({"contact": key, "id": "t1"}).encode(), False)
+            )
+            await bus.wait_for("/contact", lambda e: e["event_type"] == "included")
+            await until(lambda: floods() == [(HANNA.public_key, True)])
+            await asyncio.sleep(0.5)  # no answer: no retry
+            assert len(floods()) == 1
+            radio.advertise(HANNA)
+            await until(lambda: len(floods()) == 2)
+            assert floods()[1] == (HANNA.public_key, True)
+            await asyncio.sleep(0.5)
+            assert len(floods()) == 2  # once per advert
+            entry = bus.payloads("/enrolling")[-1]["added"][0]
+            assert (entry["key"], entry["telemetry_state"]) == (key, "no_answer")
+            bridge.enrolling.request("off", "w2")
+            radio.advertise(HANNA)
+            await asyncio.sleep(0.5)
+            assert len(floods()) == 2
+
+    scenario(main)
+
+
 def test_the_first_table_read_after_a_restart_forgets_no_schedule(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
