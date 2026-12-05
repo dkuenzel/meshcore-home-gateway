@@ -85,7 +85,7 @@ from meshcore_home_gateway.core.untrusted import (
     csv_cell,
     kept_in_line,
 )
-from meshcore_home_gateway.mqtt import homie
+from meshcore_home_gateway.mqtt import homie, manage_entities
 from meshcore_home_gateway.protocol.codec import MAX_NAME_BYTES, MAX_TEXT_BYTES
 from meshcore_home_gateway.protocol.codes import Command
 from meshcore_home_gateway.radio import session
@@ -124,6 +124,9 @@ TEXTS: list[str | bytes] = [
     "\u202e" + "\u20ac" * 52 + "x",  # 160 bytes, the radio's text limit
     ("ab" + "\U0001f600" * 40).encode()[:MAX_TEXT_BYTES],  # cut inside the last emoji
     "\x1b]8;;https://example.org/\x07" + "\u0301" * 60 + "\x1b]8;;\x07",
+    # VS17 after a stroke, a radical and a compatibility ideograph, which are not unified
+    # ideographs, and after a compatibility ideograph and an ideograph that are
+    "\u31c0\U000e0100 \u2e80\U000e0100 \uf900\U000e0100 \ufa0e\U000e0100 \u6f22\U000e0101",
 ]
 # the command sender, a contact target too: a name with an escape and an override; a neighbour
 # (a path of no hops), so that telemetry asks it without waiting for its advert
@@ -157,7 +160,8 @@ HOMIE_SENT: list[bytes] = [
 ]
 CLI_SENT = "\x1b]8;;https://example.org/\x07link\x1b]8;;\x07 \u2066sent\u2069"
 # a draft, Home Assistant's own text and not text from the mesh: its echo hands it back as it was
-# written, the press sends it canonical (ADR 0034, amended); the echoes a draft topic may carry
+# written, the press sends it canonical (ADR 0034, amended); the echoes a draft topic may carry:
+# the empty draft, which the gateway publishes, and this one
 DRAFT = "\x1b[2JAl\u202eice\u200b\u200b, a draft"
 ECHOES = ({"text": ""}, {"text": DRAFT})
 LINK_NAME = "\u202eecilA\x1b[2J\U000e0041"
@@ -255,9 +259,13 @@ DRAWN_AS_NOTHING = (
 # One of them may also stand alone at an edge of a line or beside a space (#198).
 DIRECTION_MARKS = frozenset("\u200e\u200f\u061c")
 # Variation selectors 1 to 16 and the Mongolian free variation selectors: one after a visible
-# base. VS17 to VS256: one, only right after an ideograph.
+# base. VS17 to VS256: one, only right after a unified ideograph (Unified_Ideograph): those that
+# Unicode names CJK UNIFIED IDEOGRAPH, and the twelve compatibility ideographs that are unified.
 SELECTORS = span(0xFE00, 0xFE0F) | span(0x180B, 0x180D) | span(0x180F, 0x180F)
 IDEOGRAPHIC_SELECTORS = span(0xE0100, 0xE01EF)
+UNIFIED_COMPATIBILITY = frozenset(
+    "\ufa0e\ufa0f\ufa11\ufa13\ufa14\ufa1f\ufa21\ufa23\ufa24\ufa27\ufa28\ufa29"
+)
 MARKS = frozenset({"Mn", "Mc", "Me"})
 MARK_CAP = 30  # combining marks after one base: UAX #15's stream-safe format, \u00a713
 
@@ -278,8 +286,8 @@ def unbounded(text: str) -> str | None:
     """The first bound of the repertoire that canonical text breaks, or None: a character that
     draws as nothing alone between two visible ones, or a direction mark alone at an edge of a
     line or beside a space; one variation selector after a visible base, VS17 to VS256 only
-    after an ideograph; at most 30 marks after a base; no run of spaces, none at an edge of a
-    line. Each tag stands in a flag, which `outside` checks."""
+    after a unified ideograph; at most 30 marks after a base; no run of spaces, none at an edge
+    of a line. Each tag stands in a flag, which `outside` checks."""
     marks, selected = 0, False
     for i, ch in enumerate(text):
         before = text[i - 1] if i else "\n"  # an edge of a line reads as a line feed
@@ -318,10 +326,12 @@ def visible_base(ch: str) -> bool:
 
 def selects(before: str, selector: str) -> bool:
     """Whether a variation selector may follow `before`: VS1 to VS16 and the Mongolian ones a
-    base or its marks, VS17 to VS256 an ideograph (by the Unicode names of the unified and the
-    compatibility ideographs)."""
+    base or its marks, VS17 to VS256 a unified ideograph (by its Unicode name, or one of the
+    twelve compatibility ideographs that are unified); not a stroke, a radical or another
+    compatibility ideograph."""
     if selector in IDEOGRAPHIC_SELECTORS:
-        return unicodedata.name(before, "").startswith("CJK ")
+        unified = unicodedata.name(before, "").startswith("CJK UNIFIED IDEOGRAPH-")
+        return unified or before in UNIFIED_COMPATIBILITY
     return drawn(before) and before not in SELECTORS | IDEOGRAPHIC_SELECTORS | TAGS
 
 
@@ -346,10 +356,11 @@ WAYS_OUT = {
     "discovery and its drafts, Homie. Always: an ASCII topic, UTF-8, JSON that parses strictly, "
     "no byte order mark, no lone surrogate, the labels of *Add heard node* lines, names from the "
     "mesh in 31 bytes, a text sent canonical and Homie's echo of `send/set` too, a draft's echo "
-    "only a text Home Assistant wrote, as it was written (drafts.py): Home Assistant's own text, "
-    "not text from the mesh, which the record is about; the press sends it canonical. On: every "
-    "string canonical, a draft's echo aside. Off: names and received texts as they came; a "
-    "contact's device name that keeps a direction override ends with its key's first digits",
+    "only an empty draft or a text Home Assistant wrote, as it was written (drafts.py): Home "
+    "Assistant's own text, not text from the mesh; the record takes text from the bus on its way "
+    "to the radio, where the press sends it canonical. On: every string canonical, a draft's "
+    "echo aside. Off: names and received texts as they came; a contact's device name that keeps "
+    "a direction override ends with its key's first digits",
     "names": "the contacts' documents, the heard nodes' events and the refused commands name "
     "each key as the record takes its name from the radio: its 31 bytes, without a sequence cut "
     "at the end, canonical with the setting",
@@ -462,9 +473,12 @@ def broker(tmp_path: Path) -> Iterator[Broker]:
 
 @pytest.fixture(autouse=True)
 def unhurried(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The corpus arrives at once: the rates that bound a flood (SEC-012, SEC-013) and the
-    delays that spread the documents or keep telemetry behind the messages are not what this
-    scan is about."""
+    """The corpus arrives at once: the rates that bound a flood (SEC-012, SEC-013), the delays
+    that spread the documents or keep telemetry behind the messages, and the pace of *Add heard
+    node*'s options are not what this scan is about. With that pace, a change sent while the
+    heard nodes come in, as when Home Assistant's birth is handled among them, can spend the last
+    change of its budget, and the options with the nodes to add then wait a minute, longer than
+    the scan waits for them."""
     monkeypatch.setattr(inbox, "RECEIVED_PER_SENDER_BURST", 1000.0)
     monkeypatch.setattr(inbox, "RECEIVED_PER_CHANNEL_BURST", 1000.0)
     monkeypatch.setattr(observer, "NODE_EVENTS_BURST", 1000.0)
@@ -473,6 +487,8 @@ def unhurried(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(announcer, "ANNOUNCE_MIN_INTERVAL_S", 0)
     monkeypatch.setattr(session, "CONTACTS_REFRESH_DELAY_S", 0.05)
     monkeypatch.setattr(homie, "SETTLE_S", HOMIE_SETTLE_S)
+    monkeypatch.setattr(manage_entities, "OPTIONS_INTERVAL_S", 0.0)
+    monkeypatch.setattr(manage_entities, "OPTIONS_PER_S", 1000.0)
     monkeypatch.setattr(telemetry_poller, "QUIET_S", 0.0)
     # the lanes of telemetry's airtime start full, not empty
     monkeypatch.setattr(
@@ -926,6 +942,8 @@ def cut_at_the_end(data: bytes) -> int:
         if len(data) < n or not lead:
             return 0
         length = (lead[0] >= 0xC2) + (lead[0] >= 0xE0) + (lead[0] >= 0xF0) + 1
+        # ED takes 80..9F only; `decoded()` drops a trailing ED A0..BF instead (#300), and no
+        # name of the corpus ends so until that is decided
         second = {0xE0: (0xA0, 0xBF), 0xED: (0x80, 0x9F), 0xF0: (0x90, 0xBF), 0xF4: (0x80, 0x8F)}
         low, high = second.get(lead[0], (0x80, 0xBF))
         if (

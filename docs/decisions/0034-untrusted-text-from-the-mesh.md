@@ -594,12 +594,13 @@ Revised before acceptance on 2026-12-01 (#179, #198, #199, #89, #115) and on 202
   A draft's echo (`homeassistant/draft/<kind>/<id>`) hands Home Assistant's text back to its
   field as it was written, also with `true`, and keeps doing so (the maintainer's decision of
   2026-12-05). The draft is Home Assistant's own text, typed by a person or written by an
-  automation, not text from the mesh, which this record is about. The press makes it canonical
-  before anything goes to the radio, and an echo made canonical would change the field under the
-  person's hands while they type. So the *Confirmation*'s "every payload" reads "every payload
-  that carries text from the mesh". The scan checks that a draft's echo holds only a text Home
-  Assistant wrote, as written. The part in Home Assistant's contract tests, the corpus as
-  contacts in its device registry, is not written yet: #297 carries it. The scan checks the
+  automation, not text from the mesh, which this record is about. This record takes text from
+  the bus on its way to the radio (B3), and there the press makes the draft canonical. An echo
+  made canonical would change the field under the person's hands while they type. So the
+  *Confirmation*'s "every payload" reads "every payload that carries text from the mesh". The
+  scan checks that a draft's echo holds only an empty draft, which the gateway publishes, or a
+  text Home Assistant wrote, as written. The part in Home Assistant's contract tests, the corpus
+  as contacts in its device registry, is not written yet: #297 carries it. The scan checks the
   device names that the discovery carries.
 * Amended on 2026-12-05 (#254): Homie's `$name` never starts with U+FEFF, also with `false`.
   The scan found a contact's name kept as it came that started with one, which a reader takes
