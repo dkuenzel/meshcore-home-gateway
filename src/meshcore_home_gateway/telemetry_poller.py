@@ -328,13 +328,7 @@ class TelemetryPoller:
             log.exception("telemetry: saved schedule unusable; starting empty")
         try:
             self._hold_left = self._first_hold(saved, elapsed)
-            now, wall = self._mono(), self._wall()
-            for key in self._exclusions.keys:
-                self._scheduler.forget(key, now)
-            for key, age in self._scheduler.located_ages(now).items():
-                self._observer.restore_position_received(key, wall - age)
-            for key, age in self._scheduler.answered_ages(now).items():
-                self._observer.restore_answered(key, wall - age)
+            restore_observer(self._observer, self._scheduler, self._mono(), self._wall())
         except Exception:
             log.exception("telemetry: the saved schedule could not be restored")
 
@@ -368,7 +362,8 @@ class TelemetryPoller:
 
     def _save(self, *, at_once: bool = False) -> None:
         """Every 5 minutes after a change (written with the state file's next flush), at once
-        after a flood (so a restart cannot repeat it) and at the stop. Never raises."""
+        after a flood (so a restart cannot repeat it) and after a fix held for its probe (so a
+        restart finds the companion on a trip, ADR 0035), and at the stop. Never raises."""
         if self._records is None:
             return
         try:
@@ -995,6 +990,25 @@ class TelemetryPoller:
     def used_s(self) -> tuple[float, float]:
         """Own and estimated mesh airtime of the last hour."""
         return self._scheduler.used_s(self._mono())
+
+
+def restore_observer(
+    observer: Observer, scheduler: core.Scheduler, now: float, wall: float
+) -> None:
+    """What the saved schedule tells the observer before the first table read (`now` on the
+    schedule's clock, `wall` on the observer's): the schedule of every excluded contact forgets
+    its answers (excluded while telemetry was off), and the observer learns when each contact
+    last answered, and last answered with a position, and which contacts the schedule knows
+    without such an answer: a position from telemetry the history kept of them is from before
+    their answers were forgotten (#278)."""
+    for key in observer.exclusions.keys:
+        scheduler.forget(key, now)
+    for key, age in scheduler.located_ages(now).items():
+        observer.restore_position_received(key, wall - age)
+    for key in scheduler.unlocated():
+        observer.restore_unlocated(key)
+    for key, age in scheduler.answered_ages(now).items():
+        observer.restore_answered(key, wall - age)
 
 
 def _prefixes(session: RadioPort) -> Counter[str]:

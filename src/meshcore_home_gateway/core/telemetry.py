@@ -296,7 +296,8 @@ class Scheduler:
         self._gap_until = -math.inf
         self._owed = (0.0, 0.0, now)  # lane debts carried over (own, mesh) and since when
         self.version = 0  # changes with every change of the schedule
-        self.urgent = False  # a flood was sent since the last export: save at once
+        # a flood was sent, or a fix held (ADR 0035), since the last export: save at once
+        self.urgent = False
         if saved is not None:
             self._restore(saved, now, elapsed_s)
 
@@ -547,6 +548,8 @@ class Scheduler:
             s.movement = _referred(s.movement, rest)
         fix = centre(*cells) if cells is not None else None
         s.movement, move = moved(s.movement, fix, self.rest_radius_m)
+        if move == "hold":  # saved as on a trip: silence may settle the fix (#278)
+            self.urgent = True
         published = motion(s.movement, *self._paces(s)) if s.movement.rest is not None else None
         if published is not None and published != s.motion:
             s.motion, s.motion_since = published, came
@@ -739,6 +742,14 @@ class Scheduler:
             for key, s in self._everyone().items()
             if s.located_at is not None
         }
+
+    def unlocated(self) -> frozenset[str]:
+        """The contacts it knows (candidates, restored and parked) without an answer that
+        carried a position: their answers were forgotten (an exclusion, an inclusion, an add), or
+        none carried one, or when it came is unknown (the clock went back while the gateway was
+        stopped). A position from telemetry that the history kept of them is not restored
+        (ADR 0035, #278)."""
+        return frozenset(key for key, s in self._everyone().items() if s.located_at is None)
 
     def answered_ages(self, now: float) -> dict[str, float]:
         """How long ago each contact's newest answer came (candidates, restored and parked)."""

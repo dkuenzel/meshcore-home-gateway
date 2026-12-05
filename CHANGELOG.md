@@ -8,6 +8,22 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Fixed
+
+- A position from telemetry that an exclusion or a removal withdrew came back at the gateway's
+  next start (#278, [ADR 0035](docs/decisions/0035-the-companion-state-model.md)). The history
+  keeps the fix, and the start restored it, though the contact was included or added again and
+  had not answered with a position since. After an exclusion it came back as the contact's
+  position since 2.0.0a1, and as its last known position on the map since 2.3.0a2. Since
+  2.3.0a4 the movement rule also rested at it: where silence had settled a far fix, the next
+  answer at home was held, and the far place showed as current. A start now restores no position
+  from telemetry of a contact whose saved schedule knows no answer with a position, also with a
+  state file an earlier version wrote, such as 2.3.0a2 to 2.3.0a4. A contact the radio's table
+  adds again starts without its earlier readings and position from telemetry, at the first table
+  read after a start too, as within a run. The schedule is also written at once when a fix is
+  held for its probe, so that a crash soon after cannot make a settled far fix the place the
+  companion rests at.
+
 ## [2.3.0a4] - 2026-12-05
 
 The fourth pre-release of 2.3: *Enrolling* (#268,

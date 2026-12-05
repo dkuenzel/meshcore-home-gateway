@@ -738,6 +738,12 @@ expired, in `last_known` and past the horizon, as before 2.3. Every front end fo
 `position_state`: Home Assistant's tracker is available while it is `current`, `ageing` or
 `fixed`, and *Last known position* shows the position while it is `last_known`.
 
+With telemetry on, a start of the gateway takes no position from telemetry from the history for
+a contact whose saved schedule knows of no answer with a position: its answers were forgotten (an
+exclusion and an inclusion, a removal and an add), or none carried one, or the clock went back
+while the gateway was stopped and its time is unknown (fewer positions, never more). So a
+position that an exclusion or a removal withdrew does not come back until an answer brings one.
+
 ### Reading keys
 
 `ch<channel>_<type>[_<n>][_<unit>]`, such as `ch2_temperature_c`: the channel (1 to 255), the
@@ -1138,7 +1144,9 @@ recorded: the contact's entries in `history` and its messages, positions and rea
 history stay until they age out ([`[history]`](configuration.md#history)), and so does its mark
 in `telemetry-excluded.json`; `contacts/<key>/telemetry` with `forget` deletes its readings and
 its positions from telemetry at once, also for a key that is no longer on the radio
-([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)).
+([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)). Added again, within the
+run or while the gateway was stopped, it starts without its earlier readings and position from
+telemetry, as its telemetry schedule forgets its answers.
 
 ### Forgetting a contact
 
@@ -1242,7 +1250,9 @@ is withdrawn, an answer in flight is dropped. It forgets the contact's battery, 
 carried takes the place while it still shares it (its last checked advert, if any, carried one),
 which can be old. `heard_at` and `heard_via` of its last answer stay. Its rows in the history stay
 until `readings_days` and `positions_days` (unless `forget`), and are not restored while it is
-excluded. An inclusion makes it `waiting`, and it is asked at once, as the airtime lanes allow.
+excluded. An inclusion makes it `waiting`, and it is asked at once, as the airtime lanes allow;
+its position from telemetry from before the exclusion does not come back, also not at a restart,
+until an answer carries a new one.
 
 **Where it is kept.** In `telemetry-excluded.json` in the state directory
 ([deployment.md](deployment.md#4-operations)): also when the contact leaves the table and

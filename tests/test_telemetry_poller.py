@@ -27,7 +27,8 @@ from meshcore_home_gateway.config import Config
 from meshcore_home_gateway.core import lpp, telemetry
 from meshcore_home_gateway.core.airtime import Costs, meshcore_lora
 from meshcore_home_gateway.core.budget import AirtimeBudget
-from meshcore_home_gateway.core.mesh import ANSWERED_SLACK_S, Heard, Signal
+from meshcore_home_gateway.core.mesh import ANSWERED_SLACK_S, Fix, Heard, Signal
+from meshcore_home_gateway.core.model import Position
 from meshcore_home_gateway.core.telemetry import Candidate, Poll, Scheduler
 from meshcore_home_gateway.history import History
 from meshcore_home_gateway.mqtt.topics import Topics
@@ -2169,6 +2170,81 @@ def test_answers_expiring_after_a_restart_before_the_first_step_are_published(
         await second.steps(1)
         document = second.bus.payloads(f"/contacts/{KEY}")[-1]
         assert (document["telemetry_state"], document["telemetry_current"]) == ("away", False)
+
+    asyncio.run(main())
+
+
+def test_a_start_brings_back_no_position_from_before_the_answers_were_forgotten(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """#278: the state file and the history as 2.3.0a2 to 2.3.0a4 leave them when silence settled
+    a fix far from home and an exclusion and an inclusion then forgot her answers. The saved
+    schedule knows her without an answer, and the history's newest position is the far fix. The
+    start brings back no position from telemetry: none to show as last known, none for the
+    forgotten schedule to rest at, so her answer at home is published at once."""
+    store = JsonStateFile(tmp_path / "state.json")
+    forgotten = {  # as Scheduler.forget leaves her schedule, and TelemetryRecords saves it
+        "due_in_s": 0.0,
+        "failures": 0,
+        "answered_age_s": None,
+        "polled_age_s": 600.0,
+        "flood_age_s": None,
+        "floods": 0,
+        "located": False,
+        "still": 2,
+        "lpp_bytes": 19,
+        "parked_age_s": None,
+        "current_s": 3600.0,
+        "located_age_s": None,
+        "motion": None,
+        "motion_age_s": None,
+    }
+    saved = {"version": 1, "saved_at": NOW - 60.0, "contacts": {KEY: forgotten}}
+    store.save({"telemetry": saved | {"floods_age_s": [], "own_debt_s": 0.0, "mesh_debt_s": 0.0}})
+    history = History.open(tmp_path / "history.sqlite3")
+    assert history is not None
+    history.add_position(KEY, Fix(Position(50.12345, 8.56775), NOW - 3000.0, "telemetry"))
+    history.add_position(KEY, Fix(Position(50.13345, 8.56775), NOW - 2000.0, "telemetry"))
+
+    async def main() -> None:
+        r = rig(monkeypatch, DANA, records=TelemetryRecords(store), history=history, read=False)
+        r.observer.last_known_s = 7 * 86_400.0
+        r.read()
+        document = r.bus.payloads(f"/contacts/{KEY}")[-1]
+        assert (document["latitude"], document["position_state"]) == (None, None)
+        r.radio.answers[KEY] = gps(501234)  # at home
+        await r.until_asked(1)
+        document = r.bus.payloads(f"/contacts/{KEY}")[-1]
+        assert (document["latitude"], document["position_state"]) == (50.12345, "current")
+
+    try:
+        asyncio.run(main())
+    finally:
+        history.close()
+
+
+def test_a_held_fix_is_on_the_disk_as_a_trip_at_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """#278, ADR 0035: the observer holds a far fix in memory only, and silence may settle it
+    into the history minutes later, which the schedule does not see. So the schedule is written
+    right after the hold, with her on a trip, not at the next save within 5 minutes: after a
+    crash her next fix is published, and the settled far fix is never the place she rests at."""
+    store = JsonStateFile(tmp_path / "state.json")
+
+    def still_on_disk() -> object:
+        saved = JsonStateFile(store.path).load().get("telemetry", {})
+        return saved.get("contacts", {}).get(KEY, {}).get("still")
+
+    async def main() -> None:
+        r = rig(monkeypatch, DANA, records=TelemetryRecords(store))
+        r.radio.answers[KEY] = gps(501234)  # at home
+        await r.until_asked(1)
+        r.poller._save()  # as after each step
+        r.radio.answers[KEY] = gps(501334)  # 1.1 km north: held for its probe
+        await r.until_asked(2)
+        r.poller._save()
+        assert still_on_disk() == 0
 
     asyncio.run(main())
 

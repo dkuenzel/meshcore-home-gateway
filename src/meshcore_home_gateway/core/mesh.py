@@ -375,23 +375,31 @@ class Mesh:
             tracked.fix = fix
 
     def forget_telemetry(self, key: str, at: float) -> bool:
-        """The contact was excluded from telemetry: its readings, `position_received_at` and a
-        position from telemetry are forgotten, on the contact or in what is kept for its first
-        table read. The position its record carries takes the place, as at a first table read,
-        while the contact still shares it (ADR 0025). `heard` stays. True if anything
-        changed."""
-        changed = False
+        """The contact was excluded from telemetry, or the radio's table added it: its readings,
+        `position_received_at` and a position from telemetry are forgotten
+        (`forget_telemetry_fix`), on the contact or in what is kept for its first table read.
+        `heard` stays. True if anything changed."""
+        changed = self.forget_telemetry_fix(key, at)
         if (kept := self._restored.get(key)) is not None:
-            fix = None if _from_telemetry(kept.fix) else kept.fix
-            forgotten = replace(kept, fix=fix, readings=None, position_received_at=None)
-            changed = forgotten != kept
+            forgotten = replace(kept, readings=None, position_received_at=None)
+            changed |= forgotten != kept
             self._restored[key] = forgotten
         tracked = self.contacts.get(key)
-        if tracked is None:
-            return changed
-        changed |= tracked.readings is not None or tracked.position_received_at is not None
-        tracked.readings = tracked.position_received_at = None
-        if _from_telemetry(tracked.fix):
+        if tracked is not None:
+            changed |= tracked.readings is not None or tracked.position_received_at is not None
+            tracked.readings = tracked.position_received_at = None
+        return changed
+
+    def forget_telemetry_fix(self, key: str, at: float) -> bool:
+        """A position from telemetry of the contact is forgotten, on the contact or in what is
+        kept for its first table read. The position its record carries takes the place, as at a
+        first table read, while the contact still shares it (ADR 0025). True if it changed."""
+        changed = False
+        if (kept := self._restored.get(key)) is not None and _from_telemetry(kept.fix):
+            self._restored[key] = replace(kept, fix=None)
+            changed = True
+        tracked = self.contacts.get(key)
+        if tracked is not None and _from_telemetry(tracked.fix):
             tracked.fix = None
             self._advert_fix(tracked, None, at)
             changed = True

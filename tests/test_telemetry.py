@@ -1265,6 +1265,39 @@ def test_located_ages() -> None:
     assert s.located_ages(1100.0) == {A: 1098.0}
 
 
+def test_a_held_fix_asks_for_the_schedule_to_be_saved_at_once() -> None:
+    """#278: the observer holds the fix in memory only, and silence may settle it into the
+    history; the schedule on the disk says on a trip before that can happen."""
+    s = Scheduler(0.0, lanes=wide)
+    ask(s, [direct(A)], 0.0)  # at home: published
+    s.export(10.0)
+    now = due_at(s, [direct(A)], 10.0, 9000.0)
+    ask(s, [direct(A)], now, cells=(HOME[0] + 100, HOME[1]))  # 1.1 km north: held
+    assert s.urgent
+    assert s.export(now + 10.0).contacts[A].still == 0
+    assert not s.urgent
+
+
+def test_the_contacts_known_without_an_answer_with_a_position() -> None:
+    """#278: their answers were forgotten, or none carried a position; a position from
+    telemetry that the history kept of them is not restored."""
+    s = Scheduler(0.0, lanes=wide)
+    assert s.unlocated() == frozenset()
+    ask(s, [direct(A), direct(B)], 0.0)  # A, with a position
+    ask(s, [direct(A), direct(B)], 12.0, cells=None)  # B, without
+    s.decide(EU, [direct(A), direct(B), direct(C)], 100.0)  # C, not asked yet
+    assert s.unlocated() == {B, C}
+    s.decide(EU, [direct(B), direct(C)], 1000.0)  # A left: parked, still with its position
+    assert s.unlocated() == {B, C}
+    s.forget(A, 1000.0)  # excluded or included, or added again: its answers are forgotten
+    assert s.unlocated() == {A, B, C}
+    now = due_at(s, [direct(B)], 1000.0, 9000.0)
+    ask(s, [direct(B)], now)  # B with a position now; C left
+    assert s.unlocated() == {A, C}
+    restored = Scheduler(now + 1000.0, saved=s.export(now + 100.0), elapsed_s=900.0, lanes=wide)
+    assert restored.unlocated() == {A, C}  # parked; B until compared with a table
+
+
 def test_answered_ages() -> None:
     s = Scheduler(0.0, lanes=wide)
     assert s.answered_ages(0.0) == {}
