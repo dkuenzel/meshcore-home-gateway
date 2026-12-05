@@ -141,6 +141,8 @@ def test_connection_subscribes_and_announces_availability() -> None:
                         "availability",
                         "config",
                         "contacts",
+                        "counts",
+                        "findings",
                         "history",
                         "nodes",
                         "pending",
@@ -148,6 +150,7 @@ def test_connection_subscribes_and_announces_availability() -> None:
                         "settings",
                         "state",
                         "stats",
+                        "update",
                         "contacts/+",
                     )
                 ],
@@ -611,7 +614,7 @@ def test_a_refused_subscription_is_named(caplog: pytest.LogCaptureFixture) -> No
         fake.on_subscribe(fake, None, 6, [refused] * 15, None)  # another subscription's answer
         assert "refused the subscription" not in caplog.text
         requests = 6  # send, contacts' send, add, remove, telemetry, advert
-        fake.on_subscribe(fake, None, 7, [granted] * requests + [refused] * 11 + [granted], None)
+        fake.on_subscribe(fake, None, 7, [granted] * requests + [refused] * 14 + [granted], None)
         assert (
             "refused the subscription to meshcore/radio1/availability, meshcore/radio1/config, "
             "meshcore/radio1/contacts,"

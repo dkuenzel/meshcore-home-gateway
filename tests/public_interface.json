@@ -3414,6 +3414,12 @@
    "<base_topic>/<node_id>/contacts/+/telemetry": {
     "qos": 1
    },
+   "<base_topic>/<node_id>/counts": {
+    "qos": 1
+   },
+   "<base_topic>/<node_id>/findings": {
+    "qos": 1
+   },
    "<base_topic>/<node_id>/history": {
     "qos": 1
    },
@@ -3448,6 +3454,9 @@
     "qos": 1
    },
    "<base_topic>/<node_id>/stats": {
+    "qos": 1
+   },
+   "<base_topic>/<node_id>/update": {
     "qos": 1
    },
    "<prefix>/device/<device>/+/config": {

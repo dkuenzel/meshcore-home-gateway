@@ -141,6 +141,9 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ### Fixed
 
+- The gateway undoes what another broker client writes on its documents `counts`, `update` and
+  `findings` too, as on its other documents
+  ([securing the broker](docs/mqtt-api.md#securing-the-broker)); it read neither of the three.
 - The release workflow refuses a release tag without CI passed on its commit on `main` within its
   first job's five minutes, and says why. It asked ten times with half a minute's wait after
   each, the last one too, and GitHub stopped the job before the refusal, as if the runner had
