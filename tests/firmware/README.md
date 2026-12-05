@@ -40,11 +40,12 @@ the stand-in grows ([testing.md](../../docs/testing.md#testing-another-firmware-
 
 ## The Python side
 
-`air.py` is the air, `node.py` runs a node as a process (its flash, its serial port, its log),
-`gateway.py` runs the gateway's service on a node's serial port and the test's broker,
-`household.py` sets up the hardware checklist's households (the gateway's radio, a companion and
-repeaters), `app.py` plays a companion's phone app on the gateway's own codec, and `conftest.py`
-has the fixtures (the firmware `make firmware` built, the air and its nodes). `play.py` keeps a
-household, a broker and the gateway running for exploration (`make firmware-play`). The tests are the
-`test_*.py` files; [testing.md](../../docs/testing.md#where-each-step-is-checked) lists
-which step of the hardware checklist each one covers.
+`air.py` is the air, `node.py` runs a node as a process (its flash, its serial port, its log;
+`stopped()` holds the process for a moment), `gateway.py` runs the gateway's service on a node's
+serial port and the test's broker, `household.py` sets up the hardware checklist's households (the
+gateway's radio, a companion and repeaters), `app.py` plays a companion's phone app on the
+gateway's own codec, and `conftest.py` has the fixtures (the firmware `make firmware` built, the
+air and its nodes). `play.py` keeps a household, a broker and the gateway running for exploration
+(`make firmware-play`). The tests are the `test_*.py` files;
+[testing.md](../../docs/testing.md#where-each-step-is-checked) lists which step of the hardware
+checklist each one covers.

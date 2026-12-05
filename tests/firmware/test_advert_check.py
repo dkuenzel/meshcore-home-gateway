@@ -17,7 +17,9 @@ from unittest import mock
 import pytest
 
 from meshcore_home_gateway.core import adverts
+from meshcore_home_gateway.protocol.codes import Command
 from meshcore_home_gateway.protocol.packet import AdvertData, parse_advert, parse_packet
+from meshcore_home_gateway.radio.transport import SerialTransport
 from meshcore_home_gateway.views import iso
 from tests.firmware.air import StandIn, Transmission, wait_for_hellos
 from tests.firmware.app import BY_CONTACT, App
@@ -222,6 +224,77 @@ def test_b_beside_a_shares_its_position_in_an_advert_and_stops(scene: Scene, var
     if kept:
         assert set(cleared_events[0]) == EVENT_KEYS
         assert (cleared["advert_position"], cleared["advert_carries_position"]) == (False, False)
+
+
+@pytest.mark.broker
+def test_an_advert_the_radio_takes_with_the_clears_write_counts_as_carrying_until_the_next(
+    scene: Scene,
+) -> None:
+    """Step 41 with the race of the clear (ADR 0035, #253): B stops sharing its position, and
+    its Advert button is pressed once more while the gateway's clear writes B's record. A's
+    process is stopped meanwhile, so the advert and the write wait for the same pass of A's
+    loop, which takes the advert first and pushes it before the write's OK; the write puts back
+    the older advert's time. So that advert is never checked: the gateway clears the position
+    (one `position_cleared`) and B's check counts as carrying one, which errs to warn (ADR 0025),
+    with no `position_in_advert` event, until B's next advert is checked and carries none.
+    tests/firmware/test_clear_and_push_order.py shows the order on the link."""
+    household = start(scene.nodes, scene.air)
+    alice = household.alice
+    watcher = scene.watcher
+    write = SerialTransport.write
+    raced: list[Sent] = []
+
+    async def clear_with_an_advert(transport: SerialTransport, data: bytes) -> None:
+        """The clear's write of B's record goes into A's serial port behind B's advert."""
+        clear = (
+            transport.device == str(alice.serial)
+            and data[3:4] == bytes([Command.ADD_UPDATE_CONTACT])
+            and data[4:36] == household.bob_key
+        )
+        if not clear or raced:
+            await write(transport, data)
+            return
+        with alice.stopped():
+            raced.append(await button(scene, household))
+            await arrived(scene, raced[0], alice.node_id)
+            await write(transport, data)
+
+    async def scenario() -> tuple[str, list[Sent], list[Any]]:
+        async with App(household.bob) as bob:
+            async with App(alice) as app:
+                await household_ready(household, app, bob, route=False)
+            key = household.bob_key.hex()
+            async with running(scene.configuration(alice, SETTINGS), scene.state_dir):
+                await watcher.wait(f"contacts/{key}")
+                await share(bob, True)
+                on = await button(scene, household)
+                await checked(scene, key, on)
+                await share(bob, False)
+                with mock.patch.object(SerialTransport, "write", clear_with_an_advert):
+                    off = await button(scene, household)
+                    await checked(scene, key, off)
+                    await watcher.wait(
+                        "contact",
+                        lambda e: (e["event_type"], e["key"]) == ("position_cleared", key),
+                        timeout_s=30,
+                    )
+                after_race = watcher.latest(f"contacts/{key}")  # it came before the event
+                await asyncio.sleep(1.2)  # an advert's time is in seconds: the next is newer
+                following = await button(scene, household)
+                after_next = (await checked(scene, key, following)).json()
+        return key, [off, following], [after_race, after_next]
+
+    key, (off, following), (after_race, after_next) = asyncio.run(scenario())
+    (race,) = raced  # the advert that reached A with the write
+    assert race.advert.latitude_e6 is None  # sharing off: it carried no position
+    assert off.advert.timestamp < race.advert.timestamp < following.advert.timestamp
+    assert after_race["last_advert_at"] == after_race["advert_checked_at"] == off.at
+    assert (after_race["advert_position"], after_race["advert_carries_position"]) == (False, True)
+    assert after_next["last_advert_at"] == after_next["advert_checked_at"] == following.at
+    assert (after_next["advert_position"], after_next["advert_carries_position"]) == (False, False)
+    events = [m.json() for m in scene.watcher.on("contact") if m.json()["key"] == key]
+    assert [e["event_type"] for e in events].count("position_cleared") == 1
+    assert len(in_advert(scene, key)) == 1  # the one of B's first advert, sharing on
 
 
 @pytest.mark.broker

@@ -5,14 +5,17 @@ pseudo terminal, the USB serial port) and `node.log` (its packet log, debug outp
 repeater, its command line's replies). Control lines on its standard input steer the board:
 `gps <lat> <lon> [<alt>]`, `gps nofix`, `gps detach`, `batt <mV>`, `temp <C>`, `reboot`, and
 `advert` presses a companion's Advert button. The end of its input stops it, so no node outlives
-the test that started it.
+the test that started it. `stopped()` holds its process for a moment of the test's choosing.
 """
 
 from __future__ import annotations
 
+import contextlib
 import os
+import signal
 import subprocess
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -60,6 +63,16 @@ class Node:
         self.stop()
         tail = "\n".join(self.log_text().splitlines()[-20:])
         raise NodeError(f"{self.name} did not start, exit {self.process.returncode}:\n{tail}")
+
+    @contextlib.contextmanager
+    def stopped(self) -> Iterator[None]:
+        """The node's process stopped (SIGSTOP) for the block: what reaches its radio and its
+        serial port meanwhile waits, and the next pass of its loop finds both."""
+        os.kill(self.process.pid, signal.SIGSTOP)
+        try:
+            yield
+        finally:
+            os.kill(self.process.pid, signal.SIGCONT)
 
     def reboot(self) -> None:
         """Restart the firmware on the same flash and serial port, and wait for its setup()."""

@@ -814,6 +814,25 @@ clocks, and the reasons for what stays. Accepted on 2026-12-04.
   #170), as *What waits for the redesign* decides. The rows keep to a phone 360 pixels wide by the
   width model of the tests; the browser check at 360 px comes with the release.
 
+* Amended on 2026-12-05 (#253): the order of a push and the clear's `OK` is tested on the
+  firmware, not only inferred from its code. Step 4 of *How* inferred that the radio writes
+  pushes and answers to one link in the order it handles them, so that a push for the contact
+  between the read's `CONTACT` and the write's `OK` is a change made between the read and the
+  write. `tests/firmware/test_clear_and_push_order.py` shows it on `companion-v1.18.0`, the
+  release that `tests/firmware/sources.toml` pins, with the gateway's session: B's advert, or B's
+  path packet, that reaches the radio with the write waits for the same pass of its loop, which
+  takes the packet first (`MyMesh.cpp:2415-2421`). Its `ADVERT` or `PATH_UPDATED` comes before
+  the `OK`, and the write has put back the advert time or the path the read found; the session
+  reports the push and, for the path, sends `RESET_PATH`. A packet after the `OK` pushes after
+  it, and what it brought stands. In the service (`tests/firmware/test_advert_check.py`) the
+  advert of the race counts as carrying a position until B's next advert is checked, with one
+  `position_cleared` and no `position_in_advert`. Not shown: `CONTACT_DELETED`, which needs a
+  full table and is written at once in the pass of the advert that overwrites the contact
+  (`MyMesh.cpp:342-349`), and a radio over TCP, whose interface sends pushes and answers from one
+  queue in that order and drops a frame while the queue is full; for that the *Neutral*
+  consequence above stands. The fact is in
+  [platform-notes.md](../platform-notes.md#meshcore-companion-firmware).
+
 ### Amended records
 
 Each carries a dated amendment line of 2026-11-15 that names this record as a proposal for

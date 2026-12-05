@@ -311,9 +311,11 @@ the radio-work budget's burst to the requests, the worker has the session:
    (`ADD_UPDATE_CONTACT`, 9); withdraw the write, unsent, if a push for the key came after the
    read, and try once more after 10 s;
 3. if a push for the key came between the read's answer and the write's `OK` (frame numbers),
-   undo its effect: `CONTACT_DELETED` → `REMOVE_CONTACT`; `PATH_UPDATED` → `RESET_PATH`;
-   `ADVERT` → that advert counts as not checked: the contact's adverts count as carrying its
-   position until the next one is checked, which errs to warn.
+   the radio made that change before the write, since it writes pushes and answers in the order
+   it handles them ([platform notes](platform-notes.md#meshcore-companion-firmware)); undo its
+   effect: `CONTACT_DELETED` → `REMOVE_CONTACT`; `PATH_UPDATED` → `RESET_PATH`; `ADVERT` → that
+   advert counts as not checked: the contact's adverts count as carrying its position until the
+   next one is checked, which errs to warn.
 
 The table read after the write shows the record without a position; the `contact` event
 `position_cleared` and an info line follow. The `settings` document lists the contacts still
