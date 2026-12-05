@@ -731,6 +731,49 @@ async def test_about_a_person_and_the_target_lines_of_a_chat(
     assert problems(caplog) == []
 
 
+async def test_a_chats_head_says_how_long_the_person_was_not_heard(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """ADR 0035, What the dashboard shows: a person not heard lately says so in the head of
+    the chat's page, as on Contacts, and since when, in small print; never heard: not heard
+    yet; heard: when, as before. The same on a page with its field (Bob) and on one without
+    (Alice, whose contact target is hidden)."""
+    hidden = TWO + '[homeassistant]\nhidden_targets = ["operator"]\n'
+    loaded = await chats_of(hass, hass_ws_client, tmp_path, make_config(hidden))
+    heads = {
+        "Bob": card(cards(loaded, "bob"), "How to write"),
+        "Alice": card(cards(loaded, "alice"), "Who reads this chat"),
+    }
+    now = time.time()
+
+    def head(name: str, state: str, ago_s: float | None) -> str:
+        options = {"options": ["heard", "quiet", "long_quiet", "never"], "recent": False}
+        hass.states.async_set(f"sensor.mesh_{name.lower()}_heard", state, options)
+        at = iso(now - ago_s) if ago_s is not None else "unknown"
+        hass.states.async_set(
+            f"sensor.mesh_{name.lower()}_last_heard", at, {"device_class": "timestamp"}
+        )
+        line = render(hass, heads[name]).split("\n")[0]
+        return re.sub(r"(?:yesterday |\d+ \S+ )?\d\d:\d\d", "10:31", line)
+
+    for name in heads:
+        assert head(name, "heard", 120) == f"<div><b>{name}</b> · heard 10:31</div>"
+        assert head(name, "quiet", 3 * 3600 + 60) == (
+            f"<div><b>{name}</b> · not heard for 3 h · <small>since 10:31</small></div>"
+        )
+        assert head(name, "long_quiet", 3 * 86400 + 60) == (
+            f"<div><b>{name}</b> · not heard for 3 days · <small>since 10:31</small></div>"
+        )
+        assert head(name, "never", None) == f"<div><b>{name}</b> · not heard yet</div>"
+        assert head(name, "unknown", 120) == f"<div><b>{name}</b> · heard 10:31</div>"  # 2.2
+    assert problems(caplog) == []
+
+
 async def test_a_chats_head_says_who_and_how_to_write(
     hass: HomeAssistant,
     mqtt: Any,
