@@ -114,6 +114,9 @@ def marked(text: str) -> str:
 # the dashboard's three tabs, whose titles have at most 22 letters together in every language
 # (docs/development.md, the dashboard's template, rule 14): marked, they would have 27
 TABS = frozenset({"Overview", "Chats", "Contacts"})
+# the advert row's label has at most the English one's 23 letters: marked whole it would have 25;
+# a text that quotes it says it so too
+SHORT = {ADVERT_ROW: marked("Advert nearby")}
 
 
 def translated(template: str) -> str:
@@ -132,14 +135,12 @@ def translated(template: str) -> str:
             # the name beside the Send button has at most 17 letters (SEND_NAME_LETTERS): marked
             # whole it would have 22; a short form keeps the key's word and the label as marked
             msgstr = (f"Return, {marked('Send')}",)
-        elif dashboard and entry.msgid == ADVERT_ROW:
-            # the advert row's label has at most the English one's 23 letters: marked whole it
-            # would have 25
-            msgstr = (marked("Advert nearby"),)
+        elif dashboard and entry.msgid in SHORT:
+            msgstr = (SHORT[entry.msgid],)
         elif dashboard and (labels := QUOTES.get(entry.msgid)) is not None:
             said = entry.msgid
             for label in labels:
-                said = said.replace(label, marked(label))
+                said = said.replace(label, SHORT.get(label, marked(label)))
             msgstr = (marked(said),)
         else:
             msgstr = tuple(map(marked, english))
