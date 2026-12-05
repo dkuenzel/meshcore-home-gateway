@@ -696,8 +696,10 @@ recommended:
   three values stay. `enrolling` and `new_name` stand only on `sent` and `failed` of the
   gateway's own adverts.
   The window closes at the first status tick after its end, at most 60 s later (30 s under the
-  unit's watchdog), when the document says so; no advert of it goes after its end, as each
-  attempt checks the time. A request taken whose write fails takes effect in memory, and the
+  unit's watchdog), when the document says so; no advert of it goes after its end or after
+  `off`: each attempt checks the time, and the claim at the radio's lock asks again whether the
+  advert is due, so that one handed to the worker before the window closed, while it read the
+  radio's clock, is withdrawn without a count or an event. A request taken whose write fails takes effect in memory, and the
   next write of the state file takes it; meanwhile the window's adverts wait with `state_file`,
   as only an advert whose time is on disk may go. `advert_waiting` names `daily_cap` only while
   the cap holds the next advert back past the 10 minutes; while the 10 minutes hold it, it is

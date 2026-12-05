@@ -16,17 +16,19 @@ hands the advert to the worker.
 
 One worker takes the adverts that pass, one at a time: it reads the radio's clock afresh
 (`clock_unknown`, `clock_ahead`), then writes SEND_SELF_ADVERT without its flood byte. Once the
-command holds the radio, the claim checks the radio's firmware, its position policy, its name,
-the 10 minutes, the messages and the budget again; then it puts the advert's time into the
-ledger's section of the state file, charges the advert's airtime, which writes the file with the
-budget's level, and starts the 10 minutes. A message that came while the clock was read goes
-first, and nothing is counted for an advert that was not written. The gateway's own advert goes
-only once its time is on disk, so that a crash loop never grants one more: if the file cannot
-take it, the claim puts the section back, gives the airtime back and withdraws it (`state_file`).
-A request's advert goes anyway, its time kept in memory until a write succeeds. A radio that
-answers with an error built no advert: the section goes back, its airtime is given back and the
-10 minutes do not start. The 10 minutes start from the stored time of the last advert at the
-start, so that they survive a restart, and stay on the monotonic clock within a run.
+command holds the radio, the claim asks the ledger whether the gateway's own advert is still due
+(a window can close while the clock is read: then it is withdrawn, and nothing says so), and
+checks the radio's firmware, its position policy, its name, the 10 minutes, the messages and the
+budget again; then it puts the advert's time into the ledger's section of the state file,
+charges the advert's airtime, which writes the file with the budget's level, and starts the 10
+minutes. A message that came while the clock was read goes first, and nothing is counted for an
+advert that was not written. The gateway's own advert goes only once its time is on disk, so
+that a crash loop never grants one more: if the file cannot take it, the claim puts the section
+back, gives the airtime back and withdraws it (`state_file`). A request's advert goes anyway,
+its time kept in memory until a write succeeds. A radio that answers with an error built no
+advert: the section goes back, its airtime is given back and the 10 minutes do not start. The 10
+minutes start from the stored time of the last advert at the start, so that they survive a
+restart, and stay on the monotonic clock within a run.
 
 Every advert request that is not a copy ends in one `advert` event with the source `request`:
 `sent` (the radio queued it), `refused` (nothing was written; at a bounded rate) or `failed`
@@ -84,6 +86,7 @@ REFUSED_REPORT_INTERVAL_S = 60.0
 # then refuses it (a clock ahead); as the contact requests'
 WORK_PER_S, WORK_BURST = 1 / 60, 10.0
 ENROLLING = "enrolling"  # the key of a request for Enrolling (ADR 0038)
+NOT_DUE = "not_due"  # the claim withdrew an advert of the gateway's own that is no longer due
 _ACTIONS: Final[dict[str, Action]] = {action: action for action in ACTIONS}
 
 
@@ -97,6 +100,10 @@ class Ledger(Protocol):
     @property
     def advert_at(self) -> float | None:
         """The last advert written to the radio, of any source (wall clock, not ahead)."""
+
+    def due(self, source: OwnSource) -> bool:
+        """Whether the gateway's own advert of `source` is still due: the claim asks again, as
+        a window can close while the radio's clock is read."""
 
     def claim(self, at: float, name: str, source: AdvertSource) -> None:
         """An advert claimed at the radio's lock at `at`, carrying `name`: put into the state
@@ -304,6 +311,8 @@ class Advertiser:
         except RefusedError as exc:
             if job.source == "request":
                 self._refuse(job.id, exc.reason)
+            elif exc.reason == NOT_DUE:  # the window closed meanwhile: nothing waits
+                log.info("advert %s %s withdrawn: no longer due", job.source, job.id)
             else:  # the ledger keeps why it waits: an event for each try would fill a history
                 log.info("advert %s %s not written: %s", job.source, job.id, exc.reason)
                 self._ledger.refused(exc.reason)
@@ -365,9 +374,12 @@ class Advertiser:
         """At the radio's lock, before the write: True withdraws the advert (nothing counted,
         `claim.reason` says why). Else its time goes into the ledger, its airtime is charged,
         which writes both at once, and the 10 minutes start, with a request's id as the one
-        whose copies are ignored. The gateway's own advert goes only once the file took its
-        time (ADR 0038): if not, the section goes back before the airtime, whose write stores
-        it once the file can be written again."""
+        whose copies are ignored. The gateway's own advert goes only while it is still due and
+        once the file took its time (ADR 0038): if not, the section goes back before the
+        airtime, whose write stores it once the file can be written again."""
+        if job.source != "request" and not self._ledger.due(job.source):
+            claim.reason = NOT_DUE
+            return True
         info = session.info
         if info is None:
             claim.reason = "no_radio"

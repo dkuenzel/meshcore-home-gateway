@@ -26,7 +26,7 @@ from meshcore_home_gateway.core.airtime import (
     self_advert_bytes,
     time_on_air_s,
 )
-from meshcore_home_gateway.core.enrolling import OWN_SOURCES, OwnSource, Stored
+from meshcore_home_gateway.core.enrolling import OWN_SOURCES, WINDOW_S, OwnSource, Stored
 from meshcore_home_gateway.enrolling import Enrolling
 from meshcore_home_gateway.ports import AdvertRequest, NotSentError, RadioPort
 from meshcore_home_gateway.protocol.codec import MAX_TEXT_BYTES
@@ -96,6 +96,15 @@ def on_disk(tmp_path: Path) -> Stored:
 def in_memory(tmp_path: Path) -> Stored:
     """Enrolling's section as the running service holds it, written or not."""
     return EnrollingRecord(run_state(tmp_path)).load()
+
+
+def owed(tmp_path: Path, source: OwnSource = "enrolling") -> None:
+    """The gateway's own advert of `source` due as the last run left it (ADR 0038): a window
+    open, or a new name to carry. The claim asks again whether it is due."""
+    stored = Stored(started_at=NOW, until=NOW + WINDOW_S)
+    if source == "new_name":
+        stored = Stored(name_advert="Bridge")
+    assert EnrollingRecord(JsonStateFile(tmp_path / "state.json")).save(stored)
 
 
 def ledger(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:
@@ -245,6 +254,7 @@ def test_the_gateways_own_advert_goes_the_way_of_a_request(
     """The same checks, claim and worker, zero hop. Its time, one more of the daily cap and the
     budget's level are on disk before the advert is written; `sent` names its source and an id
     the gateway made, and its 10 minutes hold for a request too."""
+    owed(tmp_path, source)
     radio = EmulatedRadio(held={Command.SEND_SELF_ADVERT})
     calls = ledger(monkeypatch)
 
@@ -315,6 +325,7 @@ def test_the_gateways_own_adverts_take_no_token_of_the_requests_radio_work(
 def test_one_advert_at_a_time_whatever_its_source(tmp_path: Path) -> None:
     """A request while the gateway's own advert is handled is `busy`, and so is an own advert
     while a request is: the worker's queue never holds two."""
+    owed(tmp_path)
     radio = EmulatedRadio()
 
     async def main() -> None:
@@ -382,6 +393,7 @@ def test_an_own_advert_whose_time_cannot_be_stored_is_withdrawn(
     """Only a write that succeeded claims one: a crash loop never grants one more, also with a
     full disk. The section goes back before the airtime, so the refund's write, once the disk
     takes it, stores no advert that did not go; the 10 minutes do not start."""
+    owed(tmp_path)
     radio = EmulatedRadio()
     calls = ledger(monkeypatch)
 
@@ -447,6 +459,7 @@ def test_a_radio_error_takes_the_time_of_an_own_advert_back(
     """The radio built no advert (MyMesh.cpp:1304-1316): the time leaves the section, and the
     refund's write stores it with the level. If that write fails, the file keeps the time,
     which errs to fewer adverts after a crash."""
+    owed(tmp_path)
     radio = EmulatedRadio(held={Command.SEND_SELF_ADVERT})
     calls = ledger(monkeypatch)
 

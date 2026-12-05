@@ -11,7 +11,9 @@ this is the part that keeps them and acts on them.
 * **The window's adverts.** The first goes when the window opens, through the advertiser
   (`own()`); then one at the bridge's status tick, once the advertiser's 10 minutes since the
   last advert of any source are over and the daily cap allows one. No new timer: a window ends
-  at the first tick after its end, and no advert goes after it, as each attempt checks the time.
+  at the first tick after its end, and no advert goes after it or after `off`: each attempt
+  checks the time, and the claim at the radio's lock asks again whether its advert is due
+  (`due`), as the window can close while the worker reads the radio's clock.
   An attempt refused before the radio is tried again at the next tick; after one the worker
   refused once it read the radio's clock (`clock_unknown`, `clock_ahead`), or one that failed
   once written, the next waits INTERVAL_S, so that a clock that stays ahead costs one read of it
@@ -313,6 +315,11 @@ class Enrolling:
             observe(listener)
 
     # --- the advertiser's ledger ----------------------------------------------------------------
+
+    def due(self, source: OwnSource) -> bool:
+        """Whether the gateway's own advert of `source` is still due, at the claim: one handed
+        over before `off`, the window's end or a settled name does not go."""
+        return enrolling.due(self._stored, self._wall()) == source
 
     def claim(self, at: float, name: str, source: AdvertSource) -> None:
         """An advert claimed at the radio's lock at `at`, carrying `name`: put into the section,

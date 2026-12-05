@@ -215,6 +215,48 @@ def test_off_closes_the_window_at_once_and_on_while_open_changes_nothing(tmp_pat
     scenario(main)
 
 
+@pytest.mark.parametrize("closed_by", ["off", "the_end"])
+def test_an_advert_handed_over_goes_only_while_it_is_still_due(
+    tmp_path: Path, closed_by: str
+) -> None:
+    """The worker reads the radio's clock before the claim. A window that closes meanwhile, by
+    `off` or at its end, sends nothing more: the claim at the radio's lock checks again that
+    the advert is due, and withdraws it without counting it and without an event."""
+    radio = EmulatedRadio()
+    clocks = Clocks()
+
+    async def main() -> None:
+        async with running(
+            make_config(), radio, tmp_path, monotonic=clocks.monotonic, wall_clock=clocks.wall
+        ) as (bridge, bus, _n):
+            enrol(bus, "on", "a")
+            await adverts_sent(bus, 1)
+            clocks.advance(WINDOW_S - 1)  # the last tick before the end
+            radio.held.add(Command.GET_DEVICE_TIME)
+            since = len(radio.received)
+            await tick(bridge)
+            await until(lambda: Command.GET_DEVICE_TIME in radio.commands()[since:])
+            if closed_by == "off":
+                enrol(bus, "off", "b")
+                await taken(bus, "b")
+            else:
+                clocks.advance(1)
+            radio.release(Command.GET_DEVICE_TIME)
+            await asyncio.sleep(0.1)
+            assert radio.adverts == [b"\x07"]
+            assert [e["event_type"] for e in events(bus)] == ["sent"]
+            assert in_memory(tmp_path).adverts == (NOW,)
+            await tick(bridge)
+            after = document(bus)
+            assert (after["state"], after["advert_waiting"], after["adverts_24h"]) == (
+                "off",
+                None,
+                1,
+            )
+
+    scenario(main)
+
+
 def test_a_request_whose_write_fails_still_opens_the_window_in_memory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

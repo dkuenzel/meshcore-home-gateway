@@ -1407,7 +1407,8 @@ next attempt waits 10 minutes.
 The window ends by itself at `until`. Its times are kept in the state file, so a restart resumes
 it, and the time the gateway was stopped counts: a window whose end passed meanwhile is closed at
 the start, as is one whose end is more than 2 hours ahead of the host's clock. No advert goes
-after the end; the document says `off` at the first status tick after it.
+after the end or after `off`, also none already on its way: the gateway checks again that it is
+due just before it is written. The document says `off` at the first status tick after the end.
 
 ```json
 {"state": "on", "id": "cli-1a2b3c4d", "started_at": "2026-12-04T10:00:00+00:00",
