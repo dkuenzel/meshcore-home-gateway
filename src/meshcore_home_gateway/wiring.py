@@ -44,7 +44,8 @@ are connected here (`gateway`). Who tells, when, and the listeners in the order 
   (ADR 0020).
 
 The bridge hands `bus.contact_requests` to `contacts.accept` and `bus.advert_requests` to
-`advertiser.accept` (ADR 0033).
+`advertiser.accept` (ADR 0033). The advertiser tells Enrolling, its ledger, of each advert's claim
+at the radio's lock and of what became of the gateway's own (ADR 0038).
 
 The radio's events go through one queue, which the bridge hands out (bridge.py).
 """
@@ -67,6 +68,7 @@ from meshcore_home_gateway.contact_manager import ContactManager, firmware_decid
 from meshcore_home_gateway.core.companion import DAY_S
 from meshcore_home_gateway.core.telemetry import LaneFactory
 from meshcore_home_gateway.drafts import Drafts
+from meshcore_home_gateway.enrolling import Enrolling
 from meshcore_home_gateway.history import History, Retention
 from meshcore_home_gateway.inbox import Inbox, channel_published, published_channels
 from meshcore_home_gateway.mqtt.client import MqttBus
@@ -101,6 +103,7 @@ from meshcore_home_gateway.state import (
     ContactDeviceRecords,
     CountsRecord,
     CurrentDocuments,
+    EnrollingRecord,
     ForgetJournal,
     JsonStateFile,
     ProfileRecords,
@@ -442,7 +445,14 @@ def gateway(
         config, observer, events, radio.live, protected=protected, monotonic=monotonic
     )
     advertiser = Advertiser(
-        bus, topics, radio=radio, outbox=outbox, monotonic=monotonic, wall_clock=wall_clock
+        bus,
+        topics,
+        radio=radio,
+        outbox=outbox,
+        # Enrolling keeps the adverts' times across a restart (ADR 0038)
+        ledger=Enrolling(EnrollingRecord(ledger.store), wall_clock=wall_clock),
+        monotonic=monotonic,
+        wall_clock=wall_clock,
     )
     inbox = Inbox(
         config,

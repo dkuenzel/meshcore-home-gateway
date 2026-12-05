@@ -470,8 +470,8 @@ only the key tells it apart. Press it also after the radio got a new name: a com
 contact's name until an advert brings another, and the radio sends none by itself. Repeaters keep
 nothing of it.
 
-The gateway sends at most one advert every 10 minutes and keeps that time in memory only (a
-restart allows one at once); only while no message is on its way and the airtime budget holds the
+The gateway sends at most one advert every 10 minutes and stores its time, so the 10 minutes hold
+across a restart; only while no message is on its way and the airtime budget holds the
 advert and, beside it, one long message, so that an alert after it goes out at once; never while
 the radio would put its position into it (its advert location policy as the radio reports it,
 also when `radio.profile.manage = "observe"` leaves it as found), and not while the radio's clock

@@ -181,7 +181,8 @@ flowchart TB
 | `inbox` | Received messages: in order, without copies, commands judged (§6.4, §7.3), each published and handed on; a bounded rate per sender and per channel. |
 | `announcer` | Announcements to Home Assistant: the discovery document, the controls that add contacts, the contacts' devices; again after a birth message or a cleared device (§6.7). |
 | `drafts` | The drafts of Home Assistant's chats: one per chat in memory, published retained; a text or a press from Home Assistant, the press handed to the outbox at once (§6.7). |
-| `advertiser` | Advert requests: checks each at once, sends one zero-hop advert of the radio at a time, at most one every 10 minutes, charged to the airtime budget, and publishes an `advert` event for each ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)). |
+| `advertiser` | Adverts of the radio: checks each request at once, and the gateway's own adverts the same way; sends one zero-hop advert at a time, at most one every 10 minutes, also across a restart, charged to the airtime budget, and publishes an `advert` event for each request and for each of its own written ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md), [ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)). |
+| `enrolling` | Enrolling's section of the state file, settled with the host's clock at the start; the advertiser's ledger, which stores each advert's time before it goes (ADR 0038). |
 | `contact_manager` | Contact requests: add to and remove from the radio's table, forget, exclude from telemetry and include again (ADR 0017, ADR 0018, [ADR 0037](decisions/0037-forgetting-a-contact.md)). |
 | `findings`, `findings_board` | Findings as codes: what `doctor` prints and the service publishes as the `findings` document ([ADR 0040](decisions/0040-findings-as-codes-where-the-household-is.md)). |
 | `updates`, `units`, `update_notice` | The daily update check in units of its own, which the program carries, and the update entity the service shows from its result (ADR 0039). |
@@ -223,8 +224,9 @@ Long-running tasks on the loop, supervised by a task group:
 * **telemetry poller** (only with `[telemetry] enabled`, the default): one request to a companion
   at a time (§6.11). Its saved schedule is restored before any task starts;
 * **advert requests** and the **advertiser's worker**: each request on `advert/send` checked at
-  once, the one that passes sent by the worker, one at a time
-  ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md));
+  once, the one that passes sent by the worker, one at a time, as are the gateway's own adverts
+  ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md),
+  [ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md));
 * **contact requests** and the **contact manager's worker**: each request to add, remove or forget
   a contact, or to exclude or include one in telemetry, checked at once; the queued ones carried
   out by the worker one at a time, each with a fresh table read
@@ -263,8 +265,10 @@ write. What a crash must not lose is written at once: the newest accepted comman
 before the command is published (§6.4), the time of a sender's wrong code as it comes (§7.3), the
 observer's kept documents and advert checks when they change (a place a companion stopped sharing
 must not come back, §6.6), the telemetry schedule after a flood and at the first-start hour
-(§6.11), the radio profile's attempts before its setters, and from the stop's start the messages on
-their way (above). A crash loses at most the other changes since the last tick, which the next
+(§6.11), the radio profile's attempts before its setters, the time of each advert of the radio
+with the airtime budget's level before the advert is written (the gateway's own goes only once the
+file took it, so that a crash loop never grants one more, ADR 0038), and from the stop's start the
+messages on their way (above). A crash loses at most the other changes since the last tick, which the next
 table read makes again. A file replaced on disk while the service runs is overwritten with every
 section by the next write; a backup is restored with the service stopped (§9).
 
@@ -537,7 +541,8 @@ what a direct message of 160 bytes needs at the radio's settings when it was las
 the first alert after a restart goes out at once (ARC-005). The count is exact except for a flooded
 attempt to a recipient more than 4 path bytes away, whose returned path packet is longer than
 estimated (protocol.md §6). Each attempt of a direct message counts. An advert the gateway asks the
-radio for ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)) is
+radio for, on request or its own
+([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md), ADR 0038), is
 counted like a message, and sent only when the budget holds it and one long message beside it at
 once, and no message is on its way. The radio's other transmissions (acknowledgements it sends,
 adverts from its board's button, path returns) are not counted; the default leaves 9 percentage
@@ -1270,7 +1275,8 @@ command's packet first, so a replay costs at most one answer per rate-limit toke
 | Bridge crashes or restarts | systemd | restart after 5 s, each further automatic restart later, up to 5 min (never given up); a stop keeps the queued outgoing messages for the next start, which queues them again (§6.2), a crash loses them; on a stop, received messages the radio has handed over are still published (for up to 2 s, §5.2) | availability; `queued` again for a kept message, no delivery state for a lost one |
 | Airtime budget exhausted | token bucket | messages wait, then expire | `delivery: expired`; airtime entity |
 | An advert request the gateway cannot serve: no radio, a radio clock more than 60 s ahead or not told, the budget without room for it and a long message, a message on its way, the 10 minutes, requests that ask the radio too often | the checks of the advertiser, the clock read afresh | refused, nothing sent, nothing counted | `advert`: `refused` with the reason; log info |
-| The radio refuses the advert (`ERR`, no packet buffer free) | the radio's answer | nothing sent: the airtime given back, the 10 minutes not started | `advert`: `failed` with the error name; log warning |
+| The radio refuses the advert (`ERR`, no packet buffer free) | the radio's answer | nothing sent: its time taken out of the state file, the airtime given back, the 10 minutes not started; if that write fails, the file keeps the time, which errs to fewer adverts | `advert`: `failed` with the error name; log warning |
+| The state file cannot take the time of the gateway's own advert (ADR 0038) | the write at the claim, before the advert | withdrawn: nothing sent, its time and airtime given back, the 10 minutes not started, so a crash loop never grants one more; a request's advert goes, its time in memory until a write succeeds | `health.state_file = unwritable`; log info |
 | Recipient out of range | no acknowledgement | retries, flood, then give up | `delivery: failed` |
 | Automation loop floods requests | duplicates, queue | duplicates suppressed, queue full rejects; the events of refused requests are limited to 20 per second (bursts of 100), so they cannot push other events out of a subscriber's queue on the broker | `delivery: duplicate` / `rejected`; a log warning counts the events left out |
 | A flood of adverts from strangers (invented keys, or a busy mesh) | none: each advert is valid | bounded (§7.2): heard nodes heard once make room first; the `nodes` document at most every 30 s; `node` events rate-limited; no table read per advert on firmware 1.12 and newer; the history keeps only the nodes the gateway keeps | *Nodes heard* at 50 with unknown names; the *Add heard node* select offers them |

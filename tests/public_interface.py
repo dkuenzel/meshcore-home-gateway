@@ -787,17 +787,25 @@ async def _published(tmp: Path) -> tuple[_Paho, _Paho]:
         bridge._contacts.accept(ContactRequest("telemetry", state, retained=False, key=KEY))
     bridge._contacts.accept(ContactRequest("telemetry", b"off", retained=True, key=KEY))  # refused
     # an advert request as any client publishes it, refused without a radio; an advert sent and
-    # one the radio refused, as the worker reports them (ADR 0033)
+    # one the radio refused, as the worker reports them, of a request (ADR 0033) and of each of
+    # the gateway's own (ADR 0038)
     client.on_message(
         client, None, SimpleNamespace(topic=topics.advert_request, payload=b"send", retain=False)
     )
     await asyncio.sleep(0)  # the request reaches the event loop
     bridge.advertiser.accept(bus.advert_requests.get_nowait())
-    for kind, reason in (("sent", None), ("failed", "table_full")):
-        advert = views.self_advert_event(
-            kind, "id", reason=reason, name="Gateway", airtime_s=1.2, next_at=T + 600
-        )
-        bridge.advertiser._publish(advert)
+    for source in views.ADVERT_SOURCES:
+        for kind, reason in (("sent", None), ("failed", "table_full")):
+            advert = views.self_advert_event(
+                kind,
+                "id",
+                source=source,
+                reason=reason,
+                name="Gateway",
+                airtime_s=1.2,
+                next_at=T + 600,
+            )
+            bridge.advertiser._publish(advert)
     events = asyncio.create_task(bridge._event_loop())
     added = Job("add", KEY_N, "id", "key", "Relay", NodeType.REPEATER)
     await _until(events, bridge._contacts._write(session, added, _refused_write()))  # failed
@@ -893,13 +901,14 @@ def _vocabularies(published: Sequence[tuple[str, bytes, bool, int]]) -> dict[str
     _within(reasons, _emitted(published, "state", "telemetry_reason"), PAUSE_REASONS)
     _within(event_states, {*EVENT_STATES}, STATES)  # an event carries a contact's state
     _within(event_states, _emitted(published, "telemetry", "state"), EVENT_STATES)
-    advert_reasons = "advert:reason"
+    advert_reasons, advert_sources = "advert:reason", "advert:source"
     radio_refusals = [*(code.name.lower() for code in ErrorCode), "disabled"]  # codec.Err.name
     _within(
         advert_reasons,
         _emitted(published, "advert", "reason"),
         [*views.SELF_ADVERT_REASONS, *radio_refusals],
     )
+    _within(advert_sources, _emitted(published, "advert", "source"), views.ADVERT_SOURCES)
     return emitted | {
         "delivery:event_type": [state.value for state in DeliveryState],
         "received:event_type": [kind.value for kind in MessageKind],
@@ -929,6 +938,7 @@ def _vocabularies(published: Sequence[tuple[str, bytes, bool, int]]) -> dict[str
         reasons: list(PAUSE_REASONS),
         event_states: list(EVENT_STATES),
         advert_reasons: list(views.SELF_ADVERT_REASONS),
+        advert_sources: list(views.ADVERT_SOURCES),
         # ADR 0040: every code and where to fix it (each code's values: docs/mqtt-api.md)
         "findings:findings.code": list(findings.CODES),
         "findings:findings.level": sorted({level for level, _, _ in findings.CODES.values()}),

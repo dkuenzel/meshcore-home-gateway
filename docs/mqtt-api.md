@@ -1299,8 +1299,8 @@ event, and nothing reaches the radio:
 | `untested_firmware` | firmware the gateway is not tested with, also with `radio.profile.manage = "always"`: the advert's route and position are facts of the tested firmware, which the gateway cannot read back |
 | `advert_location` | the radio's advert location policy, as the radio reports it, is not 0: its advert would carry a position (with policy 1 always, 0, 0 included). Also when `radio.profile.manage = "observe"` leaves it as found; the managed profile sets it to 0 ([configuration.md](configuration.md#radioprofile)) |
 | `no_name` | the radio has no name: every node drops an advert without one |
-| `busy` | another request is between its checks and its outcome |
-| `too_soon` | an advert was written to the radio less than 10 minutes ago; `next_at` says when the next may go. The gateway keeps that time in memory only, so a restart allows the next advert at once |
+| `busy` | another advert, a request's or the gateway's own, is between its checks and its outcome |
+| `too_soon` | an advert was written to the radio less than 10 minutes ago, of any source; `next_at` says when the next may go. The gateway stores that time, so the 10 minutes hold across a restart ([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)) |
 | `messages_waiting` | a message is queued or being delivered: the radio is half-duplex, and messages have the first claim on the airtime budget |
 | `airtime_budget` | the message budget cannot pay the advert's estimated time on air at once and still hold one long message beside it, so that an alert after it goes out at once. Where the advert and a long message do not fit into the burst together, no advert goes: with `burst_s` set too small until it is raised, and with the burst the gateway derives only at the slowest presets, where the cap holds it at `budget_s_per_hour`. The log names the `burst_s` that holds both at each connect ([Radio presets](configuration.md#radio-presets)) |
 | `rate_limited` | the requests that passed these checks asked the radio too often: each reads its clock, also when it is then refused; 10 in a row, then one a minute, as the contact requests' radio work |
@@ -1311,16 +1311,17 @@ event, and nothing reaches the radio:
 other checks. Then the gateway writes `SEND_SELF_ADVERT` without its flood byte
 ([protocol.md](protocol.md#2-commands)). Once the command holds the radio, it checks the radio's
 firmware, its position policy, its name, the 10 minutes, the messages and the budget again (a
-message that came meanwhile goes first), charges the advert's estimated time on air to the airtime budget (the level
-is stored at once) and starts the 10 minutes. The advert carries the radio's clock, which the
-gateway sets from the host's: the host's clock must be right (NTP). A radio clock behind the time
-of an advert a node already has makes that node drop this one; the event still says `sent`.
+message that came meanwhile goes first), stores the advert's time, charges its estimated time on
+air to the airtime budget (both written to the state file at once) and starts the 10 minutes. The
+advert carries the radio's clock, which the gateway sets from the host's: the host's clock must be
+right (NTP). A radio clock behind the time of an advert a node already has makes that node drop
+this one; the event still says `sent`.
 
 ```json
-{"event_type": "sent", "id": "1a2b3c4d", "reason": null, "name": "Gateway",
+{"event_type": "sent", "id": "1a2b3c4d", "source": "request", "reason": null, "name": "Gateway",
  "airtime_ms": 1164, "next_at": "2026-11-13T10:10:00+00:00"}
-{"event_type": "refused", "id": "cli-5e6f7a8b", "reason": "too_soon", "name": null,
- "airtime_ms": null, "next_at": "2026-11-13T10:10:00+00:00"}
+{"event_type": "refused", "id": "cli-5e6f7a8b", "source": "request", "reason": "too_soon",
+ "name": null, "airtime_ms": null, "next_at": "2026-11-13T10:10:00+00:00"}
 ```
 
 Not retained. Every key is always there:
@@ -1329,15 +1330,17 @@ Not retained. Every key is always there:
 | --- | --- |
 | `event_type` | `sent`: the radio answered OK, it queued the advert (it goes on air when the radio's own duty-cycle limit lets it). `refused`: a check said no, nothing was written. `failed`: the advert was written and is not confirmed: the radio refused it, the connection ended, or a bug |
 | `id` | the request's `id`, or the one the gateway made |
+| `source` | `request`: a request on `advert/send`, a press of *Send advert nearby* too. `enrolling` or `new_name`: the gateway's own advert, during *Enrolling* or once after the radio's name changed ([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)), with an `id` the gateway made. The gateway's own advert passes the checks above after the form, without the requests' `rate_limited`, and goes only once its time is in the state file; it ends in `sent` or `failed` only: why it waits is no event |
 | `reason` | `null` for `sent`; for `refused` a reason of the table above; for `failed` the radio's error name, with which it built no advert and nothing was sent (`table_full`: the radio had no free packet buffer just then; also `unsupported_cmd`, `not_found`, `bad_state`, `file_io_error`, `illegal_arg`, `disabled`, `error_<code>`), `outcome_unknown` (the connection ended after the write: the advert may have gone out) or `internal_error` (a bug; see the log) |
 | `name` | the radio's name the advert carries; `null` unless the advert was written |
 | `airtime_ms` | its estimated time on air, charged to the budget, in milliseconds; `null` while nothing is charged: for `refused`, for a `failed` with the radio's error name (given back) and for an `internal_error` before the charge |
-| `next_at` | ISO 8601 UTC: from when the next advert may go, 10 minutes after the last one written; `null` when none was written in the last 10 minutes of this run |
+| `next_at` | ISO 8601 UTC: from when the next advert may go, 10 minutes after the last one written; `null` when none was written in the last 10 minutes |
 
-An advert that went out, or may have, counts for the budget and starts the 10 minutes: `sent`,
-and a `failed` with `airtime_ms` (`outcome_unknown`, or an `internal_error` after the charge). A
-`failed` with the radio's error name gives its airtime back and starts no 10 minutes: the radio
-built no advert, so the next request may go at once. `refused` counts for neither. `refused` events are limited as those of the
+An advert that went out, or may have, counts for the budget and starts the 10 minutes, whatever
+its source: `sent`, and a `failed` with `airtime_ms` (`outcome_unknown`, or an `internal_error`
+after the charge). A `failed` with the radio's error name gives its airtime back, takes its time
+out of the state file and starts no 10 minutes: the radio built no advert, so the next request
+may go at once. `refused` counts for neither. `refused` events are limited as those of the
 contact requests (20 a second, bursts of 100); the log counts the rest at most once a minute.
 Otherwise every request that is not a copy has exactly one event.
 

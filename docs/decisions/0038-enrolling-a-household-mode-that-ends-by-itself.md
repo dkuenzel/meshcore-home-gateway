@@ -690,4 +690,8 @@ recommended:
   document does not change at every tick. An entry's `asked_at` shows a request from the
   device's add on, else `null`: a contact removed and added again within a day keeps the time it
   was last asked, which was not this enrolment's request. Its `type` is that of
-  `contacts/<key>` (`chat` for a companion).
+  `contacts/<key>` (`chat` for a companion). The `advert` event's `source` is `request` on every
+  event that ends a request on `advert/send`, also one refused for its form, as `retained` or as
+  `rate_limited`, an Enrolling request among them: the event keeps one shape, and the record's
+  three values stay. `enrolling` and `new_name` stand only on `sent` and `failed` of the
+  gateway's own adverts.

@@ -118,6 +118,12 @@ format, the command line and Home Assistant discovery are public interfaces
   rows ([home-assistant.md](docs/home-assistant.md#requirements)). A release's changelog section
   opens with what changes for the household, then *For the administrator*, then *Known limits*,
   then where its pre-releases' sections are ([development.md](docs/development.md#release)).
+- The 10 minutes between two adverts of the radio hold across a restart: the gateway stores the
+  time of each advert in the state file, with the airtime budget's level, before it writes the
+  advert, and a start takes its 10 minutes from it. Before, a restart allowed the next advert at
+  once. The `advert` event has a new key `source`: `request` for a request on `advert/send`, a
+  press of *Send advert nearby* too, and `enrolling` or `new_name` for the gateway's own adverts
+  ([ADR 0038](docs/decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)).
 
 ### Removed
 

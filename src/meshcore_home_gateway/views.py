@@ -11,7 +11,7 @@ import json
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final, Literal, get_args
 
 from meshcore_home_gateway.core import companion, enrolling, profile
 from meshcore_home_gateway.core.commands import Refusal
@@ -465,8 +465,12 @@ def telemetry_event(
     }
 
 
-# `advert` events (ADR 0033): what became of a request to send the radio's advert nearby
+# `advert` events (ADR 0033): what became of a request to send the radio's advert nearby, or of
+# one of the gateway's own (ADR 0038)
 SELF_ADVERT_EVENTS = ("sent", "refused", "failed")
+# what asked for the advert: a request on `advert/send`, a press too, or the gateway itself
+AdvertSource = Literal["request", enrolling.OwnSource]
+ADVERT_SOURCES: Final[tuple[AdvertSource, ...]] = get_args(AdvertSource)
 # the gateway's reasons of `refused`, in the order it checks them, and of `failed`; the radio's
 # refusals of the advert are its error names (codec.Err.name, "disabled") beside these
 SELF_ADVERT_REASONS = (
@@ -495,16 +499,19 @@ def self_advert_event(
     kind: str,
     request_id: str,
     *,
+    source: AdvertSource,
     reason: str | None = None,
     name: str | None = None,
     airtime_s: float | None = None,
     next_at: float | None = None,
 ) -> dict[str, Any]:
-    """An `advert` event: what became of a request to send the radio's advert nearby. `name`
-    and `airtime_s` of an advert that was written; `next_at`, when the next one may go."""
+    """An `advert` event: what became of a request to send the radio's advert nearby, or of the
+    gateway's own advert (`sent` and `failed` only, with an id the gateway made). `name` and
+    `airtime_s` of an advert that was written; `next_at`, when the next one may go."""
     return {
         "event_type": kind,
         "id": request_id,
+        "source": source,
         "reason": reason,
         "name": name,
         "airtime_ms": round(airtime_s * 1000) if airtime_s is not None else None,

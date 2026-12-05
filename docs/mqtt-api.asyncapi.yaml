@@ -92,6 +92,13 @@
                   "too_soon",
                   "untested_firmware"
                 ]
+              },
+              "source": {
+                "x-values": [
+                  "enrolling",
+                  "new_name",
+                  "request"
+                ]
               }
             }
           }
