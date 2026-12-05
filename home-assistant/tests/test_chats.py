@@ -785,6 +785,8 @@ async def test_about_says_where_the_person_is_as_where_everyone_is(
     assert where() == said_in(config, "no position")
     er.async_get(hass).async_update_entity(last, device_id=None)  # none before 2.3
     assert where() == f"{said_in(config, 'position not current')} · <small>{since}</small>"
+    er.async_get(hass).async_update_entity(tracker, device_id=None)  # none, as for a room
+    assert where() == said_in(config, "no position yet")  # and no time after it
     explained = render(hass, about).split("<details>", 1)[1]
     for word in ("position from", "last known", "no position", "position not current"):
         assert f"<b>{said_in(config, word)}</b>" in explained
