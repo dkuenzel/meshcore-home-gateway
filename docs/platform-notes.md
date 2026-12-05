@@ -2454,10 +2454,11 @@ The entries below are what that page does not cover.
   add instead (`NEW_ADVERT`, [ADR 0025](decisions/0025-positions-in-adverts-checked-from-the-packet-log.md)).
   Another client that writes a contact with a newer advert time and another position looks like
   an advert that carried one. The clear of an old advert position writes a key the radio held a
-  moment before. A replacement whose `CONTACT_DELETED` came before the write withdraws the write,
-  unsent; if the radio replaced it after the write was sent, in the pass that handles the write,
-  the write pushes another contact out of a full table, and the clear's `REMOVE_CONTACT` does not
-  bring that one back ([ADR 0035](decisions/0035-the-companion-state-model.md#amendments), #293).
+  moment before. A replacement whose `CONTACT_DELETED` the gateway has read when it is about to
+  send the write withdraws the write, unsent. A replacement whose push it has not read by then,
+  made before or in the pass that handles the write, lets the write push another contact out of a
+  full table, and the clear's `REMOVE_CONTACT` does not bring that one back
+  ([ADR 0035](decisions/0035-the-companion-state-model.md#amendments), #293).
   *Check:* in the firmware tree,
   `sed -n '194,217p;1328,1358p' examples/companion_radio/MyMesh.cpp` and
   `sed -n '88,103p;129,139p' src/helpers/BaseChatMesh.cpp`.
