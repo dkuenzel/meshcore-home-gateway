@@ -3625,6 +3625,32 @@ def test_every_card_that_reads_a_companions_presence_says_it_through_one_macro()
         assert "{%- set hours = " not in body
 
 
+def test_every_card_that_says_where_a_companion_is_says_it_in_the_same_words() -> None:
+    """ADR 0035, Positions in lists: Where everyone is on Overview and on Map and a chat page's
+    About say a position through one macro, position(): its place and since when, the time of
+    an ageing one, a last known one with how long ago and its zone, or no position. People and
+    devices says the position's age beside the presence while it is not current, in the same
+    words (ago(), position from). The cards find the zone by the same line."""
+    found = _defining("position")
+    assert len(found) == 3
+    (macro,) = {_macro(card, "position") for card in found}
+    assert macro.startswith("{%- macro position(r) -%}")
+    about = next(card for card in found if any("Change on Contacts" in t for t in card))
+    assert any('<tr><td>_("Where")</td><td>{{ position(r) }}</td></tr>' in t for t in about)
+    for card in found:
+        assert "{{ position(r) }}" in _outside_macros(card)
+    ages = _defining("ago")
+    assert len(ages) == 4  # and People and devices
+    assert len({_macro(card, "ago") for card in ages}) == 1
+    zones = {t for card in found for t in card if t.startswith("{%- for y in (states.zone")}
+    assert len(zones) == 1
+    (people,) = [card for card in ages if card not in found]
+    row = next(t for t in people if '_("Battery"): ' in t)
+    assert ' · _("Where"): _("position from {reported}")' in row
+    assert ' · _("Where"): {{ ago(r.last) }}' in row
+    assert row.index('_("Where")') < row.index('_("Battery")')
+
+
 def test_help_names_every_page_and_every_control() -> None:
     """Rule 8: Help names every view and every name and button label of the dashboard:
     Chats, Contacts, Map, Gateway, Settings, Write here, Return, then Send, and the others;
