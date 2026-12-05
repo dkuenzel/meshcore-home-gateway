@@ -33,25 +33,38 @@ this is the part that keeps them and acts on them.
   no advert, or the file could not take the time of the gateway's own) puts the section back. The
   advertiser starts its 10 minutes from the stored time of the last advert (`advert_at`), so that
   a restart does not allow one at once.
+* **The devices added during a window.** The contact manager tells `added` of each contact
+  added on a request; while a window is open it is listed in the section, written at once, the
+  newest first, and the contact manager includes it in telemetry. An entry goes when its contact
+  leaves the table (`contacts_read`, which a forget follows). While the window lasts, each advert
+  of a listed device (`advert_heard`) asks it again (`telemetry.ask_again`); at the window's end,
+  noticed at a request, a connect or a tick, the waivers not used go (`end_asking_again`). Each
+  entry shows its contact's last `contacts/<key>` document (`contact_document`: name, type,
+  presence, telemetry state) and when the radio last sent it a telemetry request
+  (`telemetry.asked_at`), refreshed at each tick. `added_total` counts in memory from the entries
+  stored at the start.
 * **The document** `enrolling`, retained: published when it changes (a request, the window's
-  end, an advert written, a press too, `advert_waiting`, the count of the last 24 hours), again
-  for each request taken, and at every broker connect.
+  end, an advert written, a press too, `advert_waiting`, the count of the last 24 hours, a
+  device listed or its contact's document), again for each request taken, and at every broker
+  connect.
 """
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any, Protocol
 
 from meshcore_home_gateway.advertiser import INTERVAL_S
 from meshcore_home_gateway.core import enrolling
 from meshcore_home_gateway.core.enrolling import Action, OwnSource, Stored
+from meshcore_home_gateway.core.mesh import Mesh
 from meshcore_home_gateway.mqtt.payloads import encode
 from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.observer import Publisher, observe
 from meshcore_home_gateway.state import EnrollingRecord
-from meshcore_home_gateway.views import AdvertSource, enrolling_document, iso
+from meshcore_home_gateway.views import AddedDevice, AdvertSource, enrolling_document, iso
 
 log = logging.getLogger(__name__)
 
@@ -68,6 +81,20 @@ class Adverts(Protocol):
     def next_at(self) -> float | None:
         """When the 10 minutes since the last advert end (wall clock); None once they are
         over."""
+
+
+class Asking(Protocol):
+    """The telemetry poller (ADR 0018), as Enrolling asks it about the devices added during a
+    window."""
+
+    def ask_again(self, key: str) -> None:
+        """Its advert during the window: due at once, its own flood gap waived once."""
+
+    def end_asking_again(self) -> None:
+        """The window ended: the waivers not used go."""
+
+    def asked_at(self, key: str) -> float | None:
+        """When the radio last sent it a telemetry request (wall clock), or None."""
 
 
 class Enrolling:
@@ -102,6 +129,14 @@ class Enrolling:
         # lasts, and None once it ended: the findings board
         self.on_key_changed: list[Callable[[str | None], None]] = []
         self._changed_key: str | None = None  # as last told
+        # the devices added during a window: the poller, with telemetry on
+        self.telemetry: Asking | None = None
+        self._contacts = topics.contacts + "/"
+        self._seen: dict[str, AddedDevice] = {}  # each contact's last `contacts/<key>` document
+        # the devices added during the open or the last window, also beyond ADDED_MAX: counted
+        # from the stored entries at the start
+        self._counted = {key for key, _ in self._stored.added}
+        self._open = enrolling.is_open(self._stored, wall_clock())  # as last noticed
 
     @property
     def advert_at(self) -> float | None:
@@ -116,6 +151,7 @@ class Enrolling:
         `retained` and the rate): the window changed and written at once, unless it is a copy;
         the first advert when the window opens; the document with its id, in any case."""
         mono, now = self._mono(), self._wall()
+        self._follow_window(now)  # one that ended since the last tick
         if enrolling.is_copy(request_id, self._last_request, mono):
             log.info("enrolling request %s ignored: a copy of the last one taken", request_id)
         else:
@@ -132,6 +168,7 @@ class Enrolling:
                 log.info("enrolling %s (request %s): closed", action, request_id)
                 self._advert(now, mono, attempt=False)
             self._key_finding(now)  # a window that opens ends it
+            self._follow_window(now)
         self._publish(now, force=True)
 
     # --- the radio's key and name ---------------------------------------------------------------
@@ -148,6 +185,7 @@ class Enrolling:
             _log_connect(before, after, profile_writes=profile_writes)
             self._put(after)
         self._key_finding(now)
+        self._follow_window(now)  # a new key closes it
         self._publish(now)
 
     # --- the status tick ------------------------------------------------------------------------
@@ -162,7 +200,8 @@ class Enrolling:
             self._put(settled)
         self._advert(now, mono)
         self._key_finding(now)  # it ends 7 days after the change
-        self._publish(now)
+        self._follow_window(now)
+        self._publish(now)  # with each entry's `asked_at`
 
     def republish(self) -> None:
         """The broker connected: the document again, as every retained one."""
@@ -185,6 +224,81 @@ class Enrolling:
             self._waiting = None
         elif attempt:
             self._waiting = adverts.own(source)
+
+    # --- the devices added during a window ------------------------------------------------------
+
+    def added(self, key: str) -> bool:
+        """The contact manager added `key` on a request: while a window is open, it is listed,
+        the newest first, and the section written at once; True then, and the contact manager
+        includes it in telemetry. False outside a window: it is only an add."""
+        now = self._wall()
+        self._follow_window(now)
+        after = enrolling.add(self._stored, key, now)
+        if after is None:
+            return False
+        self._stored = after
+        self._record.save(after)  # if not, the next write of the state file takes it
+        self._counted.add(key)
+        log.info("enrolling: contact %s added during the window", key[:12])
+        self._publish(now)
+        return True
+
+    def advert_heard(self, key: str) -> None:
+        """An advert of a contact, after the poller heard it: one added during the window,
+        while it is open, is asked again (`telemetry.ask_again`), unless it answered since."""
+        if self.telemetry is None or not self._listed(key):
+            return
+        self._follow_window(self._wall())
+        if self._open:
+            self.telemetry.ask_again(key)
+
+    def contact_document(self, topic: str, document: dict[str, Any] | None) -> None:
+        """A document the observer published (or cleared): a contact's is kept for the entry
+        of a device added during a window, which shows it at once."""
+        key = topic.removeprefix(self._contacts)
+        if key == topic or "/" in key:
+            return  # not a contact's document
+        if document is None:
+            self._seen.pop(key, None)
+        elif document.get("key") == key:
+            self._seen[key] = AddedDevice(
+                name=document.get("name"),
+                type=document.get("type"),
+                presence=document.get("presence"),
+                telemetry_state=document.get("telemetry_state"),
+            )
+        else:
+            return
+        if self._listed(key):
+            self._publish(self._wall())
+
+    def contacts_read(self, mesh: Mesh) -> None:
+        """The radio's contact table was read: an entry whose contact left it goes, as does what
+        is kept of that contact; the next write of the state file stores it."""
+        contacts = mesh.contacts
+        for key in [key for key in self._seen if key not in contacts]:
+            del self._seen[key]
+        self._counted.intersection_update(contacts)
+        gone = [key for key, _ in self._stored.added if key not in contacts]
+        if gone:
+            self._put(enrolling.drop(self._stored, gone))
+            log.info("enrolling: %d listed device(s) no longer contacts", len(gone))
+            self._publish(self._wall())
+
+    def _listed(self, key: str) -> bool:
+        return any(listed == key for listed, _ in self._stored.added)
+
+    def _follow_window(self, now: float) -> None:
+        """The window as it is now: once it ended, the waivers not used go (ADR 0038); a window
+        that opens lists no device yet."""
+        is_open = enrolling.is_open(self._stored, now)
+        if is_open == self._open:
+            return
+        self._open = is_open
+        if is_open:
+            self._counted = {key for key, _ in self._stored.added}
+        elif self.telemetry is not None:
+            observe(self.telemetry.end_asking_again)
 
     # --- the advertiser's ledger ----------------------------------------------------------------
 
@@ -258,7 +372,20 @@ class Enrolling:
             now,
             next_advert_at=enrolling.next_advert_at(self._stored, now, after),
             advert_waiting=self._waiting,
+            devices=self._devices(),
+            added_total=len(self._counted | {key for key, _ in self._stored.added}),
         )
+
+    def _devices(self) -> dict[str, AddedDevice]:
+        """What is known of each device listed: its contact's last document, and when the radio
+        last sent it a telemetry request."""
+        devices = {}
+        for key, _ in self._stored.added:
+            device = self._seen.get(key, AddedDevice())
+            if self.telemetry is not None:
+                device = replace(device, asked_at=self.telemetry.asked_at(key))
+            devices[key] = device
+        return devices
 
 
 def _log_connect(before: Stored, after: Stored, *, profile_writes: bool) -> None:

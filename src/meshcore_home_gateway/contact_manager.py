@@ -17,6 +17,12 @@ refused the write, the read-back disagrees, or the connection ended after the wr
 or the table read that shows the change (`added`, `removed`), which carries the request's id; a
 telemetry request in `excluded`, `included`, `refused` or `failed`.
 
+An add whose result arrives while a window of Enrolling is open (ADR 0038) is the household's
+act: Enrolling lists the device, and one of a type the gateway asks whose key the household did
+not exclude is included, as a telemetry request `on` would. A second event follows the add's
+own: `included`, or `failed` with `state_unwritable`, with the request `enrolling` and the add's
+id. A contact the radio's table gained by itself passes no request and is neither.
+
 The worker also clears the position a companion's record keeps from an older advert, once the
 gateway checked that its newest advert carries none (ADR 0035): the observer marks such contacts
 after each table read, beside the queue, never in it, and the worker takes one only while no
@@ -152,6 +158,9 @@ class ContactManager:
         self._retry_at: dict[str, float] = {}
         self._cleared_at: dict[str, float] = {}
         self._wake = asyncio.Event()
+        # Enrolling (ADR 0038), told of each contact added on a request: True while its window
+        # is open, which makes the device one added during it
+        self.enrolling_add: Callable[[str], bool] | None = None
 
     @property
     def manage(self) -> bool:
@@ -649,6 +658,44 @@ class ContactManager:
                 reason,
             )
         self._observer.request_done(_RESULT[job.kind], job.key, self._event(kind, job, reason))
+        if kind == "added":
+            self._enrolled(job)
+
+    def _enrolled(self, job: Job) -> None:
+        """An add during a window of Enrolling (ADR 0038): the device is included, after the
+        add's own result, if the gateway asks its type and the household did not exclude its
+        key: the excluded mark wins. A bug in Enrolling loses nothing but the inclusion."""
+        try:
+            during = self.enrolling_add is not None and self.enrolling_add(job.key)
+        except Exception:
+            log.exception("contact request %s: Enrolling failed", job.request_id)
+            return
+        tracked = self._observer.mesh.contacts.get(job.key)  # the table as read
+        if not during or tracked is None:
+            return
+        if tracked.node.node_type not in self._observer.telemetry_types:
+            return  # listed; never asked
+        if job.key in self._observer.exclusions.keys:
+            log.info("contact %s added during Enrolling: it stays excluded", job.key[:12])
+            return
+        kind, reason = self._include(job.key)
+        log.info(
+            "contact request %s add %s during Enrolling: %s%s",
+            job.request_id,
+            job.key[:12],
+            kind,
+            f" ({reason})" if reason else "",
+        )
+        self._observer.contact_result(
+            contact_event(
+                kind,
+                job.key,
+                tracked.node,
+                request="enrolling",
+                request_id=job.request_id,
+                reason=reason,
+            )
+        )
 
     # --- results --------------------------------------------------------------------------------
 

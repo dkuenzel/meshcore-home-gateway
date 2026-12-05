@@ -4,7 +4,8 @@ of what.
 The parts tell one another through lists of callables, each one a seam for the tests. All of them
 are connected here (`gateway`). Who tells, when, and the listeners in the order they are called:
 
-* `observer.on_contacts`, the radio's contact table was read: `devices.update`;
+* `observer.on_contacts`, the radio's contact table was read: `enrolling.contacts_read`, which
+  drops the devices added during a window that left the table; `devices.update`;
   `homie.contacts_read`, with `[homie] enabled`;
 * `observer.on_old_positions`, after each table read, the companions whose record keeps a
   position their newest checked advert lacks: `contacts.old_positions`, which clears them;
@@ -41,7 +42,12 @@ are connected here (`gateway`). Who tells, when, and the listeners in the order 
   than its new `max` and publishes it; after the discovery that follows Home Assistant's birth
   messages, at most one per ANNOUNCE_MIN_INTERVAL_S however many come: `drafts.republish`;
 * `observer.on_document` and `status.on_document`, a document was published (or cleared):
-  `homie.document`, with `[homie] enabled`;
+  `enrolling.contact_document` (the observer's only), for the entries of the devices added during
+  a window; `homie.document`, with `[homie] enabled`;
+* `contacts.enrolling_add`, a contact added on a request: `enrolling.added`, True while a window
+  is open, and the contact manager includes it in telemetry (ADR 0038);
+* `enrolling.telemetry`, with telemetry on: the poller, which asks a device added during the window
+  again at its advert and says when it last asked it;
 * a radio session's `on_contact_key`, the radio named a key: `inbox.contact_key`;
 * a radio session's `profile`, the connect reads the radio's settings: the radio profile
   (ADR 0020).
@@ -321,6 +327,20 @@ def _contacts(
     return contacts
 
 
+def _hear_enrolling(
+    observer: Observer,
+    enrolling: Enrolling,
+    contacts: ContactManager,
+    poller: TelemetryPoller | None,
+) -> None:
+    """The devices added during a window of Enrolling (ADR 0038): listed from the contact
+    manager's adds, kept with their contacts' documents, asked again by the poller."""
+    observer.on_contacts.append(enrolling.contacts_read)
+    observer.on_document.append(lambda topic, doc: observe(enrolling.contact_document, topic, doc))
+    contacts.enrolling_add = enrolling.added
+    enrolling.telemetry = poller
+
+
 def _adverts(
     bus: Bus,
     topics: Topics,
@@ -329,13 +349,16 @@ def _adverts(
     outbox: Delivery,
     *,
     findings: FindingsBoard,
+    observer: Observer,
+    contacts: ContactManager,
+    poller: TelemetryPoller | None,
     monotonic: Callable[[], float],
     wall_clock: Callable[[], float],
 ) -> tuple[Enrolling, Advertiser]:
     """Enrolling and the advertiser, which hand each other the gateway's own adverts and what
     became of them (ADR 0038). Enrolling first: it keeps the adverts' times across a restart,
     from which the advertiser starts its 10 minutes. The findings board hears of a new radio
-    key (the table above)."""
+    key, Enrolling of the contacts added during a window (the table above)."""
     enrolling = Enrolling(
         EnrollingRecord(store), bus, topics, monotonic=monotonic, wall_clock=wall_clock
     )
@@ -350,6 +373,7 @@ def _adverts(
         wall_clock=wall_clock,
     )
     enrolling.adverts = advertiser
+    _hear_enrolling(observer, enrolling, contacts, poller)
     return enrolling, advertiser
 
 
@@ -522,6 +546,9 @@ def gateway(
         radio,
         outbox,
         findings=status.findings,
+        observer=observer,
+        contacts=contacts,
+        poller=poller,
         monotonic=monotonic,
         wall_clock=wall_clock,
     )

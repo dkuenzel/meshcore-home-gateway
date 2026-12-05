@@ -24,6 +24,7 @@ from meshcore_home_gateway.core.model import (
     Target,
 )
 from meshcore_home_gateway.drafts import Drafts
+from meshcore_home_gateway.enrolling import Enrolling
 from meshcore_home_gateway.history import History
 from meshcore_home_gateway.mqtt.contact_devices import ContactDevices
 from meshcore_home_gateway.mqtt.homie import HomieDevice
@@ -37,6 +38,7 @@ from meshcore_home_gateway.state import (
     CompanionAges,
     ContactDeviceRecords,
     CurrentDocuments,
+    EnrollingRecord,
     ForgetJournal,
     JsonStateFile,
     RetainedKeys,
@@ -186,7 +188,8 @@ def test_a_forget_leaves_the_key_only_where_adr_0037_lists_it(tmp_path: Path) ->
     the contact manager, the devices, the refused commands), and the event says it ran. In the
     state file only the sections of STAYS name him: of his device only its removal, until Home
     Assistant's next start takes it, and of the ledger of commands only his newest command
-    time. His device, his Homie node and his draft are cleared on the broker."""
+    time; Enrolling's list of the devices added during a window (ADR 0038) no longer does. His
+    device, his Homie node and his draft are cleared on the broker."""
     clock = Clock(NOW)
     observer, bus = gateway_on(tmp_path, clock)
     store = run_state(tmp_path)
@@ -216,12 +219,25 @@ def test_a_forget_leaves_the_key_only_where_adr_0037_lists_it(tmp_path: Path) ->
         send=lambda _request: None,
         call_later=timers.call_later,
     )
+    enrolling = Enrolling(
+        EnrollingRecord(store), bus, TOPICS, monotonic=lambda: clock.now, wall_clock=clock
+    )
     devices.on_writable.append(drafts.contacts)
     observer.on_contacts.append(devices.update)
+    observer.on_contacts.append(enrolling.contacts_read)
     observer.on_contacts.append(lambda _mesh: homie.contacts_read())
+    observer.on_document.append(enrolling.contact_document)
     observer.on_document.append(homie.document)
     homie.connected()
     fill(tmp_path, observer, clock)
+    enrolling.request("on", "w1")  # both added during the window: written at once
+    assert enrolling.added(KEY)
+    assert enrolling.added(OTHER)
+    listed = JsonStateFile(tmp_path / "state.json").load()["enrolling"]["added"]
+    assert [entry[0] for entry in listed] == [
+        OTHER,
+        KEY,
+    ]
     timers.fire()
     drafts.request("contact", KEY, b'{"text": "see you, Dave"}', False)
     assert records.slugs.keys() == {KEY, OTHER}
@@ -269,6 +285,7 @@ def test_a_forget_leaves_the_key_only_where_adr_0037_lists_it(tmp_path: Path) ->
     assert set(data["command_timestamps"]) == {KEY, OTHER}
     assert everywhere(tmp_path, OTHER) == ["state.json", EXCLUSIONS_FILE]
     assert observer.exclusions.included == {OTHER}
+    assert [entry["key"] for entry in last(bus, f"{ROOT}/enrolling")["added"]] == [OTHER]
     devices.announce_all(birth=True)  # Home Assistant starts and takes the removal
     assert store.flush()
     data = JsonStateFile(tmp_path / "state.json").load()

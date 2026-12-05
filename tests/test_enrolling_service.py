@@ -30,6 +30,7 @@ from meshcore_home_gateway.state import EnrollingRecord, JsonStateFile
 from meshcore_home_gateway.views import iso
 from tests.bridge_harness import (
     ALICE,
+    BOB,
     NOW,
     FakeBus,
     fast_timers,  # noqa: F401 - autouse
@@ -39,8 +40,10 @@ from tests.bridge_harness import (
     scenario,
     until,
 )
-from tests.radio_emulator import SELF_KEY, EmulatedRadio
+from tests.radio_emulator import SELF_KEY, EmulatedContact, EmulatedRadio
 from tests.test_advertiser import Disk, ask, events, in_memory, on_disk, outcome, written
+from tests.test_contact_manager import request as contact_request
+from tests.test_contact_manager import result as contact_result
 
 ENROLLING = "meshcore/radio1/enrolling"
 
@@ -653,5 +656,260 @@ def test_the_finding_of_a_new_key_ends_7_days_after_the_change(tmp_path: Path) -
             clocks.advance(1)
             await tick(bridge)
             assert key_findings(bus) == []
+
+    scenario(main)
+
+
+# --- the devices added during a window ----------------------------------------------------------
+
+ALICE_KEY, BOB_KEY = ALICE.public_key.hex(), BOB.public_key.hex()
+# neither a target nor a command sender: they may be removed
+CAROL = EmulatedContact(bytes.fromhex("c5" * 32), "Carol")
+ERIN = EmulatedContact(bytes.fromhex("e7" * 32), "Erin")
+
+
+class Asking:
+    """The poller as Enrolling asks it (enrolling.Asking): what it was told, in order, and when
+    it last asked each key (`asked`, wall clock)."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, ...]] = []
+        self.asked: dict[str, float] = {}
+
+    def ask_again(self, key: str) -> None:
+        self.calls.append(("ask_again", key))
+
+    def end_asking_again(self) -> None:
+        self.calls.append(("end_asking_again",))
+
+    def asked_at(self, key: str) -> float | None:
+        return self.asked.get(key)
+
+
+def contact_document(bus: FakeBus, key: str) -> dict[str, Any] | None:
+    """The last `contacts/<key>` document, None if there is none or it was cleared."""
+    topic = f"meshcore/radio1/contacts/{key}"
+    published = [p for t, p, _ in bus.published if t == topic]
+    return json.loads(published[-1]) if published and published[-1] else None
+
+
+async def contacts_published(bus: FakeBus, *keys: str) -> None:
+    await until(lambda: all(contact_document(bus, key) is not None for key in keys))
+
+
+def listed(bus: FakeBus) -> list[str]:
+    return [entry["key"] for entry in document(bus)["added"]]
+
+
+def test_a_device_added_during_the_window_is_listed_at_once_with_its_contacts_document(
+    tmp_path: Path,
+) -> None:
+    """The newest first, written at once; each entry shows its contact's `contacts/<key>`
+    document, which the observer published before the add's result. Outside a window an add is
+    only an add."""
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (bridge, bus, _n):
+            await contacts_published(bus, ALICE_KEY, BOB_KEY)
+            assert bridge.enrolling.added(ALICE_KEY) is False
+            enrol(bus, "on", "a")
+            await taken(bus, "a")
+            assert listed(bus) == []
+            assert bridge.enrolling.added(ALICE_KEY) is True
+            assert bridge.enrolling.added(BOB_KEY) is True
+            assert on_disk(tmp_path).added == ((BOB_KEY, NOW), (ALICE_KEY, NOW))
+            entries = []
+            for key in (BOB_KEY, ALICE_KEY):
+                contact = contact_document(bus, key)
+                assert contact is not None
+                entries.append(
+                    {
+                        "key": key,
+                        "prefix": key[:12],
+                        "name": contact["name"],
+                        "type": "chat",
+                        "added_at": iso(NOW),
+                        "asked_at": None,  # telemetry is off: never asked
+                        "presence": contact["presence"],
+                        "telemetry_state": contact["telemetry_state"],
+                    }
+                )
+            assert [e["name"] for e in entries] == ["Bob", "Alice"]
+            assert document(bus)["added"] == entries
+            assert (document(bus)["added_total"], document(bus)["truncated"]) == (2, False)
+
+    scenario(main)
+
+
+def test_an_entry_follows_its_contacts_document(tmp_path: Path) -> None:
+    """A device's telemetry state as its contact's document shows it: excluded by the
+    household's switch, the entry says so at once."""
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+
+    async def main() -> None:
+        async with running(make_config(telemetry=True), radio, tmp_path) as (bridge, bus, _n):
+            bridge.enrolling.telemetry = Asking()  # no request goes to the radio
+            await contacts_published(bus, BOB_KEY)
+            enrol(bus, "on", "a")
+            await taken(bus, "a")
+            bridge.enrolling.added(BOB_KEY)
+            assert document(bus)["added"][0]["telemetry_state"] != "excluded"
+            contact_request(bus, "telemetry", {"telemetry": "off", "id": "x"}, key=BOB_KEY)
+            await contact_result(bus, "x")
+            assert document(bus)["added"][0]["telemetry_state"] == "excluded"
+
+    scenario(main)
+
+
+def test_asked_at_shows_a_request_from_the_add_on_and_follows_at_the_tick(tmp_path: Path) -> None:
+    """When the radio last sent the device a telemetry request: one before its add was not this
+    enrolment's (a contact removed and added again within a day); a later one shows at the next
+    tick, which does not change the document at every request."""
+    radio = EmulatedRadio(contacts=[ALICE])
+    asking = Asking()
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (bridge, bus, _n):
+            bridge.enrolling.telemetry = asking
+            asking.asked[ALICE_KEY] = NOW - 60
+            enrol(bus, "on", "a")
+            await taken(bus, "a")
+            bridge.enrolling.added(ALICE_KEY)
+            assert document(bus)["added"][0]["asked_at"] is None
+            asking.asked[ALICE_KEY] = NOW + 5
+            published = len(documents(bus))
+            await asyncio.sleep(0.05)
+            assert len(documents(bus)) == published
+            await tick(bridge)
+            assert document(bus)["added"][0]["asked_at"] == iso(NOW + 5)
+
+    scenario(main)
+
+
+def test_an_entry_goes_when_its_contact_leaves_the_table(tmp_path: Path) -> None:
+    """A removal takes the device from the list and `added_total`, and the next write of the
+    state file from the section; a forget writes it at once (tests/test_forget.py)."""
+    radio = EmulatedRadio(contacts=[ALICE, CAROL, ERIN])
+    carol, erin = CAROL.public_key.hex(), ERIN.public_key.hex()
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (bridge, bus, _n):
+            await contacts_published(bus, carol, erin)
+            enrol(bus, "on", "a")
+            await taken(bus, "a")
+            bridge.enrolling.added(carol)
+            bridge.enrolling.added(erin)
+            contact_request(bus, "remove", {"id": "rm"}, key=erin)
+            removed = await contact_result(bus, "rm")
+            assert removed["event_type"] == "removed"
+            assert listed(bus) == [carol]
+            assert document(bus)["added_total"] == 1
+            assert in_memory(tmp_path).added == ((carol, NOW),)
+            assert run_state(tmp_path).flush()  # the status tick's write
+            assert on_disk(tmp_path).added == ((carol, NOW),)
+
+    scenario(main)
+
+
+def test_at_a_restart_the_stored_entries_are_listed_and_one_no_longer_a_contact_goes(
+    tmp_path: Path,
+) -> None:
+    """The section keeps them; the first table read drops a device removed while the gateway
+    was stopped, and `added_total` counts from what is stored."""
+    added = ((BOB_KEY, NOW - 120), (ALICE_KEY, NOW - 300))
+    stored_before(tmp_path, Stored(started_at=NOW - 900, until=NOW + 900, id="a", added=added))
+    radio = EmulatedRadio(contacts=[ALICE])
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (_bridge, bus, _n):
+            await contacts_published(bus, ALICE_KEY)
+            await until(lambda: listed(bus) == [ALICE_KEY])
+            (entry,) = document(bus)["added"]
+            assert (entry["name"], entry["added_at"]) == ("Alice", iso(NOW - 300))
+            assert document(bus)["added_total"] == 1
+            assert in_memory(tmp_path).added == ((ALICE_KEY, NOW - 300),)
+
+    scenario(main)
+
+
+def test_a_new_window_lists_no_device_yet_and_the_closed_one_keeps_its_list(
+    tmp_path: Path,
+) -> None:
+    radio = EmulatedRadio(contacts=[ALICE])
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (bridge, bus, _n):
+            enrol(bus, "on", "a")
+            await taken(bus, "a")
+            bridge.enrolling.added(ALICE_KEY)
+            enrol(bus, "off", "b")
+            closed = await taken(bus, "b")
+            assert (closed["state"], listed(bus)) == ("off", [ALICE_KEY])
+            assert bridge.enrolling.added(ALICE_KEY) is False  # after the window: only an add
+            enrol(bus, "on", "c")
+            opened = await taken(bus, "c")
+            assert (opened["added"], opened["added_total"]) == ([], 0)
+            assert on_disk(tmp_path).added == ()
+
+    scenario(main)
+
+
+def test_added_total_counts_the_devices_beyond_the_16_listed(tmp_path: Path) -> None:
+    many = [EmulatedContact(bytes([0x10 + i]) * 32, f"Device {i}") for i in range(17)]
+    radio = EmulatedRadio(contacts=many)
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (bridge, bus, _n):
+            enrol(bus, "on", "a")
+            await taken(bus, "a")
+            for contact in many:
+                bridge.enrolling.added(contact.public_key.hex())
+            bridge.enrolling.added(many[16].public_key.hex())  # again: counted once
+            assert len(listed(bus)) == 16
+            assert listed(bus)[0] == many[16].public_key.hex()
+            assert (document(bus)["added_total"], document(bus)["truncated"]) == (17, True)
+
+    scenario(main)
+
+
+@pytest.mark.parametrize("end", ["off", "its_end", "new_key", "advert_after_its_end"])
+def test_an_advert_of_a_listed_device_asks_it_again_only_while_the_window_is_open(
+    tmp_path: Path, end: str
+) -> None:
+    """Each advert of a device added during the window, while it is open, asks it again; an
+    advert of another contact does not. Once the window ended, however that is noticed (a
+    request, the tick after its end, a new key at a connect, the next advert), the waivers not
+    used go, once, and an advert asks nothing."""
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+    clocks, asking = Clocks(), Asking()
+
+    async def main() -> None:
+        async with running(
+            make_config(), radio, tmp_path, monotonic=clocks.monotonic, wall_clock=clocks.wall
+        ) as (bridge, bus, _n):
+            service = bridge.enrolling
+            service.telemetry = asking
+            service.advert_heard(ALICE_KEY)  # no window
+            enrol(bus, "on", "a")
+            await taken(bus, "a")
+            service.added(ALICE_KEY)
+            service.advert_heard(BOB_KEY)  # not added during the window
+            service.advert_heard(ALICE_KEY)
+            service.advert_heard(ALICE_KEY)
+            assert asking.calls == [("ask_again", ALICE_KEY)] * 2
+            if end == "off":
+                enrol(bus, "off", "b")
+                await taken(bus, "b")
+            elif end == "its_end":
+                clocks.advance(WINDOW_S)
+                await tick(bridge)
+            elif end == "new_key":
+                service.connected("ee" * 32, "Bridge", True)
+            else:
+                clocks.advance(WINDOW_S)
+            service.advert_heard(ALICE_KEY)
+            await tick(bridge)
+            assert asking.calls == [("ask_again", ALICE_KEY)] * 2 + [("end_asking_again",)]
 
     scenario(main)
