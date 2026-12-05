@@ -177,29 +177,31 @@ setting was added for it.
   length nor the screen, and while it shows, the thread starts lower by its height
   ([platform-notes.md](platform-notes.md#home-assistant-dashboards)).
 * **A companion's state** ([ADR 0035](decisions/0035-the-companion-state-model.md)). Two macros say
-  it in the same words on every card that names a companion. `unheard()` says *Heard*: "not heard
+  it, each in the same words on every card that reads its fact. `unheard()` says *Heard*: "not heard
   for 3 h", in minutes, hours or days, or "not heard yet"; first on *Where everyone is* (*Overview*
-  and *Map*), before the position; after the time on *Contacts*; in a chat page's head in place of
-  "heard 10:31", with "since 10:31" in small print. `position()` says the position state, on
-  *Where everyone is* and in a chat page's *About*. *Contacts* names a position only while it is
-  not current, "Where: position from 10:31" or "Where: last known 3 h ago", before the battery.
-  The battery needs no age: Home Assistant shows it only while the answers are current
+  and *Map*), before the position; after the time on *Contacts*, in *People and devices* and in
+  *Sensors*; in a chat page's head in place of "heard 10:31", with "since 10:31" in small print.
+  `position()` says the position state, on *Where everyone is* and in a chat page's *About*.
+  *Contacts* names a position only while it is not current, "Where: position from 10:31" or "Where:
+  last known 3 h ago", before the battery. The battery needs no age: Home Assistant shows it only
+  while the answers are current
   ([ADR 0024](decisions/0024-telemetry-values-in-home-assistant-expire.md)). The advert fact keeps
-  its own card (*A companion no longer heard*, above). Precedence, highest first: the gateway
-  offline or its radio away (one line at the top, no companion raises a problem); a former contact
-  (on its chat page); `long_quiet`; `never`; the advert fact while the companion is `recent`;
-  `quiet`; the other facts (the battery, the position's age, an advert fact once the companion is
-  not `recent`); `heard`. The highest is the one message; what lies below it shows muted with its
-  age. So the advert fact is a problem while the companion was heard within the last day, `quiet`
-  included. The row reads the contact's `recent`, and the *Overview* problem the gateway's
-  `recent` attribute, which counts the same output of `core/companion.py`. *Where everyone is*
-  says "since 10:31" for a current position, "position from 10:31" in small print for an ageing
-  one, "last known 3 h ago" in small print for a last known one, with the zone it lies in, and "no
-  position" with the reason in the fold; a contact without *Last known position* (a gateway before
-  2.3, a repeater) keeps the words of 2.2. The map lists each companion's *Last known position*
-  beside its tracker, with `color: blue-grey` and `label_mode: icon`. Every icon has a word beside
-  it. The marks on every card, the advert fact among them, and the *now* and *trips* maps, are
-  #170.
+  its own card (*A companion no longer heard*, above), which lists its silent companions by the
+  gateway's `recent`, not by *Heard*, and counts their days itself, in the same words. Precedence,
+  highest first: the gateway offline or its radio away (one line at the top, no companion raises a
+  problem); a former contact (on its chat page); `long_quiet`; `never`; the advert fact while the
+  companion is `recent`; `quiet`; the other facts (the battery, the position's age, an advert fact
+  once the companion is not `recent`); `heard`. The highest is the one message; what lies below it
+  shows muted with its age. So the advert fact is a problem while the companion was heard within the
+  last day, `quiet` included. The status line and the card of a position broadcast to everyone both
+  read the gateway's `recent` attribute, which counts the same output of `core/companion.py`. *Where
+  everyone is* says "since 10:31" for a current position, "position from 10:31" in small print for
+  an ageing one, "last known 3 h ago" in small print for a last known one, with the zone it lies in,
+  and "no position" with the reason in the fold; a contact without *Last known position* (a gateway
+  before 2.3, a repeater) keeps the words of 2.2. The map lists each companion's *Last known
+  position* beside its tracker, with `color: blue-grey` and `label_mode: icon`. Every icon has a
+  word beside it. The marks on every card, among them the advert fact on a companion's row, which
+  will read the contact's `recent`, and the *now* and *trips* maps, are #170.
 * **What changes while the dashboard stays** comes from Markdown templates over the device registry:
   the contacts of this gateway (the contact devices whose via device is the gateway's), the heard
   nodes, the last contact event. What a card needs as fixed IDs is written when the dashboard is
