@@ -260,15 +260,13 @@ class Enrolling:
             return  # not a contact's document
         if document is None:
             self._seen.pop(key, None)
-        elif document.get("key") == key:
+        else:
             self._seen[key] = AddedDevice(
                 name=document.get("name"),
                 type=document.get("type"),
                 presence=document.get("presence"),
                 telemetry_state=document.get("telemetry_state"),
             )
-        else:
-            return
         if self._listed(key):
             self._publish(self._wall())
 
