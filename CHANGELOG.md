@@ -27,6 +27,12 @@ format, the command line and Home Assistant discovery are public interfaces
   the administrator that Home Assistant lists it under *Settings → System → Updates* with what it
   brings, a page only for the administrator. Make the dashboard again after the update (#185,
   [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments), amended).
+- The release plan refuses a setting whose default differs from the last release's while the
+  settings registry has no newer `Default` for it, so that the update review asks existing
+  installations about every changed default; the interface snapshot records the version of each
+  setting's newest `Default` (`since`)
+  ([ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md#amendments),
+  amended, #255).
 
 ### Changed
 
