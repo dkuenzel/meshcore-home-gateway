@@ -426,6 +426,9 @@ format, the command line and Home Assistant discovery are public interfaces
   it never asks about is still refused
   ([ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md#amendments),
   amended, #255).
+- *Settings* on the dashboard did not say that taking the recommended `[messages]
+  publish_channels = "targets"` deletes stored messages at the next start, as the installer's
+  dialog says; the chats' row says it now (#273). Make the dashboard again after the update.
 
 ## [2.3.0a3] - 2026-12-03
 

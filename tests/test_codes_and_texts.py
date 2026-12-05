@@ -29,6 +29,7 @@ from meshcore_home_gateway.core.settings import Concern, Effect
 from meshcore_home_gateway.texts import Text
 from tests.dashboard_rules import cards, msgids
 from tests.test_findings import ANONYMOUS, _everything, apt_config
+from tests.test_settings import TAKING
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = (ROOT / "src" / "meshcore_home_gateway" / "dashboard.yaml").read_text(encoding="utf-8")
@@ -248,6 +249,32 @@ def test_the_dashboard_words_every_code_of_a_list(name: str) -> None:
         for language, catalog in CATALOGS.items():
             missing = [t for t in texts if f"{DASHBOARD}\x04{t}" not in catalog]
             assert not missing, (name, code, language, missing)
+
+
+def _reviewed_keys(text: str) -> set[str]:
+    return set(re.findall(r"reviewed\('([\w.]+)'\)", text))
+
+
+def test_the_review_marks_on_settings_word_what_taking_each_card_s_keys_does() -> None:
+    """ADR 0036: Settings marks an open recommendation with what taking it does, as the
+    installer's dialog does; each card words every effect of its keys' recommendations but the
+    neutral one, from the registry's effect table."""
+    effects = {key: {effect for k, _, effect in TAKING if k == key} for key, _, _ in TAKING}
+    checked = 0
+    for card in cards(TEMPLATE):
+        text = "\n".join(card.lines)
+        keys = _reviewed_keys(text)
+        copies = re.findall(r"\{%-?\s*macro reviewed\(key\)(.*?)endmacro", text, re.DOTALL)
+        if not keys or not copies:
+            continue
+        expected = {e.value for key in keys for e in effects[key]} - {Effect.NEUTRAL.value}
+        worded = _compared(copies[0], "o.get('effect')")
+        assert expected <= set(worded) <= set(Effect) - {Effect.NEUTRAL}, (card.first, keys)
+        assert all(worded.values()), card.first
+        texts = [f"{DASHBOARD}\x04{t}" for found in worded.values() for t in found]
+        assert not _in_catalogs(texts), card.first
+        checked += 1
+    assert checked == 4
 
 
 def _items() -> Iterator[Item]:

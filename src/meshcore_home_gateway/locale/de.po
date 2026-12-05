@@ -4730,6 +4730,12 @@ msgstr "Ein solcher Kontakt kann aus der Ferne die Einstellungen des Funkgeräts
 #. since is a version, such as 2.3.0; reason says why, a sentence
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "Taking it deletes stored data at the next start."
+msgstr "Übernehmen löscht beim nächsten Start gespeicherte Daten."
+
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "Taking it gives someone a right."
 msgstr "Übernehmen gibt jemandem ein Recht."
 

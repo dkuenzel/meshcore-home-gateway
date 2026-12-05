@@ -4726,6 +4726,12 @@ msgstr ""
 #. since is a version, such as 2.3.0; reason says why, a sentence
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
+msgid "Taking it deletes stored data at the next start."
+msgstr ""
+
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
 msgid "Taking it gives someone a right."
 msgstr ""
 
