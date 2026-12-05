@@ -29,7 +29,7 @@ from meshcore_home_gateway.core.mesh import NODE_TYPES
 from meshcore_home_gateway.core.model import DeliveryState
 from meshcore_home_gateway.mqtt.discovery import DOCUMENTATION_URL, PROFILE_STATES
 from meshcore_home_gateway.protocol.links import _INVISIBLE
-from meshcore_home_gateway.views import _TELEMETRY_MODES, SELF_ADVERT_REASONS
+from meshcore_home_gateway.views import _TELEMETRY_MODES, ADVERT_WAITING, SELF_ADVERT_REASONS
 from tests import text_widths
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -78,6 +78,7 @@ MAPPINGS = (
     "audience",
     "node",
     "cause",
+    "waits",
 )
 # rule 8: mappings whose words need no explanation: the names of the months
 SELF_EVIDENT = frozenset({"mon"})
@@ -220,13 +221,48 @@ QUOTES: dict[str, tuple[str, ...]] = {
     ): ("Contacts",),
     (
         "On: everyone who uses Home Assistant here can make the radio send its advert to the "
-        "radios nearby (Contacts)."
-    ): ("Contacts",),
+        "radios nearby and switch on Enrolling (Contacts)."
+    ): ("Contacts", "Enrolling"),
     "The gateway cannot use its radio for this now; Gateway shows why.": ("Gateway",),
     (
         "Ask for position and battery: on means the gateway asks this device for both now and "
         "then. Change it on Contacts. The words after on or off say how the device answers:"
     ): ("Ask for position and battery", "Contacts"),
+    # Enrolling (ADR 0038): its block on Contacts, its finding, its help and its setting
+    "Enrolling a new device": ("Enrolling",),
+    (
+        "The radio has a new key, {prefix}…: if it was reset or replaced on purpose, switch on "
+        "Enrolling, so that your companions add this home again, and add them again; if nobody "
+        "did, ask your administrator first."
+    ): ("Enrolling",),
+    "The line goes once Enrolling is switched on, or after 7 days.": ("Enrolling",),
+    (
+        "Your administrator turned Enrolling off for Home Assistant; the QR code below still works."
+    ): ("Enrolling",),
+    "30 minutes more keeps it on longer, until {latest} at the latest.": ("30 minutes more",),
+    (
+        "This home keeps no list of nodes heard: paste the new device's key or contact link into "
+        "Add by key or contact link below."
+    ): ("Add by key or contact link",),
+    (
+        "Pick the new device in Add at once below once its digits match its own screen. If it is "
+        "not there, paste its key or contact link into Add by key or contact link."
+    ): ("Add by key or contact link",),
+    "How Enrolling works": ("Enrolling",),
+    (
+        "Switched on, it lasts 30 minutes; 30 minutes more keeps it on longer, up to 2 hours after "
+        "it was switched on. Then it goes off by itself."
+    ): ("30 minutes more",),
+    (
+        "A device added while it is on is asked for its position and battery soon, and again at "
+        "each of its adverts until it goes off; Ask for position and battery stays on for it "
+        "afterwards. A device someone turned off there before stays off."
+    ): ("Ask for position and battery",),
+    "The other reasons are as for Advert to radios nearby.": ("Advert to radios nearby",),
+    (
+        "On Contacts, under Enrolling a new device: for 30 minutes, this home's radio announces "
+        "itself to the radios nearby, so that a new device can add this home."
+    ): ("Contacts", "Enrolling"),
 }
 # rule 16: the labels a text may name without quote marks, by their English words: the buttons,
 # and the controls, headings and column of Contacts and the map. A text that names one, as a
@@ -246,6 +282,8 @@ NAMED: tuple[str, ...] = (
     "Show again",
     "Where everyone is",
     "Advert to radios nearby",
+    "Enrolling",
+    "30 minutes more",
 )
 # rule 16: the texts that say a word of NAMED in its plain sense: text -> those words
 PLAIN: dict[str, tuple[str, ...]] = {
@@ -704,6 +742,7 @@ def rule_2(template: str, source: Any, loaded: Any, household: Household) -> lis
         "mon": [str(n) for n in range(1, 13)],
         "node": list(NODE_TYPES.values()),
         "cause": [*SELF_ADVERT_REASONS, "table_full"],  # the radio's one refusal of an advert
+        "waits": list(ADVERT_WAITING),  # why a window's next advert waits (ADR 0038)
     }
     found = []
     for card in cards(template):

@@ -85,11 +85,14 @@ ADVERT = f"set e = 'event.{PREFIX}_advert'"
 
 
 def rows(view: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """The guarded rows of a page, by the entity they show or press."""
+    """The guarded rows of a page's contacts, by the entity they show or press: not the
+    gateway's own row of Enrolling, *30 minutes more* (ADR 0038)."""
     found = {}
     for node in [n for n in walk(view) if n.get("type") == "conditional"]:
         row = node["row"]
-        found[row.get("entity") or row["tap_action"]["target"]["entity_id"]] = node
+        entity = row.get("entity") or row["tap_action"]["target"]["entity_id"]
+        if not entity.endswith("_enrolling_extend"):
+            found[entity] = node
     return found
 
 

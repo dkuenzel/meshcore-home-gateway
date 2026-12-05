@@ -650,8 +650,9 @@ async def test_the_dashboard_loads_as_a_yaml_mode_dashboard(
             and id(c) not in rows
             and c.get("heading") != ""  # the badges' own heading on Contacts has no title
         ]
-        # the headings of every page, Hidden contacts, Advert to radios nearby
-        assert len(titles) == 34, titles
+        # the headings of every page, Hidden contacts, Advert to radios nearby, Enrolling a new
+        # device (ADR 0038)
+        assert len(titles) == 35, titles
         for title in titles:
             if language == "xx":
                 assert title.startswith("‹xx: ")
@@ -747,7 +748,8 @@ async def test_the_dashboard_uses_only_the_frontends_cards(
     assert {s["type"] for s in sections} <= SECTIONS
     used = {c["type"] for s in sections for c in walk(s["cards"])}
     used |= {c["type"] for v in views for c in walk(v.get("footer", {}).get("card", {}))}
-    # no map: no tracker; button: a heading's badges; vertical-stack: a chat page's footer
+    # no map: no tracker; button: a heading's badges; vertical-stack: a chat page's footer;
+    # conditional: the row of Enrolling's 30 minutes more (ADR 0038), no contact's
     assert used == {
         "heading",
         "markdown",
@@ -756,6 +758,7 @@ async def test_the_dashboard_uses_only_the_frontends_cards(
         "history-graph",
         "button",
         "vertical-stack",
+        "conditional",
     }
     assert used <= CARDS
     assert problems(caplog) == []

@@ -33,7 +33,7 @@ from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.outbox import Delivery
 from meshcore_home_gateway.protocol.codes import NodeType
 from meshcore_home_gateway.state import ContactDeviceRecords, JsonStateFile
-from meshcore_home_gateway.views import SELF_ADVERT_REASONS
+from meshcore_home_gateway.views import ADVERT_WAITING, SELF_ADVERT_REASONS
 from tests import dashboard_rules as rules
 from tests.i18n_helpers import PSEUDO_MARK, compiled, pseudo, speaking
 from tests.test_contact_devices import (
@@ -434,7 +434,8 @@ def test_the_switches_and_remove_buttons_are_guarded_rows_of_the_state(tmp_path:
     """IMP-049: each contact's switch and remove button from the state, each as a
     row whose guard pins it to this gateway and to the contact's key (rule 3); a remove asks
     first, naming the contact; a slug the gateway never gives is left out; without any, a line
-    says so. The card of 2.0, a fixed list of IDs, is gone."""
+    says so. The card of 2.0, a fixed list of IDs, is gone. The gateway's own row of Enrolling
+    is no contact's (EXTEND)."""
     zed = DAVE
 
     def record(slug: str, **components: str) -> dict[str, object]:
@@ -455,7 +456,9 @@ def test_the_switches_and_remove_buttons_are_guarded_rows_of_the_state(tmp_path:
     rows = [
         (n["row"], n["conditions"][0]["value_template"])
         for n, _ in rules.nodes(contacts)
-        if isinstance(n, dict) and n.get("type") == "conditional"
+        if isinstance(n, dict)
+        and n.get("type") == "conditional"
+        and n["row"].get("entity") != EXTEND
     ]
     switches = [row["entity"] for row, _ in rows if "entity" in row]
     removes = [row["tap_action"]["target"]["entity_id"] for row, _ in rows if "entity" not in row]
@@ -472,7 +475,7 @@ def test_the_switches_and_remove_buttons_are_guarded_rows_of_the_state(tmp_path:
     text, _ = dashboard.dashboard(config(), tmp_path)
     assert "No contact can be asked yet." in text
     assert "No contact can be removed here." in text
-    assert "type: conditional" not in text
+    assert text.count("type: conditional") == 1  # EXTEND's, no contact's
 
 
 # ADR 0037: Remove forgets; what goes, what stays, and Home Assistant's own history
@@ -507,7 +510,11 @@ def test_removing_says_what_goes_and_what_stays(tmp_path: Path, removable: bool)
     state.write_text(json.dumps({"ha_contact_devices": {"announced": announced}}), encoding="utf-8")
     text, _ = dashboard.dashboard(config(), tmp_path)
     contacts = next(v for v in rules.load(text)["views"] if v["path"] == "contacts")
-    rows = [n["row"] for n, _ in rules.nodes(contacts) if isinstance(n, dict) and "row" in n]
+    rows = [
+        n["row"]
+        for n, _ in rules.nodes(contacts)
+        if isinstance(n, dict) and "row" in n and n["row"].get("entity") != EXTEND
+    ]
     asked = [r["tap_action"]["confirmation"]["text"] for r in rows if "tap_action" in r]
     assert asked == (
         [
@@ -1172,7 +1179,7 @@ def test_the_shipped_template_keeps_its_rules() -> None:
         "what",
     } <= names
     assert {line for _, line in _lines(template) if rules.NUM_MACRO.search(line)} == {NUM}
-    assert template.count(MACRO) == 44
+    assert template.count(MACRO) == 46
     assert template.count(NUM) == 7
     # the number fields of rule 22: those the template sets through num()
     assert {
@@ -1274,7 +1281,7 @@ def _cards(template: str) -> Iterator[list[str]]:
 def test_every_card_that_prints_a_value_defines_the_macro_first() -> None:
     """After a problem card's class (rule 9)."""
     printing = [card for card in _cards(shipped()) if any(re.search(r"\bm\(", t) for t in card)]
-    assert len(printing) == 44
+    assert len(printing) == 46
     assert all(card[_CLASS.fullmatch(card[0]) is not None] == MACRO for card in printing)
     assert sum(_CLASS.fullmatch(card[0]) is not None for card in printing) == 8
 
@@ -1601,6 +1608,8 @@ def household(directory: Path) -> ContactDeviceRecords:
 
 
 GW = "meshcore_home_gateway_radio1"
+# the gateway's own guarded row on Contacts, Enrolling's 30 minutes more (ADR 0038): no contact's
+EXTEND = f"button.{GW}_enrolling_extend"
 
 
 def test_the_chats_list_is_the_targets_then_the_people(tmp_path: Path) -> None:
@@ -1987,6 +1996,54 @@ def test_the_findings_card_words_a_new_radio_key_with_its_digits() -> None:
     assert "{prefix}…" in branch
 
 
+ENROLLING = re.compile(r"@gw@_enrolling\w*")
+# the keys of the enrolling document the block reads (views.enrolling_document)
+ENROLLING_READ = (
+    "started_at",
+    "until",
+    "until_max",
+    "advert_at",
+    "next_advert_at",
+    "advert_waiting",
+    "adverts_24h",
+    "adverts_max_24h",
+    "added",
+    "added_total",
+)
+
+
+def test_the_enrolling_block_is_one_range_under_add_or_remove() -> None:
+    """ADR 0038: the block *Enrolling* on Contacts stands under Add or remove, above Add a
+    contact, as one range of the template that alone names the switch and its button. The
+    finding radio_key_changed is its first card, above the switch. Its waiting reasons have
+    words for each of views.ADVERT_WAITING; the cap, the times and the devices come from the
+    document, the window's nodes by their heard_at against started_at, "asked, no answer yet"
+    by asked_at; names pass name_or(), and no text holds the cap as a number."""
+    template = shipped()
+    contacts = rules._view_ranges(template)["contacts"]
+    start = contacts.index('heading: _("Enrolling a new device")')
+    end = contacts.index('heading: _("Add a contact")')
+    assert contacts.index('heading: _("Add or remove")') < start
+    block = contacts[start:end]
+    assert ENROLLING.findall(template) == ENROLLING.findall(block)
+    assert {"@gw@_enrolling", "@gw@_enrolling_extend"} <= set(ENROLLING.findall(block))
+    assert block.index("== 'radio_key_changed'") < block.index("- entity: switch.@gw@_enrolling")
+    (card,) = [c for c in rules.cards(block) if "waits" in rules.macros(c)]
+    parameter, lines = rules.macros(card)["waits"]
+    given = re.findall(rf"\b{parameter} == '(\w+)'", "\n".join(lines))
+    assert sorted(given) == sorted(ADVERT_WAITING)
+    text = "\n".join(card.lines)
+    for key in ENROLLING_READ:
+        assert f"state_attr(e, '{key}')" in text, key
+    assert "state_attr('sensor.@gw@_nodes', 'nodes')" in text
+    assert "(n.get('heard_at') or '') | as_datetime(default=none)" in text
+    assert "t >= started" in text
+    assert "s == 'waiting' and x.get('asked_at')" in text
+    assert "{{ name_or(x.get('name'), x.get('prefix')) }}" in text
+    assert "{{ name_or(n.get('name'), '\u2013') }}" in text
+    assert not [t for t in rules.msgids(block) if re.search(r"\b12\b", t)]
+
+
 PROBLEM_AT = ("problem", "radio")
 
 
@@ -2137,6 +2194,7 @@ def test_every_link_resolves_to_a_page_of_this_dashboard() -> None:
         "#privacy",
         "#adding-and-removing-contacts",
         "#commands-from-a-companion",
+        "#enrolling",
     )
     sections = {guide + anchor for anchor in anchors}
     assert {link for link in links if link.startswith("http")} == sections
@@ -3003,7 +3061,7 @@ def test_the_asking_words_are_the_chat_pages_words() -> None:
     chat page does, word for word; Help explains them too. No card says "excluded" for a
     companion nobody included."""
     found = [card for card in _cards(shipped()) if any("macro telemetry(v)" in t for t in card)]
-    assert len(found) == 3  # People and devices, Sensors, a chat page's About
+    assert len(found) == 4  # People and devices, Sensors, Enrolling, a chat page's About
 
     def macro(card: list[str]) -> str:
         at = next(i for i, t in enumerate(card) if "macro telemetry(v)" in t)
@@ -3064,9 +3122,13 @@ def test_contacts_lists_people_then_asks_adds_and_removes() -> None:
         "./help",
     ]
     add = kinds(contacts).index("heading Add or remove")
-    assert kinds(contacts)[add : add + 11] == [
+    assert kinds(contacts)[add : add + 15] == [
         "heading Add or remove",
         "markdown",  # why adding or removing does not work now
+        "heading Enrolling a new device",  # ADR 0038
+        "markdown",  # the finding radio_key_changed, a line above the block
+        "entities",  # Enrolling and 30 minutes more
+        "markdown",  # the steps, the nodes heard and the devices added
         "heading Add a contact",
         "entities",
         "markdown",  # the result and the Return line
@@ -3079,6 +3141,7 @@ def test_contacts_lists_people_then_asks_adds_and_removes() -> None:
     ]
     subtitles = [c for s in contacts["sections"] for c in s["cards"] if c["type"] == "heading"]
     assert {c["heading"] for c in subtitles if c.get("heading_style") == "subtitle"} == {
+        "Enrolling a new device",
         "Add a contact",
         "Let someone add this home",
         "Remove a contact",
@@ -3194,6 +3257,8 @@ def test_settings_show_whether_the_advert_button_can_be_pressed() -> None:
         "{% else %}\u2013{% endif %}<br><small>"
     ) in settings
     assert "<code>[homeassistant]</code> <code>radio_controls</code>" in settings
+    # the setting covers Enrolling too (ADR 0038): its explanation names the switch
+    assert "and switch on Enrolling (Contacts). <code>[homeassistant]</code>" in settings
 
 
 def test_adding_by_key_says_return_and_never_enter() -> None:

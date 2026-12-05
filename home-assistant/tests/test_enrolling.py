@@ -8,11 +8,18 @@ the document as its attributes, names from the mesh as text; the button's availa
 window; both unavailable while the gateway is offline and with `[homeassistant] radio_controls`
 or `controls` off, never removed; that Home Assistant starting again presses and switches
 nothing; the German names.
+
+The block *Enrolling a new device* on the dashboard's Contacts page, rendered strictly as the
+frontend asks for it and shown as a household user's browser shows it (test_contacts.py): the
+switch and *30 minutes more*, until when it is on, the steps with their state, the nodes heard
+since it was switched on and the devices added, what replaces them, and names from the mesh as
+text.
 """
 
 from __future__ import annotations
 
 import importlib.util
+import time
 from dataclasses import replace
 from pathlib import Path
 from types import ModuleType
@@ -23,6 +30,7 @@ from ha_plugin import CLIENT_ID
 from homeassistant.auth.const import GROUP_ID_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 from test_contract import (
     CONFIG,
     PREFIX,
@@ -32,15 +40,44 @@ from test_contract import (
     device,
     entity_ids,
     fire,
+    make_config,
     problems,
     state_document,
 )
 
 from meshcore_home_gateway import i18n
 from meshcore_home_gateway.config import Config
-from meshcore_home_gateway.core.enrolling import ADDED_MAX, LONGEST_S, WINDOW_S, Stored
+from meshcore_home_gateway.core.enrolling import (
+    ADDED_MAX,
+    DAILY_CAP,
+    LONGEST_S,
+    WINDOW_S,
+    Stored,
+)
+from meshcore_home_gateway.core.mesh import Heard, Mesh, Node
+from meshcore_home_gateway.core.model import Position
+from meshcore_home_gateway.findings_board import FindingsBoard
 from meshcore_home_gateway.mqtt.discovery import discovery_payload, discovery_topic
-from meshcore_home_gateway.views import AddedDevice, enrolling_document
+from meshcore_home_gateway.views import (
+    ADVERT_WAITING,
+    AddedDevice,
+    config_document,
+    enrolling_document,
+    nodes_document,
+)
+from test_contact_devices import ALICE_NODE, COMPANION
+from test_contacts import entities_card, household_page, walk, with_settings
+from test_dashboard import (
+    card,
+    cards,
+    form_findings,
+    page,
+    render,
+    said,
+    shows_nothing,
+    speaking,
+    topics_of,
+)
 
 SWITCH, BUTTON = f"switch.{PREFIX}_enrolling", f"button.{PREFIX}_enrolling_extend"
 REQUEST = "meshcore/radio1/advert/send"
@@ -296,4 +333,511 @@ async def test_the_enrolling_entities_have_german_names(
     assert hass.states.get(BUTTON).attributes["friendly_name"] == (
         f"{device_name} Anlernen: 30 Minuten mehr"
     )
+    assert problems(caplog) == []
+
+
+# --- the block on Contacts (ADR 0038) -----------------------------------------------------------
+
+BLOCK = "macro waits(v)"  # its card: the steps, the nodes heard and the devices added
+NEW_KEY = "== 'radio_key_changed'"  # the line above it
+KEY = "c3c3c3c3"  # the first digits of the radio's key (test_contract.RADIO_KEY)
+OFF = (
+    "Off. Switch it on while the new device is with you: for 30 minutes, this home's radio "
+    "announces itself to the radios nearby every 10 minutes, and a device added meanwhile is "
+    "asked for its position and battery."
+)
+ON_DEVICE = (
+    "in the MeshCore app, add this home from the nodes it heard, allow it telemetry, then "
+    "press Advert."
+)
+KEY_LINE = (
+    "In the app, this home's radio has a key that starts with {key}. A node with this name and "
+    "another key is someone else."
+)
+WHO = "Everyone who uses Home Assistant here can switch it on."
+PICK = (
+    "Pick the new device in Add at once below once its digits match its own screen. If it is "
+    "not there, paste its key or contact link into Add by key or contact link."
+)
+NO_ANSWER = (
+    "asked, no answer yet: on the device, check that it added this home and allows it "
+    "telemetry, then press Advert"
+)
+# the reasons the block words itself; the others are the advert line's words (test_contacts.py)
+WAITING = {
+    "daily_cap": "the limit of adverts in 24 hours is reached",
+    "state_file": "the gateway's state file cannot be written",
+    "messages_waiting": "messages are on their way",
+    "clock_ahead": "the radio's clock is ahead",
+    "no_radio": "no radio",
+    "advert_location": "the radio would send its position",
+}
+
+
+def clock(at: float) -> str:
+    """A time as the block says it: the clock time in Home Assistant's time zone."""
+    return dt_util.as_local(dt_util.utc_from_timestamp(at)).strftime("%H:%M")
+
+
+def opened_at(start: float, **fields: Any) -> Stored:
+    """A window opened at `start` whose first advert went a second later."""
+    return Stored(
+        started_at=start,
+        until=start + WINDOW_S,
+        id="ha-1a2b3c4d",
+        adverts=(start + 1,),
+        advert_at=start + 1,
+        **fields,
+    )
+
+
+def heard(*nodes: tuple[str, str, float, bool]) -> dict[str, Any]:
+    """The `nodes` document of these nodes, each heard by its advert at its time, which carries
+    a position or not."""
+    mesh = Mesh()
+    for key, name, at, position in nodes:
+        node = Node(key, name, COMPANION, position=Position(52.1, 9.1) if position else None)
+        mesh.node_heard(node, Heard(at, "advert"), advert=True)
+    return nodes_document(mesh)
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+async def test_the_block_offers_the_switch_and_the_steps_while_it_is_off(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    language: str,
+) -> None:
+    """Off, and before the first document: the switch for a household user, without *30
+    minutes more*; what switching it on does, the step on the new device with the first digits
+    of this home's key, and in the help that everyone here can switch it on. No step of this
+    home's adverts and no list."""
+    config = speaking(language, monkeypatch)
+    loaded, viewer = await household_page(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
+    view = page(loaded, "contacts")
+    block = card(cards(loaded, "contacts"), BLOCK)
+    row = entities_card(view, SWITCH)
+    (extend,) = [r for r in walk(row) if r.get("type") == "conditional"]
+    steps = (
+        f"<div>{said(config, OFF)}</div>\n"
+        f"<div><b>{said(config, 'On the new device')}</b>: {said(config, ON_DEVICE)}</div>\n"
+        f"<div>{said(config, KEY_LINE, key=KEY)}</div>\n"
+        "<details><summary>" + said(config, "How Enrolling works") + "</summary>"
+    )
+    for published in (None, document(Stored()), document(CLOSED, NOW + 600)):
+        if published is not None:
+            await fire(hass, topics_of(config).enrolling, published)
+        assert await viewer.shown(view, row)
+        assert not await viewer.shown(view, extend)
+        output = render(hass, block)
+        assert output.startswith(steps)
+        assert said(config, WHO) in output
+        assert said(config, "This home announces itself") not in output
+        assert "<ul>" not in output.split("<details>")[0]
+    assert problems(caplog) == []
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+async def test_while_it_is_on_the_block_says_until_when_and_how_this_home_announces_itself(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    language: str,
+) -> None:
+    """On: until when, and how much longer *30 minutes more* can keep it on, with its row;
+    the last advert of the window and the next, the count against the cap from the document;
+    each reason the next advert waits in words, one added later as its code. At its longest the
+    row and the line about it go."""
+    config = speaking(language, monkeypatch)
+    loaded, viewer = await household_page(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
+    view = page(loaded, "contacts")
+    block = card(cards(loaded, "contacts"), BLOCK)
+    (extend,) = [r for r in walk(entities_card(view, SWITCH)) if r.get("type") == "conditional"]
+    topics = topics_of(config)
+    start = float(int(time.time())) - 120
+    opened = opened_at(start)
+    now = start + 60
+    await fire(hass, topics.enrolling, enrolling_document(opened, now, next_advert_at=start + 601))
+    assert await viewer.shown(view, extend)
+    until = said(config, "On until {until}.", until=clock(start + WINDOW_S))
+    longer = said(
+        config,
+        "30 minutes more keeps it on longer, until {latest} at the latest.",
+        latest=clock(start + LONGEST_S),
+    )
+    output = render(hass, block)
+    assert output.startswith(f"<div><b>{until}</b> {longer}</div>\n")
+    announces = "<div><b>" + said(config, "This home announces itself") + "</b>: "
+    last = said(config, "last advert at {last}.", last=clock(start + 1))
+    count = said(
+        config, "{count} of at most {most} adverts in 24 hours.", count="1", most=str(DAILY_CAP)
+    )
+    following = said(config, "Next from {next}.", next=clock(start + 601))
+    assert f"{announces}{last} {following} {count}</div>\n" in output
+    for reason, words in WAITING.items():
+        published = enrolling_document(opened, now, advert_waiting=reason)
+        await fire(hass, topics.enrolling, published)
+        waiting = said(config, "Waiting: {reason}.", reason=said(config, words))
+        assert f"{announces}{last} {waiting} {count}</div>\n" in render(hass, block), reason
+    for reason in ADVERT_WAITING:
+        await fire(hass, topics.enrolling, enrolling_document(opened, now, advert_waiting=reason))
+        assert "<code>" not in render(hass, block), reason
+    await fire(hass, topics.enrolling, enrolling_document(opened, now, advert_waiting="later"))
+    later = said(config, "Waiting: {reason}.", reason="<code>later</code>")
+    assert f"{last} {later} {count}</div>" in render(hass, block)
+    longest = replace(opened, until=start + LONGEST_S)
+    await fire(hass, topics.enrolling, enrolling_document(longest, now))
+    assert not await viewer.shown(view, extend)
+    until = said(config, "On until {until}.", until=clock(start + LONGEST_S))
+    assert render(hass, block).startswith(f"<div><b>{until}</b></div>\n")
+    first = replace(opened, adverts=(), advert_at=start - 3600)  # an hour before: not this one's
+    await fire(hass, topics.enrolling, enrolling_document(first, now, advert_waiting="no_radio"))
+    waiting = said(config, "Waiting: {reason}.", reason=said(config, "no radio"))
+    none = said(config, "no advert yet.")
+    count = said(
+        config, "{count} of at most {most} adverts in 24 hours.", count="0", most=str(DAILY_CAP)
+    )
+    assert f"{announces}{none} {waiting} {count}</div>" in render(hass, block)
+    assert problems(caplog) == []
+
+
+async def test_the_nodes_heard_since_it_was_switched_on_are_listed_with_add_beside_them(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """While it is on, the nodes heard since it was switched on, the newest first, each by its
+    label's digits and its name and whether its adverts carry its position; ten of them and how
+    many more, no look-alike; then how to add the new device with the controls of Add a
+    contact under the block. Not one heard before, and none while it is off."""
+    config = make_config()
+    loaded, _ = await household_page(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
+    block = card(cards(loaded, "contacts"), BLOCK)
+    topics = topics_of(config)
+    start = float(int(time.time())) - 600
+    await fire(hass, topics.enrolling, document(opened_at(start), start + 60))
+    nodes = heard(
+        ("d1" * 32, "Before", start - 60, False),
+        ("d2" * 32, "Dora", start + 30, False),
+        ("d3" * 32, "Eve", start + 60, True),
+    )
+    await fire(hass, topics.nodes, nodes)
+    output = render(hass, block)
+    listed = (
+        f"<div><b>Nodes heard since {clock(start)}:</b></div>\n"
+        f"<ul><li><code>{'d3' * 6}…{'d3' * 4}</code> <bdi>Eve</bdi>"
+        " · its adverts carry its position</li>"
+        f"<li><code>{'d2' * 6}…{'d2' * 4}</code> <bdi>Dora</bdi>"
+        " · no position in its adverts</li></ul>\n"
+        f"<div>{PICK}</div>\n"
+    )
+    assert listed in output
+    assert "Before" not in output
+    nodes["nodes"][0]["look_alike"] = True  # Eve imitates a contact: not offered
+    await fire(hass, topics.nodes, nodes)
+    assert "<bdi>Eve</bdi>" not in render(hass, block)
+    many = [(f"{0xE0 + i:02x}" * 32, f"Node {i}", start + 10 + i, False) for i in range(12)]
+    await fire(hass, topics.nodes, heard(*many))
+    output = render(hass, block)
+    assert output.count("<li><code>") == 10
+    assert "<li>and 2 more</li></ul>" in output
+    assert "<bdi>Node 11</bdi>" in output
+    assert "<bdi>Node 1</bdi>" not in output  # the oldest two not listed
+    await fire(hass, topics.nodes, heard())
+    assert f"<div><b>Nodes heard since {clock(start)}:</b> none yet.</div>" in render(hass, block)
+    await fire(hass, topics.nodes, heard(*many))
+    await fire(hass, topics.enrolling, document(opened_at(start), start + WINDOW_S))  # its end
+    assert "Nodes heard since" not in render(hass, block)
+    assert "<li><code>" not in render(hass, block)
+    # under the block: Add a contact, the list of nodes and the field
+    sections = page(loaded, "contacts")["sections"]
+    contacts = [c.get("heading") or c["type"] for each in sections for c in each["cards"]]
+    at = contacts.index("Enrolling a new device")
+    assert contacts[at : at + 6] == [
+        "Enrolling a new device",
+        "markdown",
+        "entities",
+        "markdown",
+        "Add a contact",
+        "entities",
+    ]
+    assert problems(caplog) == []
+
+
+@pytest.mark.parametrize("kept", ["keys", "off"])
+async def test_without_the_names_of_nodes_heard_the_block_points_to_the_controls(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    kept: str,
+) -> None:
+    """`[contacts] heard_nodes` keys: no list, as there are no names to show; the nodes of the
+    window come first in Add at once. off: no node heard is kept, so the new device is added by
+    its key or contact link."""
+    config = make_config()
+    loaded, _ = await household_page(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
+    block = card(cards(loaded, "contacts"), BLOCK)
+    topics = topics_of(config)
+    start = float(int(time.time())) - 600
+    await fire(hass, topics.enrolling, document(opened_at(start), start + 60))
+    await fire(hass, topics.nodes, heard(("d2" * 32, "Dora", start + 30, False)))
+    settings_ = config_document(time.time(), [], {"contacts": {"heard_nodes": kept}})
+    await fire(hass, topics.config, settings_)
+    texts = {
+        "keys": (
+            "This home keeps only the keys of nodes heard: in Add at once below, those heard "
+            "since it was switched on come first, by their digits."
+        ),
+        "off": (
+            "This home keeps no list of nodes heard: paste the new device's key or contact link "
+            "into Add by key or contact link below."
+        ),
+    }
+    output = render(hass, block)
+    assert f"<div>{texts[kept]}</div>" in output
+    assert "Nodes heard since" not in output
+    assert "Dora" not in output
+    assert PICK not in output
+    assert problems(caplog) == []
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+async def test_each_device_added_says_whether_it_was_heard_and_what_asking_found(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    language: str,
+) -> None:
+    """Each device added during the window by its name: heard since it was added or not, and
+    what asking for its position and battery found. Asked without an answer it says what to
+    check on the device, told by `asked_at` from one not asked yet; the devices beyond the list
+    counted. Once it is off, the last window's."""
+    config = speaking(language, monkeypatch)
+    loaded, _ = await household_page(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
+    block = card(cards(loaded, "contacts"), BLOCK)
+    topics = topics_of(config)
+    start = float(int(time.time())) - 600
+    keys = ["a1" * 32, "a2" * 32, "a3" * 32]
+    added = ((keys[2], start + 50), (keys[1], start + 40), (keys[0], start + 30))
+    devices = {
+        keys[0]: AddedDevice("Asked", "chat", start + 35, "heard", "waiting"),
+        keys[1]: AddedDevice("Fresh", "chat", None, "never", "waiting"),
+        keys[2]: AddedDevice("Answers", "chat", start + 55, "heard", "answering"),
+    }
+    stored = opened_at(start, added=added)
+    published = enrolling_document(stored, start + 60, devices=devices, added_total=5)
+    await fire(hass, topics.enrolling, published)
+    asking = said(config, "Asking")
+    heard_since = said(config, "heard since it was added")
+
+    def item(name: str, presence: str, found: str) -> str:
+        return f"<li><b><bdi>{name}</bdi></b> · {presence}<br><small>{asking}: {found}</small></li>"
+
+    items = (
+        item("Answers", heard_since, said(config, "answering"))
+        + item("Fresh", said(config, "not heard since it was added"), said(config, "not asked yet"))
+        + item("Asked", heard_since, said(config, NO_ANSWER))
+        + "<li>"
+        + said(config, "and {more} more", more="2")
+        + "</li>"
+    )
+    output = render(hass, block)
+    assert f"<div><b>{said(config, 'Added while it is on:')}</b></div>\n<ul>{items}</ul>" in output
+    closed = enrolling_document(stored, start + WINDOW_S, devices=devices, added_total=5)
+    await fire(hass, topics.enrolling, closed)
+    output = render(hass, block)
+    assert (
+        f"<div><b>{said(config, 'Added the last time it was on:')}</b></div>\n<ul>{items}" in output
+    )
+    empty = enrolling_document(opened_at(start), start + 60)
+    await fire(hass, topics.enrolling, empty)
+    none = said(config, "none yet.")
+    assert f"<div><b>{said(config, 'Added while it is on:')}</b> {none}</div>" in render(
+        hass, block
+    )
+    assert problems(caplog) == []
+
+
+async def test_a_radio_that_adds_contacts_by_itself_is_a_line_in_place_of_the_lists(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Asking paused for `auto_add`: the new device becomes a contact as soon as the radio hears
+    it, is never offered and never asked, so the block says so and names the administrator in
+    place of the nodes heard and the devices added; the steps above stay."""
+    config = make_config()
+    loaded, _ = await household_page(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
+    block = card(cards(loaded, "contacts"), BLOCK)
+    topics = topics_of(config)
+    start = float(int(time.time())) - 600
+    await fire(hass, topics.enrolling, document(opened_at(start), start + 60))
+    await fire(hass, topics.nodes, heard(("d2" * 32, "Dora", start + 30, False)))
+    paused = {"queue": 0, "telemetry": "paused", "telemetry_reason": "auto_add"}
+    await fire(hass, topics.state, state_document(known=True) | paused)
+    line = (
+        '<div><ha-alert alert-type="warning"><b>Asking for position and battery is paused: the '
+        "radio adds contacts by itself.</b> A new device becomes a contact as soon as the radio "
+        "hears it: it is not listed here, and nobody asks it. Tell your administrator to turn "
+        "off automatic adding on the radio.</ha-alert></div>"
+    )
+    output = render(hass, block)
+    assert line in output
+    assert "This home announces itself" in output
+    assert "Nodes heard since" not in output
+    assert "Added while it is on" not in output
+    await fire(hass, topics.state, state_document(known=True) | {"queue": 0})
+    assert line not in render(hass, block)
+    assert "Nodes heard since" in render(hass, block)
+    assert problems(caplog) == []
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+async def test_a_new_radio_key_is_a_line_above_the_block(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    language: str,
+) -> None:
+    """The finding `radio_key_changed` (ADR 0040) as a warning above the switch, with the new
+    key's first 12 digits and the words of *Gateway*; nothing while there is none."""
+    config = speaking(language, monkeypatch)
+    loaded, _ = await household_page(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
+    listed = cards(loaded, "contacts")
+    line = card(listed, NEW_KEY)
+    assert listed.index(line) < listed.index(entities_card(page(loaded, "contacts"), SWITCH))
+    shows_nothing(hass, line)
+    board = FindingsBoard(config, lambda _: None, state_dir=None)
+    board.radio_key("c4" * 6)
+    await fire(hass, topics_of(config).findings, board.document(), retain=True)
+    warning = said(
+        config,
+        "The radio has a new key, {prefix}…: if it was reset or replaced on purpose, switch on "
+        "Enrolling, so that your companions add this home again, and add them again; if nobody "
+        "did, ask your administrator first.",
+        prefix="c4" * 6,
+    )
+    output = render(hass, line)
+    assert output.startswith(f'<div><ha-alert alert-type="warning">{warning}</ha-alert></div>\n')
+    board.radio_key(None)  # a window opened, or 7 days passed
+    await fire(hass, topics_of(config).findings, board.document())
+    shows_nothing(hass, line)
+    assert problems(caplog) == []
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+async def test_with_enrolling_off_for_home_assistant_the_block_says_so(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    language: str,
+) -> None:
+    """`radio_controls` or `controls` off: the switch's row goes and a blue line says so in
+    place of the steps, the help without who can switch it on; both come back with the setting.
+    While the gateway is offline the block says that instead."""
+    config = speaking(language, monkeypatch)
+    loaded, viewer = await household_page(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
+    view = page(loaded, "contacts")
+    block = card(cards(loaded, "contacts"), BLOCK)
+    row = entities_card(view, SWITCH)
+    topics = topics_of(config)
+    start = float(int(time.time())) - 600
+    await fire(hass, topics.enrolling, document(opened_at(start), start + 60))
+    blue = (
+        '<div><ha-alert alert-type="info">'
+        + said(
+            config,
+            "Your administrator turned Enrolling off for Home Assistant; the QR code below still "
+            "works.",
+        )
+        + "</ha-alert></div>\n<details><summary>"
+        + said(config, "How Enrolling works")
+    )
+    for off in ("radio_controls", "controls"):
+        await fire(
+            hass,
+            discovery_topic(config),
+            discovery_payload(with_settings(config, **{off: False}), topics, RADIO),
+        )
+        await fire(
+            hass, topics.config, config_document(time.time(), [], {"homeassistant": {off: False}})
+        )
+        assert not await viewer.shown(view, row), off
+        output = render(hass, block)
+        assert output.startswith(blue), off
+        assert said(config, WHO) not in output, off
+        await fire(hass, discovery_topic(config), discovery_payload(config, topics, RADIO))
+        await fire(hass, topics.config, config_document(time.time(), [], {}))
+        assert await viewer.shown(view, row), off
+        assert said(config, WHO) in render(hass, block), off
+    await fire(hass, topics.availability, "offline")
+    offline = said(config, "The gateway is offline: this shows again when it is back.")
+    assert render(hass, block).startswith(f"<div>{offline}</div>\n<details>")
+    assert not await viewer.shown(view, row)
+    assert problems(caplog) == []
+
+
+async def test_names_from_the_mesh_stay_text_in_the_block(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """ADR 0034: each name of the corpus, as a device added during the window and as a node
+    heard since it was switched on, shows escaped on a line that is one HTML element; one that
+    shows nothing is the device's first digits, or a dash for a node."""
+    config = make_config()
+    loaded, _ = await household_page(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
+    block = card(cards(loaded, "contacts"), BLOCK)
+    topics = topics_of(config)
+    start = float(int(time.time())) - 600
+    names = [*corpus.NEUTRAL, *corpus.LEGITIMATE, *corpus.HOSTILE]
+    for begin in range(0, len(names), ADDED_MAX):
+        batch = names[begin : begin + ADDED_MAX]
+        keys = [f"{0x40 + index:02x}" * 32 for index in range(len(batch))]
+        added = tuple((key, start + 30) for key in keys)
+        devices = {
+            key: AddedDevice(name=name, type="chat") for key, name in zip(keys, batch, strict=True)
+        }
+        stored = opened_at(start, added=added)
+        await fire(hass, topics.enrolling, enrolling_document(stored, start + 60, devices=devices))
+        nodes = [
+            (f"{0x80 + i:02x}" * 32, name, start + 30 + i, False) for i, name in enumerate(batch)
+        ]
+        await fire(hass, topics.nodes, heard(*nodes[:10]))
+        output = render(hass, block)
+        assert form_findings({"block": output}, batch) == [], batch
+        assert "<script" not in output
+        assert output.count("<li><b><bdi>") == len(batch)
     assert problems(caplog) == []

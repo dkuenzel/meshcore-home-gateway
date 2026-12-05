@@ -1202,6 +1202,180 @@ views:
               {%- endif %}
               <details><summary>_("Why adding or removing does not work now")</summary><ul><li>_("While the gateway is offline, Home Assistant cannot reach it, so its controls are hidden.")</li><li>_("Your administrator can turn the contacts' controls off for everyone who uses Home Assistant; Settings shows it.")</li><li>_("The gateway adds and removes contacts only while the radio is connected, with firmware it is tested with, and while your administrator lets it.")</li></ul></details>{%- endif -%}
           - type: heading
+            heading: _("Enrolling a new device")
+            heading_style: subtitle
+          - type: markdown
+            text_only: true
+            show_empty: false
+            content: |-
+              {%- macro m(x) -%}{{ (x or '') | string | regex_replace('[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]', '') | regex_replace('[\t\r\n\u2028\u2029]', ' ') | e }}{%- endmacro -%}
+              {#- the finding radio_key_changed (ADR 0038): a line above the block while it stands, with the first 12 digits of the radio's new key -#}
+              {%- set found = state_attr('sensor.@gw@_findings', 'findings') -%}
+              {%- set ns = namespace(key='') -%}
+              {%- for x in (found if found is sequence else []) if x is mapping and x.get('code') == 'radio_key_changed' and x.get('values') is mapping -%}{%- set ns.key = x.get('values').get('key') or '' -%}{%- endfor -%}
+              {%- if ns.key -%}
+              {%- set prefix = m(ns.key) -%}
+              {#- Translators: security text (docs/translations.md): a finding of the gateway (ADR 0040); prefix is the first 12 digits of the radio's new key; Enrolling is the name of the gateway's switch that lets new devices add this home; translate all of it, add nothing -#}
+              <div><ha-alert alert-type="warning">_("The radio has a new key, {prefix}…: if it was reset or replaced on purpose, switch on Enrolling, so that your companions add this home again, and add them again; if nobody did, ask your administrator first.")</ha-alert></div>
+              {#- Translators: Enrolling names the switch below, as its label says #}
+              <details><summary>_("What a new key means")</summary><ul><li>_("Your companions know this home by its old key: messages between them and this home do not get through until they add it again.")</li><li>_("The line goes once Enrolling is switched on, or after 7 days.")</li></ul></details>{%- endif -%}
+          - type: entities
+            # while the switch can be used: the gateway online, [homeassistant] radio_controls and
+            # controls on (ADR 0038); the card below says why it is missing otherwise
+            visibility:
+              - condition: template
+                value_template: >-
+                  {{ states['switch.@gw@_enrolling'] is not none
+                     and not is_state('switch.@gw@_enrolling', 'unavailable') }}
+            entities:
+              - entity: switch.@gw@_enrolling
+                # Translators: the label of the switch that lets a new device add this home: for
+                # 30 minutes this home's radio announces itself to the radios nearby; the same
+                # word as the name of the gateway's switch
+                name: _("Enrolling")
+              # while a window is open whose end is before its latest (the button's availability)
+              - type: conditional
+                conditions:
+                  - condition: template
+                    value_template: >-
+                      {{ states['button.@gw@_enrolling_extend'] is not none
+                         and not is_state('button.@gw@_enrolling_extend', 'unavailable') }}
+                row:
+                  type: button
+                  entity: button.@gw@_enrolling_extend
+                  # Translators: the label of the row under the switch Enrolling that keeps it on
+                  # for 30 minutes more, up to 2 hours after it was switched on
+                  name: _("30 minutes more")
+                  icon: mdi:timer-plus-outline
+                  # Translators: the label of the button that keeps Enrolling on longer
+                  action_name: _("Extend")
+                  tap_action:
+                    action: perform-action
+                    perform_action: button.press
+                    target:
+                      entity_id: button.@gw@_enrolling_extend
+          - type: markdown
+            text_only: true
+            content: |-
+              {%- macro m(x) -%}{{ (x or '') | string | regex_replace('[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]', '') | regex_replace('[\t\r\n\u2028\u2029]', ' ') | e }}{%- endmacro -%}
+              {%- macro name_or(x, key=none) -%}{{ m(x if (x or '') is search('[^\u0000-\u0020\u007f-\u00a0\u00ad\u034f\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180f\u2000-\u200f\u2028-\u202f\u205f-\u206f\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]') else key or '?') }}{%- endmacro -%}
+              {%- macro telemetry(v) -%}
+              {#- Translators: what asking this person's device for its position and battery gives (the device's telemetry state): on a chat page after on or off, on Contacts in the column Asking -#}
+              {%- if v == 'waiting' -%}_("not asked yet")
+              {%- elif v == 'answering' -%}_("answering")
+              {%- elif v == 'no_position' -%}_("answering, no position")
+              {%- elif v == 'away' -%}_("no answer lately")
+              {%- elif v == 'no_answer' -%}_("no answer for a day")
+              {%- elif v == 'no_path' -%}_("not reachable now")
+              {%- elif v == 'look_alike' -%}_("not asked: look-alike")
+              {%- elif v == 'excluded' -%}_("not asked (switch off)")
+              {%- elif v == 'off' -%}_("off for everyone")
+              {%- elif v in ['', 'unknown', 'unavailable'] -%}–
+              {%- else -%}<code>{{ m(v) }}</code>
+              {%- endif -%}
+              {%- endmacro -%}
+              {#- why the window's next advert waits (views.ADVERT_WAITING): the cap and the state file in words of their own, the advertiser's reasons as the advert's line says them -#}
+              {%- macro waits(v) -%}
+              {#- Translators: why this home's radio does not announce itself now while Enrolling is on, after Waiting: -#}
+              {%- if v == 'daily_cap' -%}_("the limit of adverts in 24 hours is reached")
+              {%- elif v == 'state_file' -%}_("the gateway's state file cannot be written")
+              {%- elif v == 'no_radio' -%}_("no radio")
+              {%- elif v == 'untested_firmware' -%}_("firmware not tested")
+              {%- elif v == 'advert_location' -%}_("the radio would send its position")
+              {%- elif v == 'no_name' -%}_("the radio has no name")
+              {%- elif v == 'busy' -%}_("another advert is being sent")
+              {%- elif v == 'messages_waiting' -%}_("messages are on their way")
+              {%- elif v == 'airtime_budget' -%}_("airtime used up")
+              {%- elif v == 'clock_unknown' -%}_("the radio did not tell its time")
+              {%- elif v == 'clock_ahead' -%}_("the radio's clock is ahead")
+              {%- else -%}<code>{{ m(v) }}</code>
+              {%- endif -%}
+              {%- endmacro -%}
+              {%- set e = 'switch.@gw@_enrolling' -%}
+              {%- set radio = 'binary_sensor.@gw@_radio' -%}
+              {%- set ha = state_attr('sensor.@gw@_configuration', 'homeassistant') -%}
+              {%- set off = ha is mapping and (ha.get('radio_controls') == false or ha.get('controls') == false) -%}
+              {%- set contacts = state_attr('sensor.@gw@_configuration', 'contacts') -%}
+              {%- set kept = contacts.get('heard_nodes') if contacts is mapping else none -%}
+              {#- a radio that adds contacts by itself (ADR 0038): the new device is never offered and never counts as added, and asking waits -#}
+              {%- set auto = is_state('sensor.@gw@_telemetry_status', 'paused') and state_attr('sensor.@gw@_telemetry_status', 'reason') == 'auto_add' -%}
+              {%- set started = (state_attr(e, 'started_at') or '') | as_datetime(default=none) -%}
+              {%- set ends = (state_attr(e, 'until') or '') | as_datetime(default=none) -%}
+              {%- set longest = (state_attr(e, 'until_max') or '') | as_datetime(default=none) -%}
+              {%- set sent = (state_attr(e, 'advert_at') or '') | as_datetime(default=none) -%}
+              {%- set due = (state_attr(e, 'next_advert_at') or '') | as_datetime(default=none) -%}
+              {%- set open = is_state(e, 'on') and started is not none and ends is not none -%}
+              {#- the last advert only when it went for this window, or just before it held the first back: a clock time of another day would mislead -#}
+              {%- set fresh = open and sent is not none and sent >= started - timedelta(minutes=10) -%}
+              {%- set count = (state_attr(e, 'adverts_24h') or 0) | int -%}
+              {%- set most = (state_attr(e, 'adverts_max_24h') or 0) | int -%}
+              {%- set devices = state_attr(e, 'added') -%}
+              {%- set added = (devices if devices is sequence and devices is not string else []) | select('mapping') | list -%}
+              {%- set key = m((state_attr(radio, 'public_key') or '')[:8]) -%}
+              {%- if states[e] is none %}
+              <div>_("The gateway's controls are not in Home Assistant yet.")</div>
+              {%- elif is_state(radio, 'unavailable') %}
+              <div>_("The gateway is offline: this shows again when it is back.")</div>
+              {%- elif off or is_state(e, 'unavailable') %}
+              {#- Translators: Enrolling names the switch of this part, as its label says #}
+              <div><ha-alert alert-type="info">_("Your administrator turned Enrolling off for Home Assistant; the QR code below still works.")</ha-alert></div>
+              {%- else %}
+              {%- if open %}
+              {%- set until = m((ends | as_local).strftime('%H:%M')) -%}
+              {#- Translators: until and latest are clock times such as 10:31; 30 minutes more names the button under the switch, as its label says #}
+              <div><b>_("On until {until}.")</b>{% if longest is not none and longest > ends %}{% set latest = m((longest | as_local).strftime('%H:%M')) %} _("30 minutes more keeps it on longer, until {latest} at the latest."){% endif %}</div>
+              {%- set last = m((sent | as_local).strftime('%H:%M') if sent is not none else '') -%}
+              {%- set next = m((due | as_local).strftime('%H:%M') if due is not none else '') -%}
+              {%- set reason = waits(state_attr(e, 'advert_waiting')) -%}
+              {#- Translators: the first step and its state: last and next are clock times such as 10:31; reason says why, such as messages are on their way; count and most are whole numbers, most the adverts it may send in any 24 hours #}
+              <div><b>_("This home announces itself")</b>: {% if fresh %}_("last advert at {last}."){% else %}_("no advert yet."){% endif %}{% if state_attr(e, 'advert_waiting') %} _("Waiting: {reason}."){% endif %}{% if due is not none %} _("Next from {next}."){% endif %} _("{count} of at most {most} adverts in 24 hours.")</div>
+              {%- else %}
+              {#- Translators: what switching on Enrolling does: for 30 minutes, an advert every 10 minutes #}
+              <div>_("Off. Switch it on while the new device is with you: for 30 minutes, this home's radio announces itself to the radios nearby every 10 minutes, and a device added meanwhile is asked for its position and battery.")</div>
+              {%- endif %}
+              {#- Translators: the step on the new device; Advert is the button of the MeshCore app that sends the device's advert, telemetry as the app calls it #}
+              <div><b>_("On the new device")</b>: _("in the MeshCore app, add this home from the nodes it heard, allow it telemetry, then press Advert.")</div>
+              {%- if key %}
+              {#- Translators: security text (docs/translations.md): key is the first 8 hex digits of this home's radio's key #}
+              <div>_("In the app, this home's radio has a key that starts with {key}. A node with this name and another key is someone else.")</div>
+              {%- endif %}
+              {%- if auto %}
+              <div><ha-alert alert-type="warning"><b>_("Asking for position and battery is paused: the radio adds contacts by itself.")</b> _("A new device becomes a contact as soon as the radio hears it: it is not listed here, and nobody asks it.") _("Tell your administrator to turn off automatic adding on the radio.")</ha-alert></div>
+              {%- else %}
+              {%- if open and kept == 'off' %}
+              {#- Translators: Add by key or contact link names the field under Add a contact below, as its label says #}
+              <div>_("This home keeps no list of nodes heard: paste the new device's key or contact link into Add by key or contact link below.")</div>
+              {%- elif open and kept == 'keys' %}
+              {#- Translators: Add at once names the list under Add a contact below, as its label begins #}
+              <div>_("This home keeps only the keys of nodes heard: in Add at once below, those heard since it was switched on come first, by their digits.")</div>
+              {%- elif open %}
+              {#- the window's nodes (ADR 0038): heard since it opened, the newest first as the nodes document lists them; no look-alike, as Add at once offers none -#}
+              {%- set ns = namespace(nodes=[]) -%}
+              {%- for n in (state_attr('sensor.@gw@_nodes', 'nodes') or []) if n is mapping and n.get('look_alike') != true -%}{%- set t = (n.get('heard_at') or '') | as_datetime(default=none) -%}{%- if t is not none and t >= started -%}{%- set ns.nodes = ns.nodes + [n] -%}{%- endif -%}{%- endfor -%}
+              {%- set since = m((started | as_local).strftime('%H:%M')) -%}
+              {%- set more = ((ns.nodes | count) - ([ns.nodes | count, 10] | min)) | int -%}
+              {#- Translators: since is a clock time such as 10:31, when Enrolling was switched on #}
+              <div><b>_("Nodes heard since {since}:")</b>{% if not ns.nodes %} _("none yet."){% endif %}</div>
+              {%- if ns.nodes %}
+              {#- Translators: after a node's digits and name: whether its adverts carry its position; more is a whole number of nodes not listed #}
+              <ul>{%- for n in ns.nodes[:10] -%}<li><code>{{ m(n.get('prefix')) }}…{{ m((n.get('key') or '')[-8:]) }}</code> <bdi>{{ name_or(n.get('name'), '–') }}</bdi>{% if n.get('shares_position') == true %} · _("its adverts carry its position"){% elif n.get('shares_position') == false %} · _("no position in its adverts"){% endif %}</li>{%- endfor -%}{% if more > 0 %}<li>_("and {more} more")</li>{% endif %}</ul>
+              {#- Translators: Add at once and Add by key or contact link name the list and the field under Add a contact below, as their labels begin #}
+              <div>_("Pick the new device in Add at once below once its digits match its own screen. If it is not there, paste its key or contact link into Add by key or contact link.")</div>
+              {%- endif %}
+              {%- endif %}
+              {%- if added %}
+              {%- set more = (((state_attr(e, 'added_total') or 0) | int) - (added | count)) | int -%}
+              <div><b>{% if open %}_("Added while it is on:"){% else %}_("Added the last time it was on:"){% endif %}</b></div>
+              {#- Translators: each device added: whether it was heard since, then after Asking what asking for its position and battery found; Advert is the button of the MeshCore app; more is a whole number of devices not listed #}
+              <ul>{%- for x in added -%}{%- set s = x.get('telemetry_state') -%}<li><b><bdi>{{ name_or(x.get('name'), x.get('prefix')) }}</bdi></b>{% if x.get('presence') == 'never' %} · _("not heard since it was added"){% elif x.get('presence') %} · _("heard since it was added"){% endif %}<br><small>_("Asking"): {% if s == 'waiting' and x.get('asked_at') %}_("asked, no answer yet: on the device, check that it added this home and allows it telemetry, then press Advert"){% elif s %}{{ telemetry(s) }}{% else %}–{% endif %}</small></li>{%- endfor -%}{% if more > 0 %}<li>_("and {more} more")</li>{% endif %}</ul>
+              {%- elif open %}
+              <div><b>_("Added while it is on:")</b> _("none yet.")</div>
+              {%- endif %}
+              {%- endif %}
+              {%- endif %}
+              {#- Translators: security texts (docs/translations.md): the items on adverts of others and on who can switch it on (shown only while Home Assistant's users can); 30 minutes more, Ask for position and battery and Advert to radios nearby name controls of Contacts, as their labels say; the words in bold are those after Waiting: above; most is the number of adverts in any 24 hours #}
+              <details><summary>_("How Enrolling works")</summary><ul><li>_("Switched on, it lasts 30 minutes; 30 minutes more keeps it on longer, up to 2 hours after it was switched on. Then it goes off by itself.")</li><li>_("This home's radio announces itself to the radios in direct range every 10 minutes, so that the new device lists it among the nodes it heard. Repeaters do not pass it on.")</li><li>_("Anyone nearby can send adverts too, under any name: add only the node whose digits the new device itself shows.")</li><li>_("A device added while it is on is asked for its position and battery soon, and again at each of its adverts until it goes off; Ask for position and battery stays on for it afterwards. A device someone turned off there before stays off.")</li><li><b>_("the limit of adverts in 24 hours is reached")</b>: _("at most {most} adverts go out in any 24 hours; the next goes once the oldest is 24 hours old.")</li><li><b>_("the gateway's state file cannot be written")</b>: _("the gateway sends an advert only once it has stored when, so that a restart keeps to the limits. Tell your administrator.")</li><li>_("The other reasons are as for Advert to radios nearby.") _("Help explains each word.") <a href="./help">_("Help")</a></li>{% if not off %}<li>_("Everyone who uses Home Assistant here can switch it on.")</li>{% endif %}<li><a href="@guide@#enrolling">_("More in the guide")</a></li></ul></details>
+          - type: heading
             heading: _("Add a contact")
             heading_style: subtitle
           - type: entities
@@ -2337,8 +2511,8 @@ views:
               {%- set a = state_attr(c, 'homeassistant') -%}{%- set k = state_attr(c, 'contacts') -%}
               {%- if a is mapping and k is mapping -%}
               {%- set devices = a.get('contact_devices') | int(0) -%}
-              {#- Translators: the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number #}
-              <table><tr><th>_("Setting")</th><th>_("In this home")</th></tr><tr><td>_("Contact controls in Home Assistant")</td><td>{% if a.get('controls') == false %}_("off: your administrator manages contacts outside Home Assistant"){% else %}_("on"){% endif %}<br><small>_("The switches and buttons on Contacts.") <code>[homeassistant]</code> <code>controls</code></small></td></tr><tr><td>_("Advert button in Home Assistant")</td><td>{% if a.get('radio_controls') == false or a.get('controls') == false %}_("off"){% elif a.get('radio_controls') == true %}_("on"){% else %}–{% endif %}<br><small>_("On: everyone who uses Home Assistant here can make the radio send its advert to the radios nearby (Contacts).") <code>[homeassistant]</code> <code>radio_controls</code></small></td></tr><tr><td>_("Contacts managed by the gateway")</td><td>{% if k.get('manage') == false %}_("off"){% else %}_("on"){% endif %}<br><small>_("On: the gateway adds and removes contacts on request.") <code>[contacts]</code> <code>manage</code></small></td></tr><tr><td>_("Contacts with a device")</td><td>_("up to {devices}")<br><small>_("Each has its own entities in Home Assistant.") <code>[homeassistant]</code> <code>contact_devices</code></small></td></tr><tr><td>_("Contact entity IDs start with")</td><td><code>{{ m(a.get('contact_entity_prefix')) }}</code><br><small>_("The start of every contact's entity IDs.") <code>[homeassistant]</code> <code>contact_entity_prefix</code></small></td></tr><tr><td>_("Language of names")</td><td><code>{{ m(a.get('language')) }}</code><br><small>_("The language of the entities' names and of this dashboard.") <code>[homeassistant]</code> <code>language</code></small></td></tr></table>
+              {#- Translators: the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number #}
+              <table><tr><th>_("Setting")</th><th>_("In this home")</th></tr><tr><td>_("Contact controls in Home Assistant")</td><td>{% if a.get('controls') == false %}_("off: your administrator manages contacts outside Home Assistant"){% else %}_("on"){% endif %}<br><small>_("The switches and buttons on Contacts.") <code>[homeassistant]</code> <code>controls</code></small></td></tr><tr><td>_("Advert button in Home Assistant")</td><td>{% if a.get('radio_controls') == false or a.get('controls') == false %}_("off"){% elif a.get('radio_controls') == true %}_("on"){% else %}–{% endif %}<br><small>_("On: everyone who uses Home Assistant here can make the radio send its advert to the radios nearby and switch on Enrolling (Contacts).") <code>[homeassistant]</code> <code>radio_controls</code></small></td></tr><tr><td>_("Contacts managed by the gateway")</td><td>{% if k.get('manage') == false %}_("off"){% else %}_("on"){% endif %}<br><small>_("On: the gateway adds and removes contacts on request.") <code>[contacts]</code> <code>manage</code></small></td></tr><tr><td>_("Contacts with a device")</td><td>_("up to {devices}")<br><small>_("Each has its own entities in Home Assistant.") <code>[homeassistant]</code> <code>contact_devices</code></small></td></tr><tr><td>_("Contact entity IDs start with")</td><td><code>{{ m(a.get('contact_entity_prefix')) }}</code><br><small>_("The start of every contact's entity IDs.") <code>[homeassistant]</code> <code>contact_entity_prefix</code></small></td></tr><tr><td>_("Language of names")</td><td><code>{{ m(a.get('language')) }}</code><br><small>_("The language of the entities' names and of this dashboard.") <code>[homeassistant]</code> <code>language</code></small></td></tr></table>
               <details><summary>_("What these settings do")</summary><ul><li>_("A contact prefix of its own keeps two gateways' contacts apart in Home Assistant.")</li><li>_("The words in code are the names in the gateway's configuration file, for your administrator.")</li></ul></details>{%- endif -%}
       - type: grid
         cards:
@@ -2419,8 +2593,8 @@ views:
           - type: markdown
             text_only: true
             content: |-
-              {#- Translators: Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there #}
-              <details><summary>_("Every button and switch")</summary><ul><li><b>_("Write here")</b>, <b>_("Return, then Send")</b>: _("At the bottom of a chat's page: type, tap Return (↵), then tap Send. Return only keeps the text at the gateway; Send sends it, once.")</li><li><b>_("Ask for position and battery")</b>: _("On Contacts, a switch per person: on, the gateway asks that person's device now and then for its position and battery. Only for people who agreed.")</li><li><b>_("Add at once: pick a node heard nearby")</b>: _("On Contacts: adds the node you pick to the radio at once.")</li><li><b>_("Add by key or contact link")</b>: _("On Contacts: paste a key or a contact link from the MeshCore app, then tap Return (↵).")</li><li><b>_("Remove")</b>: _("On Contacts: takes a contact off the radio and deletes the chat and the messages, positions and readings the gateway kept of it. It asks first.")</li><li><b>_("Hidden contacts")</b>, <b>_("Show again")</b>: _("On Contacts: brings back every contact whose device was deleted in Home Assistant.")</li><li><b>_("Advert to radios nearby")</b>, <b>_("Send")</b>: _("On Contacts, under Let someone add this home: the radio tells the radios in direct range its name and key, once.")</li><li><b>_("Background noise")</b>, <b>_("Radio battery")</b>: _("On Gateway: tap one for its history.")</li><li><b>_("Gateway's messages, last hour")</b>, <b>_("Everything the radio sent, last hour")</b>: _("On Gateway: the radio's airtime over the last 24 hours.")</li><li>_("The links, and the badges Gateway, Settings and Help, open a page of this dashboard; the back arrow returns to where you came from.")</li></ul></details>
+              {#- Translators: Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there #}
+              <details><summary>_("Every button and switch")</summary><ul><li><b>_("Write here")</b>, <b>_("Return, then Send")</b>: _("At the bottom of a chat's page: type, tap Return (↵), then tap Send. Return only keeps the text at the gateway; Send sends it, once.")</li><li><b>_("Ask for position and battery")</b>: _("On Contacts, a switch per person: on, the gateway asks that person's device now and then for its position and battery. Only for people who agreed.")</li><li><b>_("Add at once: pick a node heard nearby")</b>: _("On Contacts: adds the node you pick to the radio at once.")</li><li><b>_("Add by key or contact link")</b>: _("On Contacts: paste a key or a contact link from the MeshCore app, then tap Return (↵).")</li><li><b>_("Remove")</b>: _("On Contacts: takes a contact off the radio and deletes the chat and the messages, positions and readings the gateway kept of it. It asks first.")</li><li><b>_("Hidden contacts")</b>, <b>_("Show again")</b>: _("On Contacts: brings back every contact whose device was deleted in Home Assistant.")</li><li><b>_("Advert to radios nearby")</b>, <b>_("Send")</b>: _("On Contacts, under Let someone add this home: the radio tells the radios in direct range its name and key, once.")</li><li><b>_("Enrolling")</b>, <b>_("30 minutes more")</b>, <b>_("Extend")</b>: _("On Contacts, under Enrolling a new device: for 30 minutes, this home's radio announces itself to the radios nearby, so that a new device can add this home.")</li><li><b>_("Background noise")</b>, <b>_("Radio battery")</b>: _("On Gateway: tap one for its history.")</li><li><b>_("Gateway's messages, last hour")</b>, <b>_("Everything the radio sent, last hour")</b>: _("On Gateway: the radio's airtime over the last 24 hours.")</li><li>_("The links, and the badges Gateway, Settings and Help, open a page of this dashboard; the back arrow returns to where you came from.")</li></ul></details>
           - type: markdown
             text_only: true
             content: |-
