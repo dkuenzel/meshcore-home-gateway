@@ -40,8 +40,13 @@ its names, and fails when the two differ. The command line's other commands prin
 text from the mesh. Not read here:
 
 * Home Assistant's device registry, which takes the device names that the discovery here
-  carries (#297), and the frontend's Markdown pipeline, which `make ha-markdown` runs on every
-  card with the contract tests' own hostile names (ADR 0034): both need Home Assistant;
+  carries (#297), and the dashboard's cards as Home Assistant renders them: both need Home
+  Assistant. The cards take names and texts only through Home Assistant's states, from the
+  messages read here, and each copy of the template's `m()` removes the module's class (rule
+  19, `tests/test_dashboard.py`). The contract tests render hostile names and texts of their
+  own in every card, which `make ha-markdown` runs through the frontend's Markdown pipeline
+  (`home-assistant/tests/test_dashboard.py`), and the corpus's names in the *Enrolling* block
+  (`home-assistant/tests/test_enrolling.py`); no test renders the whole corpus in every card;
 * the real firmware: the emulated radio answers as companion-v1.18.0's source says, and hands
   over any bytes, as the firmware checks no UTF-8 (ADR 0034).
 """
@@ -161,7 +166,8 @@ HOMIE_SENT: list[bytes] = [
 CLI_SENT = "\x1b]8;;https://example.org/\x07link\x1b]8;;\x07 \u2066sent\u2069"
 # a draft, Home Assistant's own text and not text from the mesh: its echo hands it back as it was
 # written, the press sends it canonical (ADR 0034, amended); the echoes a draft topic may carry:
-# the empty draft, which the gateway publishes, and this one
+# the empty draft, which the gateway publishes, and this one. The gateway also cuts a draft to a
+# lower `max` when the radio's room shrinks (drafts.py); the room stays here, so no cut of it.
 DRAFT = "\x1b[2JAl\u202eice\u200b\u200b, a draft"
 ECHOES = ({"text": ""}, {"text": DRAFT})
 LINK_NAME = "\u202eecilA\x1b[2J\U000e0041"
@@ -356,7 +362,8 @@ WAYS_OUT = {
     "discovery and its drafts, Homie. Always: an ASCII topic, UTF-8, JSON that parses strictly, "
     "no byte order mark, no lone surrogate, the labels of *Add heard node* lines, names from the "
     "mesh in 31 bytes, a text sent canonical and Homie's echo of `send/set` too, a draft's echo "
-    "only an empty draft or a text Home Assistant wrote, as it was written (drafts.py): Home "
+    "only an empty draft or a text Home Assistant wrote, as it was written, or cut to a lower "
+    "`max` when the radio's room shrinks, which it does not here (drafts.py): Home "
     "Assistant's own text, not text from the mesh; the record takes text from the bus on its way "
     "to the radio, where the press sends it canonical. On: every string canonical, a draft's "
     "echo aside. Off: names and received texts as they came; a contact's device name that keeps "
@@ -595,7 +602,7 @@ async def feed(
     *,
     clean: bool,
 ) -> dict[str, str]:
-    """The corpus, by every way in this scan has, each step once the gateway took the one before;
+    """The corpus, by every way this scan has, each step once the gateway took the one before;
     what the commands of the command line among them printed."""
     names, _ = expected_names(clean=clean)
 

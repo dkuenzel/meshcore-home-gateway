@@ -600,7 +600,9 @@ class EmulatedRadio:
         overwrite-oldest on takes the oldest non-favourite's (BaseChatMesh.cpp:88-103); type 0
         lands in one that is never listed (MyMesh.cpp:194-217, 1328-1348)."""
         key, node_type, flags, path_len = p[1:33], p[33], p[34], p[35]
-        name = p[100:132].split(b"\x00", 1)[0].decode("utf-8", errors="replace")
+        written = p[100:132].split(b"\x00", 1)[0]  # the bytes it stores, unchecked
+        name = written.decode("utf-8", errors="replace")
+        raw_name = None if name.encode() == written else written
         last_advert, latitude, longitude = (
             struct.unpack_from("<Iii", p, 132) if len(p) >= 144 else (0, 0, 0)
         )
@@ -623,6 +625,7 @@ class EmulatedRadio:
             flags,
             path_len,
         )
+        contact.raw_name = raw_name
         contact.out_path = p[36 : 36 + (path_len if path_len != 0xFF else 0)]
         contact.last_advert, contact.latitude_e6, contact.longitude_e6 = (
             last_advert,

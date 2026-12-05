@@ -597,11 +597,17 @@ Revised before acceptance on 2026-12-01 (#179, #198, #199, #89, #115) and on 202
   automation, not text from the mesh, which this record is about. This record takes text from
   the bus on its way to the radio (B3), and there the press makes the draft canonical. An echo
   made canonical would change the field under the person's hands while they type. So the
-  *Confirmation*'s "every payload" reads "every payload that carries text from the mesh". The
-  scan checks that a draft's echo holds only an empty draft, which the gateway publishes, or a
-  text Home Assistant wrote, as written. The part in Home Assistant's contract tests, the corpus
-  as contacts in its device registry, is not written yet: #297 carries it. The scan checks the
-  device names that the discovery carries.
+  *Confirmation*'s "every payload" reads "every payload that carries text from the mesh". The scan
+  checks that a draft's echo holds only an empty draft, which the gateway publishes, or a text
+  Home Assistant wrote, as written; the gateway also cuts a draft to a lower `max` when the
+  radio's room shrinks, which the scan's radio does not do. The part in Home Assistant's contract
+  tests, the corpus as contacts in its device registry, is not written yet: #297 carries it. The
+  scan checks the device names that the discovery carries. The dashboard's cards, which #254 names
+  too, render what Home Assistant's states hold, and those come from the messages the scan reads;
+  each copy of `m()` removes the module's class (rule 19). The contract tests render hostile names
+  and texts of their own in every card, which `make ha-markdown` runs through the frontend's
+  Markdown pipeline, and the corpus's names in the *Enrolling* block
+  (`home-assistant/tests/test_enrolling.py`). No test renders the whole corpus in every card.
 * Amended on 2026-12-05 (#254): Homie's `$name` never starts with U+FEFF, also with `false`.
   The scan found a contact's name kept as it came that started with one, which a reader takes
   for a byte order mark. Homie 5.0.0 forbids one; 4.0.0, which the gateway announces, asks for
