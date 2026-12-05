@@ -12,10 +12,12 @@ a packet that makes A push for B reaches A at a set moment of the clear:
   the same pass of its loop;
 * `after the OK`: the packet reaches A once A has answered the write.
 
-A has the default receive delay 0 and sends nothing meanwhile. The test reads the order on the
-link and B's record, which shows whether A took the packet before or after the write. A run in
-which the push does not come where its case puts it fails. test_advert_check.py shows what the
-gateway's service then does with the advert.
+A sends nothing meanwhile. The first test runs with the default receive delay 0, the second
+with a receive delay base of 10, which holds back only a flood whose computed delay is 50 ms or
+more. The test reads the order on the link and B's record, which shows whether A took the packet
+before or after the write; A's log shows that the hold held and that the packet was the first A
+took after it. A run in which the push does not come where its case puts it fails.
+test_advert_check.py shows what the gateway's service then does with the advert.
 """
 
 from __future__ import annotations
@@ -37,15 +39,21 @@ from tests.firmware.air import AirThread, StandIn, Transmission, wait_for_hellos
 from tests.firmware.app import App
 from tests.firmware.conftest import Nodes
 from tests.firmware.household import LANDMARK, SNR
-from tests.firmware.node import Node
+from tests.firmware.node import Node, received_line
 
 STAND_IN = 9  # a node on the air that plays B's path packet to A once more
 WAIT_S = 10.0
 ADVERT_GAP_S = 1.2  # an advert's time is in seconds: the next one is newer
 PUSHES = {"advert": Push.ADVERT, "path": Push.PATH_UPDATED}
+CLEARING = [Command.GET_CONTACT_BY_KEY, Command.ADD_UPDATE_CONTACT]
 NO_PATH = 0xFF
 OLDER_PATH = b"\x42"  # A's path to B before the clear: one hop, over a repeater not on the air
 DIRECT = 0  # the out_path_len of B's path packet: B heard A directly
+RECEIVE_DELAY_MILLI = 10_000  # SET_TUNING_PARAMS: a receive delay base of 10
+# On the stand-in's link to A: at 8 dB the path packet's score is 1 and its computed delay with a
+# base of 10 below 0; at -5 dB its score is about 0.46 and its delay about 550 ms
+# (MyMesh.cpp:273-276, board/SimRadio.cpp's packetScore).
+SIGNALS = {"strong": SNR, "weak": -5.0}
 
 Write = Callable[[], Awaitable[None]]
 Hook = Callable[[Write], Awaitable[None]]
@@ -106,6 +114,7 @@ class Clear:
     read: codec.ContactRecord  # B's record as the clear read it
     between: codec.ContactRecord | None  # after the write's OK, before the session's undo
     after: codec.ContactRecord  # once the session was done
+    sent: Transmission  # B's advert or path packet
 
     @property
     def codes(self) -> list[int]:
@@ -131,31 +140,33 @@ async def delivered(air: AirThread, sent: Transmission, receiver: int) -> None:
         await asyncio.sleep(0.02)
 
 
-@pytest.mark.parametrize("when", ["with the write", "after the OK"])
-@pytest.mark.parametrize("push", ["advert", "path"])
-def test_a_push_comes_before_the_clears_ok_only_for_a_packet_the_radio_took_before_the_write(
-    nodes: Nodes, air: AirThread, push: str, when: str
-) -> None:
-    """B's advert (`advert`), or B's path packet to A (`path`), reaches A during the gateway's
-    clear of B's position. For `path`, A holds an older path to B, one hop. `with the write`: the
-    packet and the command wait for the same pass of A's loop, which takes the packet first (its
-    receive step comes before its serial step). Its push (ADVERT or PATH_UPDATED) comes between
-    the read's CONTACT and the write's OK, and the write has put back what the read held: B's
-    advert time, or the older path. The session reports the push, and for the path resets it
-    (RESET_PATH), so that A floods until B's next path. `after the OK`: the push comes after the
-    OK, the record keeps what the packet brought (the newer advert with its position, or the
-    direct path), and the session undoes nothing."""
+def clear_with_a_packet(
+    nodes: Nodes,
+    air: AirThread,
+    push: str,
+    when: str,
+    *,
+    receive_delay_milli: int = 0,
+    snr: float = SNR,
+) -> Clear:
+    """The gateway's clear of B's position on A, while B's advert (`advert`) or B's path packet
+    to A (`path`, on a link with this `snr`) reaches A `with the write` or `after the OK`. For
+    `path`, A holds an older path to B, one hop. A run whose hold did not hold, or in which A
+    took another packet first after it, fails."""
     alice, bob = (nodes.companion(name, wait=False) for name in ("A", "B"))
     nodes.ready()
     air.link(alice.node_id, bob.node_id, snr=SNR)
     stand_in = StandIn(STAND_IN, air.port)
     wait_for_hellos(air, [stand_in])
-    air.link(STAND_IN, alice.node_id, snr=SNR, both=False)
+    air.link(STAND_IN, alice.node_id, snr=snr, both=False)
     latitude, longitude, _ = LANDMARK
+    packets: list[Transmission] = []
 
     async def scenario() -> Clear:
         async with App(alice) as a, App(bob) as b:
             alice_key = (await a.start()).public_key
+            if receive_delay_milli:
+                await set_receive_delay(a, receive_delay_milli)
             bob_key = (await b.start()).public_key
             await a.advert(flood=False)
             await b.wait_for_contact(alice_key)  # so B can read A's message
@@ -186,6 +197,7 @@ def test_a_push_comes_before_the_clears_ok_only_for_a_packet_the_radio_took_befo
                 stand_in.transmit(path.packet, path.airtime_ms)
                 sent = await air.next_sent(STAND_IN, "PATH/", after=after)
             await delivered(air, sent, alice.node_id)
+            packets.append(sent)
 
         link = Link(alice)
         pushed_for_bob = PUSHES[push]
@@ -228,46 +240,127 @@ def test_a_push_comes_before_the_clears_ok_only_for_a_packet_the_radio_took_befo
         between = peeked[0] if peeked else None
         assert isinstance(read, codec.ContactRecord)
         assert between is None or isinstance(between, codec.ContactRecord)
-        return Clear(frames, written, result, read, between, after_record)
+        (sent,) = packets
+        return Clear(frames, written, result, read, between, after_record, sent)
 
     try:
         clear = asyncio.run(scenario())
     finally:
         stand_in.socket.close()
-    read, after = clear.read, clear.after
-    position = (round(latitude * 1e6), round(longitude * 1e6))
+    if when == "with the write":  # the hold held, and B's packet was the first A took after it
+        taken = alice.received_after_hold()
+        assert taken, "A took no packet after the hold"
+        assert received_line(clear.sent.packet) in taken[0], taken[:2]
+    read = clear.read
     older = (len(OLDER_PATH), OLDER_PATH) if push == "path" else (NO_PATH, b"")
     assert ((read.latitude_e6, read.longitude_e6), (read.out_path_len, read.out_path)) == (
-        position,
+        position_of(LANDMARK),
         older,
     )
+    return clear
+
+
+def position_of(landmark: tuple[float, float, float]) -> tuple[int, int]:
+    latitude, longitude, _ = landmark
+    return round(latitude * 1e6), round(longitude * 1e6)
+
+
+async def set_receive_delay(app: App, milli: int) -> None:
+    """The radio's receive delay base, x 1000, with its airtime factor as it was."""
+    tuning = codec.decode(
+        await app.command(codec.get_tuning_params(), {Response.TUNING_PARAMS}, "tuning")
+    )
+    assert isinstance(tuning, codec.TuningParams)
+    await app.ok(codec.set_tuning_params(milli, tuning.airtime_factor_milli), "receive delay")
+    tuning = codec.decode(
+        await app.command(codec.get_tuning_params(), {Response.TUNING_PARAMS}, "tuning")
+    )
+    assert isinstance(tuning, codec.TuningParams)
+    assert tuning.rx_delay_base_milli == milli
+
+
+def assert_push_before_the_ok(clear: Clear, push: str) -> None:
+    """The push comes between the read's CONTACT and the write's OK, and the write has put back
+    what the read held: B's advert time, or the older path. The session reports the push, and for
+    the path resets it (RESET_PATH), so that A floods until B's next path."""
+    read, after = clear.read, clear.after
     answer, pushed, ok = (
         clear.index(Response.CONTACT),
         clear.index(PUSHES[push], read.public_key),
         clear.index(Response.OK),
     )
-    clearing = [Command.GET_CONTACT_BY_KEY, Command.ADD_UPDATE_CONTACT]
-    if when == "with the write":
-        assert answer < pushed < ok, clear.codes
-        assert clear.result == PositionCleared("cleared", frozenset({push}))
-    else:
-        assert answer < ok < pushed, clear.codes
-        assert clear.result == PositionCleared("cleared")
-    if push == "advert" and when == "with the write":
-        assert clear.written == clearing
+    assert answer < pushed < ok, clear.codes
+    assert clear.result == PositionCleared("cleared", frozenset({push}))
+    if push == "advert":
+        assert clear.written == CLEARING
         assert after.last_advert == read.last_advert  # the write put the read's back
         assert after.position is None
-    elif push == "advert":
-        assert clear.written == clearing
-        assert after.last_advert > read.last_advert  # the newer advert stands
-        assert (after.latitude_e6, after.longitude_e6) == position
-    elif when == "with the write":
-        assert clear.written == [*clearing, Command.RESET_PATH]
+    else:
+        assert clear.written == [*CLEARING, Command.RESET_PATH]
         assert clear.between is not None
         between = clear.between
+        older = (len(OLDER_PATH), OLDER_PATH)
         assert (between.out_path_len, between.out_path) == older  # the write put the read's back
         assert (after.out_path_len, after.position) == (NO_PATH, None)  # and the session reset it
+
+
+def assert_push_after_the_ok(clear: Clear, push: str) -> None:
+    """The push comes after the OK, the record keeps what the packet brought (the newer advert
+    with its position, or the direct path), and the session undoes nothing."""
+    read, after = clear.read, clear.after
+    answer, pushed, ok = (
+        clear.index(Response.CONTACT),
+        clear.index(PUSHES[push], read.public_key),
+        clear.index(Response.OK),
+    )
+    assert answer < ok < pushed, clear.codes
+    assert clear.result == PositionCleared("cleared")
+    assert clear.written == CLEARING
+    if push == "advert":
+        assert after.last_advert > read.last_advert  # the newer advert stands
+        assert (after.latitude_e6, after.longitude_e6) == position_of(LANDMARK)
     else:
-        assert clear.written == clearing
         assert clear.between is None
         assert (after.out_path_len, after.position) == (DIRECT, None)  # the path stands
+
+
+@pytest.mark.parametrize("when", ["with the write", "after the OK"])
+@pytest.mark.parametrize("push", ["advert", "path"])
+def test_a_push_comes_before_the_clears_ok_only_for_a_packet_the_radio_took_before_the_write(
+    nodes: Nodes, air: AirThread, push: str, when: str
+) -> None:
+    """With the default receive delay 0. `with the write`: the packet and the command wait for
+    the same pass of A's loop, which takes the packet first (its receive step comes before its
+    serial step), so its push (ADVERT or PATH_UPDATED) comes before the write's OK. `after the
+    OK`: the push comes after the OK."""
+    clear = clear_with_a_packet(nodes, air, push, when)
+    if when == "with the write":
+        assert_push_before_the_ok(clear, push)
+    else:
+        assert_push_after_the_ok(clear, push)
+
+
+@pytest.mark.parametrize(
+    ("push", "signal"), [("advert", "strong"), ("path", "strong"), ("path", "weak")]
+)
+def test_with_a_receive_delay_only_a_flood_the_radio_holds_back_pushes_after_the_ok(
+    nodes: Nodes, air: AirThread, push: str, signal: str
+) -> None:
+    """A's receive delay base is 10, and the packet and the write wait for the same pass of A's
+    loop. The radio takes a direct packet at once, and a flood at once if its computed delay is
+    under 50 ms (MyMesh.cpp:273-276, Dispatcher.cpp:241-257): B's zero-hop advert, and B's path
+    packet, a flood, on a strong signal (its delay is below 0). Their push comes before the OK,
+    as with delay 0. On a weak signal the path packet's delay is about 550 ms: the radio queues
+    it and takes it in a later pass, so its push comes after the OK, and the path stands."""
+    clear = clear_with_a_packet(
+        nodes,
+        air,
+        push,
+        "with the write",
+        receive_delay_milli=RECEIVE_DELAY_MILLI,
+        snr=SIGNALS[signal],
+    )
+    if signal == "strong":
+        assert_push_before_the_ok(clear, push)
+    else:
+        assert_push_after_the_ok(clear, push)

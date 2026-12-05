@@ -26,6 +26,7 @@ from tests.firmware.app import BY_CONTACT, App
 from tests.firmware.conftest import Scene
 from tests.firmware.gateway import Published, log_lines, logged, running
 from tests.firmware.household import LANDMARK, Household, household_ready, start
+from tests.firmware.node import received_line
 
 # in [diagnostics], then a table: the packet log on `rx`, no telemetry, and B counted as the
 # household's without being included, as in step 41 of the hardware checklist
@@ -286,6 +287,9 @@ def test_an_advert_the_radio_takes_with_the_clears_write_counts_as_carrying_unti
 
     key, (off, following), (after_race, after_next) = asyncio.run(scenario())
     (race,) = raced  # the advert that reached A with the write
+    taken = alice.received_after_hold()  # the hold held, and A took that advert first after it
+    assert taken, "A took no packet after the hold"
+    assert received_line(race.transmission.packet) in taken[0], taken[:2]
     assert race.advert.latitude_e6 is None  # sharing off: it carried no position
     assert off.advert.timestamp < race.advert.timestamp < following.advert.timestamp
     assert after_race["last_advert_at"] == after_race["advert_checked_at"] == off.at

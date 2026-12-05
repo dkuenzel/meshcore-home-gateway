@@ -34,18 +34,19 @@ the stand-in grows ([testing.md](../../docs/testing.md#testing-another-firmware-
 | --- | --- | --- |
 | `target.h` | `variants/<board>/target.h` and `target.cpp` | the board objects the firmware's `main` uses |
 | `SimRadio.h`, `SimRadio.cpp` | `RadioLibWrapper` and `CustomSX1262Wrapper` (`src/helpers/radiolib/`) | transmissions go to the simulated air (`air.py`) as datagrams, which delivers them after their time on air, drops collisions and half-duplex overlaps, and reports SNR and RSSI per link |
-| `runtime.cpp` | the Arduino runtime | time, random numbers, the USB serial on a pseudo terminal, LittleFS in a host directory, control lines on standard input (`hold` keeps the loop between two passes until `go`), and a `main()` that calls the firmware's `setup()` and `loop()` |
+| `runtime.cpp` | the Arduino runtime | time, random numbers, the USB serial on a pseudo terminal, LittleFS in a host directory, control lines on standard input (`hold` keeps the loop between two passes until `go`, and the log says when it waits and goes on), and a `main()` that calls the firmware's `setup()` and `loop()` |
 | `crypto.cpp` | rweather/Crypto's hash classes | SHA-256 and HMAC-SHA256 on OpenSSL's EVP digests |
 | `companion.cpp` | the companion's user interface | its Advert button: the control line `advert` calls `MyMesh::advert()` |
 
 ## The Python side
 
 `air.py` is the air, `node.py` runs a node as a process (its flash, its serial port, its log;
-`held()` holds its loop between two passes for a moment), `gateway.py` runs the gateway's service
-on a node's serial port and the test's broker, `household.py` sets up the hardware checklist's
-households (the gateway's radio, a companion and repeaters), `app.py` plays a companion's phone
-app on the gateway's own codec, and `conftest.py` has the fixtures (the firmware `make firmware`
-built, the air and its nodes). `play.py` keeps a household, a broker and the gateway running for
-exploration (`make firmware-play`). The tests are the `test_*.py` files;
+`held()` holds its loop between two passes for a moment, and `received_after_hold()` shows from
+its log that the hold held and which packets it took after it), `gateway.py` runs the gateway's
+service on a node's serial port and the test's broker, `household.py` sets up the hardware
+checklist's households (the gateway's radio, a companion and repeaters), `app.py` plays a
+companion's phone app on the gateway's own codec, and `conftest.py` has the fixtures (the
+firmware `make firmware` built, the air and its nodes). `play.py` keeps a household, a broker and
+the gateway running for exploration (`make firmware-play`). The tests are the `test_*.py` files;
 [testing.md](../../docs/testing.md#where-each-step-is-checked) lists which step of the hardware
 checklist each one covers.

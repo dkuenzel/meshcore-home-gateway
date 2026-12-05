@@ -330,10 +330,15 @@ static void control(const char* line) {
 // The end of the input stops the node: the test that started it is gone, and no node outlives it.
 // It runs between two passes of the loop. After `hold` it waits there for `go`: a packet that
 // reaches the radio and a command that reaches the serial port meanwhile both wait for the same
-// next pass.
+// next pass. It logs `loop held` once it waits, and `loop goes on` when it stops waiting.
 static void poll_stdin() {
   static std::string pending;
+  bool waited = false;
   do {
+    if (held && !waited) {
+      fprintf(stderr, "[%s] loop held\n", node_name());
+      waited = true;
+    }
     struct pollfd p = {0, POLLIN, 0};
     if (poll(&p, 1, held ? -1 : 0) <= 0) continue;  // nothing (or a signal): wait on if held
     char buf[256];
@@ -350,6 +355,7 @@ static void poll_stdin() {
       pending.erase(0, nl + 1);
     }
   } while (held);
+  if (waited) fprintf(stderr, "[%s] loop goes on\n", node_name());
 }
 
 // ---------------------------------------------------------------- main

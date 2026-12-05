@@ -819,16 +819,21 @@ clocks, and the reasons for what stays. Accepted on 2026-12-04.
   pushes and answers to one link in the order it handles them, so that a push for the contact
   between the read's `CONTACT` and the write's `OK` is a change made between the read and the
   write. `tests/firmware/test_clear_and_push_order.py` shows it on `companion-v1.18.0`, the
-  release that `tests/firmware/sources.toml` pins, with the gateway's session and the radio's
-  default receive delay 0: B's advert, or B's path packet, that reaches the radio with the write
-  waits for the same pass of its loop, which takes the packet first (`MyMesh.cpp:2415-2421`). Its
-  `ADVERT` or `PATH_UPDATED` comes before the `OK`, and the write has put back the advert time or
-  the older path the read found; the session reports the push and, for the path, sends
-  `RESET_PATH`. A packet after the `OK` pushes after it, and what it brought stands. With a
-  receive delay above 0 a flood that comes with the write waits for a later pass, and while the
-  radio sends a packet of its own a pass serves the command without taking a packet; either way
-  the packet's change and its push come after the `OK`, so the order of the frames still says
-  when the record changed. In the service (`tests/firmware/test_advert_check.py`) the advert of
+  release that `tests/firmware/sources.toml` pins, with the gateway's session and the radio idle:
+  with the default receive delay 0, B's advert, or B's path packet, that reaches the radio with
+  the write waits for the same pass of its loop, which takes the packet first
+  (`MyMesh.cpp:2415-2421`). Its `ADVERT` or `PATH_UPDATED` comes before the `OK`, and the write
+  has put back the advert time or the older path the read found; the session reports the push
+  and, for the path, sends `RESET_PATH`. A packet after the `OK` pushes after it, and what it
+  brought stands. With a receive delay above 0 the radio still takes a direct packet, and a flood
+  whose computed delay is under 50 ms, first in that pass; only a flood with a delay of 50 ms or
+  more waits for a later pass (`MyMesh.cpp:273-276`, `Dispatcher.cpp:241-257`). With a delay base
+  of 10 the test shows that B's zero-hop advert, a direct packet, and the path packet on a clear
+  signal, whose delay is below 0, push before the `OK`, and that the path packet on a weak
+  signal, queued for about 550 ms, pushes after it and its path stands. While the radio sends a
+  packet of its own a pass serves the command without taking a packet, and the packet's change
+  and its push come after the `OK` as well. Either way the order of the frames says when the
+  record changed. In the service (`tests/firmware/test_advert_check.py`) the advert of
   the race counts as carrying a position until B's next advert is checked, with one
   `position_cleared` and no `position_in_advert`. Not shown: `CONTACT_DELETED`, which needs a
   full table and is written at once in the pass of the advert that overwrites the contact

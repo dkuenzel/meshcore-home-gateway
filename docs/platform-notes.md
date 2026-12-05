@@ -240,12 +240,12 @@ One line per fact, by section.
 * A USB build answers over USB only when it was built with `ENABLE_USB_INTERFACE`.
 * A factory reset gives the radio a new identity.
 * `ADD_UPDATE_CONTACT` overwrites every field of an existing key, and only contacts get the advert replay check.
-* The radio writes pushes and answers to its link in the order it handles them; with the receive delay 0 and no packet of its own on the air, a packet that waits for the same pass of its loop as a command is handled first.
+* The radio writes pushes and answers to its link in the order it handles them; a packet that waits for the same pass of its loop as a command is handled first, unless the receive delay holds it back or the radio is sending a packet of its own.
 * The radio's record keeps the position of a contact's last advert that carried one.
 * A companion that shares its position in adverts sends the last valid one when it has no fix, after a reboot the one it saved; 0, 0 only when it never had a position.
 * The device button sends a zero-hop advert, which no repeater forwards; the app sends zero hop or, with the parameter 1, a flood.
 * The radio logs every received packet (`LOG_RX_DATA`) before it checks or handles it, if the frame fits 176 bytes: an advert is not logged when its path is longer than 71 bytes minus its app data (67 with transport codes).
-* With the default receive delay 0 the radio logs a packet and handles it in the same pass, so an advert's push is the frame right after its log; with a delay above 0 a flood waits up to 32 s and is handled at the start of a later pass.
+* With the default receive delay 0 the radio logs a packet and handles it in the same pass, so an advert's push is the frame right after its log; with a delay above 0 a flood whose computed delay is 50 ms or more waits up to 32 s and is handled at the start of a later pass.
 * `EXPORT_CONTACT` (17) with a key reads the radio's stored copy of the contact's advert into its 177-byte frame buffer; an ESP32 or RP2040 radio reads up to 255 bytes there, and a frame over 176 bytes is never sent.
 * A companion denies telemetry to everyone until its owner allows it.
 * A telemetry answer starts with the battery as the channel 1 voltage and ends with the processor's temperature as a channel 1 temperature, only on a board that reports one.
@@ -2454,40 +2454,48 @@ The entries below are what that page does not cover.
   add instead (`NEW_ADVERT`, [ADR 0025](decisions/0025-positions-in-adverts-checked-from-the-packet-log.md)).
   Another client that writes a contact with a newer advert time and another position looks like
   an advert that carried one. The clear of an old advert position writes a key the radio held a
-  moment before; if the radio replaced it in between, the write pushes another contact out of a
-  full table, and the clear's `REMOVE_CONTACT` does not bring that one back
-  ([ADR 0035](decisions/0035-the-companion-state-model.md#amendments)). *Check:* in the firmware
-  tree, `sed -n '194,217p;1328,1358p' examples/companion_radio/MyMesh.cpp` and
+  moment before. A replacement whose `CONTACT_DELETED` came before the write withdraws the write,
+  unsent; if the radio replaced it after the write was sent, in the pass that handles the write,
+  the write pushes another contact out of a full table, and the clear's `REMOVE_CONTACT` does not
+  bring that one back ([ADR 0035](decisions/0035-the-companion-state-model.md#amendments)).
+  *Check:* in the firmware tree,
+  `sed -n '194,217p;1328,1358p' examples/companion_radio/MyMesh.cpp` and
   `sed -n '88,103p;129,139p' src/helpers/BaseChatMesh.cpp`.
-* **The radio writes pushes and answers to its link in the order it handles them; with the receive
-  delay 0 and no packet of its own on the air, a packet that waits for the same pass of its loop
-  as a command is handled first.** A pass takes a delayed packet that is due, then a newly
-  received one, then at most one command. Taking a contact's advert or path changes its record and
-  then writes `ADVERT` or `PATH_UPDATED` at once; a command such as `ADD_UPDATE_CONTACT` writes
-  its answer at once; over USB nothing is queued. So a push between two answers is a change the
-  radio made between the two commands. With a receive delay above 0 a flood waits in the delayed
-  queue and is handled in a later pass (the entry on the receive delay below); while the radio's
-  own packet is on the air, a pass skips the receive step and still serves a command. Either way
-  the command comes first, and the packet's change and push follow its answer. *Verified:*
-  `companion-v1.18.0`; `MyMesh.cpp:2415-2421` (the receive step at 2416, then the serial step at
-  2421), `:2388-2391` (one command a pass), `src/helpers/BaseChatMesh.cpp:986-987`,
-  `src/Mesh.cpp:10-11`, `src/Dispatcher.cpp:86-127` (no receive while a packet is sent),
-  `:138-146` (a delayed packet, then a new one), `:191-259` (a flood with a delay of 50 ms or more
-  is queued); `BaseChatMesh.cpp:189-200, 353-359` (the record, then the push);
+* **The radio writes pushes and answers to its link in the order it handles them; a packet that
+  waits for the same pass of its loop as a command is handled first, unless the receive delay
+  holds it back or the radio is sending a packet of its own.** A pass takes a delayed packet that
+  is due, then a newly received one, then at most one command. Taking a contact's advert or path
+  changes its record and then writes `ADVERT` or `PATH_UPDATED` at once; a command such as
+  `ADD_UPDATE_CONTACT` writes its answer at once; over USB nothing is queued. So a push between
+  two answers is a change the radio made between the two commands. The radio takes a direct packet
+  at once, and a flood at once while its computed delay is under 50 ms, which every flood is with
+  the receive delay 0 (the entry on the receive delay below). With a delay above 0 a flood whose
+  delay is 50 ms or more waits in the delayed queue for a later pass, and while the radio's own
+  packet is on the air a pass skips the receive step and still serves a command; then the command
+  comes first, and the packet's change and push follow its answer. Either way the order of the
+  frames says when the record changed. *Verified:* `companion-v1.18.0`; `MyMesh.cpp:2415-2421`
+  (the receive step at 2416, then the serial step at 2421), `:2388-2391` (one command a pass),
+  `:273-276` (the computed delay), `src/helpers/BaseChatMesh.cpp:986-987`, `src/Mesh.cpp:10-11`,
+  `src/Dispatcher.cpp:86-127` (no receive while a packet is sent), `:138-146` (a delayed packet,
+  then a new one), `:241-257` (a direct packet, and a flood under 50 ms, at once; a flood of 50 ms
+  or more queued); `BaseChatMesh.cpp:189-200, 353-359` (the record, then the push);
   `MyMesh.cpp:358-366, 409-412, 1328-1348`; `src/helpers/ArduinoSerialInterface.cpp:24-37`. On the
-  simulated air, with the receive delay 0 and the radio idle
-  (`tests/firmware/test_clear_and_push_order.py`): B's advert or path packet and the gateway's
-  write of B's record, held for the same pass, give the push before the write's `OK`, and the
-  write has put back the advert time or the older path the read found; a packet that comes after
-  the `OK` pushes after it, and what it brought stands. Over TCP the interface sends pushes and
-  answers from one queue in that order and drops a frame while the queue is full
-  (`src/helpers/wifi/SerialWifiInterface.cpp:22-38, 84-100`); not run here. *Here:* the clear of
-  an old advert position reads the record and writes it back in one hold of the command lock, and
-  undoes its own effect for a push for that contact between the read's answer and the write's `OK`
+  simulated air, with the radio idle (`tests/firmware/test_clear_and_push_order.py`): with the
+  receive delay 0, B's advert or path packet and the gateway's write of B's record, held for the
+  same pass, give the push before the write's `OK`, and the write has put back the advert time or
+  the older path the read found; a packet that comes after the `OK` pushes after it, and what it
+  brought stands. With a delay base of 10, B's zero-hop advert, a direct packet, and its path
+  packet at 8 dB, a flood with a delay below 0, still push before the `OK`; the path packet at
+  -5 dB, with a delay of about 550 ms, is queued and pushes after the `OK`, and the path stands.
+  Over TCP the interface sends pushes and answers from one queue in that order and drops a frame
+  while the queue is full (`src/helpers/wifi/SerialWifiInterface.cpp:22-38, 84-100`); not run
+  here. *Here:* the clear of an old advert position reads the record and writes it back in one
+  hold of the command lock, and undoes its own effect for a push for that contact between the
+  read's answer and the write's `OK`
   ([ADR 0035](decisions/0035-the-companion-state-model.md#the-automatic-clear-184)); it relies
   only on the order of the frames, which holds with any receive delay. *Check:* in the firmware
-  tree, `sed -n '2415,2421p' examples/companion_radio/MyMesh.cpp` and
-  `sed -n '86,146p;240,253p' src/Dispatcher.cpp`; in this repository,
+  tree, `sed -n '273,276p;2415,2421p' examples/companion_radio/MyMesh.cpp` and
+  `sed -n '86,146p;241,257p' src/Dispatcher.cpp`; in this repository,
   `make firmware-test FIRMWARE_TESTS=tests/firmware/test_clear_and_push_order.py`.
 * **The radio's record keeps the position of a contact's last advert that carried one.** An
   accepted advert sets latitude and longitude only when it has flag 0x10, then the advert time,
@@ -2534,14 +2542,21 @@ The entries below are what that page does not cover.
   log is not checked (a debug line "not checked (not logged)"); a new position in the record still
   counts. *Check:* `sed -n '289,302p' examples/companion_radio/MyMesh.cpp`.
 * **With the default receive delay 0 the radio logs a packet and handles it in the same pass, so
-  an advert's push is the frame right after its log; with a delay above 0 a flood waits up to
-  32 s and is handled at the start of a later pass.** Only `SET_TUNING_PARAMS` raises the delay;
-  the line that would set 10 is commented out. *Verified:* `companion-v1.18.0`;
-  `src/Dispatcher.cpp:11, 138-145, 191-256`, `MyMesh.cpp:273-276, 934, 985, 1470-1477`,
-  `examples/companion_radio/NodePrefs.h:29`. *Here:* the gateway reads the receive delay at
-  connect; only while it is 0 does the log right before the push decide, and give the advert's
-  signal, which no other log gives then ([design.md](design.md#66-observer-documents-and-history)).
-  *Check:* `sed -n '138,145p;236,256p' src/Dispatcher.cpp`.
+  an advert's push is the frame right after its log; with a delay above 0 a flood whose computed
+  delay is 50 ms or more waits up to 32 s and is handled at the start of a later pass.** The
+  delay is `(base ^ (0.85 - score) - 1) * air_time`; the score grows with the SNR above the
+  spreading factor's threshold and falls with the packet's length, up to 1. A direct packet, and
+  a flood under 50 ms, such as one with a clear signal (a score of 0.85 or more) and a base of 1
+  or more, are handled in the same pass, as with the delay 0. Only `SET_TUNING_PARAMS` raises the
+  delay; the line that would set 10 is commented out. *Verified:* `companion-v1.18.0`;
+  `src/Dispatcher.cpp:11, 138-145, 191-257`, `MyMesh.cpp:273-276, 934, 985, 1470-1477`,
+  `examples/companion_radio/NodePrefs.h:29`, `src/helpers/radiolib/RadioLibWrappers.cpp:224-241`;
+  on the simulated air with a base of 10, `tests/firmware/test_clear_and_push_order.py`. *Here:*
+  the gateway reads the receive delay at connect; only while it is 0 does the log right before
+  the push decide, and give the advert's signal, which no other log gives then
+  ([design.md](design.md#66-observer-documents-and-history)). *Check:*
+  `sed -n '138,145p;236,257p' src/Dispatcher.cpp` and
+  `sed -n '273,276p' examples/companion_radio/MyMesh.cpp`.
 * **`EXPORT_CONTACT` (17) with a key reads the radio's stored copy of the contact's advert into
   its 177-byte frame buffer; an ESP32 or RP2040 radio reads up to 255 bytes there, and a frame
   over 176 bytes is never sent.** On nRF52 and STM32 the store keeps a limited number of copies
