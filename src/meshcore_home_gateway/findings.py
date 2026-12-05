@@ -28,6 +28,7 @@ from typing import Final, Literal
 
 from meshcore_home_gateway import config_checks
 from meshcore_home_gateway.config import Config
+from meshcore_home_gateway.core import clock
 from meshcore_home_gateway.health import DISK_LOW_MB
 from meshcore_home_gateway.texts import Text
 
@@ -37,7 +38,9 @@ Value = str | int
 
 WARNING: Final = "warning"
 PROBLEM: Final = "problem"
-CLOCK_OFF_S: Final = 60.0  # a radio clock this far off the host's is worth a word (SEC-002)
+# a radio clock further off the host's is worth a word (SEC-002); the bound of core.clock, which
+# the dashboard takes from here
+CLOCK_OFF_S: Final = clock.CLOCK_OFF_S
 UPGRADER: Final = Path("/usr/bin/unattended-upgrade")  # installed by the installer (OPS-001)
 APT_CONFIG: Final = Path("/usr/bin/apt-config")
 # what apt's daily job reads (apt.systemd.daily): it updates the package lists, then runs

@@ -160,6 +160,7 @@ flowchart TB
 | `core.contacts` | Resolve 6-byte key prefixes to full keys; detect ambiguity. |
 | `core.commands` | Decide whether a message is an authorised command. |
 | `core.mesh` | The observer's view of the mesh: contacts with when they were heard and where they are, nodes heard but not added; the radio's measured airtime over an hour. |
+| `core.clock` | How far the radio's clock may be off the host's: one bound, with its reasons, for the session that sets it back, the advertiser's `clock_ahead` and the findings (#268). |
 | `core.companion` | Each contact's presence, position state and movement, from every report of it ([ADR 0035](decisions/0035-the-companion-state-model.md)). |
 | `core.enrolling` | Enrolling's rules: the window, the gateway's own adverts and their daily cap, the radio's name and key at each connect, the devices added during a window ([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)). |
 | `core.untrusted` | Every rule for text the gateway did not write: canonical texts and names, names that identify, the encoders of the sinks ([ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md)); `core.confusables` is its generated table. |

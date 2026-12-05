@@ -32,6 +32,7 @@ from meshcore_home_gateway import request_form
 from meshcore_home_gateway.core import profile as policy
 from meshcore_home_gateway.core.airtime import self_advert_bytes, time_on_air_s
 from meshcore_home_gateway.core.budget import RateLimit
+from meshcore_home_gateway.core.clock import CLOCK_OFF_S
 from meshcore_home_gateway.health import FAILURES
 from meshcore_home_gateway.mqtt.payloads import encode
 from meshcore_home_gateway.mqtt.topics import Topics
@@ -53,10 +54,6 @@ log = logging.getLogger(__name__)
 log.addFilter(FAILURES)  # caught bugs counted, their tracebacks thinned out
 
 INTERVAL_S = 600.0  # at most one advert written to the radio per this
-# radio.session's CLOCK_AHEAD_WARNING_S: nodes keep a contact's newest advert time, and ignore
-# the radio's later adverts while its clock is behind it (BaseChatMesh.cpp:133-136); with
-# INTERVAL_S between two adverts, one stamped up to this far ahead never blocks the next
-CLOCK_AHEAD_MAX_S = 60
 REFUSED_EVENTS_PER_S, REFUSED_EVENTS_BURST = 20.0, 100.0  # as the contact requests'
 REFUSED_REPORT_INTERVAL_S = 60.0
 # radio work: each request that passes its checks reads the radio's clock, also when the worker
@@ -232,7 +229,7 @@ class Advertiser:
             raise RefusedError("clock_unknown") from None
         except RadioError:
             raise RefusedError("no_radio") from None
-        if offset > CLOCK_AHEAD_MAX_S:
+        if offset > CLOCK_OFF_S:  # it would block the next advert (core.clock)
             raise RefusedError("clock_ahead")
         try:
             written = await session.send_self_advert(

@@ -33,6 +33,7 @@ from collections.abc import AsyncIterator, Callable, Iterable
 from dataclasses import dataclass, field, replace
 from typing import Any, TypeVar
 
+from meshcore_home_gateway.core.clock import CLOCK_OFF_S
 from meshcore_home_gateway.core.contacts import Contact, ContactBook
 from meshcore_home_gateway.health import FAILURES
 from meshcore_home_gateway.ports import (
@@ -69,8 +70,9 @@ COMMAND_TIMEOUT_S = 5.0  # the firmware documentation recommends about 5 s per c
 STALL_TURNS = 3  # turns of the loop a timed-out wait gives an answer already read (CODE-001)
 FLUSH_BYTES = 256  # completes any partial frame in the serial parser (docs/protocol.md)
 FLUSH_SETTLE_S = 0.5
+# the reading's resolution (whole seconds, read a moment apart): a radio clock further behind is
+# set, an offset that moved further is kept; how far it may be off is core.clock's CLOCK_OFF_S
 CLOCK_SET_THRESHOLD_S = 2
-CLOCK_AHEAD_WARNING_S = 60
 # The radio's clock moves only forward over the protocol (SET_DEVICE_TIME refuses an earlier time,
 # docs/protocol.md section 5), so a wrong host clock written to it stays (SEC-002). At start the
 # firmware sets it to its newest contact time plus a second, also back (BaseChatMesh.cpp:60-70):
@@ -636,18 +638,18 @@ class CompanionSession:
             await self.set_time(now)
             self.clock_offset_s = 0
             self._clock_refusal_said = False
-            level = logging.INFO if loud or ahead > CLOCK_AHEAD_WARNING_S else logging.DEBUG
+            level = logging.INFO if loud or ahead > CLOCK_OFF_S else logging.DEBUG
             log.log(level, "radio clock moved forward by %d s", ahead)
         elif not self._clock_refusal_said:
             self._clock_refusal_said = True
             log.warning("radio clock left %d s behind the host's: %s", ahead, refused)
 
     async def _set_back_if_ahead(self, *, quiet: bool, restart: bool = True) -> None:
-        """A radio clock more than CLOCK_AHEAD_WARNING_S ahead of the host's: restart the radio when
+        """A radio clock more than CLOCK_OFF_S ahead of the host's: restart the radio when
         that sets it back and `may_restart` allows it, which ends the session with
         RadioRestartedError; else say why, unless `quiet`. `restart=False`: only read the radio."""
         ahead = self.clock_offset_s
-        if ahead is None or ahead <= CLOCK_AHEAD_WARNING_S:
+        if ahead is None or ahead <= CLOCK_OFF_S:
             return
         refused = self._restart_refused(ahead) if restart else "the radio is only read"
         if refused is None:
