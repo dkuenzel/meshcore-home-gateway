@@ -8,7 +8,9 @@ import importlib.util
 import itertools
 import json
 import re
+import typing
 from pathlib import Path
+from typing import Final, Literal
 
 import pytest
 
@@ -105,19 +107,93 @@ def test_a_key_whose_default_changed_recommends_the_new_default() -> None:
         assert settings.version(key.recommended.since) <= settings.version(newest.since)
 
 
-def test_a_move_that_shows_more_is_never_neutral() -> None:
-    """Rule 1: only a neutral move is preselected, so a move that publishes, keeps or logs more
-    must not be classed neutral."""
-    heard = settings.KEYS["contacts.heard_nodes"].recommended
-    assert heard is not None
-    assert heard.effect_from("keys") is Effect.WIDENS
-    channels = settings.KEYS["messages.publish_channels"].recommended
-    assert channels is not None
-    assert channels.effect_from("all") is Effect.DELETES
-    assert channels.effect_from("targets") is Effect.NEUTRAL
-    clean = settings.KEYS["messages.clean_received"].recommended
-    assert clean is not None
-    assert clean.effect_from(False) is Effect.NEUTRAL  # deletes nothing stored (ADR 0034)
+# What taking each recommendation does, from each value the parser accepts that it applies to,
+# as the setting does it (ADR 0036 rule 1, #255). Written by hand, so that a new recommendation or
+# a changed effect is a decision someone writes down with its reason; a move that narrows what
+# is shown or kept and deletes nothing stored is neutral.
+TAKING: Final[tuple[tuple[str, tuple[object, ...], Effect], ...]] = (
+    # the next start deletes the stored messages of the channels no longer published
+    ("messages.publish_channels", ("all",), Effect.DELETES),
+    # ADR 0034: cleans what is received from then on; no stored row changes
+    ("messages.clean_received", (False,), Effect.NEUTRAL),
+    # #181: the share of the hourly budget sent at once, fitted to the radio; nothing kept or sent
+    ("airtime.burst_s", (5.0, 10.0, 30.0, 3600.0), Effect.NEUTRAL),
+    # ADR 0032: the names, signal and times of the radios heard nearby are kept and published
+    ("contacts.heard_nodes", ("keys", "off"), Effect.WIDENS),
+    # ADR 0035: from fewer days a last known position shows longer to every user of Home
+    # Assistant; from more it shows shorter, and the history keeps what it kept
+    ("telemetry.last_known_days", tuple(range(7)), Effect.WIDENS),
+    ("telemetry.last_known_days", tuple(range(8, 31)), Effect.NEUTRAL),
+    # the broker no longer gets every packet heard
+    ("diagnostics.publish_rx_log", (True,), Effect.NEUTRAL),
+    # offered from debug only: the log keeps less
+    ("diagnostics.log_level", ("debug",), Effect.NEUTRAL),
+    # ADR 0039: GitHub sees the container's public address once a day
+    ("updates.check", (False,), Effect.WIDENS),
+)
+# What each changed default did to an installation that kept the default: (key, since).
+CHANGED: Final = {
+    # ADR 0033: Home Assistant's users may send an advert
+    ("homeassistant.radio_controls", "2.2.0"): Effect.GRANTS,
+    ("contacts.heard_nodes", "2.2.0"): Effect.WIDENS,
+    ("messages.clean_received", "2.3.0"): Effect.NEUTRAL,
+    ("airtime.burst_s", "2.3.0"): Effect.NEUTRAL,
+    ("telemetry.last_known_days", "2.3.0"): Effect.WIDENS,
+    ("updates.check", "2.3.0"): Effect.WIDENS,
+}
+
+
+def _accepted(key: settings.Key) -> set[object]:
+    """The values the parser accepts for a key the review asks about: its choices, its range
+    (floats only as the table samples them) or both truth values."""
+    record = json.loads((ROOT / "tests" / "public_interface.json").read_text(encoding="utf-8"))
+    domain = record["config"][key.key]
+    table, _, name = key.key.partition(".")
+    annotation = typing.get_type_hints(typing.get_type_hints(config_module.Config)[table])[name]
+    if key.answer is bool:
+        return {False, True}
+    if "choices" in domain:
+        return set(domain["choices"])
+    if typing.get_origin(annotation) is Literal:
+        return set(typing.get_args(annotation))
+    if key.answer is int:
+        return set(range(domain["min"], domain["max"] + 1))
+    assert key.recommended is not None
+    return {v for k, values, _ in TAKING if k == key.key for v in values} | {key.recommended.value}
+
+
+def test_taking_a_recommendation_does_what_the_effect_table_says() -> None:
+    """#255: the effect of each recommendation, from every value it applies to, is the table's;
+    the table covers exactly the values the parser accepts, so a new choice or recommendation
+    is a row someone writes."""
+    recommended = {k.key: k for k in REGISTRY if k.recommended is not None}
+    assert {k for k, _, _ in TAKING} == set(recommended)
+    for name, key in recommended.items():
+        assert key.recommended is not None
+        rows = [(values, effect) for k, values, effect in TAKING if k == name]
+        table = {value: effect for values, effect in rows for value in values}
+        assert sum(len(values) for values, _ in rows) == len(table), name  # no value twice
+        others = _accepted(key) - {key.recommended.value}
+        offered = {v for v in others if key.recommended.applies(settings.Context({name: v}))}
+        assert set(table) == offered, name
+        assert {v: key.recommended.effect_from(v) for v in table} == table, name
+
+
+def test_a_changed_default_does_what_the_effect_table_says() -> None:
+    """#255: the effect of each changed default is the table's; where the review also offers
+    the new default as a recommendation, the move from the old value has the same effect both
+    ways, so that an update asks the same as a review would."""
+    changes = {
+        (key.key, d.since): (key, i, d)
+        for key in REGISTRY
+        for i, d in enumerate(key.defaults)
+        if i > 0 or d.before is not settings.SAME
+    }
+    assert {k: d.effect for k, (_, _, d) in changes.items()} == CHANGED
+    for key, i, entry in changes.values():
+        was = key.defaults[i - 1].value if i > 0 else entry.before
+        if key.recommended is not None and key.recommended.value == entry.value:
+            assert key.recommended.effect_from(was) is entry.effect, key.key
 
 
 def test_a_recommendation_has_a_title_and_texts_that_fit() -> None:
