@@ -60,7 +60,7 @@ ct.gateway ct.template_storage radio.choice targets.channels targets.contacts re
 # --- language packs: written by `make translations` from deploy/proxmox/locale/*.po; do not edit
 L10N_ORDER=(en de)
 declare -A L10N_NAME=([en]=English [de]=Deutsch)
-declare -A L10N_SHA256=([de]=c90a556daf7ec800b59432a35e84f410ee03269919200f73a64f3da6ea265f2c)
+declare -A L10N_SHA256=([de]=78b57b192fa66a35b294674ce1c7b18d85744ab22f6336d2eb0930ee5e456543)
 # --- end of language packs
 L10N_MENU=()   # code, name, code, name, ...: the items of the language menus
 for code in "${L10N_ORDER[@]}"; do L10N_MENU+=("$code" "${L10N_NAME[$code]}"); done
@@ -286,9 +286,13 @@ load_answers() {
     case $key in
       setup|ct.*|radio.choice|targets.*)
         [[ $INSTALLER_KEYS == *" $key "* ]] || die 'answers file: unknown answer {key}' key "$key" ;;
-      review|review.*)  # the settings review (ADR 0036); config review checks the keys
+      review)  # the settings review (ADR 0036); config review checks the keys
         [[ ${line#*=} =~ ^(recommended|keep|later)$ ]] \
           || die 'answers file: {key}: expected recommended, keep or later' key "$key" ;;
+      review.*)  # also for the question of one version, as config review prints it (#281)
+        [[ ${line#*=} =~ ^(recommended|keep|later)(@[0-9]+\.[0-9]+\.[0-9]+)?$ ]] \
+          || die 'answers file: {key}: expected recommended, keep or later, with @X.Y.Z or without' \
+            key "$key" ;;
     esac
     ANSWERS[$key]=${line#*=}
   done <"$file"

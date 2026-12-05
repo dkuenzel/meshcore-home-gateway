@@ -2176,6 +2176,49 @@ def test_an_answers_file_that_exports_stops_before_anything_is_written(host: Hos
     assert host.inside() == []
 
 
+def test_an_answers_line_may_name_the_version_of_its_question(host: Host) -> None:
+    """#281: `review.KEY=WORD@X.Y.Z`, the line `config review` prints, goes to the program as the
+    file has it; the program decides whether it answers this update's question."""
+    existing_container(host)
+    answers = answers_file(host, "review=keep\nreview.contacts.heard_nodes=recommended@2.2.0\n")
+    result = run_installer(host, "--answers", str(answers), "--update", "105", env=REVIEW_ENV)
+    assert result.returncode == 0, result.stderr
+    assert sorted((host.root / "input").read_text(encoding="utf-8").split()) == [
+        "review.contacts.heard_nodes=recommended@2.2.0",
+        "review=keep",
+    ]
+
+
+VERSION_REFUSED = (
+    "answers file: review.contacts.heard_nodes: expected recommended, keep or later, with @X.Y.Z "
+    "or without"
+)
+
+
+@pytest.mark.parametrize(
+    ("line", "said"),
+    [
+        ("review.contacts.heard_nodes=recommended@2.2", VERSION_REFUSED),
+        ("review.contacts.heard_nodes=keep@2.2.0rc1", VERSION_REFUSED),
+        ("review.contacts.heard_nodes=keep@", VERSION_REFUSED),
+        ("review=recommended@2.3.0", "answers file: review: expected recommended, keep or later"),
+    ],
+)
+def test_an_answers_line_whose_version_is_no_release_stops_before_anything_runs(
+    host: Host, line: str, said: str
+) -> None:
+    """#281: the version is a release, X.Y.Z, as in a kept mark, and only a `review.KEY` line
+    names one; another is refused as a malformed line is, before anything runs in the
+    container."""
+    existing_container(host)
+    result = run_installer(
+        host, "--answers", str(answers_file(host, f"{line}\n")), "--update", "105"
+    )
+    assert result.returncode == 1
+    assert said in result.stderr
+    assert host.inside() == []
+
+
 def test_answers_the_program_refuses_stop_the_update_before_the_switch(host: Host) -> None:
     existing_container(host)
     answers = answers_file(host, "review.mqtt.host=keep\n")

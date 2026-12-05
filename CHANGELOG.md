@@ -8,6 +8,20 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Added
+
+- `meshcore-home-gateway config review` prints each item's answer line with the version of its
+  question, the recommendation's or the changed default's: `review.KEY=WORD@X.Y.Z`. An answers
+  file, `--apply` and `--plan` take it, and such a line answers the question of that version
+  only. A later question about its key, such as a later release's recommendation that grants,
+  widens or deletes, stays open for a person, and the log of an unattended update names the line
+  and why it does not answer; that log also suggests the line with its version. A line without a
+  version keeps its meaning and answers every question of its key, so write the line in an
+  answers file as the report prints it. A version that is no X.Y.Z is refused as a malformed line
+  is, by the installer before it does anything
+  ([ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md#amendments),
+  amended, #281).
+
 ## [2.3.0a4] - 2026-12-05
 
 The fourth pre-release of 2.3: *Enrolling* (#268,

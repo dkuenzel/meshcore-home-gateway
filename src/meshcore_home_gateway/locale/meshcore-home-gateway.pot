@@ -1560,7 +1560,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "answers line {number}: expected review=WORD or review.KEY=WORD"
+msgid "answers line {number}: expected review=WORD, review.KEY=WORD or review.KEY=WORD@X.Y.Z"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1569,7 +1569,7 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "decisions line {number}: expected review.KEY=recommended|keep|later"
+msgid "decisions line {number}: expected review.KEY=recommended|keep|later, optionally with @X.Y.Z"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -1613,6 +1613,11 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 msgid "reliability"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "review.{key}={answer}@{version} answers the question of {version}, not this one of {since}"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py

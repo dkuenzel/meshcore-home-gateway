@@ -7,6 +7,7 @@ import argparse
 import grp
 import json
 import math
+import re
 import sqlite3
 import sys
 import tomllib
@@ -43,7 +44,15 @@ from meshcore_home_gateway.config import (
 from meshcore_home_gateway.config_view import effective
 from meshcore_home_gateway.core import settings
 from meshcore_home_gateway.core.airtime import BURST_FLOOR_S, derived_burst_s
-from meshcore_home_gateway.core.review import Answer, Item, Kind, decided, review, unattended
+from meshcore_home_gateway.core.review import (
+    Answer,
+    Item,
+    Kind,
+    decided,
+    review,
+    unanswered,
+    unattended,
+)
 from meshcore_home_gateway.history import CHANNELS_TO_FORGET
 from meshcore_home_gateway.inbox import published_channels
 from meshcore_home_gateway.mqtt.topics import Topics, home_assistant_acl
@@ -53,7 +62,9 @@ from meshcore_home_gateway.state import AirtimeLevel, JsonStateFile
 HISTORY_FILE = "history.sqlite3"
 DELETING = "messages.publish_channels"  # the one item of 2.3 whose taking deletes stored data
 BURST = "airtime.burst_s"  # derived since 2.3 (#181)
-WORDS = frozenset(a.value for a in Answer)  # recommended, keep, later
+# an answer's word (recommended, keep, later), and after an @ the version of the question it
+# answers, as the report prints it (#281): a release, as a kept mark writes one
+ANSWER = re.compile(rf"({'|'.join(a.value for a in Answer)})(?:@(\d+\.\d+\.\d+))?")
 
 
 def file_keys(text: str) -> dict[str, object]:
@@ -133,7 +144,7 @@ def _report(items: list[Item]) -> list[str]:
             + tr(
                 "Answer: {key}={answer} (or {answers})",
                 key=f"review.{item.key.key}",
-                answer=item.preselected,
+                answer=f"{item.preselected}@{item.since}",  # its question's version (#281)
                 answers=answers,
             )
         )
@@ -504,23 +515,63 @@ def _list(items: list[Item], installed: str | None, language: str, deleted: int 
             print(f"bulk_choice\t{word}\t{_listed(label)}")
 
 
-def _decisions(text: str) -> dict[str, Answer]:
-    """`--apply` and `--plan`: `review.KEY=WORD` lines, as the report prints them and an answers
-    file holds them; the installer sends them without `review.`."""
+def _answer(word: str) -> tuple[Answer, str | None] | None:
+    """An answer's word and the version of the question it names, if any; None for no answer."""
+    match = ANSWER.fullmatch(word)
+    return None if match is None else (Answer(match[1]), match[2])
+
+
+def _decisions(text: str) -> tuple[dict[str, Answer], dict[str, str]]:
+    """`--apply` and `--plan`: `review.KEY=WORD@X.Y.Z` lines, as the report prints them, or
+    `review.KEY=WORD`, as an answers file may hold them; the installer sends them without
+    `review.`. The answers, and the version each line names that names one (#281)."""
     found: dict[str, Answer] = {}
+    versions: dict[str, str] = {}
     for number, line in enumerate(text.split("\n"), start=1):
         if not line.strip():
             continue
         key, sep, word = (part.strip() for part in line.partition("="))
-        if not sep or word not in WORDS:
+        answer = _answer(word)
+        if not sep or answer is None:
             raise ValueError(
                 tr(
-                    "decisions line {number}: expected review.KEY=recommended|keep|later",
+                    "decisions line {number}: expected review.KEY=recommended|keep|later, "
+                    "optionally with @X.Y.Z",
                     number=number,
                 )
             )
-        found[key.removeprefix("review.")] = Answer(word)
-    return found
+        key = key.removeprefix("review.")
+        found[key], since = answer
+        _versioned(versions, key, since)
+    return found, versions
+
+
+def _versioned(versions: dict[str, str], key: str, since: str | None) -> None:
+    """The version a line of `key` names; a later line of the key without one names none."""
+    if since is None:
+        versions.pop(key, None)
+    else:
+        versions[key] = since
+
+
+def _only_their_questions(
+    items: list[Item], decisions: dict[str, Answer], versions: dict[str, str]
+) -> None:
+    """A person's `--plan` and `--apply`: a line that names another version than its item's
+    question answers no question of this review, and is refused as any other such line."""
+    other = unanswered(items, versions)
+    if other:
+        key = other[0].key.key
+        raise ValueError(
+            tr(
+                "review.{key}={answer}@{version} answers the question of {version}, not this "
+                "one of {since}",
+                key=key,
+                answer=decisions[key],
+                version=versions[key],
+                since=other[0].since,
+            )
+        )
 
 
 def _answers_with(text: str, values: dict[str, object | None], kept: list[str]) -> str:
@@ -534,23 +585,35 @@ def _answers_with(text: str, values: dict[str, object | None], kept: list[str]) 
     return "".join(f"{line}\n" for line in lines)
 
 
-def _unattended_answers(text: str) -> tuple[Answer | None, dict[str, Answer]]:
-    """An answers file's `review=…` and `review.KEY=…` lines (ADR 0036, *Unattended runs*)."""
+def _unattended_answers(
+    text: str,
+) -> tuple[Answer | None, dict[str, Answer], dict[str, str]]:
+    """An answers file's `review=…` and `review.KEY=…` lines (ADR 0036, *Unattended runs*), and
+    the version each `review.KEY=WORD@X.Y.Z` line names (#281); `review` names none."""
     general: Answer | None = None
     named: dict[str, Answer] = {}
+    versions: dict[str, str] = {}
     for number, line in enumerate(text.split("\n"), start=1):
         if not line.strip():
             continue
         key, sep, word = (part.strip() for part in line.partition("="))
-        if not sep or not (key == "review" or key.startswith("review.")) or word not in WORDS:
+        answer = _answer(word)
+        general_line = key == "review" and answer is not None and answer[1] is None
+        if not sep or answer is None or not (general_line or key.startswith("review.")):
             raise ValueError(
-                tr("answers line {number}: expected review=WORD or review.KEY=WORD", number=number)
+                tr(
+                    "answers line {number}: expected review=WORD, review.KEY=WORD or "
+                    "review.KEY=WORD@X.Y.Z",
+                    number=number,
+                )
             )
-        if key == "review":
-            general = Answer(word)
+        if general_line:
+            general = answer[0]
         else:
-            named[key.removeprefix("review.")] = Answer(word)
-    return general, named
+            key = key.removeprefix("review.")
+            named[key], since = answer
+            _versioned(versions, key, since)
+    return general, named, versions
 
 
 def deleted_rows(state_dir: Path, config: Config) -> int | None:
@@ -637,7 +700,8 @@ def review_command(args: argparse.Namespace) -> int:  # noqa: PLR0911 - one retu
 def _plan(path: Path, items: list[Item], config: Config) -> int:
     """`--plan DECISIONS`: the final screen's lines on the settings, in the file's language."""
     try:
-        decisions = _decisions(_read(path))
+        decisions, versions = _decisions(_read(path))
+        _only_their_questions(items, decisions, versions)
         decided(items, decisions, config.settings.kept)
     except (ValueError, KeyError, OSError) as exc:
         detail = exc.args[0] if exc.args else exc
@@ -674,7 +738,7 @@ def _open_items(items: list[Item], decisions: dict[str, Answer], unmarked: set[s
             said = f"is {_written(item.current)}, recommended {proposed}; unchanged"
         lines.append(
             f"review: {item.key.written} {said}. Decide with the installer's --review in a "
-            f"terminal, or review.{key}=recommended in --answers"
+            f"terminal, or review.{key}=recommended@{item.since} in --answers"
         )
     return lines
 
@@ -688,19 +752,28 @@ def _apply(args: argparse.Namespace, text: str, config: Config, items: list[Item
         return EX_USAGE
     unmarked: set[str] = set()
     named: dict[str, Answer] = {}
+    versions: dict[str, str] = {}
     try:
         source = _read(args.apply)
         if args.unattended:
-            general, named = _unattended_answers(source)
-            decisions, unmarked = unattended(items, general, named)
+            general, named, versions = _unattended_answers(source)
+            decisions, unmarked = unattended(items, general, named, versions)
         else:
-            decisions = _decisions(source)
+            decisions, versions = _decisions(source)
+            _only_their_questions(items, decisions, versions)
         values, kept = decided(items, decisions, config.settings.kept, unmarked)
     except (ValueError, KeyError, OSError) as exc:
         detail = exc.args[0] if exc.args else exc
         print(PREFIX + tr("decisions refused: {detail}", detail=detail), file=sys.stderr)
         return EX_USAGE
     if args.unattended:
+        for item in unanswered(items, versions):  # #281: in English, as the lines below
+            key, version = item.key.key, versions[item.key.key]
+            line = (
+                f"review: review.{key}={named[key]}@{version} answers the question of {version}, "
+                f"not this one of {item.since}; decided as if the line were absent"
+            )
+            print(_safe_text(line))
         for line in _open_items(items, decisions, unmarked):
             print(_safe_text(line))
         for key in sorted(set(named) - {item.key.key for item in items}):

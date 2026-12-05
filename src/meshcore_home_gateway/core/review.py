@@ -170,23 +170,29 @@ def _covers(mark: str | None, since: str) -> bool:
 
 
 def unattended(
-    items: Iterable[Item], general: Answer | None, named: Mapping[str, Answer]
+    items: Iterable[Item],
+    general: Answer | None,
+    named: Mapping[str, Answer],
+    versions: Mapping[str, str] | None = None,
 ) -> tuple[dict[str, Answer], set[str]]:
     """The answers of a run without a person (rules 2 to 4, the table of *Unattended runs*):
-    `general` is the answers file's `review`, `named` its `review.KEY` lines. Returns the
-    decisions for `decided` and the keys whose old value is written without a kept mark; an
-    item left out stays as it is, and nothing records it. An answers file is passed again at
-    each update, so a line for a key the review asks about, but not in this run, waits for
-    the next (`asked_about`); one the review never asks about stops the run."""
+    `general` is the answers file's `review`, `named` its `review.KEY` lines, `versions` the
+    version a `review.KEY=WORD@X.Y.Z` line names. Returns the decisions for `decided` and the
+    keys whose old value is written without a kept mark; an item left out stays as it is, and
+    nothing records it. An answers file is passed again at each update, so a line for a key the
+    review asks about, but not in this run, waits for the next (`asked_about`); one the review
+    never asks about stops the run. A line that names a version answers the question of that
+    version only (`unanswered`): the rules decide another as if the line were absent."""
     items = list(items)
     unknown = sorted(set(named) - {item.key.key for item in items} - asked_about())
     if unknown:
         raise KeyError(", ".join(unknown))
+    other = {item.key.key for item in unanswered(items, versions or {})}
     decisions: dict[str, Answer] = {}
     unmarked: set[str] = set()
     for item in items:
         key = item.key.key
-        if key in named:
+        if key in named and key not in other:
             decisions[key] = named[key]
         elif general is Answer.KEEP:
             decisions[key] = Answer.KEEP
@@ -199,6 +205,20 @@ def unattended(
         elif general is Answer.RECOMMENDED and item.effect is Effect.NEUTRAL:
             decisions[key] = Answer.RECOMMENDED  # rule 4: neutral items only
     return decisions, unmarked
+
+
+def unanswered(items: Iterable[Item], versions: Mapping[str, str]) -> list[Item]:
+    """The items whose key a `review.KEY=WORD@X.Y.Z` line names with another version than that
+    of their question (`since`). Such a line answers the question of its version only (#281):
+    an answers file is passed again at each update, and an answer written for one release's
+    question must not consent to a later one's grants, as rule 4 keeps `review=recommended`
+    from doing; nor does it answer an earlier one, which it was not written for."""
+    return [
+        item
+        for item in items
+        if item.key.key in versions
+        and settings.version(versions[item.key.key]) != settings.version(item.since)
+    ]
 
 
 def asked_about() -> set[str]:

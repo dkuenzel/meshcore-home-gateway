@@ -323,15 +323,20 @@ starting with `#` are ignored. There are two kinds of keys:
   with a warning in the log.
 * **Answers to the settings review** of `--update`, `--review` and `--reconfigure`
   ([below](#update-reconfigure-remove)): `review` (`recommended`, `keep` or `later`) for every
-  item, and `review.<key>` with the same words for one, such as
-  `review.messages.clean_received=recommended`; `meshcore-home-gateway config review` prints
-  each item's line ([configuration.md](configuration.md#recommended-values-and-changed-defaults)).
-  Another word stops the script before it does anything; a key that the review never asks about
-  stops it before anything is written. A key it asks about, but not at this update, waits for a
-  later one, with a line in the log, so that the same answers serve every update. A line thus
-  answers every later question about its key, also one that grants, widens or deletes: remove a
-  `review.<key>=recommended` line once its update is done if a later question should wait for
-  a person.
+  item, and `review.<key>` with the same words for one. `meshcore-home-gateway config review`
+  prints each item's line with the version of its question after an `@`, such as
+  `review.messages.clean_received=recommended@2.3.0`
+  ([configuration.md](configuration.md#recommended-values-and-changed-defaults)): write the line
+  so. It answers the question of that version only (#281): a later question about the key, such
+  as a later release's recommendation, is decided as if the line were absent
+  ([below](#update-reconfigure-remove)), so a recommendation that gives a right, shares more or
+  deletes stored data waits for a person, and the log names the line and why it does not answer.
+  Another word, or a version that is no X.Y.Z, stops the script before it does anything; a key
+  that the review never asks about stops it before anything is written. A key it asks about, but
+  not at this update, waits for a later one, with a line in the log, so that the same answers
+  serve every update. A line without a version thus answers every later question about its key,
+  also one that grants, widens or deletes: remove a `review.<key>=recommended` line once its
+  update is done if a later question should wait for a person.
 * **Every other key is a configuration setting** (`radio.host`, `mqtt.host`, `mqtt.password`,
   `airtime.budget_s_per_hour`, `commands.senders`, `commands.words`, …; see configuration.md) and
   goes into the configuration as given. The configuration check refuses unknown settings and
@@ -573,8 +578,9 @@ meshcore-home-gateway doctor
 ```
 
 The review's report gives each question an `Answer:` line; write the answers you decide into
-`answers`, one `review.KEY=WORD` per line (an empty file is fine). With `--unattended`, a question
-left unanswered keeps the old value where the new default would give a right or share more, as the
+`answers`, one `review.KEY=WORD@X.Y.Z` per line with the version the report names, so that each
+answers that question only (an empty file is fine). With `--unattended`, a question left
+unanswered keeps the old value where the new default would give a right or share more, as the
 installer does without a terminal. When `--apply` prints `nothing to write`, skip the check of the
 new file and switch without `--config-new` and `--keep`. `--apply` writes the file anew, without
 comments added by hand; the old one stays as `config.toml.<installed version>` for a

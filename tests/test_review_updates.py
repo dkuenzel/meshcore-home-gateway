@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -178,6 +179,59 @@ def test_an_answers_file_passed_again_skips_the_questions_it_answered(tmp_path: 
         status = main([*argv, "--apply", str(lines), "--output", str(tmp_path / "x.toml")])
     assert (status, "mqtt.host" in err.getvalue()) == (EX_USAGE, True)
     assert not (tmp_path / "x.toml").exists()
+    out, again = _run(tmp_path, written, _version(), "review.contacts.heard_nodes=keep@2.2.0\n")
+    assert again is None  # with its version, too
+    assert "review: review.contacts.heard_nodes answers no question of this review" in out
+
+
+def _asked_again(monkeypatch: pytest.MonkeyPatch, key: str, since: str) -> None:
+    """A later release's question about `key`: its recommendation as of `since`."""
+    asked = [
+        replace(k, recommended=replace(k.recommended, since=since))
+        if k.key == key and k.recommended is not None
+        else k
+        for k in REGISTRY
+    ]
+    monkeypatch.setattr(registry, "REGISTRY", tuple(asked))
+
+
+def test_a_versioned_line_answers_only_the_question_of_its_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#281 (the maintainer, 2026-12-05): an answers file's line written for one question,
+    `review.messages.publish_channels=recommended@2.0.0`, takes that one; once a later release
+    asks about the key again, with an answer that deletes as well, it does not: the item stays
+    open, and the log names the line and why. A line without a version answers every question
+    of its key, as before; a neutral question of another version is decided as if the line were
+    absent, so `review=recommended` takes it."""
+    text = MINIMAL + '[messages]\npublish_channels = "all"\n'
+    versioned = "review.messages.publish_channels=recommended@2.0.0\n"
+    out, written = _run(tmp_path, text, "2.2.1", versioned)
+    assert written is not None
+    assert parse_config(written).messages.publish_channels == "targets"
+    assert "publish_channels" not in out
+    _asked_again(monkeypatch, "messages.publish_channels", "2.4.0")
+    out, written = _run(tmp_path, text, "2.2.1", versioned)
+    assert written is not None  # the two defaults of 2.3 that widen, written old (rule 3)
+    assert parse_config(written).messages.publish_channels == "all"
+    assert (
+        "review: review.messages.publish_channels=recommended@2.0.0 answers the question of "
+        "2.0.0, not this one of 2.4.0; decided as if the line were absent\n"
+    ) in out
+    assert (
+        'review: [messages] publish_channels is "all", recommended "targets" since 2.4.0 '
+        "(privacy); unchanged. Decide with the installer's --review in a terminal, or "
+        "review.messages.publish_channels=recommended@2.4.0 in --answers\n"
+    ) in out
+    plain = "review.messages.publish_channels=recommended\n"
+    _, written = _run(tmp_path, text, "2.2.1", plain)
+    assert parse_config(written or text).messages.publish_channels == "targets"
+    neutral = MINIMAL + "[messages]\nclean_received = false\n"
+    newer = "review.messages.clean_received=keep@2.4.0\n"  # newer than its question
+    for general, taken in (("", False), ("review=recommended\n", True)):
+        out, written = _run(tmp_path, neutral, "2.2.1", general + newer)
+        assert parse_config(written or neutral).messages.clean_received is taken, general
+        assert "review.messages.clean_received=keep@2.4.0 answers the question of 2.4.0" in out
 
 
 # The properties (#255): random files, versions and answers. No example database in the checkout.
@@ -300,10 +354,16 @@ ANSWERS = st.sampled_from(["recommended", "keep", "later"])
     version=FROM,
     general=st.sampled_from([None, "recommended", "keep", "later"]),
     named=st.dictionaries(st.sampled_from(sorted(CHOSEN)), ANSWERS),
+    asked=st.sampled_from([None, "item", "2.0.0", "2.4.0"]),
 )
 # a pre-release asks again what its release's marks cover; keeping it again keeps the file
 @example(
-    chosen={"diagnostics.log_level": "debug"}, marks=[], version="2.3.0a3", general="keep", named={}
+    chosen={"diagnostics.log_level": "debug"},
+    marks=[],
+    version="2.3.0a3",
+    general="keep",
+    named={},
+    asked=None,
 )
 def test_applying_a_review_again_changes_nothing(
     tmp_path: Path,
@@ -313,11 +373,13 @@ def test_applying_a_review_again_changes_nothing(
     version: str | None,
     general: str | None,
     named: dict[str, str],
+    asked: str | None,
 ) -> None:
     """ADR 0036: `config review --unattended --apply` with an installation's answers, run
     again on the file it wrote, writes nothing. Again from this version: the file a review
     writes goes with it, since the installer puts it in place with the new program and puts the
-    old one back when the update stops."""
+    old one back when the update stops. `asked`: the version each `review.KEY` line names
+    (#281), the one of its item's question or another, or none."""
     text = _file(chosen, marks)
     config = parse_config(text)
     kept = config.settings.kept
@@ -327,7 +389,11 @@ def test_applying_a_review_again_changes_nothing(
         for key, word in named.items()
         if key in items and Answer(word) in items[key].answers
     }
-    answers = "".join(f"review.{key}={word}\n" for key, word in named.items())
+    since = {key: items[key].since if asked == "item" else asked for key in named}
+    answers = "".join(
+        f"review.{key}={word}" + ("" if since[key] is None else f"@{since[key]}") + "\n"
+        for key, word in named.items()
+    )
     answers += "" if general is None else f"review={general}\n"
     first = _run(tmp_path, text, version or _version(), answers)[1]
     if first is None:

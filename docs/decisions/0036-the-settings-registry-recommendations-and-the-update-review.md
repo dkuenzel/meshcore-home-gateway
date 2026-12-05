@@ -1059,6 +1059,31 @@ Accepted on 2026-12-04.
   middle value, which that installation never had, and a neutral last step would be taken
   unattended after a widening one. No key has two steps since 2.0.0; the update test from every
   version fails once one does.
+* Amended on 2026-12-05 (#281), the versioned answer, as the maintainer decided (option 2 of
+  #281). Since the amendment above, a `review.KEY` line answered every later question about its
+  key, also a later release's recommendation or changed default that grants, widens or deletes:
+  a `review.messages.publish_channels=recommended` line written for 2.3 would take such an item
+  with nobody present. Rule 4 keeps a general `review=recommended` from consenting to a later
+  release's grants, because an answers file is passed again at every update; the same reasoning
+  holds per key.
+  * The report prints each item's line as `review.KEY=WORD@X.Y.Z`, with the version of its
+    question: the recommendation's `since`, or the changed default's. It names a version as a
+    kept mark `KEY@X.Y.Z` does. Every word carries it, not only `recommended`: one form is
+    simpler to read and to parse, and `keep` or `later` written for one question has no reason
+    to answer the next one either.
+  * Such a line answers the question of that version only: the column `review.KEY=…` of the
+    table of *Unattended runs* holds for a line of the item's version, or one without a version.
+    Any other question about its key, later or earlier, is decided as if the line were absent,
+    by rules 2 to 4 and the table's other columns. So a recommendation that grants, widens or
+    deletes stays open, a changed default that grants or widens keeps its old value (rule 3),
+    and a neutral item goes as without the line: `review=recommended` takes it. The log names
+    the line and why it does not answer, in English as the log's other review lines. A person's
+    `--apply` and `--plan` refuse such a line, as any line that answers no question of the
+    review.
+  * A line without a version keeps its meaning: it answers every question of its key, and it
+    waits while the review does not ask about the key. The version is a release, X.Y.Z, and only
+    a `review.KEY` line names one; any other is refused as a malformed line, by the program and
+    by the installer while it reads the answers file.
 
 ### Amended records
 
