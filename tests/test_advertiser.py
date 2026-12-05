@@ -147,6 +147,7 @@ class Disk:
             if self.fails:
                 self.fails -= 1
                 self.failed += 1
+                store.failed = True  # as a real write that fails: until one goes through
                 raise OSError(28, "No space left on device")
             real(data)
 

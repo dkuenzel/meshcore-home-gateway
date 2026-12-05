@@ -1136,6 +1136,12 @@ class EnrollingRecord:
     def load(self) -> Stored:
         return _enrolling(self._store.load().get(self._KEY))
 
+    @property
+    def writable(self) -> bool:
+        """False while the state file cannot be written: its last write failed. The next write
+        that goes through, the status tick's at the latest, makes it True again."""
+        return not self._store.failed
+
     def put(self, stored: Stored) -> None:
         """Change the section; the next write takes it."""
         self._store.put(

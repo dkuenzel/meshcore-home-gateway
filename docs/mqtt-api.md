@@ -1399,10 +1399,11 @@ most 3, one of 2 hours at most 12. The gateway sends at most 12 adverts of its o
 24 hours; presses and advert requests do not count. A window that opens with them spent still
 opens, and its adverts wait until the oldest is 24 hours old. Each advert's time is in the state
 file before it goes, so that a restart, even in a loop, never grants one more; while the file
-cannot be written, none goes (`state_file`). An attempt the checks refuse is no event: the
-document's `advert_waiting` says why, and the next tick tries again. After `clock_unknown` or
-`clock_ahead`, which follow a read of the radio's clock, and after an advert that `failed`, the
-next attempt waits 10 minutes.
+cannot be written, none goes (`state_file`), and the radio is not asked until a write of the file
+went through again. An attempt the checks refuse is no event: the document's `advert_waiting`
+says why, and the next tick tries again; the reason stays while the next attempt is under way.
+After `clock_unknown` or `clock_ahead`, which follow a read of the radio's clock, and after an
+advert that `failed`, the next attempt waits 10 minutes.
 
 The window ends by itself at `until`. Its times are kept in the state file, so a restart resumes
 it, and the time the gateway was stopped counts: a window whose end passed meanwhile is closed at

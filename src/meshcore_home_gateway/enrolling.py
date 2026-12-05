@@ -17,7 +17,10 @@ this is the part that keeps them and acts on them.
   An attempt refused before the radio is tried again at the next tick; after one the worker
   refused once it read the radio's clock (`clock_unknown`, `clock_ahead`), or one that failed
   once written, the next waits INTERVAL_S, so that a clock that stays ahead costs one read of it
-  every 10 minutes. Why the advert waits is the document's `advert_waiting`.
+  every 10 minutes. While the state file cannot be written, an attempt waits with `state_file`
+  before the radio, as its time could not be stored: a full disk costs no read of the radio's
+  clock at each tick. Why the advert waits is the document's `advert_waiting`; it stays while
+  the worker has the next attempt, so that the document does not change at each one.
 * **The radio's key and name** at each connect, after the managed profile's writes, against
   those of the last connect; the tick's write of the state file stores what changed, as a connect
   that a crash cuts short compares them again at the next one. Another name, where the profile
@@ -224,7 +227,9 @@ class Enrolling:
     def _advert(self, now: float, mono: float, *, attempt: bool = True) -> None:
         """One of the gateway's own adverts, if one is due and nothing holds it back (with
         `attempt`); else why it waits. The 10 minutes are no reason: the document's
-        `next_advert_at` says when they end. The cap is, while it frees one only after them."""
+        `next_advert_at` says when they end. The cap is, while it frees one only after them. A
+        state file that cannot be written is, before the radio: the advert could not go. Once
+        the worker has the advert, the reason of the last attempt stays until its outcome."""
         source, adverts = enrolling.due(self._stored, now), self.adverts
         if source is None or adverts is None:
             self._waiting = None
@@ -237,7 +242,9 @@ class Enrolling:
         elif after is not None:
             self._waiting = None
         elif attempt:
-            self._waiting = adverts.own(source)
+            reason = adverts.own(source) if self._record.writable else "state_file"
+            if reason is not None:
+                self._waiting = reason
 
     # --- the devices added during a window ------------------------------------------------------
 
@@ -343,7 +350,8 @@ class Enrolling:
 
     def refused(self, reason: str) -> None:
         """One of the gateway's own adverts was not written, for `reason`: the next tick tries
-        again, or the one INTERVAL_S later once the radio's clock was read."""
+        again, or the one INTERVAL_S later once the radio's clock was read; after `state_file`,
+        the first tick after a write of the state file went through."""
         self._waiting = reason
         if reason in CLOCK_REFUSALS:
             self._wait()

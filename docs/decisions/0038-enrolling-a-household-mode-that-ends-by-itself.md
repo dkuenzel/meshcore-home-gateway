@@ -696,16 +696,21 @@ recommended:
   three values stay. `enrolling` and `new_name` stand only on `sent` and `failed` of the
   gateway's own adverts.
   The window closes at the first status tick after its end, at most 60 s later (30 s under the
-  unit's watchdog), when the document says so; no advert of it goes after its end or after
-  `off`: each attempt checks the time, and the claim at the radio's lock asks again whether the
-  advert is due, so that one handed to the worker before the window closed, while it read the
-  radio's clock, is withdrawn without a count or an event. A request taken whose write fails takes effect in memory, and the
-  next write of the state file takes it; meanwhile the window's adverts wait with `state_file`,
-  as only an advert whose time is on disk may go. `advert_waiting` names `daily_cap` only while
-  the cap holds the next advert back past the 10 minutes; while the 10 minutes hold it, it is
-  `null` and `next_advert_at` says when. An advert of the gateway's own that failed once written
-  (its `advert` event `failed`) makes the next wait 10 minutes, as a clock refusal does, so that
-  a radio that keeps failing does not put a `failed` event into the history at every tick.
+  unit's watchdog), when the document says so; no advert of it goes after its end or after `off`:
+  each attempt checks the time, and the claim at the radio's lock asks again whether the advert is
+  due, so that one handed to the worker before the window closed, while it read the radio's clock,
+  is withdrawn without a count or an event. A request taken whose write fails takes effect in
+  memory, and the next write of the state file takes it; meanwhile the window's adverts wait with
+  `state_file`, as only an advert whose time is on disk may go. While the state file cannot be
+  written (its last write failed), an attempt waits with `state_file` before the radio, without a
+  read of its clock, and the tick after a write that went through tries again: a full disk costs
+  no read of the radio's clock at each tick. While the worker has an attempt, `advert_waiting`
+  keeps the reason of the last one, so that the document does not change at each attempt.
+  `advert_waiting` names `daily_cap` only while the cap holds the next advert back past the 10
+  minutes; while the 10 minutes hold it, it is `null` and `next_advert_at` says when. An advert of
+  the gateway's own that failed once written (its `advert` event `failed`) makes the next wait 10
+  minutes, as a clock refusal does, so that a radio that keeps failing does not put a `failed`
+  event into the history at every tick.
   The radio's key and name a connect compares go into the state file with the next status
   tick's write (ARC-004), not at once: a connect that a crash cuts short compares them again at
   the next one, with the same outcome, and the advert after a new name is stored before it goes

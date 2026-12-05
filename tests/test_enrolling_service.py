@@ -110,8 +110,10 @@ async def adverts_sent(bus: FakeBus, count: int) -> list[dict[str, Any]]:
 
 
 async def tick(bridge: Bridge) -> None:
-    """One status tick of Enrolling, and a moment for an advert it hands over."""
+    """One status tick as the bridge's: Enrolling's, then the write of the state file
+    (ARC-004); and a moment for an advert it hands over."""
     bridge.enrolling.tick()
+    bridge._ledger.store.flush()
     await asyncio.sleep(0.05)
 
 
@@ -261,20 +263,22 @@ def test_a_request_whose_write_fails_still_opens_the_window_in_memory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """It is not refused: the state file's next write takes it. Its adverts wait meanwhile, as
-    only an advert whose time is on disk may go (`state_file`)."""
+    only an advert whose time is on disk may go (`state_file`), without asking the radio."""
     radio = EmulatedRadio()
 
     async def main() -> None:
         async with running(make_config(), radio, tmp_path) as (bridge, bus, _n):
             disk = Disk(run_state(tmp_path), monkeypatch)
             disk.fails = math.inf
+            since = len(radio.received)
             enrol(bus, "on", "a")
             opened = await taken(bus, "a")
             assert opened["state"] == "on"
             assert (in_memory(tmp_path).until, on_disk(tmp_path).until) == (NOW + WINDOW_S, None)
             await until(lambda: document(bus)["advert_waiting"] == "state_file")
-            assert (radio.adverts, events(bus)) == ([], [])
+            assert (radio.adverts, events(bus), written(radio, since)) == ([], [], [])
             disk.fails = 0
+            await tick(bridge)  # its write goes through
             await tick(bridge)
             await adverts_sent(bus, 1)
             assert on_disk(tmp_path).until == NOW + WINDOW_S
@@ -397,7 +401,8 @@ def test_messages_waiting_is_published_once_while_it_holds_and_never_as_an_event
 @pytest.mark.parametrize("reason", ["clock_ahead", "clock_unknown"])
 def test_a_refusal_after_the_clock_read_waits_10_minutes(tmp_path: Path, reason: str) -> None:
     """One read of the radio's clock every 10 minutes, as after an advert written; the document
-    says why and when the next attempt goes."""
+    says why and when the next attempt goes, and keeps the reason while the clock is read
+    again."""
     radio = EmulatedRadio()
     clocks = Clocks()
 
@@ -416,13 +421,20 @@ def test_a_refusal_after_the_clock_read_waits_10_minutes(tmp_path: Path, reason:
             clocks.advance(599)
             await tick(bridge)
             assert written(radio, since) == [Command.GET_DEVICE_TIME]
+            if reason == "clock_ahead":  # still ahead 10 minutes later
+                published = len(documents(bus))
+                clocks.advance(1)
+                await tick(bridge)
+                await until(lambda: document(bus)["next_advert_at"] == iso(NOW + 1200))
+                assert {d["advert_waiting"] for d in documents(bus)[published:]} == {reason}
+                clocks.advance(599)
             radio.clock = int(NOW)  # the session's clock stands still
             clocks.advance(1)
             await tick(bridge)
             await adverts_sent(bus, 1)
+            reads = 3 if reason == "clock_ahead" else 2
             assert written(radio, since) == [
-                Command.GET_DEVICE_TIME,
-                Command.GET_DEVICE_TIME,
+                *[Command.GET_DEVICE_TIME] * reads,
                 Command.SEND_SELF_ADVERT,
             ]
             await until(lambda: document(bus)["advert_waiting"] is None)
@@ -467,8 +479,9 @@ def test_a_claim_whose_time_cannot_be_written_waits_for_the_state_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Only a write that succeeded claims an advert of the gateway's own: the document says
-    `state_file`, nothing goes on the air, and the next tick tries again once the file can be
-    written."""
+    `state_file`, once, and nothing goes on the air. While the file cannot be written, the
+    attempt waits without asking the radio, so a full disk costs one read of its clock; the
+    tick after a write went through again sends it."""
     radio = EmulatedRadio()
     clocks = Clocks()
 
@@ -482,12 +495,17 @@ def test_a_claim_whose_time_cannot_be_written_waits_for_the_state_file(
             disk = Disk(run_state(tmp_path), monkeypatch)
             clocks.advance(600)
             disk.fails = math.inf
+            since = len(radio.received)
             await tick(bridge)
             await until(lambda: document(bus)["advert_waiting"] == "state_file")
-            assert len(radio.adverts) == 1
-            await tick(bridge)
+            published = len(documents(bus))
+            for _ in range(5):
+                await tick(bridge)
+            assert written(radio, since) == [Command.GET_DEVICE_TIME]
+            assert len(documents(bus)) == published
             assert len(radio.adverts) == 1
             disk.fails = 0
+            await tick(bridge)  # its write goes through
             await tick(bridge)
             await adverts_sent(bus, 2)
             await until(lambda: document(bus)["advert_waiting"] is None)
