@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 import pytest
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 
 from meshcore_home_gateway.cli import main
@@ -20,7 +20,7 @@ from meshcore_home_gateway.cli.review import _version, file_keys
 from meshcore_home_gateway.config import parse_config, read_text
 from meshcore_home_gateway.config_view import effective, review_section
 from meshcore_home_gateway.core import settings as registry
-from meshcore_home_gateway.core.review import review
+from meshcore_home_gateway.core.review import Answer, review
 from meshcore_home_gateway.core.settings import ASKS_AGAIN, REGISTRY, SAME, How, Key
 from tests.test_config import MINIMAL
 
@@ -288,3 +288,49 @@ def test_no_secret_reaches_what_the_review_prints(
     printed.append(_main([*argv, *unattended])[1])
     for token in secrets.values():
         assert not any(token in out or token.upper() in out for out in printed), token
+
+
+ANSWERS = st.sampled_from(["recommended", "keep", "later"])
+
+
+@PROPERTY
+@given(
+    chosen=st.fixed_dictionaries({}, optional=CHOSEN),
+    marks=MARKS,
+    version=FROM,
+    general=st.sampled_from([None, "recommended", "keep", "later"]),
+    named=st.dictionaries(st.sampled_from(sorted(CHOSEN)), ANSWERS),
+)
+# a pre-release asks again what its release's marks cover; keeping it again keeps the file
+@example(
+    chosen={"diagnostics.log_level": "debug"}, marks=[], version="2.3.0a3", general="keep", named={}
+)
+def test_applying_a_review_again_changes_nothing(
+    tmp_path: Path,
+    *,
+    chosen: dict[str, object],
+    marks: list[str],
+    version: str | None,
+    general: str | None,
+    named: dict[str, str],
+) -> None:
+    """ADR 0036: `config review --unattended --apply` with an installation's answers, run
+    again on the file it wrote, writes nothing. Again from this version: the file a review
+    writes goes with it, since the installer puts it in place with the new program and puts the
+    old one back when the update stops."""
+    text = _file(chosen, marks)
+    config = parse_config(text)
+    kept = config.settings.kept
+    items = {i.key.key: i for i in review(file_keys(text), effective(config), version, kept)}
+    named = {
+        key: word
+        for key, word in named.items()
+        if key in items and Answer(word) in items[key].answers
+    }
+    answers = "".join(f"review.{key}={word}\n" for key, word in named.items())
+    answers += "" if general is None else f"review={general}\n"
+    first = _run(tmp_path, text, version or _version(), answers)[1]
+    if first is None:
+        return
+    out, written = _run(tmp_path, first, _version(), answers)
+    assert written is None, out

@@ -158,9 +158,15 @@ def decided(
         elif answer is Answer.KEEP:
             if item.kind is Kind.CHANGES_NOW:
                 values[key] = item.old  # the old behaviour, written
-            if key not in unmarked:
+            covered = settings.kept_marks(m for m in marks if m.startswith(f"{key}@"))
+            # a mark that covers it already, one asked again by a pre-release, keeps its place
+            if key not in unmarked and not _covers(covered.get(key), item.since):
                 marks = [*others, f"{key}@{item.since}"]  # rule 5
     return values, marks
+
+
+def _covers(mark: str | None, since: str) -> bool:
+    return mark is not None and settings.version(mark) >= settings.version(since)
 
 
 def unattended(

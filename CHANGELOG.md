@@ -417,7 +417,8 @@ format, the command line and Home Assistant discovery are public interfaces
 - `config review --apply` wrote the file again when its answers changed no line: taking a changed
   default that the file does not set, as an unattended update does for a neutral one such as
   `[messages] clean_received`, rewrote it without its comments and with a copy of the old one,
-  at each update. Such answers write no file now, as ADR 0036 says (#255).
+  at each update. Such answers write no file now, as ADR 0036 says, nor does *Keep* again of a
+  question that a pre-release asks again while its kept mark is in the file (#255).
 - An answers file stopped every unattended update after the one that its `review.KEY=keep` line
   answered: kept, the key was no longer a question, and a line for a key that is none was refused.
   Since an installation's answers are passed again at each update, a line for a key that the
