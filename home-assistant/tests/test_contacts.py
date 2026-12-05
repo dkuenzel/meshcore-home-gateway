@@ -916,7 +916,9 @@ async def test_the_advert_line_says_what_became_of_the_last_advert_for_ten_minut
     assert who in render(hass, line)
     sent_at = time.time()
     next_at = iso(sent_at + 600)
-    sent = self_advert_event("sent", "a1", name="Gateway", airtime_s=1.164, next_at=sent_at)
+    sent = self_advert_event(
+        "sent", "a1", source="request", name="Gateway", airtime_s=1.164, next_at=sent_at
+    )
     await fire(hass, topics.advert_event, sent)
     success = said(
         config, "Advert sent at {time} with the name {called}.", time=clock(), called="Gateway"
@@ -925,7 +927,9 @@ async def test_the_advert_line_says_what_became_of_the_last_advert_for_ten_minut
         f'<div><ha-alert alert-type="success">{success}</ha-alert></div>\n{help_}'
     )
     await elapse(hass, freezer, 2 * 60)  # someone else presses two minutes later
-    refused = self_advert_event("refused", "a2", reason="too_soon", next_at=sent_at + 600)
+    refused = self_advert_event(
+        "refused", "a2", source="request", reason="too_soon", next_at=sent_at + 600
+    )
     await fire(hass, topics.advert_event, refused)
     last = said(
         config,
@@ -936,25 +940,27 @@ async def test_the_advert_line_says_what_became_of_the_last_advert_for_ten_minut
     assert render(hass, line).startswith(
         f'<div><ha-alert alert-type="info">{last} {later}</ha-alert></div>\n{help_}'
     )
-    failed = self_advert_event("failed", "a3", reason="outcome_unknown", name="Gateway")
+    failed = self_advert_event(
+        "failed", "a3", source="request", reason="outcome_unknown", name="Gateway"
+    )
     await fire(hass, topics.advert_event, failed)
     unknown = said(config, "the radio did not answer")
     assert render(hass, line).startswith(
         warning("The advert may not have gone out: {reason}.", reason=unknown) + "</ha-alert>"
     )
-    radio = self_advert_event("failed", "a4", reason="table_full", name="Gateway")
+    radio = self_advert_event("failed", "a4", source="request", reason="table_full", name="Gateway")
     await fire(hass, topics.advert_event, radio)
     busy = said(config, "the radio was busy")
     assert render(hass, line).startswith(
         warning("No advert sent: {reason}.", reason=busy) + "</ha-alert>"
     )
-    other = self_advert_event("failed", "a6", reason="disabled", name="Gateway")
+    other = self_advert_event("failed", "a6", source="request", reason="disabled", name="Gateway")
     await fire(hass, topics.advert_event, other)
     code = "<code>disabled</code>"
     assert render(hass, line).startswith(
         warning("No advert sent: {reason}.", reason=code) + "</ha-alert>"
     )
-    hostile = self_advert_event("sent", "a5", name="<b>Gate</b>&way")
+    hostile = self_advert_event("sent", "a5", source="request", name="<b>Gate</b>&way")
     await fire(hass, topics.advert_event, hostile)
     assert "&lt;b&gt;Gate&lt;/b&gt;&amp;way" in render(hass, line)
     assert "<b>Gate</b>" not in render(hass, line)
@@ -991,7 +997,9 @@ async def test_with_the_advert_off_the_line_says_so_and_the_help_not_who_can_sen
         )
         + "</ha-alert></div>\n"
     )
-    sent = self_advert_event("sent", "a1", name="Gateway", airtime_s=1.164, next_at=time.time())
+    sent = self_advert_event(
+        "sent", "a1", source="request", name="Gateway", airtime_s=1.164, next_at=time.time()
+    )
     for off in ("radio_controls", "controls"):
         document = config_document(time.time(), [], {"homeassistant": {off: False}})
         await fire(hass, topics.config, document)
@@ -1018,7 +1026,9 @@ async def test_the_advert_line_names_the_next_time_only_after_too_soon_and_the_k
     loaded, _ = await household_page(hass, hass_ws_client, config, tmp_path, ALICE_NODE)
     line = card(cards(loaded, "contacts"), ADVERT)
     topics = topics_of(config)
-    lost = self_advert_event("refused", "a1", reason="no_radio", next_at=time.time() + 600)
+    lost = self_advert_event(
+        "refused", "a1", source="request", reason="no_radio", next_at=time.time() + 600
+    )
     await fire(hass, topics.advert_event, lost)
     assert render(hass, line).startswith(
         '<div><ha-alert alert-type="warning"><b>No advert sent: no radio.</b></ha-alert></div>\n'
