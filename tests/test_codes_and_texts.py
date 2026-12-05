@@ -4,7 +4,9 @@ mappings, the installer's review through `config review --list`, and `doctor`. T
 those the public-interface snapshot records of the MQTT documents and events, and those of the
 program that it does not: the companion's state (ADR 0035), the review's codes and the burst's
 source (ADR 0036). A list nobody declared here, a code without a text in a reader, and a branch
-for a code the list no longer has fail."""
+for a code the list no longer has fail. Codes built where they are published, with no list in
+the snapshot or the program (the `reason` of the `delivery` and `contact` events), are not
+checked until they get one."""
 
 from __future__ import annotations
 

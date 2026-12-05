@@ -172,7 +172,9 @@ The rules:
   the program's lists it lacks, and fails for a list declared nowhere in it: declare a new one
   with the dashboard macro or comparison that words it, or with why no reader does. Each code
   then needs a branch whose texts every shipped catalog translates, and `config review --list`
-  and `doctor` a text for each of theirs.
+  and `doctor` a text for each of theirs. Codes built where they are published, with no list
+  (the `reason` of the `delivery` and `contact` events), are not checked: a new one needs its
+  branch, by hand, in each copy of the dashboard's `why` macro that words them.
 
 **The dashboard's template** (`src/meshcore_home_gateway/dashboard.yaml`) is YAML with a few
 lines of its own, which `dashboard.py` reads:
