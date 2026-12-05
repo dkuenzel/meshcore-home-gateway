@@ -202,8 +202,8 @@ alone reads only with a drop-in ([deployment](deployment.md#4-operations)); back
 secrets unless asked;
 automatic security updates in the container ([deployment](deployment.md#4-operations)). The state
 file's section `enrolling` holds no position: the window's times, those of the radio's adverts,
-and the radio's own key and name
-([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)).
+the radio's own key and name, and the keys of the devices added during the last window, with
+when ([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)).
 With the update review
 ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)): an
 update's staged, verified program reviews the configuration before it switches; an unattended
