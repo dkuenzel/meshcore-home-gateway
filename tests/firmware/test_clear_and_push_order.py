@@ -7,13 +7,15 @@ write's OK as a change the radio made between the read and the write, and undoes
 That holds if the radio writes pushes and answers to its link in the order it handles them. Here
 a packet that makes A push for B reaches A at a set moment of the clear:
 
-* `with the write`: A's process is stopped, the air hands A the packet, the session writes the
-  command into A's serial port, and A goes on, so both wait for the same pass of its loop;
+* `with the write`: A's loop is held between two passes (`Node.held()`), the air hands A the
+  packet, the session writes the command into A's serial port, and A goes on, so both wait for
+  the same pass of its loop;
 * `after the OK`: the packet reaches A once A has answered the write.
 
-The test reads the order on the link and B's record, which shows whether A took the packet
-before or after the write. A run in which the push does not come where its case puts it fails.
-test_advert_check.py shows what the gateway's service then does with the advert.
+A has the default receive delay 0 and sends nothing meanwhile. The test reads the order on the
+link and B's record, which shows whether A took the packet before or after the write. A run in
+which the push does not come where its case puts it fails. test_advert_check.py shows what the
+gateway's service then does with the advert.
 """
 
 from __future__ import annotations
@@ -42,6 +44,8 @@ WAIT_S = 10.0
 ADVERT_GAP_S = 1.2  # an advert's time is in seconds: the next one is newer
 PUSHES = {"advert": Push.ADVERT, "path": Push.PATH_UPDATED}
 NO_PATH = 0xFF
+OLDER_PATH = b"\x42"  # A's path to B before the clear: one hop, over a repeater not on the air
+DIRECT = 0  # the out_path_len of B's path packet: B heard A directly
 
 Write = Callable[[], Awaitable[None]]
 Hook = Callable[[Write], Awaitable[None]]
@@ -133,13 +137,14 @@ def test_a_push_comes_before_the_clears_ok_only_for_a_packet_the_radio_took_befo
     nodes: Nodes, air: AirThread, push: str, when: str
 ) -> None:
     """B's advert (`advert`), or B's path packet to A (`path`), reaches A during the gateway's
-    clear of B's position. `with the write`: the packet and the command wait for the same pass
-    of A's loop, which takes the packet first (its receive step comes before its serial step).
-    Its push (ADVERT or PATH_UPDATED) comes between the read's CONTACT and the write's OK, and
-    the write has put back what the read held: B's advert time, or no path. The session reports
-    the push, and for the path resets it (RESET_PATH). `after the OK`: the push comes after the
+    clear of B's position. For `path`, A holds an older path to B, one hop. `with the write`: the
+    packet and the command wait for the same pass of A's loop, which takes the packet first (its
+    receive step comes before its serial step). Its push (ADVERT or PATH_UPDATED) comes between
+    the read's CONTACT and the write's OK, and the write has put back what the read held: B's
+    advert time, or the older path. The session reports the push, and for the path resets it
+    (RESET_PATH), so that A floods until B's next path. `after the OK`: the push comes after the
     OK, the record keeps what the packet brought (the newer advert with its position, or the
-    path), and the session undoes nothing."""
+    direct path), and the session undoes nothing."""
     alice, bob = (nodes.companion(name, wait=False) for name in ("A", "B"))
     nodes.ready()
     air.link(alice.node_id, bob.node_id, snr=SNR)
@@ -167,6 +172,7 @@ def test_a_push_comes_before_the_clears_ok_only_for_a_packet_the_radio_took_befo
                 await a.send_text(bob_key, "Hello Bob")
                 path = await air.next_sent(bob.node_id, "PATH/", after=after, timeout_s=WAIT_S)
                 air.link(bob.node_id, alice.node_id, snr=SNR, both=False)
+                await a.set_path(bob_key, OLDER_PATH)
             held = await a.contact(bob_key)
             await asyncio.sleep(ADVERT_GAP_S)
 
@@ -188,7 +194,7 @@ def test_a_push_comes_before_the_clears_ok_only_for_a_packet_the_radio_took_befo
             return frame[0] == pushed_for_bob and frame[1:33] == bob_key
 
         async def with_the_write(write: Write) -> None:
-            with alice.stopped():
+            async with alice.held():
                 await packet()
                 await write()  # into A's serial port, behind the packet
 
@@ -230,7 +236,11 @@ def test_a_push_comes_before_the_clears_ok_only_for_a_packet_the_radio_took_befo
         stand_in.socket.close()
     read, after = clear.read, clear.after
     position = (round(latitude * 1e6), round(longitude * 1e6))
-    assert ((read.latitude_e6, read.longitude_e6), read.out_path_len) == (position, NO_PATH)
+    older = (len(OLDER_PATH), OLDER_PATH) if push == "path" else (NO_PATH, b"")
+    assert ((read.latitude_e6, read.longitude_e6), (read.out_path_len, read.out_path)) == (
+        position,
+        older,
+    )
     answer, pushed, ok = (
         clear.index(Response.CONTACT),
         clear.index(PUSHES[push], read.public_key),
@@ -254,9 +264,10 @@ def test_a_push_comes_before_the_clears_ok_only_for_a_packet_the_radio_took_befo
     elif when == "with the write":
         assert clear.written == [*clearing, Command.RESET_PATH]
         assert clear.between is not None
-        assert clear.between.out_path_len == NO_PATH  # the write put the read's back
-        assert (after.out_path_len, after.position) == (NO_PATH, None)
+        between = clear.between
+        assert (between.out_path_len, between.out_path) == older  # the write put the read's back
+        assert (after.out_path_len, after.position) == (NO_PATH, None)  # and the session reset it
     else:
         assert clear.written == clearing
         assert clear.between is None
-        assert (after.out_path_len, after.position) == (0, None)  # the path stands: direct
+        assert (after.out_path_len, after.position) == (DIRECT, None)  # the path stands

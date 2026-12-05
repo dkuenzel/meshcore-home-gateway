@@ -232,8 +232,8 @@ def test_an_advert_the_radio_takes_with_the_clears_write_counts_as_carrying_unti
 ) -> None:
     """Step 41 with the race of the clear (ADR 0035, #253): B stops sharing its position, and
     its Advert button is pressed once more while the gateway's clear writes B's record. A's
-    process is stopped meanwhile, so the advert and the write wait for the same pass of A's
-    loop, which takes the advert first and pushes it before the write's OK; the write puts back
+    loop is held between two passes meanwhile, so the advert and the write wait for the same
+    pass, which takes the advert first and pushes it before the write's OK; the write puts back
     the older advert's time. So that advert is never checked: the gateway clears the position
     (one `position_cleared`) and B's check counts as carrying one, which errs to warn (ADR 0025),
     with no `position_in_advert` event, until B's next advert is checked and carries none.
@@ -254,7 +254,7 @@ def test_an_advert_the_radio_takes_with_the_clears_write_counts_as_carrying_unti
         if not clear or raced:
             await write(transport, data)
             return
-        with alice.stopped():
+        async with alice.held():
             raced.append(await button(scene, household))
             await arrived(scene, raced[0], alice.node_id)
             await write(transport, data)

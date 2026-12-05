@@ -240,7 +240,7 @@ One line per fact, by section.
 * A USB build answers over USB only when it was built with `ENABLE_USB_INTERFACE`.
 * A factory reset gives the radio a new identity.
 * `ADD_UPDATE_CONTACT` overwrites every field of an existing key, and only contacts get the advert replay check.
-* The radio writes pushes and answers to its link in the order it handles them, and a packet that waits for the same pass of its loop as a command is handled first.
+* The radio writes pushes and answers to its link in the order it handles them; with the receive delay 0 and no packet of its own on the air, a packet that waits for the same pass of its loop as a command is handled first.
 * The radio's record keeps the position of a contact's last advert that carried one.
 * A companion that shares its position in adverts sends the last valid one when it has no fix, after a reboot the one it saved; 0, 0 only when it never had a position.
 * The device button sends a zero-hop advert, which no repeater forwards; the app sends zero hop or, with the parameter 1, a flood.
@@ -2439,10 +2439,12 @@ The entries below are what that page does not cover.
 * **`ADD_UPDATE_CONTACT` overwrites every field of an existing key, and only contacts get the
   advert replay check.** The command copies type, flags, path, name, advert time and position
   from the frame into the existing record, or adds a new one: into a free slot, or, with
-  overwrite-oldest on, into that of the oldest non-favourite (`BaseChatMesh.cpp:88-103`); there is
-  no push afterwards. Adverts of contacts with a timestamp not newer than the stored one are
-  dropped as replays; adverts of other nodes are not checked. *Verified:* `companion-v1.18.0`;
-  `MyMesh.cpp:194-217` (`updateContactFromFrame`), `1328-1348`; `BaseChatMesh.cpp:129-139`.
+  overwrite-oldest on, into that of the oldest non-favourite, which it deletes and reports with
+  `CONTACT_DELETED` for that contact before its `OK` (`BaseChatMesh.cpp:88-103`,
+  `MyMesh.cpp:342-349`); there is no push for the key it writes. Adverts of contacts with a
+  timestamp not newer than the stored one are dropped as replays; adverts of other nodes are not
+  checked. *Verified:* `companion-v1.18.0`; `MyMesh.cpp:194-217` (`updateContactFromFrame`),
+  `1328-1348`; `BaseChatMesh.cpp:129-139`.
   *Here:* the gateway refuses to add a key that is already a contact (`already_contact`) and adds
   a heard node with the time of its signed advert, so the radio drops older replays from then on
   ([mqtt-api.md](mqtt-api.md#managing-contacts-add_contact-and-contactskeyremove)); its own memory
@@ -2451,30 +2453,42 @@ The entries below are what that page does not cover.
   adds holds no position until its next advert; the gateway checks the advert it heard before the
   add instead (`NEW_ADVERT`, [ADR 0025](decisions/0025-positions-in-adverts-checked-from-the-packet-log.md)).
   Another client that writes a contact with a newer advert time and another position looks like
-  an advert that carried one. *Check:* in the firmware tree,
-  `sed -n '194,217p;1328,1358p' examples/companion_radio/MyMesh.cpp` and
-  `sed -n '129,139p' src/helpers/BaseChatMesh.cpp`.
-* **The radio writes pushes and answers to its link in the order it handles them, and a packet
-  that waits for the same pass of its loop as a command is handled first.** A pass handles at most
-  one received packet, then at most one command. Taking a contact's advert or path changes its
-  record and then writes `ADVERT` or `PATH_UPDATED` at once; a command such as
-  `ADD_UPDATE_CONTACT` writes its answer at once; over USB nothing is queued. So a push between
-  two answers is a change the radio made between the two commands. *Verified:*
-  `companion-v1.18.0`; `MyMesh.cpp:2388-2391, 2415-2421` (the receive step, then the serial step),
-  `src/helpers/BaseChatMesh.cpp:986-987`, `src/Mesh.cpp:10-11`, `src/Dispatcher.cpp:138-146,
-  191-259` (one packet a pass); `BaseChatMesh.cpp:189-200, 353-359` (the record, then the push);
+  an advert that carried one. The clear of an old advert position writes a key the radio held a
+  moment before; if the radio replaced it in between, the write pushes another contact out of a
+  full table, and the clear's `REMOVE_CONTACT` does not bring that one back
+  ([ADR 0035](decisions/0035-the-companion-state-model.md#amendments)). *Check:* in the firmware
+  tree, `sed -n '194,217p;1328,1358p' examples/companion_radio/MyMesh.cpp` and
+  `sed -n '88,103p;129,139p' src/helpers/BaseChatMesh.cpp`.
+* **The radio writes pushes and answers to its link in the order it handles them; with the receive
+  delay 0 and no packet of its own on the air, a packet that waits for the same pass of its loop
+  as a command is handled first.** A pass takes a delayed packet that is due, then a newly
+  received one, then at most one command. Taking a contact's advert or path changes its record and
+  then writes `ADVERT` or `PATH_UPDATED` at once; a command such as `ADD_UPDATE_CONTACT` writes
+  its answer at once; over USB nothing is queued. So a push between two answers is a change the
+  radio made between the two commands. With a receive delay above 0 a flood waits in the delayed
+  queue and is handled in a later pass (the entry on the receive delay below); while the radio's
+  own packet is on the air, a pass skips the receive step and still serves a command. Either way
+  the command comes first, and the packet's change and push follow its answer. *Verified:*
+  `companion-v1.18.0`; `MyMesh.cpp:2415-2421` (the receive step at 2416, then the serial step at
+  2421), `:2388-2391` (one command a pass), `src/helpers/BaseChatMesh.cpp:986-987`,
+  `src/Mesh.cpp:10-11`, `src/Dispatcher.cpp:86-127` (no receive while a packet is sent),
+  `:138-146` (a delayed packet, then a new one), `:191-259` (a flood with a delay of 50 ms or more
+  is queued); `BaseChatMesh.cpp:189-200, 353-359` (the record, then the push);
   `MyMesh.cpp:358-366, 409-412, 1328-1348`; `src/helpers/ArduinoSerialInterface.cpp:24-37`. On the
-  simulated air (`tests/firmware/test_clear_and_push_order.py`): B's advert or path packet and the
-  gateway's write of B's record, held for the same pass, give the push before the write's `OK`,
-  and the write has put back the advert time or the path the read found; a packet that comes after
+  simulated air, with the receive delay 0 and the radio idle
+  (`tests/firmware/test_clear_and_push_order.py`): B's advert or path packet and the gateway's
+  write of B's record, held for the same pass, give the push before the write's `OK`, and the
+  write has put back the advert time or the older path the read found; a packet that comes after
   the `OK` pushes after it, and what it brought stands. Over TCP the interface sends pushes and
   answers from one queue in that order and drops a frame while the queue is full
   (`src/helpers/wifi/SerialWifiInterface.cpp:22-38, 84-100`); not run here. *Here:* the clear of
   an old advert position reads the record and writes it back in one hold of the command lock, and
   undoes its own effect for a push for that contact between the read's answer and the write's `OK`
-  ([ADR 0035](decisions/0035-the-companion-state-model.md#the-automatic-clear-184)). *Check:* in
-  the firmware tree, `sed -n '2415,2421p' examples/companion_radio/MyMesh.cpp`; in this
-  repository, `make firmware-test FIRMWARE_TESTS=tests/firmware/test_clear_and_push_order.py`.
+  ([ADR 0035](decisions/0035-the-companion-state-model.md#the-automatic-clear-184)); it relies
+  only on the order of the frames, which holds with any receive delay. *Check:* in the firmware
+  tree, `sed -n '2415,2421p' examples/companion_radio/MyMesh.cpp` and
+  `sed -n '86,146p;240,253p' src/Dispatcher.cpp`; in this repository,
+  `make firmware-test FIRMWARE_TESTS=tests/firmware/test_clear_and_push_order.py`.
 * **The radio's record keeps the position of a contact's last advert that carried one.** An
   accepted advert sets latitude and longitude only when it has flag 0x10, then the advert time,
   then the push; an advert without the flag leaves the old position, and the flag with 0, 0 writes

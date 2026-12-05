@@ -240,6 +240,17 @@ class App:
         request = bytes([Command.ADD_UPDATE_CONTACT]) + raw[:33] + bytes([flags]) + raw[34:143]
         await self.ok(request, "contact permissions")
 
+    async def set_path(self, key: bytes, path: bytes) -> None:
+        """A contact's path, one byte a hop, written with the rest of its record as the radio
+        holds it (MyMesh.cpp:194-215). The gateway's codec writes no path."""
+        raw = (await self.contact(key)).raw
+        request = (
+            bytes([Command.ADD_UPDATE_CONTACT, *raw[:34], len(path)])
+            + path.ljust(64, b"\0")
+            + raw[99:143]
+        )
+        await self.ok(request, "contact path")
+
     async def set_position(self, latitude: float, longitude: float) -> None:
         values = struct.pack("<ii", round(latitude * 1e6), round(longitude * 1e6))
         await self.ok(bytes([SET_ADVERT_LATLON]) + values, "position")

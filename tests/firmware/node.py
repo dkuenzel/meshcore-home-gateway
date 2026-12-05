@@ -3,24 +3,26 @@
 Each node has a directory of its own: `flash/` (its file system), `serial` (a symlink to its
 pseudo terminal, the USB serial port) and `node.log` (its packet log, debug output and, for the
 repeater, its command line's replies). Control lines on its standard input steer the board:
-`gps <lat> <lon> [<alt>]`, `gps nofix`, `gps detach`, `batt <mV>`, `temp <C>`, `reboot`, and
-`advert` presses a companion's Advert button. The end of its input stops it, so no node outlives
-the test that started it. `stopped()` holds its process for a moment of the test's choosing.
+`gps <lat> <lon> [<alt>]`, `gps nofix`, `gps detach`, `batt <mV>`, `temp <C>`, `reboot`,
+`advert` presses a companion's Advert button, and `hold` keeps its loop between two passes until
+`go` (`held()`). The end of its input stops it, so no node outlives the test that started it.
 """
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import os
-import signal
 import subprocess
 import time
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
 
 READY = "setup done"  # board/runtime.cpp, after the firmware's setup()
+HOLD = "control: hold"  # board/runtime.cpp, between two passes of the loop, which then waits
 START_S = 10.0
+HOLD_S = 5.0
 STOP_S = 5.0
 
 
@@ -64,15 +66,22 @@ class Node:
         tail = "\n".join(self.log_text().splitlines()[-20:])
         raise NodeError(f"{self.name} did not start, exit {self.process.returncode}:\n{tail}")
 
-    @contextlib.contextmanager
-    def stopped(self) -> Iterator[None]:
-        """The node's process stopped (SIGSTOP) for the block: what reaches its radio and its
-        serial port meanwhile waits, and the next pass of its loop finds both."""
-        os.kill(self.process.pid, signal.SIGSTOP)
+    @contextlib.asynccontextmanager
+    async def held(self) -> AsyncIterator[None]:
+        """The node's loop held between two passes for the block (`hold`, then `go`): a packet
+        that reaches its radio and a command that reaches its serial port meanwhile both wait for
+        the same next pass. The block starts once the node logged the hold."""
+        holds = self.log_text().count(HOLD)
+        self.control("hold")
+        deadline = time.monotonic() + HOLD_S
+        while self.log_text().count(HOLD) == holds:
+            if self.process.poll() is not None or time.monotonic() > deadline:
+                raise NodeError(f"{self.name} did not hold its loop within {HOLD_S:g} s")
+            await asyncio.sleep(0.005)
         try:
             yield
         finally:
-            os.kill(self.process.pid, signal.SIGCONT)
+            self.control("go")
 
     def reboot(self) -> None:
         """Restart the firmware on the same flash and serial port, and wait for its setup()."""

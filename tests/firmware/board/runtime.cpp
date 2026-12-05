@@ -283,8 +283,11 @@ bool radio_init() {
 // The board's user button, where the firmware has one (board/companion.cpp)
 void sim_button_advert() __attribute__((weak));
 
+// The loop waits at the start of a pass, from `hold` until `go` (poll_stdin)
+static bool held = false;
+
 // gps attach | gps detach | gps nofix | gps <lat> <lon> [<alt>] | batt <mV> | temp <C>|nan | reboot
-// | advert (the Advert button)
+// | advert (the Advert button) | hold | go
 static void control(const char* line) {
   char cmd[16] = {0}, a[32] = {0}, b[32] = {0}, c[32] = {0};
   int n = sscanf(line, "%15s %31s %31s %31s", cmd, a, b, c);
@@ -317,27 +320,36 @@ static void control(const char* line) {
     } else {
       fprintf(stderr, "[%s] this firmware has no Advert button\n", node_name());
     }
+  } else if (strcmp(cmd, "hold") == 0) {
+    held = true;
+  } else if (strcmp(cmd, "go") == 0) {
+    held = false;
   }
 }
 
 // The end of the input stops the node: the test that started it is gone, and no node outlives it.
+// It runs between two passes of the loop. After `hold` it waits there for `go`: a packet that
+// reaches the radio and a command that reaches the serial port meanwhile both wait for the same
+// next pass.
 static void poll_stdin() {
   static std::string pending;
-  struct pollfd p = {0, POLLIN, 0};
-  if (poll(&p, 1, 0) <= 0) return;
-  char buf[256];
-  ssize_t n = ::read(0, buf, sizeof(buf));
-  if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR)) {
-    fprintf(stderr, "[%s] end of input, stopping\n", node_name());
-    exit(0);
-  }
-  if (n < 0) return;
-  pending.append(buf, n);
-  size_t nl;
-  while ((nl = pending.find('\n')) != std::string::npos) {
-    control(pending.substr(0, nl).c_str());
-    pending.erase(0, nl + 1);
-  }
+  do {
+    struct pollfd p = {0, POLLIN, 0};
+    if (poll(&p, 1, held ? -1 : 0) <= 0) continue;  // nothing (or a signal): wait on if held
+    char buf[256];
+    ssize_t n = ::read(0, buf, sizeof(buf));
+    if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR)) {
+      fprintf(stderr, "[%s] end of input, stopping\n", node_name());
+      exit(0);
+    }
+    if (n < 0) continue;
+    pending.append(buf, n);
+    size_t nl;
+    while ((nl = pending.find('\n')) != std::string::npos) {
+      control(pending.substr(0, nl).c_str());
+      pending.erase(0, nl + 1);
+    }
+  } while (held);
 }
 
 // ---------------------------------------------------------------- main
