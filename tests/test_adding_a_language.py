@@ -32,6 +32,7 @@ SUITES = [
     "tests/test_asyncapi.py",
     "tests/test_build_pyz.py",
     "tests/test_cli_language.py",
+    "tests/test_codes_and_texts.py",
     "tests/test_contrib.py",
     "tests/test_dashboard.py",
     "tests/test_dialog_texts.py",
