@@ -8,6 +8,13 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+### Fixed
+
+- Homie: with `[messages] clean_received = false`, a contact whose name starts with U+FEFF gave
+  its node a `$name` that starts with a byte order mark, which the Homie convention forbids and a
+  reader may drop or refuse. `$name` now goes without it; one further on stays a character of the
+  name (#254).
+
 ## [2.3.0a4] - 2026-12-05
 
 The fourth pre-release of 2.3: *Enrolling* (#268,

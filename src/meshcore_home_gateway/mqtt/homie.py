@@ -319,7 +319,9 @@ class HomieDevice:
 
     def _node(self, key: str) -> None:
         document, names = self._documents[key], self._properties(key)
-        name = str(document.get("name") or "")  # as the device in Home Assistant (#137)
+        # as the device in Home Assistant (#137); UTF-8 without a byte order mark, which a name
+        # kept as it came may start with (#254)
+        name = str(document.get("name") or "").lstrip("\ufeff")
         self._put(f"{key}/$name", (name if shows_a_name(name) else key[:12]).encode())
         self._put(f"{key}/$type", str(document.get("type") or "").encode())
         self._put(f"{key}/$properties", ",".join(names).encode())

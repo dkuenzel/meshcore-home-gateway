@@ -260,6 +260,25 @@ def test_a_node_whose_name_shows_nothing_is_named_by_its_key(name: str | None) -
     )
 
 
+@pytest.mark.parametrize(
+    ("name", "shown"),
+    [
+        ("\ufeffBob", b"Bob"),
+        ("\ufeff\ufeffBob\ufeff", "Bob\ufeff".encode()),
+        ("\ufeff", BOB[:12].encode()),
+    ],
+)
+def test_a_nodes_name_never_starts_with_a_byte_order_mark(name: str, shown: bytes) -> None:
+    """#254: Homie wants UTF-8 without a byte order mark, and a name kept as it came
+    (`clean_received = false`) may start with U+FEFF, which a reader takes for one: `$name` goes
+    without it. One further on is a character of the name."""
+    recorder = Recorder()
+    started(recorder)
+    contact(recorder.device, BOB, name)
+    recorder.timers.fire()
+    assert recorder.latest()[f"{BASE}/{BOB}/$name"] == shown
+
+
 def test_a_sensor_has_no_send_and_an_unknown_value_is_cleared() -> None:
     recorder = Recorder()
     started(recorder)

@@ -111,6 +111,10 @@ def frame(payload: bytes) -> bytes:
     return b">" + len(payload).to_bytes(2, "little") + payload
 
 
+def _bytes(text: str | bytes) -> bytes:
+    return text if isinstance(text, bytes) else text.encode()
+
+
 @dataclass
 class EmulatedContact:
     public_key: bytes
@@ -123,10 +127,17 @@ class EmulatedContact:
     longitude_e6: int = 0
     last_advert: int = START_TIME - 3600
     last_modified: int = START_TIME - 60  # the radio's clock when it last changed the record
+    # the name's bytes where they are no whole UTF-8: the firmware checks no name it stores or
+    # sends (#254); None: those of `name`
+    raw_name: bytes | None = None
+
+    @property
+    def name_bytes(self) -> bytes:
+        return self.name.encode() if self.raw_name is None else self.raw_name
 
     def record(self, code: int = Response.CONTACT) -> bytes:
         """The contact layout (MyMesh.cpp:171-192), also of the NEW_ADVERT push."""
-        name = self.name.encode()[:31].ljust(32, b"\x00")
+        name = self.name_bytes[:31].ljust(32, b"\x00")
         return (
             bytes([code])
             + self.public_key
@@ -287,7 +298,7 @@ class EmulatedRadio:
     def queue_direct_message(
         self,
         prefix: bytes,
-        text: str,
+        text: str | bytes,
         timestamp: int,
         *,
         v3: bool = True,
@@ -296,14 +307,15 @@ class EmulatedRadio:
         text_type: int = 0,
         push: bool = True,
     ) -> None:
-        body = prefix + bytes([path_len, text_type]) + struct.pack("<I", timestamp) + text.encode()
+        """A text as the radio hands it over; bytes: any, the firmware checks no UTF-8."""
+        body = prefix + bytes([path_len, text_type]) + struct.pack("<I", timestamp) + _bytes(text)
         payload = bytes([0x10, snr_q & 0xFF, 0, 0]) + body if v3 else bytes([0x07]) + body
         self._queue(payload, push)
 
     def queue_channel_message(
-        self, index: int, text: str, timestamp: int, *, v3: bool = True, push: bool = True
+        self, index: int, text: str | bytes, timestamp: int, *, v3: bool = True, push: bool = True
     ) -> None:
-        body = bytes([index, 0, 0]) + struct.pack("<I", timestamp) + text.encode()
+        body = bytes([index, 0, 0]) + struct.pack("<I", timestamp) + _bytes(text)
         payload = bytes([0x11, 8, 0, 0]) + body if v3 else bytes([0x08]) + body
         self._queue(payload, push)
 
@@ -366,13 +378,17 @@ class EmulatedRadio:
         if between is not None:
             self.emit(between)
         name = advert_name(sender.name, position)
+        raw_name = None if sender.raw_name is None else advert_name_bytes(sender, position)
         if held is None:  # the record it made from this advert alone
-            node = EmulatedContact(sender.public_key, name, sender.node_type, last_advert=timestamp)
+            node = EmulatedContact(
+                sender.public_key, name, sender.node_type, last_advert=timestamp, raw_name=raw_name
+            )
             node.latitude_e6, node.longitude_e6 = position or (0, 0)
             if pushed:
                 self.emit(node.record(Push.NEW_ADVERT))
         elif timestamp > held.last_advert:  # else a replay: the radio drops it
             held.name, held.node_type, held.last_advert = name, sender.node_type, timestamp
+            held.raw_name = raw_name
             if position is not None:  # without the flag the record keeps its position
                 held.latitude_e6, held.longitude_e6 = position
             if pushed:
@@ -742,15 +758,26 @@ def advert_packet(
         + bytes(SIGNATURE_BYTES)
         + bytes([flags])
         + location
-        + advert_name(contact.name, position).encode()
+        + advert_name_bytes(contact, position)
     )
 
 
 def advert_name(name: str, position: tuple[int, int] | None) -> str:
     """The name as an advert carries it: as far as it fits into the app data beside the flags
     and the position, cut to valid UTF-8 (AdvertDataHelpers.cpp:20-27)."""
-    room = MAX_ADVERT_DATA_BYTES - 1 - (8 if position is not None else 0)
-    return name.encode()[:room].decode(errors="ignore")
+    return name.encode()[: _advert_room(position)].decode(errors="ignore")
+
+
+def advert_name_bytes(contact: EmulatedContact, position: tuple[int, int] | None) -> bytes:
+    """The bytes of the name an advert carries: `advert_name`'s, or as many of a raw name's as
+    fit, which a sender that is no companion firmware writes as it likes."""
+    if contact.raw_name is None:
+        return advert_name(contact.name, position).encode()
+    return contact.raw_name[: _advert_room(position)]
+
+
+def _advert_room(position: tuple[int, int] | None) -> int:
+    return MAX_ADVERT_DATA_BYTES - 1 - (8 if position is not None else 0)
 
 
 _SETTERS = frozenset(

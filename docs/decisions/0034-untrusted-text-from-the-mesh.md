@@ -569,3 +569,23 @@ Revisit when:
 
 Revised before acceptance on 2026-12-01 (#179, #198, #199, #89, #115) and on 2026-12-04 (#179,
 #199, #176), and accepted on 2026-12-04.
+
+### Amendments
+
+* Amended on 2026-12-05 (#254): the scan that the *Confirmation* announces is
+  `tests/test_untrusted_scan.py`. It feeds the corpus, with names at and over 31 bytes and bytes
+  that are no UTF-8, through the emulated radio and the bus to the whole service as `run` starts
+  it, with `clean_received` on, off, and on after a start without it. It reads every way out:
+  each message on the broker, the gateway's log records, what the gateway writes to the radio,
+  the history, the state file, the command line (`listen`, `contacts list`, `status`,
+  `enrolling`, `history export`, `probe`) and the dashboard's YAML; `WAYS_OUT` in the file names
+  what each may hold. Two ways out keep a text as it came, by rule: a draft's echo hands Home
+  Assistant's own text back to its field, and the press sends it canonical; a write that keeps a
+  record on the radio writes back the name the radio holds. The part in Home Assistant's contract
+  tests, the corpus as contacts in its device registry, is not written yet; the scan checks the
+  device names that the discovery carries.
+* Amended on 2026-12-05 (#254): Homie's `$name` never starts with U+FEFF, also with `false`.
+  The scan found a contact's name kept as it came that started with one: Homie wants UTF-8
+  without a byte order mark, and a reader takes such a first character for one, drops it or
+  refuses the message. The node's name goes without it; one further on stays a character of the
+  name (`tests/test_homie.py::test_a_nodes_name_never_starts_with_a_byte_order_mark`).
