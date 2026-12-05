@@ -77,6 +77,9 @@ def test_the_gateways_retained_topics_are_covered() -> None:
         TOPICS.config,
         TOPICS.settings,
         TOPICS.refused_commands,
+        TOPICS.counts,
+        TOPICS.update,
+        TOPICS.findings,
         TOPICS.contact("not-a-key"),
     ):
         assert retained.covers(topic), topic
@@ -98,6 +101,8 @@ def test_the_gateways_retained_topics_are_covered() -> None:
         "meshcore/radio1/availability",
         "meshcore/radio1/config",
         "meshcore/radio1/contacts",
+        "meshcore/radio1/counts",
+        "meshcore/radio1/findings",
         "meshcore/radio1/history",
         "meshcore/radio1/nodes",
         "meshcore/radio1/pending",
@@ -105,6 +110,7 @@ def test_the_gateways_retained_topics_are_covered() -> None:
         "meshcore/radio1/settings",
         "meshcore/radio1/state",
         "meshcore/radio1/stats",
+        "meshcore/radio1/update",
         "meshcore/radio1/contacts/+",
     )
 
@@ -143,6 +149,29 @@ def test_a_forged_configuration_is_undone() -> None:
     retained.received(TOPICS.config, b'{"targets": {"total": 0}}', retained=False)
     retained.received(TOPICS.config, b'{"targets": {"total": 9}}', retained=False)
     assert bus.published == [(TOPICS.config, b'{"targets": {"total": 0}}')]
+
+
+@pytest.mark.parametrize(
+    ("topic", "own", "forged"),
+    [
+        (TOPICS.findings, b'{"findings": []}', b'{"findings": [{"code": "update_check_failing"}]}'),
+        (TOPICS.update, b"", b'{"latest": "9.9.9"}'),
+        (TOPICS.counts, b'{"received": 3}', b'{"received": 0}'),
+    ],
+)
+def test_the_documents_of_2_3_are_restored_as_the_others(
+    topic: str, own: bytes, forged: bytes
+) -> None:
+    """Another client's `findings` would invent or hide a finding on the dashboard, its `update`
+    a version the daily check never found, its `counts` other activity. The client hands on only
+    the messages of the topics covered."""
+    retained, bus = make()
+    assert retained.covers(topic)
+    assert topic in retained.filters
+    retained.sent(topic, own, published=True)
+    retained.received(topic, own, retained=False)
+    retained.received(topic, forged, retained=False)
+    assert bus.published == [(topic, own)]
 
 
 def test_a_forged_list_of_messages_on_their_way_is_undone() -> None:

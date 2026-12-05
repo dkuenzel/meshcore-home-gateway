@@ -79,6 +79,9 @@ class RetainedTopics:
                 topics.settings,
                 topics.config,
                 topics.refused_commands,
+                topics.counts,
+                topics.update,
+                topics.findings,
             }
         )
         self._contact_prefix = topics.contacts + "/"
