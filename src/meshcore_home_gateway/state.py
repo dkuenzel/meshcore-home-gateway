@@ -1464,9 +1464,9 @@ def _saved_contact(entry: object) -> SavedContact | None:
         if "forgotten_age_s" not in entry and still == 0 and located_age is not None:
             # 2.3.0a4 or earlier, saved right after a move, or by 2.3.0a4 with a fix held
             # (2.3.0a2 and 2.3.0a3 saved one as at rest). Those could restore a fix an
-            # exclusion withdrew and hold the next answer against it; a minute before its
-            # newest answer with a position stands in for the forget they did not save. A
-            # trip's fix is that answer's own and stays (#278).
+            # exclusion withdrew and, since 2.3.0a2, hold the next answer against it; a minute
+            # before its newest answer with a position stands in for the forget they did not
+            # save. A trip's fix is that answer's own and stays (#278).
             forgotten_age = located_age + ANSWERED_SLACK_S
         return SavedContact(
             min(due, telemetry.MAX_DUE_S),

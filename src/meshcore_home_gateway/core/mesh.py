@@ -198,9 +198,9 @@ class Mesh:
         if readings is not None and readings.at < at:
             readings = None
         # a fix 2.3.0a4 or earlier brought back after an exclusion: their schedule saved no
-        # forget, and state.py dates one before its newest answer with a position. After a
-        # forget saved by this version the next fix is published: a guard for a history that
-        # missed it
+        # forget, and state.py dates one before its newest answer with a position for an entry
+        # saved right after a move, or by 2.3.0a4 with a fix held. After a forget saved by this
+        # version the next fix is published: a guard for a history that missed it
         if fix is not None and fix.source == "telemetry" and fix.at < at:
             fix = None
         self._restored[key] = replace(kept, readings=readings, fix=fix)
@@ -527,8 +527,9 @@ def _heard_at(tracked: Tracked) -> float:
 def reported_at(tracked: Tracked) -> float | None:
     """When the contact last reported its position, on the gateway's clock (ADR 0035): from
     telemetry its newest answer with a position, from adverts the newest advert heard; where
-    that is unknown (none heard in this run, a schedule restored after the clock went back), the
-    fix's own time."""
+    that is unknown (none heard in this run, ages restored after the clock went back), the fix's
+    own time. With telemetry on, a schedule restored then brings back no position from telemetry
+    (#278)."""
     fix = tracked.fix
     if fix is None:
         return None
