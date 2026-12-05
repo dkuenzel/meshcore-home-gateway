@@ -25,7 +25,9 @@ from meshcore_home_gateway.core.enrolling import (
     WINDOW_S,
     Stored,
 )
+from meshcore_home_gateway.ports import RadioEvent, Transport
 from meshcore_home_gateway.protocol.codes import Command
+from meshcore_home_gateway.radio.session import CompanionSession
 from meshcore_home_gateway.state import EnrollingRecord, JsonStateFile
 from meshcore_home_gateway.views import iso
 from tests.bridge_harness import (
@@ -42,10 +44,12 @@ from tests.bridge_harness import (
 )
 from tests.radio_emulator import SELF_KEY, EmulatedContact, EmulatedRadio
 from tests.test_advertiser import Disk, ask, events, in_memory, on_disk, outcome, written
+from tests.test_contact_manager import heard, label, options
 from tests.test_contact_manager import request as contact_request
 from tests.test_contact_manager import result as contact_result
 
 ENROLLING = "meshcore/radio1/enrolling"
+MANAGE = "/manage_contacts/config"  # Home Assistant's controls that add contacts
 
 
 class Clocks:
@@ -62,6 +66,19 @@ class Clocks:
 
     def advance(self, seconds: float) -> None:
         self.offset += seconds
+
+    def sessions(
+        self, transport: Transport, events: asyncio.Queue[RadioEvent], set_clock: bool
+    ) -> CompanionSession:
+        """Radio sessions that stamp the radio's events with this wall clock."""
+        return CompanionSession(
+            transport,
+            events,
+            wall_clock=self.wall,
+            command_timeout_s=0.5,
+            flush_settle_s=0.01,
+            set_clock=set_clock,
+        )
 
 
 def documents(bus: FakeBus) -> list[dict[str, Any]]:
@@ -911,5 +928,53 @@ def test_an_advert_of_a_listed_device_asks_it_again_only_while_the_window_is_ope
             service.advert_heard(ALICE_KEY)
             await tick(bridge)
             assert asking.calls == [("ask_again", ALICE_KEY)] * 2 + [("end_asking_again",)]
+
+    scenario(main)
+
+
+# --- Home Assistant's select of the heard nodes --------------------------------------------------
+
+
+@pytest.mark.parametrize("end", ["off", "its_end"])
+def test_the_nodes_heard_during_the_window_come_first_in_add_heard_node(
+    tmp_path: Path, end: str
+) -> None:
+    """While the window is open, a node heard since it opened comes first in *Add heard node*;
+    once it closed, by a request or at the tick after its end, the options are ordered by name
+    again, sent at once (ADR 0038)."""
+    radio, clocks = EmulatedRadio(), Clocks()
+    amy = EmulatedContact(bytes.fromhex("a7" * 32), "Amy", last_advert=int(NOW) - 30)
+    zed = EmulatedContact(bytes.fromhex("e5" * 32), "Zed", last_advert=int(NOW) + 90)
+    config = make_config('[contacts]\nheard_nodes = "full"')
+
+    async def main() -> None:
+        async with running(
+            config,
+            radio,
+            tmp_path,
+            monotonic=clocks.monotonic,
+            wall_clock=clocks.wall,
+            sessions=clocks.sessions,  # the radio's events at the host's time
+        ) as (bridge, bus, _n):
+            clocks.advance(60)  # each step 30 s or more after the last send of the options
+            await heard(bus, radio, amy)
+            await bus.wait_for(MANAGE, lambda d: options(d) == [label(amy)])
+            clocks.advance(60)
+            enrol(bus, "on", "a")
+            await taken(bus, "a")
+            assert bridge.enrolling.window_since() == NOW + 120
+            clocks.advance(60)
+            await heard(bus, radio, zed)
+            await bus.wait_for(MANAGE, lambda d: options(d) == [label(zed), label(amy)])
+            sent = len(bus.payloads(MANAGE))
+            clocks.advance(60)
+            if end == "off":
+                enrol(bus, "off", "b")
+                await taken(bus, "b")
+            else:
+                clocks.advance(WINDOW_S)
+                assert bridge.enrolling.window_since() is None  # by the time, before the tick
+                await tick(bridge)
+            assert [options(d) for d in bus.payloads(MANAGE)[sent:]] == [[label(amy), label(zed)]]
 
     scenario(main)

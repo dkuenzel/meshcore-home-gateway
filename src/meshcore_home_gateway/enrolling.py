@@ -47,6 +47,9 @@ this is the part that keeps them and acts on them.
   end, an advert written, a press too, `advert_waiting`, the count of the last 24 hours, a
   device listed or its contact's document), again for each request taken, and at every broker
   connect.
+* **New devices first.** While a window is open, Home Assistant's *Add heard node* offers the
+  nodes heard since it opened first (`window_since`); `on_window` tells it when the window opens
+  or closes, as noticed at a request, a connect or a tick.
 """
 
 from __future__ import annotations
@@ -137,6 +140,15 @@ class Enrolling:
         # from the stored entries at the start
         self._counted = {key for key, _ in self._stored.added}
         self._open = enrolling.is_open(self._stored, wall_clock())  # as last noticed
+        # told when the window opens or closes: Home Assistant's controls that add contacts
+        self.on_window: list[Callable[[], None]] = []
+
+    def window_since(self) -> float | None:
+        """The start of the window while one is open, else None: the nodes heard since come
+        first in *Add heard node*."""
+        if enrolling.is_open(self._stored, self._wall()):
+            return self._stored.started_at
+        return None
 
     @property
     def advert_at(self) -> float | None:
@@ -288,7 +300,7 @@ class Enrolling:
 
     def _follow_window(self, now: float) -> None:
         """The window as it is now: once it ended, the waivers not used go (ADR 0038); a window
-        that opens lists no device yet."""
+        that opens lists no device yet. Either way `on_window` hears of it."""
         is_open = enrolling.is_open(self._stored, now)
         if is_open == self._open:
             return
@@ -297,6 +309,8 @@ class Enrolling:
             self._counted = {key for key, _ in self._stored.added}
         elif self.telemetry is not None:
             observe(self.telemetry.end_asking_again)
+        for listener in self.on_window:
+            observe(listener)
 
     # --- the advertiser's ledger ----------------------------------------------------------------
 

@@ -10,6 +10,8 @@ are connected here (`gateway`). Who tells, when, and the listeners in the order 
 * `observer.on_old_positions`, after each table read, the companions whose record keeps a
   position their newest checked advert lacks: `contacts.old_positions`, which clears them;
 * `observer.on_nodes`, the nodes heard changed: `manage.nodes_changed`;
+* `enrolling.on_window`, Enrolling's window opened or closed (ADR 0038): `manage.nodes_changed`,
+  whose options put the nodes heard since it opened first (`enrolling.window_since`);
 * `observer.on_telemetry_exclusion`, a contact was excluded from telemetry or included again:
   `poller.exclusion_changed`; with telemetry off, the saved schedule forgets the contact;
 * `observer.on_contact_added`, the radio added a contact: `poller.contact_added`; with telemetry
@@ -309,6 +311,40 @@ def _hear_forgets(
     observer.on_forget.append(inbox.forgotten)
 
 
+def _manage(
+    config: Config,
+    topics: Topics,
+    bus: Bus,
+    observer: Observer,
+    enrolling: Enrolling,
+    *,
+    records: AnnouncedComponents | None,
+    protected: frozenset[str],
+    monotonic: Callable[[], float],
+    wall_clock: Callable[[], float],
+) -> ManageEntities | None:
+    """Home Assistant's controls that add contacts, with discovery on; they hear of the nodes
+    heard and of Enrolling's window, whose opening and closing change the options at once (the
+    table above)."""
+    if not config.homeassistant.discovery:
+        return None
+    manage = ManageEntities(
+        config,
+        topics,
+        bus,
+        observer.mesh,
+        records=records,
+        protected=protected,
+        monotonic=monotonic,
+        wall_clock=wall_clock,
+        connected=lambda: bus.connected,
+        window_since=enrolling.window_since,
+    )
+    observer.on_nodes.append(manage.nodes_changed)
+    enrolling.on_window.append(lambda: manage.nodes_changed(True))
+    return manage
+
+
 def _contacts(
     config: Config,
     observer: Observer,
@@ -492,19 +528,6 @@ def gateway(
             lanes=telemetry_lanes,
             rest_radius_m=float(config.telemetry.rest_radius_m),
         )
-    manage = None  # Home Assistant's controls to add contacts
-    if config.homeassistant.discovery:
-        manage = ManageEntities(
-            config,
-            topics,
-            bus,
-            observer.mesh,
-            records=manage_components,
-            protected=protected,
-            monotonic=monotonic,
-            wall_clock=wall_clock,
-            connected=lambda: bus.connected,
-        )
     contacts = _contacts(
         config, observer, events, radio.live, protected=protected, monotonic=monotonic
     )
@@ -552,6 +575,17 @@ def gateway(
         monotonic=monotonic,
         wall_clock=wall_clock,
     )
+    manage = _manage(  # Home Assistant's controls to add contacts
+        config,
+        topics,
+        bus,
+        observer,
+        enrolling,
+        records=manage_components,
+        protected=protected,
+        monotonic=monotonic,
+        wall_clock=wall_clock,
+    )
     announcer = Announcer(
         config,
         topics,
@@ -569,8 +603,6 @@ def gateway(
     # who hears of what: the table above
     if devices is not None:
         observer.on_contacts.append(devices.update)
-    if manage is not None:
-        observer.on_nodes.append(manage.nodes_changed)
     if poller is not None:
         observer.telemetry_state = poller.state_of
         observer.telemetry_interval, observer.telemetry_motion = (

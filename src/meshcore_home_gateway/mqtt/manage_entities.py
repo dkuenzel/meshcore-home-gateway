@@ -11,6 +11,8 @@ checked against Home Assistant 2026.10 (docs/platform-notes.md):
 * A text's state stays empty, which its pattern must allow. The pattern keeps contact cards out:
   the frontend cuts a paste at 255 characters, and a cut card still parses, with a cut name.
 * Both are available while the gateway is online, the radio connected and management on.
+* While a window of Enrolling is open (ADR 0038), the select offers the nodes heard since it
+  opened first, newest first; its opening and closing send changed options at once.
 * Components that a later configuration or version no longer has are removed as in the main
   document: placeholders first, which bind what Home Assistant kept, then the document without
   them.
@@ -77,29 +79,44 @@ def node_options(
     protected: Iterable[str] = (),
     heard: HeardNodes = "full",
     reserved: Iterable[str] = (),
+    since: float | None = None,
 ) -> list[str]:
     """The labels of the heard nodes to offer: companions, room servers and sensors, no
     look-alikes (they would be refused, or block the node they imitate), the most recently heard,
     ordered by name. A label names one node: look-alikes share their first 12 digits. `heard`
-    (`[contacts] heard_nodes`): with `keys` the labels name no node, with `off` there are none.
-    A node whose name a contact, another heard node or the gateway (`reserved`) has is marked
-    (SEC-007)."""
+    (`[contacts] heard_nodes`): with `keys` the labels name no node and are ordered by their
+    digits, with `off` there are none. A node whose name a contact, another heard node or the
+    gateway (`reserved`) has is marked (SEC-007). `since`, the start of an open window of
+    Enrolling (ADR 0038): the nodes heard since then come first, newest first, the time the
+    `nodes` document gives as `heard_at`."""
     if heard == "off":
         return []
     flagged, taken = look_alike_nodes(mesh, protected), name_taken_nodes(mesh, reserved)
     offered = [
-        t.node
+        t
         for t in reversed(mesh.nodes.values())
         if t.node.node_type in LABEL_TYPES and t.node.public_key not in flagged
     ][:NODE_OPTIONS]
+    window = {  # when each node heard since the window opened was heard
+        t.node.public_key: t.heard.at
+        for t in offered
+        if since is not None and t.heard is not None and t.heard.at >= since
+    }
+    nodes = [t.node for t in offered]
+    first = sorted(
+        (n for n in nodes if n.public_key in window),
+        key=lambda n: window[n.public_key],
+        reverse=True,
+    )
+    rest = [n for n in nodes if n.public_key not in window]
 
     def label(n: Node, name: str) -> str:
         return node_label(n.public_key, name, n.node_type, name_taken=n.public_key in taken)
 
     if heard == "keys":
-        return sorted(label(n, "") for n in offered)
-    ordered = sorted(offered, key=lambda n: (n.name.casefold(), n.public_key))
-    return [label(n, n.name) for n in ordered]
+        return [label(n, "") for n in first] + sorted(label(n, "") for n in rest)
+    ordered = sorted(rest, key=lambda n: (n.name.casefold(), n.public_key))
+    return [label(n, n.name) for n in (*first, *ordered)]
 
 
 def manage_payload(
@@ -186,11 +203,13 @@ class ManageEntities:
         wall_clock: Callable[[], float] = time.time,
         call_later: Callable[[float, Callable[[], None]], _Handle] = _call_later,
         connected: Callable[[], bool] = lambda: True,
+        window_since: Callable[[], float | None] = lambda: None,
     ) -> None:
         """`mesh`: the observer's; `records`: the components announced in earlier runs;
         `connected`: the broker connection, without which new options wait for the announcement
         that follows the reconnect, or for the next token after it (they would only take places
-        of events in the backlog)."""
+        of events in the backlog); `window_since`: the start of Enrolling's window while one is
+        open (ADR 0038), whose nodes come first."""
         self._config = config
         self._topics = topics
         self._bus = bus
@@ -201,6 +220,7 @@ class ManageEntities:
         self._wall = wall_clock
         self._call_later = call_later
         self._connected = connected
+        self._window_since = window_since
         self._removed: dict[str, str] | None = None  # earlier components, removed in this run
         self._options: list[str] | None = None  # as last sent; None: not sent yet
         self._sent_at = 0.0
@@ -237,11 +257,12 @@ class ManageEntities:
 
     def _current(self) -> list[str]:
         heard, reserved = self._config.contacts.heard_nodes, gateway_names(self._config)
-        return node_options(self._mesh, self._protected, heard, reserved)
+        return node_options(self._mesh, self._protected, heard, reserved, self._window_since())
 
     def nodes_changed(self, read: bool) -> None:
         """The heard nodes may have changed. When a contact joined or left the table (`read`),
-        as after a request to add or remove one, changed options are sent at once."""
+        as after a request to add or remove one, or Enrolling's window opened or closed, changed
+        options are sent at once: each is a person's act, which they wait to see."""
         if self._options is None:
             return  # not announced yet
         if self._current() == self._options:
