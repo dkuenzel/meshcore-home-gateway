@@ -1646,7 +1646,7 @@ retained with QoS 1, the echo of `send` aside.
 | `gateway/radio`, `gateway/radio/$<attribute>` | gateway → | yes | `connected` or `disconnected`, as `radio` in [`state`](#state-state); `$datatype` `enum`, `$format` `connected,disconnected` |
 | `<key>/$name`, `<key>/$type`, `<key>/$properties` | gateway → | yes | the contact's name and type (as in its document; since 2.2 the key's first 12 digits for a name that shows nothing, as the device in Home Assistant; since 2.3 without a U+FEFF at the start of a name kept as it came, which a reader takes for a byte order mark, #254), its properties |
 | `<key>/<property>`, `<key>/<property>/$<attribute>` | gateway → | yes | the property's value (below) and its Homie attributes |
-| `<key>/send` | gateway → | no | the echo of a text taken on `send/set`: since 2.3 composed and canonical, as every send takes it, before `ascii_only` and the cut; none for a payload that is no UTF-8 (#254) |
+| `<key>/send` | gateway → | no | the echo of a text taken on `send/set`: since 2.3 composed and canonical, as every send takes it, before `ascii_only` and the cut; none for a payload that is not UTF-8 (#254) |
 
 | Topic | Direction | Retained | Payload |
 | --- | --- | --- | --- |
@@ -1701,7 +1701,7 @@ A value that is unknown (`null` in the document) is cleared: an empty retained m
 from the broker. A text on `<key>/send/set` takes the way of one on `contacts/<key>/send`, with
 its limits and its `delivery` events; the gateway echoes it on `<key>/send` as Homie asks:
 composed and canonical, as every send takes it whatever `clean_received` says, before `ascii_only`
-and the cut. The echo tells only that it was taken; a payload that is no UTF-8 is refused
+and the cut. The echo tells only that it was taken; a payload that is not UTF-8 is refused
 (`invalid_utf8`) and has none. A retained one is refused as there. A stop takes it as one there
 too ([delivery](#delivery-delivery)): it is kept for the next start, or ends `rejected` with
 reason `stopping` after the stop's last step. One that comes after the gateway publishes

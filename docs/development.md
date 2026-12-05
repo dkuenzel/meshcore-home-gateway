@@ -82,7 +82,8 @@ broker. The code keeps them data everywhere they go, and new code follows the sa
   `canonical_text` and `canonical_name`, `shown` for a line, `csv_cell`, `decoded` for bytes
   from the radio, and the classes (`DROPPED`, `BOUNDED`, `INVISIBLE`, `COPY_INVISIBLE` and the
   rest). New sinks' tests use `tests/hostile_corpus.py`, and a new way out joins the scan of
-  `tests/test_untrusted_scan.py`, with what it may hold in `WAYS_OUT` (#254).
+  `tests/test_untrusted_scan.py`: a check in `scan`, under a name of `WAYS_OUT` that says what
+  it may hold (#254).
 * **Terminals:** the command line prints them through `_safe_text`, which shows each character
   of `core.untrusted.LINE_UNSAFE` as a space and keeps column spaces, or `_json_text`, which
   writes it as a `\u` escape, so the value stays exact; both keep a joiner inside an emoji

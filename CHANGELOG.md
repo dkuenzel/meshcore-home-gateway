@@ -18,7 +18,7 @@ format, the command line and Home Assistant discovery are public interfaces
   control and direction characters too. Homie 4.0.0 asks for "the assigned and processed
   payload": the echo is now the text composed and canonical, as every send takes it whatever
   `clean_received` says, before `ascii_only` and the cut to the radio's limit. A payload that is
-  no UTF-8, which the gateway refuses, has none (#254).
+  not UTF-8, which the gateway refuses, has none (#254).
 
 ## [2.3.0a4] - 2026-12-05
 

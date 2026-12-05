@@ -127,7 +127,7 @@ class EmulatedContact:
     longitude_e6: int = 0
     last_advert: int = START_TIME - 3600
     last_modified: int = START_TIME - 60  # the radio's clock when it last changed the record
-    # the name's bytes where they are no whole UTF-8: the firmware checks no name it stores or
+    # the name's bytes where they are not whole UTF-8: the firmware checks no name it stores or
     # sends (#254); None: those of `name`
     raw_name: bytes | None = None
 

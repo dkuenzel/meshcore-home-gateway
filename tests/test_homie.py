@@ -583,7 +583,7 @@ def test_send_set_echoes_the_text_composed_and_canonical(
 ) -> None:
     """#254: Homie 4.0.0 asks the device to reflect "the assigned and processed payload": the
     text composed and canonical (ADR 0034), as every send takes it whatever `clean_received`
-    says, before `ascii_only` and the cut. A payload that is no UTF-8, which the outbox refuses,
+    says, before `ascii_only` and the cut. A payload that is not UTF-8, which the outbox refuses,
     is not reflected: Homie's payloads are UTF-8."""
     recorder = Recorder()
     device = recorder.device

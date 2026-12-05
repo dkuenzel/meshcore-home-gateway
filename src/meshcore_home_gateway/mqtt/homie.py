@@ -200,7 +200,7 @@ class HomieDevice:
     def message(self, topic: str, payload: bytes, retained: bool) -> None:
         """A message on `<node>/send/set`: a text for that companion, refused as on
         `contacts/<key>/send` (a retained one, one too long); the echo Homie asks for: the text
-        composed and canonical, none for a payload that is no UTF-8. None is taken once the
+        composed and canonical, none for a payload that is not UTF-8. None is taken once the
         gateway's bus stops, nor while the device is not online."""
         if self._stopping:
             log.info("Homie: the gateway stops; message dropped")
