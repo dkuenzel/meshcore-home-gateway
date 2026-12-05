@@ -281,6 +281,45 @@ def test_the_status_tick_runs_enrolling_before_the_state_file_is_written(
     scenario(main)
 
 
+def test_each_connect_hands_enrolling_the_radios_key_and_name_after_the_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0038: at each connect, after the managed profile's writes, Enrolling compares the
+    radio's key and name with those of the last connect: the name as the profile set it, and
+    whether the profile writes to this radio, on which the advert after a new name depends."""
+    calls: list[tuple[object, ...]] = []
+    applied = Observer.profile_applied
+
+    def profile_applied(self: Observer, report: Any) -> None:
+        calls.append(("profile",))
+        applied(self, report)
+
+    monkeypatch.setattr(Observer, "profile_applied", profile_applied)
+    monkeypatch.setattr(Enrolling, "connected", lambda _, *given: calls.append(given))
+    radio = EmulatedRadio(name="Bridge")
+    profile = RadioProfile(ProfileConfig(name="Home"))
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path, profile=profile) as (_, bus, _n):
+            assert calls == [("profile",), (SELF_KEY.hex(), "Home", True)]
+            count = len(bus.payloads("/state"))
+            radio.disconnect()
+            await bus.wait_for("/state", lambda s: s["radio"] == "disconnected", since=count)
+            count = len(bus.payloads("/state"))
+            await bus.wait_for("/state", lambda s: s["radio"] == "connected", since=count)
+            assert calls[2:] == [("profile",), (SELF_KEY.hex(), "Home", True)]
+
+    scenario(main)
+    observing = make_config('[radio.profile]\nmanage = "observe"')
+
+    async def observed() -> None:
+        calls.clear()
+        async with running(observing, EmulatedRadio(name="Bridge"), tmp_path):
+            assert calls == [(SELF_KEY.hex(), "Bridge", False)]
+
+    scenario(observed)
+
+
 def test_radio_reconnects_after_unplugging(tmp_path: Path) -> None:
     radio = EmulatedRadio()
 

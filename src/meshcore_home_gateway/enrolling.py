@@ -16,6 +16,14 @@ this is the part that keeps them and acts on them.
   refused once it read the radio's clock (`clock_unknown`, `clock_ahead`), or one that failed
   once written, the next waits INTERVAL_S, so that a clock that stays ahead costs one read of it
   every 10 minutes. Why the advert waits is the document's `advert_waiting`.
+* **The radio's key and name** at each connect, after the managed profile's writes, against
+  those of the last connect; the tick's write of the state file stores what changed, as a connect
+  that a crash cuts short compares them again at the next one. Another name, where the profile
+  writes to the radio, makes one advert of the gateway's own due (`new_name`), which a tick sends
+  through the same path as the window's, counted in the daily cap, until one goes: any advert
+  that carries the name settles it. Another key makes none: it closes an open window and starts
+  the finding `radio_key_changed`, which `on_key_changed` tells the findings board until a
+  window opens, at most 7 days.
 * **The state file's section** `enrolling` (state.EnrollingRecord), settled with the host's clock
   at the start and at each tick, before the tick's write of the state file, which stores what
   the settle changed.
@@ -41,7 +49,7 @@ from meshcore_home_gateway.core import enrolling
 from meshcore_home_gateway.core.enrolling import Action, OwnSource, Stored
 from meshcore_home_gateway.mqtt.payloads import encode
 from meshcore_home_gateway.mqtt.topics import Topics
-from meshcore_home_gateway.observer import Publisher
+from meshcore_home_gateway.observer import Publisher, observe
 from meshcore_home_gateway.state import EnrollingRecord
 from meshcore_home_gateway.views import AdvertSource, enrolling_document, iso
 
@@ -90,6 +98,10 @@ class Enrolling:
         self._retry: tuple[float, float] | None = None
         self._waiting: str | None = None  # the document's `advert_waiting`
         self._published: bytes | None = None
+        # told the radio's new key, its first 12 digits, while the finding `radio_key_changed`
+        # lasts, and None once it ended: the findings board
+        self.on_key_changed: list[Callable[[str | None], None]] = []
+        self._changed_key: str | None = None  # as last told
 
     @property
     def advert_at(self) -> float | None:
@@ -119,7 +131,24 @@ class Enrolling:
             else:
                 log.info("enrolling %s (request %s): closed", action, request_id)
                 self._advert(now, mono, attempt=False)
+            self._key_finding(now)  # a window that opens ends it
         self._publish(now, force=True)
+
+    # --- the radio's key and name ---------------------------------------------------------------
+
+    def connected(self, key: str, name: str, profile_writes: bool) -> None:
+        """A connect, after the managed profile's writes: the radio's key and name against those
+        of the last connect, for the tick's write of the state file. Another name where the
+        profile writes to the radio (`profile_writes`) makes one advert of the gateway's own
+        due, which the next tick sends; another key makes none, closes an open window and starts
+        the finding `radio_key_changed`."""
+        now, before = self._wall(), self._stored
+        after = enrolling.connected(before, key, name, profile_writes=profile_writes, now=now)
+        if after != before:
+            _log_connect(before, after, profile_writes=profile_writes)
+            self._put(after)
+        self._key_finding(now)
+        self._publish(now)
 
     # --- the status tick ------------------------------------------------------------------------
 
@@ -132,6 +161,7 @@ class Enrolling:
         if settled != self._stored:
             self._put(settled)
         self._advert(now, mono)
+        self._key_finding(now)  # it ends 7 days after the change
         self._publish(now)
 
     def republish(self) -> None:
@@ -201,6 +231,14 @@ class Enrolling:
         self._stored = stored
         self._record.put(stored)
 
+    def _key_finding(self, now: float) -> None:
+        """The finding `radio_key_changed` to its listeners when it starts or ends."""
+        changed = enrolling.changed_key(self._stored, now)
+        if changed != self._changed_key:
+            self._changed_key = changed
+            for listener in self.on_key_changed:
+                observe(listener, changed)
+
     # --- the document ---------------------------------------------------------------------------
 
     def _publish(self, now: float, *, force: bool = False) -> None:
@@ -221,3 +259,29 @@ class Enrolling:
             next_advert_at=enrolling.next_advert_at(self._stored, now, after),
             advert_waiting=self._waiting,
         )
+
+
+def _log_connect(before: Stored, after: Stored, *, profile_writes: bool) -> None:
+    """What a connect changed of the radio's key and name. Names with %r: anyone who may set the
+    radio's name chooses its characters (ADR 0034)."""
+    key, name = after.radio_key or "", after.radio_name
+    if before.radio_key is None:
+        log.info("enrolling: the radio's key %s… and its name %r stored", key[:12], name)
+    elif key != before.radio_key:
+        log.warning(
+            "the radio has a new key %s… (it was %s…): no advert of the gateway's own; if it was "
+            "reset or replaced on purpose, open Enrolling, so that the household's companions add "
+            "this home again",
+            key[:12],
+            before.radio_key[:12],
+        )
+    elif after.name_advert is not None:
+        log.info("the radio's name is now %r: one advert of the gateway's own is due", name)
+    elif not profile_writes:
+        log.info(
+            "the radio's name is %r: no advert of the gateway's own, as the managed profile does "
+            "not write to the radio",
+            name,
+        )
+    else:  # every node drops an advert without a name
+        log.info("the radio has no name: no advert of the gateway's own")

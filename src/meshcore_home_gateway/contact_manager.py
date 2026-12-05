@@ -176,9 +176,10 @@ class ContactManager:
         tested = info.device.firmware_code in policy.TESTED_FIRMWARE
         return tested or self._config.radio.profile.manage == "always"
 
-    def _profile_writes(self, info: RadioInfo) -> bool:
+    def profile_writes(self, info: RadioInfo) -> bool:
         """Whether the managed profile writes to this radio (ADR 0020): never while it only
-        observes, else under the firmware gate."""
+        observes, else under the firmware gate. The clear of an old advert position (ADR 0035)
+        and the advert after a new name (ADR 0038) follow it."""
         return self._config.radio.profile.manage != "observe" and self._firmware_allowed(info)
 
     # --- accept ---------------------------------------------------------------------------------
@@ -463,7 +464,7 @@ class ContactManager:
         if not self._marks or session is None or session.closed or session.info is None:
             return None
         now = self._mono()
-        if not self._profile_writes(session.info) or not self._work.at_least(now, CLEAR_LEAVES + 1):
+        if not self.profile_writes(session.info) or not self._work.at_least(now, CLEAR_LEAVES + 1):
             return None
         for key, advert in self._marks.items():
             waits = now < self._retry_at.get(key, now)

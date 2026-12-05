@@ -18,7 +18,13 @@ import pytest
 
 from meshcore_home_gateway.bridge import Bridge
 from meshcore_home_gateway.core.companion import DAY_S
-from meshcore_home_gateway.core.enrolling import DAILY_CAP, LONGEST_S, WINDOW_S, Stored
+from meshcore_home_gateway.core.enrolling import (
+    DAILY_CAP,
+    KEY_CHANGED_S,
+    LONGEST_S,
+    WINDOW_S,
+    Stored,
+)
 from meshcore_home_gateway.protocol.codes import Command
 from meshcore_home_gateway.state import EnrollingRecord, JsonStateFile
 from meshcore_home_gateway.views import iso
@@ -33,7 +39,7 @@ from tests.bridge_harness import (
     scenario,
     until,
 )
-from tests.radio_emulator import EmulatedRadio
+from tests.radio_emulator import SELF_KEY, EmulatedRadio
 from tests.test_advertiser import Disk, ask, events, in_memory, on_disk, outcome, written
 
 ENROLLING = "meshcore/radio1/enrolling"
@@ -489,5 +495,163 @@ def test_the_broker_connect_publishes_the_document_again(tmp_path: Path) -> None
                 connected()
             assert len(documents(bus)) == published + 1
             assert document(bus)["id"] == "a"
+
+    scenario(main)
+
+
+# --- after a new name, after a new key ----------------------------------------------------------
+
+OBSERVE = '[radio.profile]\nmanage = "observe"'
+CHANGED = "radio_key_changed"
+
+
+def key_findings(bus: FakeBus) -> list[tuple[str, str, dict[str, Any]]]:
+    """The finding of a new radio key in the last `findings` document: where and its values."""
+    found = bus.payloads("/findings")[-1]["findings"]
+    return [(f["code"], f["where"], f["values"]) for f in found if f["code"] == CHANGED]
+
+
+def test_another_name_makes_one_advert_due_which_the_next_tick_sends(tmp_path: Path) -> None:
+    """The same key, another name: companions in range take a new name only from a newer
+    advert. It is due from the connect, written at once, and goes at the next tick with the
+    source `new_name`, counted in the daily cap; once it went, nothing more is due."""
+    stored_before(tmp_path, Stored(radio_key=SELF_KEY.hex(), radio_name="Old name"))
+    radio = EmulatedRadio(name="Bridge")
+    clocks = Clocks()
+
+    async def main() -> None:
+        async with running(
+            make_config(), radio, tmp_path, monotonic=clocks.monotonic, wall_clock=clocks.wall
+        ) as (bridge, bus, _n):
+            stored = in_memory(tmp_path)
+            assert (stored.radio_name, stored.name_advert) == ("Bridge", "Bridge")
+            assert radio.adverts == []
+            await tick(bridge)
+            (sent,) = await adverts_sent(bus, 1)
+            assert (sent["source"], sent["name"]) == ("new_name", "Bridge")
+            assert re.fullmatch(r"[0-9a-f]{8}", sent["id"])
+            assert radio.adverts == [b"\x07"]
+            await until(lambda: document(bus)["adverts_24h"] == 1)
+            assert document(bus)["state"] == "off"
+            stored = on_disk(tmp_path)
+            assert (stored.name_advert, stored.adverts) == (None, (NOW,))
+            clocks.advance(600)
+            await tick(bridge)
+            assert len(radio.adverts) == 1
+
+    scenario(main)
+
+
+def test_a_windows_advert_with_the_new_name_settles_it(tmp_path: Path) -> None:
+    """Any advert written after the change brings the new name: the window's first one settles
+    it, and none goes for the name after the window."""
+    stored_before(tmp_path, Stored(radio_key=SELF_KEY.hex(), radio_name="Old name"))
+    radio = EmulatedRadio(name="Bridge")
+    clocks = Clocks()
+
+    async def main() -> None:
+        async with running(
+            make_config(), radio, tmp_path, monotonic=clocks.monotonic, wall_clock=clocks.wall
+        ) as (bridge, bus, _n):
+            assert in_memory(tmp_path).name_advert == "Bridge"
+            enrol(bus, "on", "a")
+            (sent,) = await adverts_sent(bus, 1)
+            assert (sent["source"], sent["name"]) == ("enrolling", "Bridge")
+            await until(lambda: on_disk(tmp_path).name_advert is None)
+            enrol(bus, "off", "b")
+            await taken(bus, "b")
+            clocks.advance(600)
+            await tick(bridge)
+            assert len(radio.adverts) == 1
+
+    scenario(main)
+
+
+@pytest.mark.parametrize(
+    ("extra", "firmware"),
+    [(OBSERVE, 14), ("", 99)],
+    ids=["observe", "untested-firmware"],
+)
+def test_where_the_profile_does_not_write_a_new_name_sends_nothing(
+    tmp_path: Path, extra: str, firmware: int
+) -> None:
+    """The advert after a new name follows the managed profile, as ADR 0035's clear does: under
+    `manage = "observe"`, or on firmware it does not write to, the gateway leaves the radio to
+    others. The name is stored and nothing is due."""
+    stored_before(tmp_path, Stored(radio_key=SELF_KEY.hex(), radio_name="Old name"))
+    radio = EmulatedRadio(name="Bridge", firmware_code=firmware)
+
+    async def main() -> None:
+        async with running(make_config(extra), radio, tmp_path) as (bridge, bus, _n):
+            stored = in_memory(tmp_path)
+            assert (stored.radio_name, stored.name_advert) == ("Bridge", None)
+            await tick(bridge)
+            assert (radio.adverts, events(bus)) == ([], [])
+
+    scenario(main)
+
+
+def test_at_the_first_connect_the_key_and_the_name_are_stored_and_nothing_else(
+    tmp_path: Path,
+) -> None:
+    """No stored key: a new installation, or the update into the version that stores it."""
+    radio = EmulatedRadio(name="Bridge")
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (bridge, bus, _n):
+            stored = in_memory(tmp_path)
+            assert (stored.radio_key, stored.radio_name) == (SELF_KEY.hex(), "Bridge")
+            assert (stored.name_advert, stored.key_changed_at) == (None, None)
+            await tick(bridge)
+            assert (radio.adverts, events(bus)) == ([], [])
+            assert key_findings(bus) == []
+
+    scenario(main)
+
+
+def test_a_new_key_sends_no_advert_and_is_found_until_a_window_opens(tmp_path: Path) -> None:
+    """Another key (a factory reset, a replaced radio): no advert, as a new identity is
+    announced only when a person decides that it should be. The finding names the new key's
+    first 12 digits, where the household fixes it; opening a window ends it."""
+    stored_before(tmp_path, Stored(radio_key="ab" * 32, radio_name="Bridge", name_advert="Bridge"))
+    radio = EmulatedRadio(name="Bridge")
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (bridge, bus, _n):
+            stored = in_memory(tmp_path)
+            assert (stored.radio_key, stored.key_changed_at) == (SELF_KEY.hex(), NOW)
+            assert stored.name_advert is None
+            await tick(bridge)
+            assert (radio.adverts, events(bus)) == ([], [])
+            assert key_findings(bus) == [(CHANGED, "meshcore_app", {"key": SELF_KEY.hex()[:12]})]
+            enrol(bus, "on", "a")
+            await taken(bus, "a")
+            await until(lambda: key_findings(bus) == [])
+            assert on_disk(tmp_path).key_changed_at is None  # the request is written at once
+
+    scenario(main)
+
+
+def test_the_finding_of_a_new_key_ends_7_days_after_the_change(tmp_path: Path) -> None:
+    """Kept across a restart in the state file; the tick ends it once 7 days passed."""
+    changed = NOW - KEY_CHANGED_S + 60
+    stored_before(
+        tmp_path, Stored(radio_key=SELF_KEY.hex(), radio_name="Bridge", key_changed_at=changed)
+    )
+    radio = EmulatedRadio(name="Bridge")
+    clocks = Clocks()
+
+    async def main() -> None:
+        async with running(
+            make_config(), radio, tmp_path, monotonic=clocks.monotonic, wall_clock=clocks.wall
+        ) as (bridge, bus, _n):
+            await tick(bridge)
+            assert key_findings(bus) == [(CHANGED, "meshcore_app", {"key": SELF_KEY.hex()[:12]})]
+            clocks.advance(59)
+            await tick(bridge)
+            assert key_findings(bus) != []
+            clocks.advance(1)
+            await tick(bridge)
+            assert key_findings(bus) == []
 
     scenario(main)

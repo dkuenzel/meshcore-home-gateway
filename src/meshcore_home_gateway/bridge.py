@@ -15,7 +15,8 @@ loop until the stop; wiring.py builds it with its parts and connects them.
   replaced what the service loaded (replaced.py, #185);
 * announcements to Home Assistant (announcer.py), contact requests (contact_manager.py);
 * advert requests (advertiser.py, ADR 0033): one zero-hop advert of the radio at a time;
-* Enrolling (enrolling.py, ADR 0038): at the status tick, the window's end and its adverts;
+* Enrolling (enrolling.py, ADR 0038): at the status tick, the window's end and its adverts; at
+  each connect, the radio's key and name;
 * telemetry, if enabled: asks the radio's companions one at a time, after the messages
   (telemetry_poller.py, ADR 0018); it gives the observer each companion's state and hears of
   every exclusion;
@@ -246,6 +247,10 @@ class Bridge:
         observe(self._configuration, info)  # a channel text's room follows the radio's name
         for report in self._profile.take_reports() if self._profile else []:
             observe(self.observer.profile_applied, report)
+        # the radio's key and name as the profile left them: a new name's advert, a new key's
+        # finding (ADR 0038)
+        writes = self._contacts.profile_writes(info)
+        observe(self.enrolling.connected, info.public_key, info.name, writes)
         if self.config.homeassistant.discovery and self.announcer.radio_changed():
             self.announcer.announce()  # the device page shows the radio
         else:

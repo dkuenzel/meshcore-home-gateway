@@ -19,6 +19,8 @@ are connected here (`gateway`). Who tells, when, and the listeners in the order 
   `inbox.forgotten`, its refused commands;
 * `observer.telemetry_state`, a document shows a companion's telemetry: `poller.state_of`;
 * `poller.on_status`, the telemetry's status changed: `status.publish`;
+* `enrolling.on_key_changed`, the finding of a new radio key starts or ends (ADR 0038):
+  `status.findings.radio_key`;
 * the announcer's `publish_state`, an announcement went out: `status.publish`;
 * `bus.on_connected`, the broker connected: `announcer.connected`, `observer.publish_all`,
   `enrolling.republish`;
@@ -45,7 +47,9 @@ are connected here (`gateway`). Who tells, when, and the listeners in the order 
   (ADR 0020).
 
 The bridge hands `bus.contact_requests` to `contacts.accept` and `bus.advert_requests` to
-`advertiser.accept` (ADR 0033), which hands a request for Enrolling on to `enrolling.request`.
+`advertiser.accept` (ADR 0033), which hands a request for Enrolling on to `enrolling.request`; at
+each connect, after the managed profile's reports, it hands `enrolling.connected` the radio's key
+and name and whether the profile writes to the radio (`contacts.profile_writes`).
 The advertiser tells Enrolling, its ledger, of each advert's claim at the radio's lock and of what
 became of the gateway's own; Enrolling hands the advertiser its own adverts (`own`), at a request
 that opens the window and at the bridge's status tick (`enrolling.tick`) (ADR 0038).
@@ -72,6 +76,7 @@ from meshcore_home_gateway.core.companion import DAY_S
 from meshcore_home_gateway.core.telemetry import LaneFactory
 from meshcore_home_gateway.drafts import Drafts
 from meshcore_home_gateway.enrolling import Enrolling
+from meshcore_home_gateway.findings_board import FindingsBoard
 from meshcore_home_gateway.history import History, Retention
 from meshcore_home_gateway.inbox import Inbox, channel_published, published_channels
 from meshcore_home_gateway.mqtt.client import MqttBus
@@ -323,15 +328,18 @@ def _adverts(
     radio: RadioLink,
     outbox: Delivery,
     *,
+    findings: FindingsBoard,
     monotonic: Callable[[], float],
     wall_clock: Callable[[], float],
 ) -> tuple[Enrolling, Advertiser]:
     """Enrolling and the advertiser, which hand each other the gateway's own adverts and what
     became of them (ADR 0038). Enrolling first: it keeps the adverts' times across a restart,
-    from which the advertiser starts its 10 minutes."""
+    from which the advertiser starts its 10 minutes. The findings board hears of a new radio
+    key (the table above)."""
     enrolling = Enrolling(
         EnrollingRecord(store), bus, topics, monotonic=monotonic, wall_clock=wall_clock
     )
+    enrolling.on_key_changed.append(findings.radio_key)
     advertiser = Advertiser(
         bus,
         topics,
@@ -476,9 +484,6 @@ def gateway(
     contacts = _contacts(
         config, observer, events, radio.live, protected=protected, monotonic=monotonic
     )
-    enrolling, advertiser = _adverts(
-        bus, topics, ledger.store, radio, outbox, monotonic=monotonic, wall_clock=wall_clock
-    )
     inbox = Inbox(
         config,
         bus,
@@ -509,6 +514,16 @@ def gateway(
         monotonic=monotonic,
         wall_clock=wall_clock,
         state_dir=state_dir,
+    )
+    enrolling, advertiser = _adverts(
+        bus,
+        topics,
+        ledger.store,
+        radio,
+        outbox,
+        findings=status.findings,
+        monotonic=monotonic,
+        wall_clock=wall_clock,
     )
     announcer = Announcer(
         config,
