@@ -129,8 +129,9 @@ class HomeAssistantConfig:
     # Home Assistant's controls (contact requests, telemetry switches, show hidden) can be used;
     # without, they are unavailable there, and MQTT and the command line still work (SEC-008)
     controls: bool = True
-    # Home Assistant's button "Send advert nearby" (ADR 0033): anyone who uses Home Assistant
-    # may press it; without, it is unavailable there, and MQTT and the command line still work
+    # Home Assistant's button "Send advert nearby" (ADR 0033) and Enrolling's switch and button
+    # (ADR 0038): anyone who uses Home Assistant may use them; without, they are unavailable
+    # there, and MQTT and the command line still work
     radio_controls: bool = True
     hidden_targets: frozenset[str] = frozenset()  # targets without a notify entity (SEC-008)
     contact_entity_prefix: str = "mesh"  # of the contact devices' entity IDs (ARC-015)

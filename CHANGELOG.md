@@ -55,6 +55,16 @@ format, the command line and Home Assistant discovery are public interfaces
   `off` too, as an advert request
   ([mqtt-api.md](docs/mqtt-api.md#enrolling-advertsend-with-enrolling-and-enrolling),
   [ADR 0038](docs/decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)).
+- *Enrolling* in Home Assistant: the gateway's device has the switch *Enrolling*, on while a
+  window is open, with the `enrolling` document's other keys as its attributes, and the button
+  *Enrolling: 30 minutes more*, available while the window can still grow. Both publish on
+  `advert/send` at QoS 0, so Home Assistant needs no new line in the broker's ACL. As *Send advert
+  nearby*, every user may use them, and `[homeassistant] radio_controls = false`, or `controls =
+  false`, makes them unavailable. While a window is open, *Add heard node* offers the nodes heard
+  since it opened first, newest first. Home Assistant exposes the switch to Assist by default, and
+  its recorder stores the attributes, the names of the devices added among them, with every
+  change of the window; the guide gives the exclusion
+  ([Enrolling](docs/home-assistant.md#enrolling), [privacy](docs/home-assistant.md#privacy)).
 
 ### Changed
 

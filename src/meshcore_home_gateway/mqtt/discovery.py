@@ -138,11 +138,12 @@ def never_available(topics: Topics) -> dict[str, str]:
 
 def controls_off(config: Config, topics: Topics, *, radio: bool = False) -> list[dict[str, str]]:
     """With `[homeassistant] controls = false`, an availability that is always offline, for the
-    controls that change the radio's contacts or the telemetry, and *Send advert nearby*: Home
-    Assistant shows them unavailable and leaves them out of service calls, while MQTT and the
-    command line keep working (SEC-008). Unavailable rather than removed: a disabled entity that
-    goes takes its whole device away (`never_available`). `radio`: a control that makes the radio
-    transmit, also off with `[homeassistant] radio_controls = false` (ADR 0033)."""
+    controls that change the radio's contacts or the telemetry, *Send advert nearby* and
+    Enrolling's: Home Assistant shows them unavailable and leaves them out of service calls,
+    while MQTT and the command line keep working (SEC-008). Unavailable rather than removed: a
+    disabled entity that goes takes its whole device away (`never_available`). `radio`: a control
+    that makes the radio transmit, also off with `[homeassistant] radio_controls = false`
+    (ADR 0033, ADR 0038)."""
     ha = config.homeassistant
     if ha.controls and (ha.radio_controls or not radio):
         return []

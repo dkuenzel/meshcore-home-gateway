@@ -13,7 +13,9 @@ and example automations are in [`home-assistant.md`](home-assistant.md).
 The entities, their platforms and the documents they read are in
 [home-assistant.md](home-assistant.md#entities) and
 [What reaches Home Assistant](home-assistant.md#what-reaches-home-assistant). Beyond them: the text
-and button of each chat's draft and *Send advert nearby* are sent with QoS 0; *Refused commands*
+and button of each chat's draft, *Send advert nearby*, and the switch *Enrolling* and its button
+*Enrolling: 30 minutes more* are sent with QoS 0, so that a press made while Home Assistant's
+link to the broker is down is not sent after the reconnect; *Refused commands*
 exists only with command words; the uptime and packet counters, *Last packet RSSI* and *SNR*, and
 the telemetry airtime sensors are disabled by default; a companion's device, and that of each
 contact of a type the gateway asks, has *Heard*, *Last known position* and its tracker from the
@@ -85,11 +87,14 @@ became a target stays, always unavailable (the keep rule, and the never-publishe
 The controls that add contacts (`mqtt/manage_entities.py`) have a discovery document of their own,
 `…/manage_contacts/config`, whose components join the gateway's device: the select's options exist
 only in discovery and follow the heard nodes, sent at most every 30 seconds but at once when a
-contact joined or left the table, and at most 10 changes at once, then one a minute, also with
+contact joined or left the table or a window of *Enrolling* opened or closed, and at most 10
+changes at once, then one a minute, also with
 announcements and from a fresh start, which begins with 2 (Home Assistant warns from the 101st
 change of an entity's capabilities within an hour, counts across the gateway's restarts, and writes
 its entity registry for each); the main document with its placeholders is not sent again for them.
-A label puts 12 and 8 key digits before the name, so no name can push the digits aside; the gateway
+While a window of *Enrolling* is open, the nodes heard since it opened come first, newest first,
+among the same 20; the order is no interface, and the `nodes` document is unchanged. A label puts
+12 and 8 key digits before the name, so no name can push the digits aside; the gateway
 resolves a label against the heard nodes and the contacts as they are when the request arrives. The
 text's pattern takes keys and contact links only: the field ends at 255 characters, and a contact
 card cut there would still parse, with a cut name. The select, the text and each contact's remove

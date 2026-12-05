@@ -20,9 +20,9 @@ Public interface: see [compatibility](development.md#compatibility).
   `meshcore-home-gateway broker acl` prints where the gateway is installed for this configuration
   ([mqtt-api.md](mqtt-api.md#securing-the-broker)); after an update, the installer's notes name the
   lines that are new (`broker acl --since <old version>`). Without them the controls that write,
-  such as the switch *Telemetry*, *Send* and *Send advert nearby*, do nothing, and only the
-  broker's debug log shows why (`log_type debug` or `all`; in the Mosquitto add-on, `debug` in its
-  option `log_type`, not `debug: true`, which also logs passwords).
+  such as the switches *Telemetry* and *Enrolling*, *Send* and *Send advert nearby*, do nothing,
+  and only the broker's debug log shows why (`log_type debug` or `all`; in the Mosquitto add-on,
+  `debug` in its option `log_type`, not `debug: true`, which also logs passwords).
 * The generated dashboard ([below](#dashboard)) needs Home Assistant 2026.10 or newer: it shows
   cards by template conditions, which the frontend evaluates since 2026.10. The gateway and its
   entities keep 2026.8.
@@ -91,7 +91,9 @@ firmware and public key (as serial number). Its entities, with their IDs for nod
 | `sensor.meshcore_home_gateway_radio1_telemetry_airtime`, `..._telemetry_mesh_airtime` | duration (s), diagnostic | *Telemetry airtime last hour*: the gateway's own transmit time for telemetry (its lane allows 18 s an hour); *Telemetry mesh airtime last hour*: the airtime its requests caused in the mesh, as estimated (90 s an hour); disabled until enabled in Home Assistant |
 | `event.meshcore_home_gateway_radio1_telemetry` | event: `answered`, `unanswered` | a companion left two requests in a row unanswered, or answers again; attributes `key`, `prefix`, `name`, `state` |
 | `button.meshcore_home_gateway_radio1_send_advert` | button | *Send advert nearby*: makes the radio send its advert once to the radios in direct range, its name and key, never a position ([below](#advert-nearby)); unavailable with `[homeassistant] radio_controls = false` or `controls = false` |
-| `event.meshcore_home_gateway_radio1_advert` | event: `sent`, `refused`, `failed` | *Advert nearby*: what became of a request to send the radio's advert, from Home Assistant, MQTT or the command line; attributes `id`, `reason`, `name`, `airtime_ms`, `next_at` |
+| `switch.meshcore_home_gateway_radio1_enrolling` | switch | *Enrolling*: on while its window is open, 30 minutes from switching it on, in which the radio sends its advert to the radios in direct range every 10 minutes, *Add heard node* offers the nodes heard since first, and a device added is asked for its position and battery at once; it turns off by itself ([below](#enrolling)). The `enrolling` document as attributes, its `state` aside. Unavailable with `[homeassistant] radio_controls = false` or `controls = false` |
+| `button.meshcore_home_gateway_radio1_enrolling_extend` | button | *Enrolling: 30 minutes more*: keeps the window open 30 minutes longer, up to 2 hours after it opened; available while a window is open that can still grow |
+| `event.meshcore_home_gateway_radio1_advert` | event: `sent`, `refused`, `failed` | *Advert nearby*: what became of a request to send the radio's advert, from Home Assistant, MQTT or the command line, and of the gateway's own adverts, during *Enrolling* or once after the radio's name changed; attributes `id`, `source` (`request`, `enrolling`, `new_name`), `reason`, `name`, `airtime_ms`, `next_at` |
 
 A `-` in the node ID becomes `_` in the entity IDs, as in an alias: node `radio-1` gives
 `sensor.meshcore_home_gateway_radio_1_battery`. The discovery topic, the device and the unique
@@ -104,7 +106,8 @@ All entities share the gateway's availability topic and turn `unavailable` when 
 except *Message history*, *Messages on their way* and *Refused commands*, which stay readable;
 the controls that change the radio's contacts also while the radio is not connected or contact
 management is off (also on untested firmware); *Send advert nearby* also while the radio is not
-connected. The state values come from retained documents, so they are back right after a
+connected; *Enrolling: 30 minutes more* also while no window is open or it is at its longest.
+The state values come from retained documents, so they are back right after a
 restart of either side.
 
 ### Language of the names
@@ -361,13 +364,14 @@ the last 8 digits of his key, then his name; room servers and sensors end in ` (
 ` (sensor)`. Compare the digits with his screen and pick him. The
 radio gets his record as it heard it, signed by his key; his device appears within seconds, with
 `notify.mesh_bob`. The select offers the 20 most recently heard companions, room servers and
-sensors, ordered by name; repeaters only by key or link. Nodes whose first 6 key bytes another
-node has are not offered: *Look-alike node heard* names them. A node whose name a contact, the
-gateway or another heard node has ends in ` (name taken)`: anyone can name a node anything, so
-compare its digits with the screen of the person it claims to be. A contact whose name, as a
-person reads it, the gateway's device or a contact added before has gets a device named with its
-key's first 8 digits, such as *Bob (b0b0b0b0)*. The select shows nothing chosen
-after a pick, so the same choice can be made again.
+sensors, ordered by name; repeaters only by key or link. While a window of
+[*Enrolling*](#enrolling) is open, those heard since it opened come first, newest first. Nodes
+whose first 6 key bytes another node has are not offered: *Look-alike node heard* names them. A
+node whose name a contact, the gateway or another heard node has ends in ` (name taken)`: anyone
+can name a node anything, so compare its digits with the screen of the person it claims to be. A
+contact whose name, as a person reads it, the gateway's device or a contact added before has gets
+a device named with its key's first 8 digits, such as *Bob (b0b0b0b0)*. The select shows nothing
+chosen after a pick, so the same choice can be made again.
 
 **Add by key or link.** Paste a public key (64 hex digits) or a contact link
 (`meshcore://contact/add?…`, the text of a MeshCore QR code, for example read with the phone's
@@ -481,9 +485,11 @@ the host's, so the host's clock must be right (NTP). *Advert nearby*
 (`event.meshcore_home_gateway_radio1_advert`) reports each request's outcome, from Home Assistant,
 MQTT or the command line: `sent` (the radio queued it), `refused` with the `reason`, or `failed`
 ([mqtt-api.md](mqtt-api.md#advert-nearby-advertsend-and-advert)); `next_at` says from when the
-next one is possible. The dashboard shows it below the button for 10 minutes. The button is
-unavailable while the gateway is offline or the radio not connected; the other checks show as the
-outcome after a press.
+next one is possible. It reports the gateway's own adverts too, `sent` or `failed` with the
+`source` `enrolling` or `new_name` ([Enrolling](#enrolling)); a press has the `source` `request`.
+The dashboard shows it below the button for 10 minutes. The button is unavailable while the
+gateway is offline or the radio not connected; the other checks show as the outcome after a
+press.
 
 **Who may.** Anyone who can use this Home Assistant instance can press the button: every user,
 also one who is no administrator, from the dashboard or the entity search
@@ -494,6 +500,68 @@ unavailable, so that no user of Home Assistant can press it
 `meshcore-home-gateway advert` keep working. The broker's ACL decides which clients may write
 `advert/send` ([mqtt-api.md](mqtt-api.md#securing-the-broker)): without the line, Home Assistant
 cannot make the radio advertise, not even with `mqtt.publish`.
+
+## Enrolling
+
+*Enrolling* (`switch.meshcore_home_gateway_radio1_enrolling`) brings a household's new device in
+without the QR code
+([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)). Switch it on with
+the new device at hand. For 30 minutes the radio sends its advert to the radios in direct range,
+at once and then every 10 minutes, as *Send advert nearby* would: its name and key, zero hop,
+never a position. The switch turns off by itself at the end; switch it off to end the window
+earlier. *Enrolling: 30 minutes more* (`button.meshcore_home_gateway_radio1_enrolling_extend`)
+keeps it open 30 minutes longer, up to 2 hours after it opened; it is available while a window is
+open that can still grow. The window is kept across a restart of the gateway, and the time it was
+stopped counts.
+
+While the window is open:
+
+1. On the new device, add this home from the nodes its MeshCore app heard. Compare the first
+   digits of the key with those the dashboard shows under *Let someone add this home*: anyone in
+   range can advertise a node of the same name.
+2. In Home Assistant, *Add heard node* offers the nodes heard since the window opened first,
+   newest first ([Adding and removing contacts](#adding-and-removing-contacts)). Compare the
+   digits with the device's screen and pick it. With `[contacts] heard_nodes = "keys"` they come
+   first too, by key only; with `"off"` there are none: paste the device's key or contact link
+   into *Add contact (key or link)*.
+3. A device added while the window is open, from Home Assistant, MQTT or the command line, is
+   asked for its position and battery at once, as if its *Telemetry* were switched on; its
+   *Telemetry* switched off undoes that, and a device the household excluded stays excluded. On
+   the device, allow this home telemetry ([companions.md](companions.md)), then press *Advert*:
+   until the window ends, each advert of a device that has not answered yet makes the gateway
+   ask it again at once, within its 4 floods an hour.
+
+The switch's attributes are the `enrolling` document
+([mqtt-api.md](mqtt-api.md#enrolling-advertsend-with-enrolling-and-enrolling)), its `state`
+aside: `until` when the window ends and `until_max` the latest end *30 minutes more* can reach;
+`advert_at`, the last advert of any source, `next_advert_at`, when the gateway's next advert of
+its own may go, and `advert_waiting`, why it has not gone (such as `messages_waiting`,
+`airtime_budget`, `no_radio` or `daily_cap`); `adverts_24h` of `adverts_max_24h`; and `added`,
+the devices added during the window, newest first, at most 16, each with `name`, `type`,
+`added_at`, `asked_at` (when it was last asked, `null` before), `presence` and
+`telemetry_state`. Each advert of the
+window ends in an *Advert nearby* event with the `source` `enrolling`. The gateway sends at most
+12 adverts of its own in any 24 hours, presses of *Send advert nearby* not counted; a window
+that opens with them spent still opens, and its adverts wait. A press counts for the 10 minutes
+between adverts.
+
+The switch does not wait for the radio: a window opened while the radio is away advertises once
+it is back. A radio that adds contacts by itself (the firmware's default, which the managed
+profile turns off, and which `[radio.profile] manage = "observe"` may leave on) puts the new
+device on its table without a request: it is not offered in *Add heard node*, not listed in
+`added` and not asked; switch its *Telemetry* on by hand.
+
+After the radio got a new name, the gateway sends one advert by itself, so that the companions
+that have this home as a contact take it (`source` `new_name`). It follows the managed profile
+rather than `radio_controls`: `[radio.profile] manage = "observe"` stops it.
+
+**Who may.** As *Send advert nearby*: every user of this Home Assistant instance, also one who
+is no administrator, can switch *Enrolling* and press *30 minutes more*. It grants nothing
+beyond that button and the switch *Telemetry*, which every user may switch for any contact.
+`[homeassistant] radio_controls = false`, and `controls = false` as for every control, make both
+unavailable, never removed ([configuration.md](configuration.md#homeassistant)); the request on
+MQTT keeps working. Both publish on `advert/send`, so the broker's line for *Send advert nearby*
+covers them, and Home Assistant needs no new one.
 
 ## Telemetry of the household's companions
 
@@ -728,6 +796,7 @@ and shows a person instead of a tracker that is the person's current source.
 | `state`: `telemetry`, `telemetry_reason`, `telemetry_airtime_1h_s`, `telemetry_mesh_airtime_1h_s` | *Telemetry status* with the attribute `reason`, and the two telemetry airtime sensors |
 | `telemetry` | the event *Telemetry* |
 | `advert`, `advert/send` | the event *Advert nearby* and the button *Send advert nearby* ([advert nearby](#advert-nearby)) |
+| `enrolling`, `advert/send` with `enrolling` | the switch *Enrolling*, with the document's other keys as its attributes, and the button *Enrolling: 30 minutes more*, available while the window can grow ([Enrolling](#enrolling)) |
 | `contacts/<key>/telemetry` | the switch *Telemetry* |
 | `contacts/<key>/received`, `contacts/<key>/send` | a contact's message event and notify entity |
 | `homeassistant/show_hidden` | the button *Show hidden contacts* |
@@ -769,7 +838,8 @@ Assistant shows them as text, with these exceptions:
 * **Assist and language models.** Home Assistant exposes some new entities to its conversation
   agent by default: switches, and sensors of temperature, humidity and a few more classes, unless
   they have an entity category ([platform notes](platform-notes.md#home-assistant-mqtt)). Of the
-  gateway's entities, those are the temperature and humidity sensors that a companion's
+  gateway's entities, those are the switch [*Enrolling*](#enrolling), which a spoken request can
+  then switch as any user can, and the temperature and humidity sensors that a companion's
   telemetry adds (such as `sensor.mesh_alice_ch2_temperature`), named after the contact's device,
   whose name its owner chose. An agent backed by a language model reads those names, also
   characters a person does not see. Unless the household asks Assist for them, take them out on
@@ -1551,20 +1621,23 @@ The event's keys are in `trigger.to_state.attributes`, for example `args` of a c
 Home Assistant shows every entity to every user, and lets every user operate it; only
 administrators change the configuration. So every user sees every tracker on the map and in the
 history, can send to every target and contact, can add and remove the radio's contacts and
-switch telemetry for a companion, and can make the radio send its advert nearby. Dashboards per
-user hide cards, not the entities behind them.
+switch telemetry for a companion, and can make the radio send its advert nearby, once or during
+*Enrolling*. Dashboards per user hide cards, not the entities behind them.
 
 * `[homeassistant] controls = false` keeps *Add heard node*, *Add contact (key or link)*, *Show
-  hidden contacts*, *Send advert nearby* and each contact's *Remove from radio*, *Remove and
-  delete* and *Telemetry*
-  unavailable: nobody operates them in Home Assistant, which leaves unavailable entities out of
-  its actions too. An administrator uses `meshcore-home-gateway contacts` and
-  `meshcore-home-gateway advert` where the gateway is installed, or MQTT
+  hidden contacts*, *Send advert nearby*, *Enrolling*, *Enrolling: 30 minutes more* and each
+  contact's *Remove from radio*, *Remove and delete* and *Telemetry* unavailable: nobody operates
+  them in Home Assistant, which leaves unavailable entities out of its actions too. An
+  administrator uses `meshcore-home-gateway contacts` and `meshcore-home-gateway advert` where the
+  gateway is installed, or MQTT
   ([mqtt-api.md](mqtt-api.md#managing-contacts-add_contact-and-contactskeyremove)); the broker's
   ACL decides which clients may write those topics.
-* `[homeassistant] radio_controls = false` keeps *Send advert nearby* alone unavailable, so that
-  no user of Home Assistant makes the radio announce itself; leave the line `advert/send` out of
-  Home Assistant's ACL too, so that `mqtt.publish` cannot either ([advert nearby](#advert-nearby)).
+* `[homeassistant] radio_controls = false` keeps *Send advert nearby*, *Enrolling* and *Enrolling:
+  30 minutes more* alone unavailable, so that no user of Home Assistant makes the radio announce
+  itself; leave the line `advert/send` out of Home Assistant's ACL too, so that `mqtt.publish`
+  cannot either ([advert nearby](#advert-nearby), [Enrolling](#enrolling)). The one advert the
+  gateway sends by itself after the radio's name changed still goes: `[radio.profile] manage =
+  "observe"` stops it.
 * `[homeassistant] hidden_targets` leaves out the notify entity and the draft (*Write to …*,
   *Send what is written to …*) of a target that only automations should use, such as an alarm
   channel: they send with `mqtt.publish` to `send/<alias>`
@@ -1658,7 +1731,10 @@ recorder stores it at each start and radio connect: add
 `sensor.meshcore_home_gateway_*_configuration` to keep it out too. *Refused commands* holds no
 text and no command word, but who sent each of the latest refused commands and why, which the
 recorder stores again with every refusal: add `sensor.meshcore_home_gateway_*_refused_commands*`
-to keep it out too.
+to keep it out too. *Enrolling* holds no message, but the keys and names of the devices added
+during the window and whether they answer, which the recorder stores again with every change of
+the window, each advert included: add `switch.meshcore_home_gateway_*_enrolling*` to keep it out
+too.
 
 After *Remove and delete* the gateway keeps of the contact only what [privacy.md](privacy.md)
 lists as staying, such as an exclusion from telemetry and the removal of its device until Home
