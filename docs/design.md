@@ -160,7 +160,9 @@ flowchart TB
 | `core.contacts` | Resolve 6-byte key prefixes to full keys; detect ambiguity. |
 | `core.commands` | Decide whether a message is an authorised command. |
 | `core.mesh` | The observer's view of the mesh: contacts with when they were heard and where they are, nodes heard but not added; the radio's measured airtime over an hour. |
+| `core.clock` | How far the radio's clock may be off the host's: one bound, with its reasons, for the session that sets it back, the advertiser's `clock_ahead` and the findings (#268). |
 | `core.companion` | Each contact's presence, position state and movement, from every report of it ([ADR 0035](decisions/0035-the-companion-state-model.md)). |
+| `core.enrolling` | Enrolling's rules: the window, the gateway's own adverts and their daily cap, the radio's name and key at each connect, the devices added during a window ([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)). |
 | `core.untrusted` | Every rule for text the gateway did not write: canonical texts and names, names that identify, the encoders of the sinks ([ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md)); `core.confusables` is its generated table. |
 | `core.settings` | The settings registry: each key's default history, recommendation and what a change does ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)). |
 | `core.review` | The update review: what a version changed or recommends, against one configuration file (ADR 0036). |
@@ -179,8 +181,9 @@ flowchart TB
 | `inbox` | Received messages: in order, without copies, commands judged (§6.4, §7.3), each published and handed on; a bounded rate per sender and per channel. |
 | `announcer` | Announcements to Home Assistant: the discovery document, the controls that add contacts, the contacts' devices; again after a birth message or a cleared device (§6.7). |
 | `drafts` | The drafts of Home Assistant's chats: one per chat in memory, published retained; a text or a press from Home Assistant, the press handed to the outbox at once (§6.7). |
-| `advertiser` | Advert requests: checks each at once, sends one zero-hop advert of the radio at a time, at most one every 10 minutes, charged to the airtime budget, and publishes an `advert` event for each ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)). |
-| `contact_manager` | Contact requests: add to and remove from the radio's table, forget, exclude from telemetry and include again (ADR 0017, ADR 0018, [ADR 0037](decisions/0037-forgetting-a-contact.md)). |
+| `advertiser` | Adverts of the radio: checks each request at once, and the gateway's own adverts the same way; sends one zero-hop advert at a time, at most one every 10 minutes, also across a restart, charged to the airtime budget, and publishes an `advert` event for each request and for each of its own written ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md), [ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)). |
+| `enrolling` | Enrolling: the requests on `advert/send` that the advertiser hands on, written to its section of the state file at once; the window's adverts at the opening and at the status tick, with the daily cap and why one waits; the radio's key and name at each connect, the advert after a new name and the finding of a new key; the retained `enrolling` document; the section settled with the host's clock at the start and at each tick; the advertiser's ledger, which stores each advert's time before it goes; the devices added during a window, listed from the contact manager's adds, with their contacts' documents, and handed to the poller at each of their adverts while the window lasts (ADR 0038). |
+| `contact_manager` | Contact requests: add to and remove from the radio's table, forget, exclude from telemetry and include again, and include a device added while *Enrolling* is open (ADR 0017, ADR 0018, [ADR 0037](decisions/0037-forgetting-a-contact.md), [ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)). |
 | `findings`, `findings_board` | Findings as codes: what `doctor` prints and the service publishes as the `findings` document ([ADR 0040](decisions/0040-findings-as-codes-where-the-household-is.md)). |
 | `updates`, `units`, `update_notice` | The daily update check in units of its own, which the program carries, and the update entity the service shows from its result (ADR 0039). |
 | `status` | The state document with its health section, and systemd's status line. |
@@ -216,13 +219,16 @@ Long-running tasks on the loop, supervised by a task group:
   for a fresh read of the radio's contact table, §7.3, without delaying acknowledgements);
 * **request reader**: turns MQTT send requests into queue entries or rejections;
 * **status reporter**: publishes the state document on change and every 60 s, pings the systemd
-  watchdog, writes an exclusion from telemetry that could not be stored yet (§6.11) and writes
-  the state file (below);
+  watchdog, writes an exclusion from telemetry that could not be stored yet (§6.11), runs
+  Enrolling's tick (the window's end and its next advert, ADR 0038) and writes the state file
+  (below);
 * **telemetry poller** (only with `[telemetry] enabled`, the default): one request to a companion
   at a time (§6.11). Its saved schedule is restored before any task starts;
 * **advert requests** and the **advertiser's worker**: each request on `advert/send` checked at
-  once, the one that passes sent by the worker, one at a time
-  ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md));
+  once, the one that passes sent by the worker, one at a time, as are the gateway's own adverts;
+  a request for Enrolling is handed on to it
+  ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md),
+  [ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md));
 * **contact requests** and the **contact manager's worker**: each request to add, remove or forget
   a contact, or to exclude or include one in telemetry, checked at once; the queued ones carried
   out by the worker one at a time, each with a fresh table read
@@ -261,8 +267,10 @@ write. What a crash must not lose is written at once: the newest accepted comman
 before the command is published (§6.4), the time of a sender's wrong code as it comes (§7.3), the
 observer's kept documents and advert checks when they change (a place a companion stopped sharing
 must not come back, §6.6), the telemetry schedule after a flood and at the first-start hour
-(§6.11), the radio profile's attempts before its setters, and from the stop's start the messages on
-their way (above). A crash loses at most the other changes since the last tick, which the next
+(§6.11), the radio profile's attempts before its setters, the time of each advert of the radio
+with the airtime budget's level before the advert is written (the gateway's own goes only once the
+file took it, so that a crash loop never grants one more, ADR 0038), Enrolling's window at each
+request taken, and from the stop's start the messages on their way (above). A crash loses at most the other changes since the last tick, which the next
 table read makes again. A file replaced on disk while the service runs is overwritten with every
 section by the next write; a backup is restored with the service stopped (§9).
 
@@ -535,7 +543,8 @@ what a direct message of 160 bytes needs at the radio's settings when it was las
 the first alert after a restart goes out at once (ARC-005). The count is exact except for a flooded
 attempt to a recipient more than 4 path bytes away, whose returned path packet is longer than
 estimated (protocol.md §6). Each attempt of a direct message counts. An advert the gateway asks the
-radio for ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)) is
+radio for, on request or its own
+([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md), ADR 0038), is
 counted like a message, and sent only when the budget holds it and one long message beside it at
 once, and no message is on its way. The radio's other transmissions (acknowledgements it sends,
 adverts from its board's button, path returns) are not counted; the default leaves 9 percentage
@@ -583,11 +592,12 @@ there).
 | `rx` | out | no | JSON per received packet: SNR, RSSI, raw bytes (optional) |
 | `stats`, `contacts`, `contacts/<key>`, `nodes`, `history`, `pending` | out | yes | JSON documents of the observer (§6.6) |
 | `config` | out | yes | JSON: the settings in effect, by an allowlist (module `config_view`), at the start and at each radio connect |
-| `contact`, `node` | out | no | JSON: a contact added or removed, the result of a contact request (also excluded from telemetry or included again); a node heard for the first time |
+| `contact`, `node` | out | no | JSON: a contact added or removed, the result of a contact request (also excluded from telemetry or included again, and the inclusion of a device added during *Enrolling*); a node heard for the first time |
 | `contacts/<key>/telemetry` | in | must not be | `on`, `off` or JSON: include a companion in telemetry, or exclude it (§6.11) |
 | `telemetry` | out | no | JSON: a companion answers again, or stopped answering (§6.11) |
-| `advert/send` | in | must not be | any payload or JSON `{"id": …}`: make the radio send its advert zero hop ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)) |
-| `advert` | out | no | JSON: `sent`, `refused` or `failed`, the outcome of an advert request |
+| `advert/send` | in | must not be | any payload or JSON `{"id": …}`: make the radio send its advert zero hop ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)); JSON `{"enrolling": "on" \| "extend" \| "off", "id": …}`: open, extend or close Enrolling's window ([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)) |
+| `advert` | out | no | JSON: `sent`, `refused` or `failed`, the outcome of an advert request, of the gateway's own advert, or of a refused request for Enrolling |
+| `enrolling` | out | yes | JSON: Enrolling's window, its adverts and the devices added during it (module `enrolling`) |
 | `homeassistant/draft/<kind>/<chat>` | out | yes | JSON `{"text": …}`: the draft of a chat in Home Assistant (§6.7) |
 | `homeassistant/draft/<kind>/<chat>/request` | in | must not be | JSON: a text for the draft, or `{"send": true}` (§6.7) |
 
@@ -637,7 +647,8 @@ and `contacts/<key>`, `nodes`, `history`, `pending` (the outbox's messages on th
 `refused_commands` (the latest refused commands, which the bridge hands it at the start and the
 inbox after each refusal, §6.4), `counts` (the activity counters, #170), `update` (what the daily
 update check found, ADR 0039), `findings` (the findings as codes, ADR 0040), and the events
-`contact`, `node` and `telemetry`.
+`contact`, `node` and `telemetry`. Enrolling publishes its own document, `enrolling`
+([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)).
 
 One pure module, `core/companion.py`, decides for every contact whether it is heard, where it is and
 whether it moves ([ADR 0035](decisions/0035-the-companion-state-model.md)). Every report enters it
@@ -740,6 +751,7 @@ never as a warning. Home Assistant changes nothing in the file.
 | `meshcore-home-gateway send [--wait S] ALIAS TEXT` | Publish a send request through the broker (only to a configured alias); with `--wait`, wait for the delivery result and exit 0 only on `sent` (channels) or a `confirmed` that is not `suspect`. |
 | `meshcore-home-gateway listen [--topic T] [--count N]` | Print events from the broker as JSON lines (`received`, `command`, `delivery`, `state`, `contact`, `node`, `telemetry`, `advert`). |
 | `meshcore-home-gateway advert [--wait S]` | Ask the running gateway to make its radio send its advert once to the radios in direct range (`advert/send`, zero hop) and print the `advert` event as a JSON line. Exit 0 on `sent` (with `--wait 0`: once the broker took the request), 1 on `refused`, `failed`, no result in `--wait` (default 30 s) or the gateway offline. |
+| `meshcore-home-gateway enrolling [on \| extend \| off] [--wait S]` | Ask the running gateway to open a window of Enrolling (`on`), keep it open 30 minutes longer, up to 2 hours after it opened (`extend`), or close it (`off`), through a request on `advert/send` with an `id` of the form `cli-` and 8 hex digits, and print the `enrolling` document with that id as a JSON line ([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)); without an action, print the document retained. A refused request prints its `advert` event `refused` instead. Exit 0 when the document came (with an action and `--wait 0`: once the broker took the request), 1 when the request was refused, the gateway is offline, or no document came within `--wait` (default 30 s). `enrol` stays the word of `commands enrol`. |
 | `meshcore-home-gateway contacts list [--json]` | The radio's contacts and the heard nodes, from the retained documents (tab-separated: kind, key, type, `protected`/`removable`/`look_alike`, heard, name). |
 | `meshcore-home-gateway contacts add [--wait S] CONTACT` | Add a contact: a full key, a heard node as `KEY12…KEY8` (a name may follow, as Home Assistant's select lists it), a contact link or card; prints the full key to compare. Exit 0 on `added` (with `--wait 0`: once the broker took the request), 1 on `refused`, `failed`, no result in `--wait` (default 30 s) or the gateway offline, 2 when the text is no key, link or card, or a label names no single node. |
 | `meshcore-home-gateway contacts remove [--wait S] [--forget] KEY` | Remove a contact (full key or `KEY12…KEY8`); exit codes as for `add`, 0 on `removed`. `--forget` also deletes what the gateway keeps of it, also of a contact removed before (its full key; ADR 0037); standard error says what goes, what stays, and that a removal without `--forget` keeps them until they age out. Exit 0 on `removed` or `forgotten` without a reason (`not_forgotten` is 1). |
@@ -749,7 +761,7 @@ never as a warning. Home Assistant changes nothing in the file.
 | `meshcore-home-gateway contacts telemetry [--wait S] [--forget] CONTACT {on,off}` | Ask a companion for telemetry again (`on`) or exclude it (`off`; a full key also before it is on the radio, `KEY12…KEY8` from the index); `--forget` with `off` also deletes its readings and positions from telemetry from the history. Exit 0 on `excluded` or `included` without a reason, 1 on `refused`, `failed`, any reason, no result in time or the gateway offline, 2 on a usage error. |
 | `meshcore-home-gateway dashboard [--state-dir DIR]` | Print a Home Assistant dashboard for this gateway as YAML, its texts in `[homeassistant] language`; the map lists the contacts with a tracker in the service's state (read only, default `$STATE_DIRECTORY` or `/var/lib/meshcore-home-gateway`), and standard error says how many. Exit 1 when `[homeassistant] discovery` is off. |
 | `meshcore-home-gateway status [--json]` | What the running gateway reports of itself, from its retained documents: availability, radio, battery, the radio's clock, a contested TCP link, airtime, queue, telemetry, the health section and the contacts; `--json` gives `availability`, `state` and `contacts` as published. Exit 0 while the gateway is online and its health section is not degraded, 1 otherwise and when the broker cannot be reached. |
-| `meshcore-home-gateway doctor [--state-dir DIR]` | One line per check, `ok`, `warning` or `problem`: the configuration and its warnings, a radio over TCP, TLS, the broker login and whether the broker takes clients without a user name, the gateway online, its radio, a radio clock more than 60 s off, a contested link, untested firmware, the health section, and from the gateway's `findings` document why its radio cannot be reached, a restart of the gateway that an update waits for and a daily update check that has not succeeded for three days, then on this host the free space for the state, automatic security updates and a restart that updates wait for. Exit 1 when a check finds a problem. |
+| `meshcore-home-gateway doctor [--state-dir DIR]` | One line per check, `ok`, `warning` or `problem`: the configuration and its warnings, a radio over TCP, TLS, the broker login and whether the broker takes clients without a user name, the gateway online, its radio, a radio clock more than 60 s off, a contested link, untested firmware, the health section, and from the gateway's `findings` document why its radio cannot be reached, a restart of the gateway that an update waits for, a daily update check that has not succeeded for three days and a radio key other than at its last connect, then on this host the free space for the state, automatic security updates and a restart that updates wait for. Exit 1 when a check finds a problem. |
 | `meshcore-home-gateway backup FILE [--with-secrets] [--state-dir DIR]` | Write the configuration, `state.json`, `telemetry-excluded.json`, a copy of `history.sqlite3` made with SQLite's online backup and `MANIFEST.json` (version, time, paths, files, whether the password is in it) into a tar.gz that only its owner can read, while the service runs; never over an existing file. The broker password's line becomes a comment unless `--with-secrets`, which also takes the files `password_file` and `codes_file` name. Exit 1 when a file cannot be read or the archive written. |
 | `meshcore-home-gateway retire [--yes] [--state-dir DIR]` | With the service stopped: remove the gateway, its controls and every contact device (also one whose removal is pending) from Home Assistant, each bound to all components it had first; clear every retained document under the gateway's topics and every retained message of its Homie device `homie/meshcore-<node_id>/…`, also with `[homie]` off now (`$state` first), but not a device whose `$state` says that a gateway is connected to it (`init`, `ready`, `alert`, `sleeping`); leave its availability `offline`; then read them again. It reads them with QoS 0, until none has come for a second (Mosquitto passes on at most 1040 to a subscription with QoS 1, [platform notes](platform-notes.md#mosquitto)). Without `--yes`, count what it would do. Exit 1 while the gateway is online, when the broker refuses, or when a retained message is left after clearing. |
 | `meshcore-home-gateway history export [--table T] [--format F] [--since DATE] [--contact KEY] [--state-dir DIR]` | Print a table of the history (`messages`, `positions` or `readings`) as JSON lines (`jsonl`) or CSV, oldest first, read only while the service runs; `--contact` only the rows of one contact (its full key). Times in ISO 8601 and UTC; `--since` takes a date or a date and time in ISO 8601 (UTC without a zone). In CSV, a text is one line as `shown` makes it (control characters become spaces), and one that begins with `=`, `+`, `-` or `@`, also after spaces or as a fullwidth sign, gets a leading `'`, so that a spreadsheet shows it rather than computes it. CSV is for reading in a spreadsheet: Excel may drop the `'` when it saves the file as CSV and opens it again. Programs read `jsonl`, the default, which keeps every text exact (escaped for the terminal). Columns that a history not yet migrated lacks stay empty. Since 2.1 `messages` ends with `target`, `delivery_id`, `queued_at` (a time), `suspect` (`true` or `false`) and `reason`, since 2.2 then `nonce` (`true` or `false`), the keys of the `history` document ([mqtt-api.md](mqtt-api.md#history-history)). Exit 1 without a history or with one of a newer version. |
@@ -804,6 +816,12 @@ The interval counts from the companion's last answer, and one movement rule deci
 it is asked and which fixes are published: a companion at rest keeps the fix where it came to rest,
 and only a move that a second answer confirms draws a line
 ([ADR 0035](decisions/0035-the-companion-state-model.md)).
+
+The schedule has one exception, while a window of *Enrolling* is open: a device the household
+adds during it is included at once, and each of its adverts while the window lasts makes it due
+at once, by flood also within its own flood gap, never beyond the gateway's 4 floods an hour
+([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)). After the window,
+ADR 0018's schedule holds again.
 
 The detail is in [design-telemetry.md](design-telemetry.md#611-telemetry).
 
@@ -1273,7 +1291,11 @@ command's packet first, so a replay costs at most one answer per rate-limit toke
 | Bridge crashes or restarts | systemd | restart after 5 s, each further automatic restart later, up to 5 min (never given up); a stop keeps the queued outgoing messages for the next start, which queues them again (§6.2), a crash loses them; on a stop, received messages the radio has handed over are still published (for up to 2 s, §5.2) | availability; `queued` again for a kept message, no delivery state for a lost one |
 | Airtime budget exhausted | token bucket | messages wait, then expire | `delivery: expired`; airtime entity |
 | An advert request the gateway cannot serve: no radio, a radio clock more than 60 s ahead or not told, the budget without room for it and a long message, a message on its way, the 10 minutes, requests that ask the radio too often | the checks of the advertiser, the clock read afresh | refused, nothing sent, nothing counted | `advert`: `refused` with the reason; log info |
-| The radio refuses the advert (`ERR`, no packet buffer free) | the radio's answer | nothing sent: the airtime given back, the 10 minutes not started | `advert`: `failed` with the error name; log warning |
+| The radio refuses the advert (`ERR`, no packet buffer free) | the radio's answer | nothing sent: its time taken out of the state file, the airtime given back, the 10 minutes not started; if that write fails, the file keeps the time, which errs to fewer adverts | `advert`: `failed` with the error name; log warning |
+| The state file cannot take the time of the gateway's own advert (ADR 0038) | the write at the claim, before the advert | withdrawn: nothing sent, its time and airtime given back, the 10 minutes not started, so a crash loop never grants one more; a request's advert goes, its time in memory until a write succeeds | `health.state_file = unwritable`; log info |
+| An advert of the gateway's own that cannot go now (Enrolling's window, or the one after a new name): the daily cap, a check of the advertiser, the radio's clock ahead or not told, the state file | Enrolling's cap; the state file's last write; the advertiser's checks and its worker | waits: tried again at the next status tick; after the radio's clock ahead or not told, or an advert that failed, 10 minutes later; while the state file cannot be written, without asking the radio, until a write went through. The window ends at its time whatever waits, and an advert handed to the worker before `off` or the end is withdrawn at the claim; the advert after a new name is tried until one goes | `enrolling`: `advert_waiting` when it changes, no event; log info |
+| The radio has another key than at its last connect: a factory reset, a replaced radio, or a host that poses as the radio over TCP (T5) | the key compared with the one the state file keeps, at each connect | no advert: a new identity is announced only when a person opens *Enrolling* for it; an open window closes | `findings`: `radio_key_changed` until a window opens, at most 7 days, on the dashboard and in `doctor`; log warning |
+| A flood of requests for Enrolling (an automation loop, a client that keeps writing) | rate limit of such requests | each taken is written to the state file at once, so beyond a burst of 30 one a second; the rest refused, the window as it was | `advert`: `refused` `rate_limited`, at the bounded rate of refused events |
 | Recipient out of range | no acknowledgement | retries, flood, then give up | `delivery: failed` |
 | Automation loop floods requests | duplicates, queue | duplicates suppressed, queue full rejects; the events of refused requests are limited to 20 per second (bursts of 100), so they cannot push other events out of a subscriber's queue on the broker | `delivery: duplicate` / `rejected`; a log warning counts the events left out |
 | A flood of adverts from strangers (invented keys, or a busy mesh) | none: each advert is valid | bounded (§7.2): heard nodes heard once make room first; the `nodes` document at most every 30 s; `node` events rate-limited; no table read per advert on firmware 1.12 and newer; the history keeps only the nodes the gateway keeps | *Nodes heard* at 50 with unknown names; the *Add heard node* select offers them |
@@ -1292,7 +1314,7 @@ command's packet first, so a replay costs at most one answer per rate-limit toke
 | … cannot be read at start | `OSError` | the service stops, as for the state file | systemd log |
 | Invalid entries in it | validation | skipped | log warning |
 | A flood of exclusion requests | rate limit | beyond 1 a second (bursts of 30) `rate_limited`; refusal events limited as for other requests | `contact`: `refused`; log |
-| 1024 keys excluded | count | `off` for a further key refused; `on` removes keys | `contact`: `refused`, `too_many` |
+| 1024 keys excluded, or with `ask = "household"` 1024 included | count | a further key refused: `off`, or `on` and the inclusion of a device added during *Enrolling*; `on` removes excluded keys | `contact`: `refused`, `too_many` |
 | An exclusion while the request waits for the radio's lock | the request's last check | withdrawn before the write | log debug |
 | An answer of a contact excluded meanwhile | after the table wait, and in the observer | dropped; a silence counts as nothing learned | log debug |
 | History broken, off, or of a newer version | open or write error | readings neither stored nor restored; `forget` cannot delete, except with the history off, which deletes from a file an earlier run left (none: nothing to delete); documents and Home Assistant go on | log warning; `excluded` with `not_forgotten`, with the history off only for a file left that cannot be used or written |

@@ -80,6 +80,7 @@ def test_the_gateways_retained_topics_are_covered() -> None:
         TOPICS.counts,
         TOPICS.update,
         TOPICS.findings,
+        TOPICS.enrolling,
         TOPICS.contact("not-a-key"),
     ):
         assert retained.covers(topic), topic
@@ -102,6 +103,7 @@ def test_the_gateways_retained_topics_are_covered() -> None:
         "meshcore/radio1/config",
         "meshcore/radio1/contacts",
         "meshcore/radio1/counts",
+        "meshcore/radio1/enrolling",
         "meshcore/radio1/findings",
         "meshcore/radio1/history",
         "meshcore/radio1/nodes",
@@ -149,6 +151,15 @@ def test_a_forged_configuration_is_undone() -> None:
     retained.received(TOPICS.config, b'{"targets": {"total": 0}}', retained=False)
     retained.received(TOPICS.config, b'{"targets": {"total": 9}}', retained=False)
     assert bus.published == [(TOPICS.config, b'{"targets": {"total": 0}}')]
+
+
+def test_a_forged_enrolling_window_is_undone() -> None:
+    """ADR 0038: a forged `on` would show every front end a window that is not open."""
+    retained, bus = make()
+    retained.sent(TOPICS.enrolling, b'{"state": "off"}', published=True)
+    retained.received(TOPICS.enrolling, b'{"state": "off"}', retained=False)
+    retained.received(TOPICS.enrolling, b'{"state": "on"}', retained=False)
+    assert bus.published == [(TOPICS.enrolling, b'{"state": "off"}')]
 
 
 @pytest.mark.parametrize(

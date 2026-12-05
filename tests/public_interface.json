@@ -595,6 +595,40 @@
     },
     "positionals": {}
    },
+   "enrolling": {
+    "options": {
+     "--config": {
+      "default": "/etc/meshcore-home-gateway/config.toml",
+      "names": [
+       "--config"
+      ],
+      "takes_value": true,
+      "type": "path"
+     },
+     "--wait": {
+      "default": 30.0,
+      "max": 86400.0,
+      "min": 0.0,
+      "names": [
+       "--wait"
+      ],
+      "takes_value": true,
+      "type": "seconds"
+     }
+    },
+    "positionals": {
+     "1": {
+      "choices": [
+       "extend",
+       "off",
+       "on"
+      ],
+      "name": "action",
+      "nargs": "?",
+      "takes_value": true
+     }
+    }
+   },
    "history": {
     "options": {},
     "positionals": {
@@ -2208,6 +2242,28 @@
      ],
      "platform": "event"
     },
+    "enrolling": {
+     "attributes": [
+      "added",
+      "added_total",
+      "advert_at",
+      "advert_waiting",
+      "adverts_24h",
+      "adverts_max_24h",
+      "id",
+      "next_advert_at",
+      "started_at",
+      "truncated",
+      "until",
+      "until_max"
+     ],
+     "entity_id": "switch.<device>_enrolling",
+     "platform": "switch"
+    },
+    "enrolling_extend": {
+     "entity_id": "button.<device>_enrolling_extend",
+     "platform": "button"
+    },
     "findings": {
      "attributes": "<document findings>",
      "entity_id": "sensor.<device>_findings",
@@ -2494,7 +2550,8 @@
     "id",
     "name",
     "next_at",
-    "reason"
+    "reason",
+    "source"
    ],
    "command": [
     "args",
@@ -2715,6 +2772,30 @@
     "suspect",
     "target",
     "text"
+   ],
+   "enrolling": [
+    "added",
+    "added[].added_at",
+    "added[].asked_at",
+    "added[].heard_at",
+    "added[].key",
+    "added[].name",
+    "added[].prefix",
+    "added[].presence",
+    "added[].telemetry_state",
+    "added[].type",
+    "added_total",
+    "advert_at",
+    "advert_waiting",
+    "adverts_24h",
+    "adverts_max_24h",
+    "id",
+    "next_advert_at",
+    "started_at",
+    "state",
+    "truncated",
+    "until",
+    "until_max"
    ],
    "findings": [
     "checked_at",
@@ -3042,6 +3123,11 @@
     "payload": "json",
     "qos": 1,
     "retained": false
+   },
+   "<base_topic>/<node_id>/enrolling": {
+    "payload": "json",
+    "qos": 1,
+    "retained": true
    },
    "<base_topic>/<node_id>/findings": {
     "payload": "json",
@@ -3417,6 +3503,9 @@
    "<base_topic>/<node_id>/counts": {
     "qos": 1
    },
+   "<base_topic>/<node_id>/enrolling": {
+    "qos": 1
+   },
    "<base_topic>/<node_id>/findings": {
     "qos": 1
    },
@@ -3498,6 +3587,11 @@
     "too_soon",
     "untested_firmware"
    ],
+   "advert:source": [
+    "enrolling",
+    "new_name",
+    "request"
+   ],
    "availability": [
     "offline",
     "online"
@@ -3517,6 +3611,7 @@
    ],
    "contact:request": [
     "add",
+    "enrolling",
     "remove",
     "telemetry"
    ],
@@ -3553,6 +3648,19 @@
     "rejected",
     "sent"
    ],
+   "enrolling:advert_waiting": [
+    "advert_location",
+    "airtime_budget",
+    "busy",
+    "clock_ahead",
+    "clock_unknown",
+    "daily_cap",
+    "messages_waiting",
+    "no_name",
+    "no_radio",
+    "state_file",
+    "untested_firmware"
+   ],
    "findings:findings.code": [
     "alias_pair",
     "codes_ignored",
@@ -3565,6 +3673,7 @@
     "radio_clock_ahead",
     "radio_clock_behind",
     "radio_download_mode",
+    "radio_key_changed",
     "radio_link_contested",
     "radio_over_tcp",
     "radio_replugged",

@@ -95,7 +95,11 @@ REQUESTS: dict[str, tuple[str | None, str]] = {
     ),
     "advert/send": (
         None,
-        'any payload, or JSON {"id": "..."}: make the radio send its advert once, zero hop',
+        (
+            'any payload, or JSON {"id": "..."}: make the radio send its advert once, zero hop; '
+            'JSON {"enrolling": "on", "id": "..."} (on, extend or off): open, extend or close '
+            "the window of Enrolling"
+        ),
     ),
     "homeassistant/add_node": (
         TEXT,

@@ -31,13 +31,13 @@ weakens a control updates the boundary's section here in the same pull request.
 
 | | Actor | What they can do | What stands in the way |
 | --- | --- | --- | --- |
-| T1 | A stranger in radio range | Send any packet: adverts under any name and any key of their own, channel messages, acknowledgements and paths in the clear; read what is in the clear, the radio's name and full key from an advert it sends on request too, and add the gateway as a contact; jam | The firmware decrypts direct messages only from contacts, so a stranger's direct messages are still dropped and their telemetry requests denied; floods are bounded (B1); acknowledgements prove little ([what `confirmed` proves](mqtt-api.md#what-confirmed-proves)); the radio's advert on request goes zero hop and never carries a position (B1) |
+| T1 | A stranger in radio range | Send any packet: adverts under any name and any key of their own, channel messages, acknowledgements and paths in the clear; read what is in the clear, the radio's name and full key from an advert it sends on request, while *Enrolling* is open or once after its name changed too, and add the gateway as a contact; jam | The firmware decrypts direct messages only from contacts, so a stranger's direct messages are still dropped and their telemetry requests denied; floods are bounded (B1); acknowledgements prove little ([what `confirmed` proves](mqtt-api.md#what-confirmed-proves)); the radio's own adverts go zero hop and never carry a position, by itself at most 12 in any 24 hours (B1) |
 | T2 | A stranger with a 6-byte key prefix collision | Pose as an allowed sender's prefix, after about 2⁴⁸ key generations ([residual risks](#residual-risks)) | The look-alike memory ([design §7.3](design.md#73-command-authorisation-in-detail)); codes ([configuration](configuration.md#commands)) |
 | T3 | A contact of the radio outside the household | Direct messages the radio decrypts, telemetry answers, adverts; an advert without a position makes the gateway clear the one in its own record ([ADR 0035](decisions/0035-the-companion-state-model.md)) | Commands need the allowlist; telemetry asks only the household (`ask = "household"`, the default) ([ADR 0029](decisions/0029-what-a-contact-is-trusted-with.md)); rate limits per sender; the clear only erases, at most once per contact in 10 minutes, under the managed profile only |
 | T4 | Whoever holds an allowed sender's handheld or key | Send accepted commands | Codes, a second factor on a phone, at most 5 wrong ones per sender an hour; a small word list; automations that confirm |
-| T5 | A host on the radio's network (TCP) | Be the radio, or a second client of it: read and write everything, export the private key | USB is the default; TCP needs `tcp_unauthenticated = true`; a contested link is reported; codes, at most 5 wrong ones per sender an hour ([design §7.4](design.md#74-residual-risks)) |
-| T6 | A broker client other than the gateway | Publish and read what the broker's ACL allows: forge events and documents, send messages, manage contacts, read the household's unsent drafts and send them | The ACL ([securing the broker](mqtt-api.md#securing-the-broker)); warnings and refusals for a broker without login or TLS; forged documents restored |
-| T7 | A Home Assistant user who is not an administrator | Every entity of the gateway: send, also the draft another user left in a chat, add and remove contacts, switch telemetry, make the radio advertise its name and key nearby (at most every 10 minutes), see positions and messages, and the settings in effect, the hidden targets' names and prefixes included (never a secret, host or key); each companion's presence, and its last known position for up to `[telemetry] last_known_days` ([ADR 0035](decisions/0035-the-companion-state-model.md)); the open and kept recommendations of the settings it sees, read only ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)) | `[homeassistant] controls = false`, `radio_controls = false`, `hidden_targets` ([Home Assistant](home-assistant.md)) |
+| T5 | A host on the radio's network (TCP) | Be the radio, or a second client of it: read and write everything, export the private key | USB is the default; TCP needs `tcp_unauthenticated = true`; a contested link is reported; a radio with another key than at its last connect is a finding, and no advert announces it ([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)); codes, at most 5 wrong ones per sender an hour ([design §7.4](design.md#74-residual-risks)) |
+| T6 | A broker client other than the gateway | Publish and read what the broker's ACL allows: forge events and documents, send messages, manage contacts, read the household's unsent drafts and send them, open *Enrolling* | The ACL ([securing the broker](mqtt-api.md#securing-the-broker)); warnings and refusals for a broker without login or TLS; forged documents restored |
+| T7 | A Home Assistant user who is not an administrator | Every entity of the gateway: send, also the draft another user left in a chat, add and remove contacts, switch telemetry, make the radio advertise its name and key nearby (at most every 10 minutes, and with *Enrolling* every 10 minutes for up to 2 hours, by itself at most 12 times a day), see positions and messages, and the settings in effect, the hidden targets' names and prefixes included (never a secret, host or key); each companion's presence, and its last known position for up to `[telemetry] last_known_days` ([ADR 0035](decisions/0035-the-companion-state-model.md)); the open and kept recommendations of the settings it sees, read only ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)) | `[homeassistant] controls = false`, `radio_controls = false`, `hidden_targets` ([Home Assistant](home-assistant.md)) |
 | T8 | Home Assistant's administrator or host | All of T7, automations, the recorder | Not an attacker of the gateway; a victim of what reaches Home Assistant |
 | T9 | A process in the container as the service user | The state directory, the radio's device, the login in memory | The systemd sandbox. The broker password and the code secrets are files the service's group reads (0640), which such a process reads too; a systemd credential that root alone reads only with a drop-in ([deployment](deployment.md#4-operations)) |
 | T10 | Root in the container, the Proxmox host | Everything | Not an attacker of the gateway |
@@ -74,7 +74,16 @@ are checked from the packet log only under the radio's own rules
 ([ADR 0025](decisions/0025-positions-in-adverts-checked-from-the-packet-log.md)); the gateway's own
 adverts never carry a position, and one it is asked for goes zero hop, at most every 10 minutes,
 and not while the radio's clock is ahead
-([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)). The advert
+([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)). While
+*Enrolling* is open the radio advertises by itself the same way, every 10 minutes, and once after
+its name changed where the managed profile writes to it; by itself at most 12 times in any
+24 hours, each advert's time on disk before it goes, so that a restart, even in a loop, never
+grants one more
+([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)). A device the
+household adds during the window is asked again at each of its signed adverts while it lasts,
+also within its own flood gap, but once per advert and within the gateway's 4 floods an hour, so
+a device that advertises often, or adverts relayed many times, cost no more airtime than the
+schedule allows. The advert
 carries the radio's clock, set from the host's: the host's clock must be right (NTP).
 
 **Remains:** jamming; a contact that keeps the radio busy (the radio acknowledges before the
@@ -117,13 +126,22 @@ values true. The drafts of Home Assistant's chats are retained until they are se
 one that may write a draft's request topic sends it
 ([drafts](mqtt-api.md#drafts-of-home-assistants-chats-homeassistantdraftkindchat)). A client that
 may write `advert/send` makes the radio advertise its name and key to the radios in direct range,
-at most every 10 minutes ([advert nearby](mqtt-api.md#advert-nearby-advertsend-and-advert)).
+at most every 10 minutes ([advert nearby](mqtt-api.md#advert-nearby-advertsend-and-advert)), and
+can open *Enrolling*, whose window does that by itself, within the 10 minutes and 12 adverts a
+day ([Enrolling](mqtt-api.md#enrolling-advertsend-with-enrolling-and-enrolling)). The `enrolling`
+document tells every client that may read the gateway's topics when a window was open, and the
+keys, names, presence and telemetry state of the devices added during it, as their `contacts/<key>`
+documents do; a forged one is restored while the gateway runs. A client that may write
+`add_contact` while a window is open also includes the device it adds in telemetry, which one that
+may write `contacts/<key>/telemetry` can anyway; a key the household excluded stays excluded.
 
 ### B4: the broker and Home Assistant
 
 **What crosses:** discovery documents (templates the gateway wrote) and documents (data the mesh
-wrote). **Trusted:** the templates. **Not trusted:** names and texts from the mesh, which are
-data: never markup, never templates ([text from the mesh](development.md#text-from-the-mesh-and-the-bus)).
+wrote), such as the names of the devices added during *Enrolling*, which reach its switch's
+attributes and the recorder as the contacts' names do. **Trusted:** the templates. **Not trusted:**
+names and texts from the mesh, which are data: never markup, never templates ([text from the
+mesh](development.md#text-from-the-mesh-and-the-bus)).
 
 **Controls:** cards escape mesh text and show it as text, never as a link; device names of the same
 name carry key digits; labels show key digits; with `[messages] clean_received`, the default, names
@@ -161,14 +179,16 @@ gateway does not control how ([what reaches Home Assistant](home-assistant.md#na
 household. **Not trusted:** that every user should act on the radio.
 
 **Controls:** controls that can be switched off (`controls`, and `radio_controls` for *Send
-advert nearby*, which every user may press while it is on), targets that can be hidden; the
-guide explains Home Assistant's user model
+advert nearby*, *Enrolling* and *Enrolling: 30 minutes more*, which every user may use while it
+is on; Enrolling grants nothing beyond that button and the switch *Telemetry*), targets that can
+be hidden; the guide explains Home Assistant's user model
 ([shared households](home-assistant.md#shared-households)).
 
 **Remains:** Home Assistant exposes some new entities to its conversation agent by default, among
-them the temperature and humidity sensors of companions' telemetry, named after the contacts'
-devices; an agent backed by a language model reads those names, which their owners chose. The
-guide says how to keep them out ([names and texts from the mesh](home-assistant.md#names-and-texts-from-the-mesh)).
+them the switch *Enrolling*, which a spoken request can then switch, and the temperature and
+humidity sensors of companions' telemetry, named after the contacts' devices; an agent backed by a
+language model reads those names, which their owners chose. The guide says how to keep them out
+([names and texts from the mesh](home-assistant.md#names-and-texts-from-the-mesh)).
 
 ### B6: the service, the container and the host
 
@@ -180,7 +200,10 @@ user in a tight systemd sandbox.
 secrets in files of their own (0640, for the service's group), as systemd credentials that root
 alone reads only with a drop-in ([deployment](deployment.md#4-operations)); backups without
 secrets unless asked;
-automatic security updates in the container ([deployment](deployment.md#4-operations)).
+automatic security updates in the container ([deployment](deployment.md#4-operations)). The state
+file's section `enrolling` holds no position: the window's times, those of the radio's adverts,
+the radio's own key and name, and the keys of the devices added during the last window, with
+when ([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)).
 With the update review
 ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)): an
 update's staged, verified program reviews the configuration before it switches; an unattended
@@ -237,6 +260,7 @@ Deny alerts or presence (A2, A3, A11)
 ├─ spend airtime on answers to replays (T1) ........... reply off by default; repeat memory; rate limits; budget
 ├─ take the client id, clear documents (T6) ........... random id; the ACL; restored documents
 ├─ request adverts over and over (T6, T7) ............. one in 10 minutes; messages first; budget; radio work limited
+├─ keep Enrolling open (T6) ........................... 12 adverts a day; one in 10 minutes; budget
 └─ push the radio's clock ahead (T12) ................. clock bounds; the offset in `state`
 ```
 

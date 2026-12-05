@@ -1,8 +1,8 @@
 """The findings the service publishes (ADR 0040): the retained `findings` document of codes,
 which every front end words in its own language. The configuration's findings are found at the
 start, the host's at the start and then hourly (in a thread: apt-config may take seconds) with
-the daily update check's, the radio's with each state document, and an update that waits for a
-restart while it waits."""
+the daily update check's, the radio's with each state document, an update that waits for a
+restart while it waits, and a new radio key while Enrolling says it lasts (ADR 0038)."""
 
 from __future__ import annotations
 
@@ -54,6 +54,7 @@ class FindingsBoard:
             "radio": [],
             "restart": [],
             "link": [],
+            "enrolling": [],
         }
         self._replugged = self._download_mode = False
         self._since: dict[tuple[str, str], float] = {}
@@ -82,6 +83,11 @@ class FindingsBoard:
         self._set(
             "link", findings.link(replugged=self._replugged, download_mode=self._download_mode)
         )
+
+    def radio_key(self, changed: str | None) -> None:
+        """Enrolling (ADR 0038): the radio's new key, its first 12 digits, while the finding
+        lasts; None once it ended."""
+        self._set("enrolling", findings.radio_key(changed))
 
     def restart_waiting(self, replaced: Sequence[str]) -> None:
         """An update replaced what the service loaded; it restarts once nothing is on its way."""

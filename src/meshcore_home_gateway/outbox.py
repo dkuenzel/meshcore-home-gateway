@@ -331,9 +331,9 @@ class Delivery:
         """`configured` when the file sets `burst_s`, else `derived` (#181)."""
         return "derived" if self.config.airtime.burst_s is None else "configured"
 
-    def save_level(self) -> None:
-        """The budget's level, for the next start (ARC-005)."""
-        self._airtime.save(self.budget.available_s(self._mono()), self._wall())
+    def save_level(self) -> bool:
+        """The budget's level, for the next start (ARC-005); whether the state file took it."""
+        return self._airtime.save(self.budget.available_s(self._mono()), self._wall())
 
     def airtime_free(self, airtime_s: float, lora: LoRaParams) -> bool:
         """Whether the budget pays `airtime_s` now, without waiting, and still holds one long
@@ -343,17 +343,19 @@ class Delivery:
         longest = direct_attempt_airtime_s(MAX_TEXT_BYTES, 0, True, lora)
         return self.budget.available_s(self._mono()) - airtime_s >= longest
 
-    def spend_airtime(self, airtime_s: float) -> None:
+    def spend_airtime(self, airtime_s: float) -> bool:
         """Take it from the budget and store the level at once (ARC-005): a crash before the
-        next start must not give it back."""
+        next start must not give it back. Whether the state file took it, with every change
+        put into it before (an advert's time, ADR 0038); if not, the level stays in memory and
+        the next write stores it."""
         self.budget.consume(airtime_s, self._mono())
-        self.save_level()
+        return self.save_level()
 
-    def refund_airtime(self, airtime_s: float) -> None:
+    def refund_airtime(self, airtime_s: float) -> bool:
         """Give back what `spend_airtime` took for a transmission the radio did not make, and
-        store the level at once."""
+        store the level at once; whether the state file took it."""
         self.budget.refund(airtime_s, self._mono())
-        self.save_level()
+        return self.save_level()
 
     def _message_budget(self) -> tuple[AirtimeBudget, AirtimeLevel]:
         """The budget at the level the last run left (ARC-005), refilled since; at least what a

@@ -17,6 +17,13 @@ refused the write, the read-back disagrees, or the connection ended after the wr
 or the table read that shows the change (`added`, `removed`), which carries the request's id; a
 telemetry request in `excluded`, `included`, `refused` or `failed`.
 
+An add whose result arrives while a window of Enrolling is open (ADR 0038) is the household's
+act: Enrolling lists the device, and one of a type the gateway asks whose key the household did
+not exclude is included, as a telemetry request `on` would, within the same limit of stored
+keys. A second event follows the add's own: `included`, `refused` with `too_many`, or `failed`
+with `state_unwritable`, with the request `enrolling` and the add's id. A contact the radio's
+table gained by itself passes no request and is neither.
+
 The worker also clears the position a companion's record keeps from an older advert, once the
 gateway checked that its newest advert carries none (ADR 0035): the observer marks such contacts
 after each table read, beside the queue, never in it, and the worker takes one only while no
@@ -152,6 +159,9 @@ class ContactManager:
         self._retry_at: dict[str, float] = {}
         self._cleared_at: dict[str, float] = {}
         self._wake = asyncio.Event()
+        # Enrolling (ADR 0038), told of each contact added on a request: True while its window
+        # is open, which makes the device one added during it
+        self.enrolling_add: Callable[[str], bool] | None = None
 
     @property
     def manage(self) -> bool:
@@ -176,9 +186,10 @@ class ContactManager:
         tested = info.device.firmware_code in policy.TESTED_FIRMWARE
         return tested or self._config.radio.profile.manage == "always"
 
-    def _profile_writes(self, info: RadioInfo) -> bool:
+    def profile_writes(self, info: RadioInfo) -> bool:
         """Whether the managed profile writes to this radio (ADR 0020): never while it only
-        observes, else under the firmware gate."""
+        observes, else under the firmware gate. The clear of an old advert position (ADR 0035)
+        and the advert after a new name (ADR 0038) follow it."""
         return self._config.radio.profile.manage != "observe" and self._firmware_allowed(info)
 
     # --- accept ---------------------------------------------------------------------------------
@@ -340,10 +351,19 @@ class ContactManager:
             raise RefusedError("unknown_contact")
         if tracked is not None and tracked.node.node_type not in self._observer.telemetry_types:
             raise RefusedError("not_a_companion")  # only companions are asked, or sensors too
-        kept = excluded if excluding else exclusions.included if exclusions.household else None
-        if kept is not None and key not in kept and len(kept) >= exclusions.LIMIT:
+        if self._no_room(key, excluding=excluding):
             raise RefusedError("too_many")
         return excluding, forget
+
+    def _no_room(self, key: str, *, excluding: bool) -> bool:
+        """Whether the set that keeping `key` would grow is full (`too_many`): the exclusions
+        for `off`; with `ask = "household"`, the inclusions for `on` and for a device added
+        during a window of Enrolling. A key already in it takes no room."""
+        exclusions = self._observer.exclusions
+        kept = (
+            exclusions.keys if excluding else exclusions.included if exclusions.household else None
+        )
+        return kept is not None and key not in kept and len(kept) >= exclusions.LIMIT
 
     def _exclude(self, key: str, forget: bool) -> tuple[str, str | None]:
         """In effect also when it cannot be stored: written again at every status tick. A failed
@@ -463,7 +483,7 @@ class ContactManager:
         if not self._marks or session is None or session.closed or session.info is None:
             return None
         now = self._mono()
-        if not self._profile_writes(session.info) or not self._work.at_least(now, CLEAR_LEAVES + 1):
+        if not self.profile_writes(session.info) or not self._work.at_least(now, CLEAR_LEAVES + 1):
             return None
         for key, advert in self._marks.items():
             waits = now < self._retry_at.get(key, now)
@@ -648,6 +668,51 @@ class ContactManager:
                 reason,
             )
         self._observer.request_done(_RESULT[job.kind], job.key, self._event(kind, job, reason))
+        if kind == "added":
+            self._enrolled(job)
+
+    def _enrolled(self, job: Job) -> None:
+        """An add during a window of Enrolling (ADR 0038): the device is included, after the
+        add's own result, if the gateway asks its type and the household did not exclude its
+        key: the excluded mark wins. Within the limit of stored keys, as a telemetry request
+        `on`: beyond it, `refused` with `too_many`. A bug in Enrolling loses nothing but the
+        inclusion."""
+        try:
+            during = self.enrolling_add is not None and self.enrolling_add(job.key)
+        except Exception:
+            log.exception("contact request %s: Enrolling failed", job.request_id)
+            return
+        tracked = self._observer.mesh.contacts.get(job.key)  # the table as read
+        if not during or tracked is None:
+            return
+        if tracked.node.node_type not in self._observer.telemetry_types:
+            return  # listed; never asked
+        if job.key in self._observer.exclusions.keys:
+            log.info("contact %s added during Enrolling: it stays excluded", job.key[:12])
+            return
+        kind: str
+        reason: str | None
+        if self._no_room(job.key, excluding=False):
+            kind, reason = "refused", "too_many"
+        else:
+            kind, reason = self._include(job.key)
+        log.info(
+            "contact request %s add %s during Enrolling: %s%s",
+            job.request_id,
+            job.key[:12],
+            kind,
+            f" ({reason})" if reason else "",
+        )
+        self._observer.contact_result(
+            contact_event(
+                kind,
+                job.key,
+                tracked.node,
+                request="enrolling",
+                request_id=job.request_id,
+                reason=reason,
+            )
+        )
 
     # --- results --------------------------------------------------------------------------------
 

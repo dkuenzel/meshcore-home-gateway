@@ -53,17 +53,18 @@ that `duty_cycle_percent` can change (10–100); the gateway sets no legal limit
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `manage` | `auto` | `auto` writes on tested firmware only (companion 1.18) and only reports on other firmware; `observe` never writes; `always` writes on any firmware |
-| `name` | as found | the radio's name in the mesh, 1–31 bytes of UTF-8. Written when this setting changes; a name changed on the radio later (the phone app) is kept and reported |
+| `manage` | `auto` | `auto` writes on tested firmware only (companion 1.18) and only reports on other firmware; `observe` never writes; `always` writes on any firmware. Where it writes, the gateway also sends one advert of its own after the radio's name changed ([after a new name](mqtt-api.md#after-a-new-name-after-a-new-key)) |
+| `name` | as found | the radio's name in the mesh, 1–31 bytes of UTF-8. Written when this setting changes; a name changed on the radio later (the phone app) is kept and reported. Either way, where the profile writes to the radio (`manage`), one advert then takes the new name to the companions in range that have this home as a contact |
 | `duty_cycle_percent` | 10 in 869.40–869.65 MHz, else as found | the radio's own transmit limit, 10–100 (the firmware cannot limit below 10 %; the gateway's own budget is `[airtime]`); the default follows the band, the value set here wins ([Local rules](#local-rules)) |
 | `protect_contacts` | `true` | keep the contact targets and command senders on the radio as favourites; a missing one is added, named after its alias (a command sender without one `sender-` and its first four key digits) until its next advert names it |
 
 At the first connect of a radio its differences are written: a new or replaced radio, the first
 run with the profile, or a radio after a factory reset, which gives it a new key, so the gateway
-takes it for a new radio. Later, a setting changed on the radio (the phone app) is set back with
-a warning in the log, except the name, which is kept and reported; a changed configuration is
-written. A value that does not read back as written is reported (`not_taken`); after three
-connects in a row that sent it, it is no longer written to that firmware version
+takes it for a new radio and says so (the finding `radio_key_changed`). Later, a setting changed
+on the radio (the phone app) is set back with a warning in the log, except the name, which is kept
+and reported; a changed configuration is written. A value that does not read back as written is
+reported (`not_taken`); after three connects in a row that sent it, it is no longer written to
+that firmware version
 (`not_converging`) until the configuration asks for another value, the radio has it, or the
 firmware changes; a setting the firmware does not know is skipped on that firmware
 (`unsupported`), and so is one whose command is compiled out of the firmware the radio runs
@@ -114,8 +115,8 @@ directory where `check-config` is started.
 | `status_topic` | `homeassistant/status` | topic of Home Assistant's birth message (MQTT options, *birth message*); it does not follow `prefix`. Segments of `A-Z a-z 0-9 - _` separated by `/` |
 | `contact_devices` | `50` | contacts that get a device of their own, 0–1000; `0` removes them ([home-assistant.md](home-assistant.md#contacts)) |
 | `language` | `en` | language of the names the gateway sends to Home Assistant (entities, devices, models), also of the dashboard (`meshcore-home-gateway dashboard`): `en` or `de` ([more by contribution](translations.md#adding-a-language)); any other value is an error that lists the choices. A change renames the display names at the next start; entity IDs, automations and names you changed stay. The default `device_name` (`MeshCore radio`) is shown in this language; a name you set is kept (write another name to keep it English) |
-| `controls` | `true` | with `false`, Home Assistant shows the controls that change the radio or the telemetry unavailable, so no user of it can operate them: *Add heard node*, *Add contact (key or link)*, *Show hidden contacts*, *Send advert nearby*, and each contact's *Remove from radio*, *Remove and delete* and *Telemetry*. The requests on MQTT and the command line keep working ([shared households](home-assistant.md#shared-households)) |
-| `radio_controls` | `true` | with `true`, anyone who can use this Home Assistant instance can press *Send advert nearby* and make the radio send its advert to the radios in direct range, at most once every 10 minutes ([advert nearby](home-assistant.md#advert-nearby)). With `false`, Home Assistant shows the button unavailable, so no user of it can press it, and the dashboard hides its row; `controls = false` does the same. `advert/send` on MQTT and `meshcore-home-gateway advert` keep working |
+| `controls` | `true` | with `false`, Home Assistant shows the controls that change the radio or the telemetry unavailable, so no user of it can operate them: *Add heard node*, *Add contact (key or link)*, *Show hidden contacts*, *Send advert nearby*, *Enrolling*, *Enrolling: 30 minutes more*, and each contact's *Remove from radio*, *Remove and delete* and *Telemetry*. The requests on MQTT and the command line keep working ([shared households](home-assistant.md#shared-households)) |
+| `radio_controls` | `true` | with `true`, anyone who can use this Home Assistant instance can make the radio send its advert to the radios in direct range: once with *Send advert nearby*, at most once every 10 minutes ([advert nearby](home-assistant.md#advert-nearby)), and every 10 minutes while they keep the switch *Enrolling* on, at most 12 times a day ([Enrolling](home-assistant.md#enrolling)). With `false`, Home Assistant shows *Send advert nearby*, *Enrolling* and *Enrolling: 30 minutes more* unavailable, so no user of it can use them, and the dashboard hides the advert's row; `controls = false` does the same. `advert/send` on MQTT, `meshcore-home-gateway advert` and `meshcore-home-gateway enrolling` keep working. The one advert the gateway sends by itself after the radio's name changed follows `[radio.profile] manage` instead |
 | `hidden_targets` | `[]` | aliases of targets without a notify entity in Home Assistant, such as an alarm channel only automations should use; `send/<alias>` keeps working. Each must be a target |
 | `contact_entity_prefix` | `mesh` | how the entity IDs of the contacts' devices begin (`device_tracker.mesh_alice`); a second gateway takes another, such as `mesh_2`. Lower-case letters and digits, words joined by single underscores, at most 20 characters. A change applies to new entities; Home Assistant keeps the IDs of those it has ([second gateway](home-assistant.md#a-second-gateway)) |
 

@@ -86,7 +86,13 @@ sequenceDiagram
   loses its plan, and so does one whose gap grows to a day when its last answer turns a day old; a
   restart drops every plan). At most 4 floods an hour for the gateway and one per contact per 30
   minutes, the gap doubling with each flood until a direct answer (up to a day); a contact that has
-  not answered within a day gets one flood a day. A flooded request teaches both sides a path, so
+  not answered within a day gets one flood a day. While a window of *Enrolling* is open, the advert
+  of a device added during it that has not answered since its inclusion makes it due at once and
+  waives its own gap for the next request the radio sends, once per advert, within the 4 floods an
+  hour; the waiver is kept in memory only, and an answer, an exclusion or inclusion, a forget and
+  the window's end drop it
+  ([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)). A flooded
+  request teaches both sides a path, so
   the next requests go direct. **The gateway never resets or writes a path for telemetry:** a stored
   path that no longer works stays until the companion sends a path or a message's flood fallback
   resets it ([design §6.2](design.md#62-outbound-path)); a contact whose path was reset is then asked again only once it is heard. A

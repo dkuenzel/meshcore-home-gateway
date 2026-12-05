@@ -181,8 +181,18 @@ msgstr "off: ausgenommen; on: wieder abgefragt"
 
 #: src/meshcore_home_gateway/cli/__init__.py
 #, python-format
+msgid "on: open a window of 30 minutes; extend: 30 minutes more, up to 2 hours after it opened; off: close it"
+msgstr "on: das Anlernen für 30 Minuten starten; extend: 30 Minuten mehr, bis 2 Stunden nach seinem Start; off: es beenden"
+
+#: src/meshcore_home_gateway/cli/__init__.py
+#, python-format
 msgid "only the rows of this contact (its full key)"
 msgstr "nur die Zeilen dieses Kontakts (sein vollständiger Schlüssel)"
+
+#: src/meshcore_home_gateway/cli/__init__.py
+#, python-format
+msgid "open, extend or close the window of Enrolling, in which the radio advertises every 10 minutes so that a new device in range can add this home, through the broker; without an action, show it"
+msgstr "das Anlernen starten, verlängern oder beenden, bei dem das Funkgerät alle 10 Minuten sein Advert sendet, damit ein neues Gerät in Reichweite dieses Zuhause hinzufügen kann, über den Broker; ohne Aktion seinen Stand zeigen"
 
 #: src/meshcore_home_gateway/cli/__init__.py
 #, python-brace-format
@@ -317,6 +327,11 @@ msgstr "so lange auf das Ergebnis warten; 0: nur die Anfrage senden (Standard 30
 
 #: src/meshcore_home_gateway/cli/__init__.py
 #, python-format
+msgid "wait this long for the window's document; with an action, 0: only send the request (default 30)"
+msgstr "so lange auf das Dokument des Anlernens warten; mit einer Aktion, 0: nur die Anfrage senden (Standard 30)"
+
+#: src/meshcore_home_gateway/cli/__init__.py
+#, python-format
 msgid "with off: also delete its readings and its positions from telemetry from the gateway's history"
 msgstr "mit off: auch seine Messwerte und seine Positionen aus der Telemetrie aus dem Verlauf des Gateways löschen"
 
@@ -353,12 +368,12 @@ msgstr "Advert mit dem Namen {name!r} gesendet; Funkgeräte in direkter Reichwei
 msgid "no advert sent ({reason}); {document} says why"
 msgstr "kein Advert gesendet ({reason}); {document} sagt, warum"
 
-#: src/meshcore_home_gateway/cli/advert.py src/meshcore_home_gateway/cli/contacts.py
+#: src/meshcore_home_gateway/cli/advert.py src/meshcore_home_gateway/cli/contacts.py src/meshcore_home_gateway/cli/enrolling.py
 #, python-brace-format
 msgid "no result in time (request {request}; it may still be handled: {command})"
 msgstr "kein Ergebnis innerhalb der Wartezeit (Anfrage {request}; sie wird vielleicht noch bearbeitet: {command})"
 
-#: src/meshcore_home_gateway/cli/advert.py src/meshcore_home_gateway/cli/contacts.py
+#: src/meshcore_home_gateway/cli/advert.py src/meshcore_home_gateway/cli/contacts.py src/meshcore_home_gateway/cli/enrolling.py
 msgid "the gateway is offline"
 msgstr "das Gateway ist offline"
 
@@ -926,6 +941,17 @@ msgstr "Warnung"
 #, python-brace-format
 msgid "{free} MB free for {path}"
 msgstr "{free} MB frei für {path}"
+
+#: src/meshcore_home_gateway/cli/enrolling.py
+#, python-brace-format
+msgid "the gateway published no document of Enrolling in time; a version before {version} has none"
+msgstr "das Gateway hat nicht rechtzeitig ein Dokument des Anlernens veröffentlicht; eine Version vor {version} hat keines"
+
+#. reason is a code such as rate_limited, which stays; document is a path
+#: src/meshcore_home_gateway/cli/enrolling.py
+#, python-brace-format
+msgid "the request for Enrolling was refused ({reason}); {document} says why"
+msgstr "die Anfrage zum Anlernen wurde abgelehnt ({reason}); {document} sagt, warum"
 
 #: src/meshcore_home_gateway/cli/history.py
 #, python-brace-format
@@ -2308,6 +2334,21 @@ msgctxt "dashboard"
 msgid "1 setting differs from what this version recommends."
 msgstr "1 Einstellung weicht von der Empfehlung dieser Version ab."
 
+#. the label of the row under the switch Enrolling that keeps it on
+#. for 30 minutes more, up to 2 hours after it was switched on
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "30 minutes more"
+msgstr "30 Minuten mehr"
+
+#. until and latest are clock times such as 10:31; 30 minutes more names the button under the switch, as its label says
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "30 minutes more keeps it on longer, until {latest} at the latest."
+msgstr "Mit „30 Minuten mehr“ bleibt es länger an, höchstens bis {latest}."
+
 #. the facts of the gateway's radio: mhz and khz are numbers such as 869.618 and 62.5, written with this language's decimal mark, cr the coding rate's second number, such as 8 in 4/8, dbm the transmit power, such as 22
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
@@ -2383,6 +2424,12 @@ msgstr "Eine Kopie eines früheren Befehls oder eine falsch gehende Uhr: die des
 msgctxt "dashboard"
 msgid "A dashboard of another version can miss new cards or name entities that changed."
 msgstr "Einem Dashboard einer anderen Version können neue Karten fehlen, oder es nennt Entitäten, die sich geändert haben."
+
+#. security texts (docs/translations.md): the items on adverts of others and on who can switch it on (shown only while Home Assistant's users can); 30 minutes more, Ask for position and battery and Advert to radios nearby name controls of Contacts, as their labels say; the words in bold are those after Waiting: above; most is the number of adverts in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "A device added while it is on is asked for its position and battery soon, and again at each of its adverts until it goes off; Ask for position and battery stays on for it afterwards. A device someone turned off there before stays off."
+msgstr "Ein Gerät, das während des Anlernens hinzugefügt wird, wird bald nach Position und Batterie gefragt und danach bei jedem seiner Adverts erneut, bis das Anlernen endet; danach bleibt „Position und Batterie abfragen“ für dieses Gerät an. Ein Gerät, für das jemand es dort vorher ausgeschaltet hat, bleibt aus."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -2462,6 +2509,11 @@ msgstr "Ein Schlüssel oder ein Kontaktlink aus der MeshCore-App („Kontakt tei
 msgctxt "dashboard"
 msgid "A name with a link opens the chat with that person."
 msgstr "Ein Name mit Link öffnet den Chat mit dieser Person."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "A new device becomes a contact as soon as the radio hears it: it is not listed here, and nobody asks it."
+msgstr "Ein neues Gerät wird zum Kontakt, sobald das Funkgerät es hört: Es steht hier nicht in der Liste, und niemand fragt es ab."
 
 #. keys names the contacts that nodes nearby imitate, or the first digits of their keys
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -2588,14 +2640,14 @@ msgid "Add a contact"
 msgstr "Kontakt hinzufügen"
 
 #. the label of the list of nodes heard nearby; picking one adds it
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Add at once: pick a node heard nearby"
 msgstr "Sofort hinzufügen: Knoten in der Nähe wählen"
 
 #. the label of the field to paste a key or a contact link into
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Add by key or contact link"
@@ -2611,11 +2663,21 @@ msgctxt "dashboard"
 msgid "Add this home's radio in the MeshCore app"
 msgstr "Das Funkgerät dieses Zuhauses in der MeshCore-App hinzufügen"
 
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Added the last time it was on:"
+msgstr "Beim letzten Anlernen hinzugefügt:"
+
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Added to every message sent to that chat."
 msgstr "Wird jeder Nachricht an diesen Chat hinzugefügt."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Added while it is on:"
+msgstr "Während des Anlernens hinzugefügt:"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -2627,7 +2689,7 @@ msgctxt "dashboard"
 msgid "Adding or removing did not work; the reason in brackets says why."
 msgstr "Hinzufügen oder Entfernen hat nicht funktioniert; der Grund in Klammern sagt, warum."
 
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Advert button in Home Assistant"
@@ -2643,7 +2705,7 @@ msgstr "Advert um {time} mit dem Namen {called} gesendet."
 #. the label of the row that makes this home's radio send its advert
 #. once, which only the radios in direct range hear; at most 23 letters, or it is
 #. cut beside Send on a phone
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Advert to radios nearby"
@@ -2744,12 +2806,18 @@ msgctxt "dashboard"
 msgid "Another program took over the radio's link, since {since}."
 msgstr "Ein anderes Programm hat die Verbindung zum Funkgerät übernommen (seit {since})."
 
+#. security texts (docs/translations.md): the items on adverts of others and on who can switch it on (shown only while Home Assistant's users can); 30 minutes more, Ask for position and battery and Advert to radios nearby name controls of Contacts, as their labels say; the words in bold are those after Waiting: above; most is the number of adverts in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Anyone nearby can send adverts too, under any name: add only the node whose digits the new device itself shows."
+msgstr "Jeder in der Nähe kann ebenfalls Adverts senden, unter jedem Namen: Füge nur den Knoten hinzu, dessen Stellen das neue Gerät selbst anzeigt."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Apr"
 msgstr "Apr"
 
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #. volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -2781,6 +2849,7 @@ msgid "Asked, but no answer for a day: it does not allow this home, does not hav
 msgstr "Abgefragt, aber seit einem Tag keine Antwort: Es lässt dieses Zuhause nicht zu, hat es nicht als Kontakt oder ist außer Reichweite."
 
 #. Last heard, Where, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; reported is a time, such as 10:31 or yesterday 10:31: of the device's last position while no new one came; volts is a battery's voltage, such as 3.9, written with this language's decimal mark
+#. each device added: whether it was heard since, then after Asking what asking for its position and battery found; Advert is the button of the MeshCore app; more is a whole number of devices not listed
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Asking"
@@ -2839,7 +2908,7 @@ msgctxt "dashboard"
 msgid "At its last message it was {hops} hops away, at a signal of {snr} dB."
 msgstr "Bei seiner letzten Nachricht: Hop-Anzahl {hops}, Signal {snr} dB."
 
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "At the bottom of a chat's page: type, tap Return (↵), then tap Send. Return only keeps the text at the gateway; Send sends it, once."
@@ -2874,7 +2943,7 @@ msgid "Automations send in their own way, which your administrator sets up; they
 msgstr "Automatisierungen senden auf ihre eigene Art, die die Admins einrichten; sie können auch auf die Antwort warten."
 
 #. the label of the radio's noise floor, what it hears when nobody sends
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Background noise"
@@ -3021,7 +3090,7 @@ msgctxt "dashboard"
 msgid "Contact"
 msgstr "Kontakt"
 
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Contact controls in Home Assistant"
@@ -3039,7 +3108,7 @@ msgctxt "dashboard"
 msgid "Contact controls in Home Assistant: on."
 msgstr "Steuerung der Kontakte in Home Assistant: an."
 
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Contact entity IDs start with"
@@ -3083,7 +3152,7 @@ msgctxt "dashboard"
 msgid "Contacts cannot be added or removed now. Tell your administrator this code:"
 msgstr "Kontakte lassen sich gerade nicht hinzufügen oder entfernen. Nenne den Admins diesen Code:"
 
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Contacts managed by the gateway"
@@ -3095,7 +3164,7 @@ msgctxt "dashboard"
 msgid "Contacts that may send commands to this home's automations."
 msgstr "Kontakte, die den Automatisierungen dieses Zuhauses Befehle senden dürfen."
 
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Contacts with a device"
@@ -3134,7 +3203,7 @@ msgctxt "dashboard"
 msgid "Duty cycle"
 msgstr "Duty-Cycle"
 
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Each has its own entities in Home Assistant."
@@ -3165,6 +3234,20 @@ msgctxt "dashboard"
 msgid "Earlier messages ({earlier}) · with problems: {trouble}"
 msgstr "Frühere Nachrichten ({earlier}) · mit Problemen: {trouble}"
 
+#. the label of the switch that lets a new device add this home: for
+#. 30 minutes this home's radio announces itself to the radios nearby; the same
+#. word as the name of the gateway's switch
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Enrolling"
+msgstr "Anlernen"
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Enrolling a new device"
+msgstr "Ein neues Gerät anlernen"
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Errors the gateway caught; it runs on, and its log has the details."
@@ -3181,7 +3264,7 @@ msgctxt "dashboard"
 msgid "Events lost while the broker was away; no fault of the gateway."
 msgstr "Ereignisse, die verloren gingen, während der Broker weg war; kein Fehler des Gateways."
 
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Every button and switch"
@@ -3221,6 +3304,12 @@ msgctxt "dashboard"
 msgid "Everyone who uses Home Assistant here can send it."
 msgstr "Alle, die hier Home Assistant nutzen, können es senden."
 
+#. security texts (docs/translations.md): the items on adverts of others and on who can switch it on (shown only while Home Assistant's users can); 30 minutes more, Ask for position and battery and Advert to radios nearby name controls of Contacts, as their labels say; the words in bold are those after Waiting: above; most is the number of adverts in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Everyone who uses Home Assistant here can switch it on."
+msgstr "Alle, die hier Home Assistant nutzen, können es einschalten."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Everyone who uses Home Assistant here sees every chat, position, setting and unsent text, and can write to every chat."
@@ -3233,11 +3322,18 @@ msgstr "Alle, die Home Assistant nutzen, sehen diese Karte und ihren Verlauf."
 
 #. a line of a graph: how long the radio sent in the last hour, its
 #. adverts and acknowledgements included
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Everything the radio sent, last hour"
 msgstr "Funkgerät gesamt, letzte Stunde"
+
+#. the label of the button that keeps Enrolling on longer
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Extend"
+msgstr "Verlängern"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3419,7 +3515,7 @@ msgstr "Gateway offline."
 
 #. a line of a graph: how long the gateway's own messages took on air
 #. in the last hour
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Gateway's messages, last hour"
@@ -3443,6 +3539,7 @@ msgid "Green: all fine."
 msgstr "Grün: alles in Ordnung."
 
 #. security text (docs/translations.md): what a tick proves and what it does not; a confirmation that came too soon may be forged
+#. security texts (docs/translations.md): the items on adverts of others and on who can switch it on (shown only while Home Assistant's users can); 30 minutes more, Ask for position and battery and Advert to radios nearby name controls of Contacts, as their labels say; the words in bold are those after Waiting: above; most is the number of adverts in any 24 hours
 #. Return (↵) is the keyboard's key: the same word as in the name beside a chat's Send button (Return, then Send); Add at once names the list above as its label begins
 #. security texts (docs/translations.md): the items on the key, on the position and on who can send it (shown only while Home Assistant's users can); key is the first 8 hex digits of this home's radio's key
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -3450,6 +3547,7 @@ msgctxt "dashboard"
 msgid "Help"
 msgstr "Hilfe"
 
+#. security texts (docs/translations.md): the items on adverts of others and on who can switch it on (shown only while Home Assistant's users can); 30 minutes more, Ask for position and battery and Advert to radios nearby name controls of Contacts, as their labels say; the words in bold are those after Waiting: above; most is the number of adverts in any 24 hours
 #. Return (↵) is the keyboard's key: the same word as in the name beside a chat's Send button (Return, then Send); Add at once names the list above as its label begins
 #. security texts (docs/translations.md): the items on the key, on the position and on who can send it (shown only while Home Assistant's users can); key is the first 8 hex digits of this home's radio's key
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -3480,7 +3578,7 @@ msgstr "Die Hilfe sagt, was jeder Grund in Klammern bedeutet und was zu tun ist.
 
 #. the label of the row that brings back the contacts hidden by
 #. deleting their device in Home Assistant
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Hidden contacts"
@@ -3506,6 +3604,12 @@ msgstr "Home Assistant speichert einen Verlauf dessen, was es anzeigt: auch jede
 msgctxt "dashboard"
 msgid "Home Assistant's own history keeps what it recorded of the contact for a few days; your administrator can delete it sooner."
 msgstr "Der eigene Verlauf von Home Assistant behält, was er von dem Kontakt aufgezeichnet hat, noch einige Tage; die Admins können ihn früher löschen."
+
+#. security texts (docs/translations.md): the items on adverts of others and on who can switch it on (shown only while Home Assistant's users can); 30 minutes more, Ask for position and battery and Advert to radios nearby name controls of Contacts, as their labels say; the words in bold are those after Waiting: above; most is the number of adverts in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "How Enrolling works"
+msgstr "So funktioniert Anlernen"
 
 #. Return (↵) is the keyboard's key: the same word as in the name beside a chat's Send button (Return, then Send); Add at once names the list above as its label begins
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -3614,6 +3718,7 @@ msgctxt "dashboard"
 msgid "In the MeshCore app: Contacts, Add, Scan QR code."
 msgstr "In der MeshCore-App: Kontakte, Hinzufügen, QR-Code scannen."
 
+#. security text (docs/translations.md): key is the first 8 hex digits of this home's radio's key
 #. security texts (docs/translations.md): the items on the key, on the position and on who can send it (shown only while Home Assistant's users can); key is the first 8 hex digits of this home's radio's key
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
@@ -3623,7 +3728,7 @@ msgstr "In der App beginnt der Schlüssel des Funkgeräts dieses Zuhauses mit {k
 
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #. the privacy settings; messages, positions and readings are whole numbers of days
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #. the settings of the radio; budget and burst are seconds, such as 36 and 2.5, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3747,7 +3852,7 @@ msgctxt "dashboard"
 msgid "Kinds of messages"
 msgstr "Arten von Nachrichten"
 
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Language of names"
@@ -3890,6 +3995,7 @@ msgctxt "dashboard"
 msgid "Model"
 msgstr "Modell"
 
+#. security texts (docs/translations.md): the items on adverts of others and on who can switch it on (shown only while Home Assistant's users can); 30 minutes more, Ask for position and battery and Advert to radios nearby name controls of Contacts, as their labels say; the words in bold are those after Waiting: above; most is the number of adverts in any 24 hours
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "More in the guide"
@@ -3942,6 +4048,13 @@ msgstr "Neu: Eine Nachricht kam vor weniger als 15 Minuten an."
 msgctxt "dashboard"
 msgid "Newer version"
 msgstr "Neuere Version"
+
+#. the first step and its state: last and next are clock times such as 10:31; reason says why, such as messages are on their way; count and most are whole numbers, most the adverts it may send in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Next from {next}."
+msgstr "Das nächste ab {next}."
 
 #. reason says why, such as the radio did not answer
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -4043,6 +4156,13 @@ msgctxt "dashboard"
 msgid "Nodes heard nearby"
 msgstr "Knoten in der Nähe"
 
+#. since is a clock time such as 10:31, when Enrolling was switched on
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Nodes heard since {since}:"
+msgstr "Seit {since} gehörte Knoten:"
+
 #. n is a whole number: the nodes in the list below, which can be added as contacts
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
@@ -4138,6 +4258,12 @@ msgctxt "dashboard"
 msgid "Oct"
 msgstr "Okt"
 
+#. what switching on Enrolling does: for 30 minutes, an advert every 10 minutes
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Off. Switch it on while the new device is with you: for 30 minutes, this home's radio announces itself to the radios nearby every 10 minutes, and a device added meanwhile is asked for its position and battery."
+msgstr "Aus. Schalte es ein, während das neue Gerät bei dir ist: 30 Minuten lang kündigt sich das Funkgerät dieses Zuhauses alle 10 Minuten den Funkgeräten in der Nähe an, und ein in dieser Zeit hinzugefügtes Gerät wird nach Position und Batterie gefragt."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Off: it stops asking. What Home Assistant already recorded stays until your administrator deletes it."
@@ -4153,49 +4279,55 @@ msgctxt "dashboard"
 msgid "Older messages are no longer kept for Home Assistant."
 msgstr "Ältere Nachrichten werden für Home Assistant nicht mehr aufbewahrt."
 
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On Contacts, a switch per person: on, the gateway asks that person's device now and then for its position and battery. Only for people who agreed."
 msgstr "Unter Kontakte ein Schalter pro Person: Ist er an, fragt das Gateway das Gerät dieser Person ab und zu nach Position und Batterie. Nur für Personen, die zugestimmt haben."
 
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "On Contacts, under Enrolling a new device: for 30 minutes, this home's radio announces itself to the radios nearby, so that a new device can add this home."
+msgstr "Unter Kontakte, bei „Ein neues Gerät anlernen“: 30 Minuten lang kündigt sich das Funkgerät dieses Zuhauses den Funkgeräten in der Nähe an, damit ein neues Gerät dieses Zuhause hinzufügen kann."
+
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On Contacts, under Let someone add this home: the radio tells the radios in direct range its name and key, once."
 msgstr "Unter Kontakte, bei „Dieses Zuhause teilen“: Das Funkgerät teilt den Funkgeräten in direkter Reichweite einmal seinen Namen und Schlüssel mit."
 
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On Contacts: adds the node you pick to the radio at once."
 msgstr "Unter Kontakte: fügt den gewählten Knoten sofort zum Funkgerät hinzu."
 
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On Contacts: brings back every contact whose device was deleted in Home Assistant."
 msgstr "Unter Kontakte: holt jeden Kontakt zurück, dessen Gerät in Home Assistant gelöscht wurde."
 
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On Contacts: paste a key or a contact link from the MeshCore app, then tap Return (↵)."
 msgstr "Unter Kontakte: Füge einen Schlüssel oder Kontaktlink aus der MeshCore-App ein und tippe dann auf Eingabe (↵)."
 
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On Contacts: takes a contact off the radio and deletes the chat and the messages, positions and readings the gateway kept of it. It asks first."
 msgstr "Unter Kontakte: nimmt einen Kontakt vom Funkgerät und löscht den Chat sowie die Nachrichten, Positionen und Messwerte, die das Gateway von ihm gespeichert hat. Vorher kommt eine Rückfrage."
 
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On Gateway: tap one for its history."
 msgstr "Unter Gateway: Tippe auf einen davon, um seinen Verlauf zu sehen."
 
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On Gateway: the radio's airtime over the last 24 hours."
@@ -4214,10 +4346,23 @@ msgctxt "dashboard"
 msgid "On its way: {text}"
 msgstr "Unterwegs: {text}"
 
+#. the step on the new device; Advert is the button of the MeshCore app that sends the device's advert, telemetry as the app calls it
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "On the new device"
+msgstr "Auf dem neuen Gerät"
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On the radio"
 msgstr "Ist"
+
+#. until and latest are clock times such as 10:31; 30 minutes more names the button under the switch, as its label says
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "On until {until}."
+msgstr "An bis {until}."
 
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -4225,13 +4370,13 @@ msgctxt "dashboard"
 msgid "On: direct messages end in a short code such as #1a2b3c4d; it makes a faked confirmation harder. The chat hides it."
 msgstr "An: Direktnachrichten enden mit einem kurzen Code wie #1a2b3c4d; er erschwert eine gefälschte Bestätigung. Der Chat blendet ihn aus."
 
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
-msgid "On: everyone who uses Home Assistant here can make the radio send its advert to the radios nearby (Contacts)."
-msgstr "An: Alle, die hier Home Assistant nutzen, können das Funkgerät sein Advert an die Funkgeräte in der Nähe senden lassen (Kontakte)."
+msgid "On: everyone who uses Home Assistant here can make the radio send its advert to the radios nearby and switch on Enrolling (Contacts)."
+msgstr "An: Alle, die hier Home Assistant nutzen, können das Funkgerät sein Advert an die Funkgeräte in der Nähe senden lassen und Anlernen einschalten (Kontakte)."
 
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "On: the gateway adds and removes contacts on request."
@@ -4366,6 +4511,12 @@ msgctxt "dashboard"
 msgid "People and devices on this home's radio: who is asked for position and battery, how to add or remove someone, and which nodes are nearby."
 msgstr "Personen und Geräte auf dem Funkgerät dieses Zuhauses: wer nach Position und Batterie gefragt wird, wie du jemanden hinzufügst oder entfernst und welche Knoten in der Nähe sind."
 
+#. Add at once and Add by key or contact link name the list and the field under Add a contact below, as their labels begin
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Pick the new device in Add at once below once its digits match its own screen. If it is not there, paste its key or contact link into Add by key or contact link."
+msgstr "Wähle das neue Gerät unten in „Sofort hinzufügen“, sobald seine Stellen mit seiner eigenen Anzeige übereinstimmen. Steht es dort nicht, füge seinen Schlüssel oder Kontaktlink in „Per Schlüssel oder Kontaktlink hinzufügen“ ein."
+
 #. Return (↵) is the keyboard's key: the same word as in the name beside a chat's Send button (Return, then Send); Add at once names the list above as its label begins
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4416,7 +4567,7 @@ msgid "Radio and airtime"
 msgstr "Funkgerät und Sendezeit"
 
 #. the label of the battery of this home's radio
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Radio battery"
@@ -4515,7 +4666,7 @@ msgid "Red: act now; nothing gets through, or someone else controls the radio."
 msgstr "Rot: jetzt handeln; nichts kommt durch, oder jemand anderes steuert das Funkgerät."
 
 #. the label of the button that takes a contact off the radio
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Remove"
@@ -4550,7 +4701,7 @@ msgctxt "dashboard"
 msgid "Remove: the contact leaves the radio, and the gateway deletes the chat and the messages, positions and readings it kept of the contact; to talk again, add it again."
 msgstr "Entfernen: Der Kontakt wird vom Funkgerät genommen, und das Gateway löscht den Chat sowie die Nachrichten, Positionen und Messwerte, die es von dem Kontakt gespeichert hat; um wieder zu schreiben, füge ihn erneut hinzu."
 
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #. the name beside a chat's send button: the keyboard's key in the words
 #. the phones of your language show, then the button's label exactly as translated
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -4565,7 +4716,7 @@ msgid "Same text again"
 msgstr "Gleicher Text erneut"
 
 #. the label of the button that sends the advert, as a chat's Send
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #. the label on a chat's send button; keep it one short word
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4624,7 +4775,7 @@ msgstr "Von den Admins festgelegt."
 
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #. the privacy settings; messages, positions and readings are whole numbers of days
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #. the settings of the radio; budget and burst are seconds, such as 36 and 2.5, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -4637,7 +4788,7 @@ msgid "Settings"
 msgstr "Einstellungen"
 
 #. the label of the button that brings back the hidden contacts
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Show again"
@@ -4734,6 +4885,12 @@ msgstr "Verhindert, dass eine Nachricht versehentlich doppelt gesendet wird."
 msgctxt "dashboard"
 msgid "Such a contact can change the radio's settings and read its contacts from afar. Give it only to a radio you control."
 msgstr "Ein solcher Kontakt kann aus der Ferne die Einstellungen des Funkgeräts ändern und seine Kontakte lesen. Gib diese Berechtigung nur einem Funkgerät, das du kontrollierst."
+
+#. security texts (docs/translations.md): the items on adverts of others and on who can switch it on (shown only while Home Assistant's users can); 30 minutes more, Ask for position and battery and Advert to radios nearby name controls of Contacts, as their labels say; the words in bold are those after Waiting: above; most is the number of adverts in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Switched on, it lasts 30 minutes; 30 minutes more keeps it on longer, up to 2 hours after it was switched on. Then it goes off by itself."
+msgstr "Eingeschaltet dauert es 30 Minuten; mit „30 Minuten mehr“ bleibt es länger an, bis höchstens 2 Stunden nach dem Einschalten. Dann geht es von selbst aus."
 
 #. since is a version, such as 2.3.0; reason says why, a sentence
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -5191,7 +5348,7 @@ msgctxt "dashboard"
 msgid "The household's map does not need it: the gateway asks for positions privately (Ask for position and battery)."
 msgstr "Die Karte des Haushalts braucht das nicht: Das Gateway fragt Positionen privat ab („Position und Batterie abfragen“)."
 
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The language of the entities' names and of this dashboard."
@@ -5214,7 +5371,13 @@ msgctxt "dashboard"
 msgid "The line above says what happened, also why a request did not work."
 msgstr "Die Zeile oben sagt, was passiert ist, auch warum eine Anfrage nicht funktioniert hat."
 
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Enrolling names the switch below, as its label says
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "The line goes once Enrolling is switched on, or after 7 days."
+msgstr "Die Zeile verschwindet, sobald Anlernen eingeschaltet wird, oder nach 7 Tagen."
+
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The links, and the badges Gateway, Settings and Help, open a page of this dashboard; the back arrow returns to where you came from."
@@ -5287,6 +5450,12 @@ msgctxt "dashboard"
 msgid "The node is no longer among the nodes heard nearby. Pick it again once it is heard."
 msgstr "Der Knoten ist nicht mehr unter den Knoten in der Nähe. Wähle ihn erneut, sobald er wieder gehört wird."
 
+#. security texts (docs/translations.md): the items on adverts of others and on who can switch it on (shown only while Home Assistant's users can); 30 minutes more, Ask for position and battery and Advert to radios nearby name controls of Contacts, as their labels say; the words in bold are those after Waiting: above; most is the number of adverts in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "The other reasons are as for Advert to radios nearby."
+msgstr "Die übrigen Gründe sind dieselben wie bei „Advert in der Nähe“."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The person's radio did not confirm it: out of range, switched off, or the way through the mesh changed."
@@ -5316,6 +5485,13 @@ msgstr "Das Funkgerät hat die Einstellung nicht übernommen; sag den Admins Bes
 msgctxt "dashboard"
 msgid "The radio had no room for it just then. Try again in a minute."
 msgstr "Das Funkgerät hatte gerade keinen Platz dafür. Versuche es in einer Minute erneut."
+
+#. security text (docs/translations.md): a finding of the gateway (ADR 0040); prefix is the first 12 digits of the radio's new key; Enrolling is the name of the gateway's switch that lets new devices add this home; translate all of it, add nothing
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "The radio has a new key, {prefix}…: if it was reset or replaced on purpose, switch on Enrolling, so that your companions add this home again, and add them again; if nobody did, ask your administrator first."
+msgstr "Das Funkgerät hat einen neuen Schlüssel, {prefix}…: Wurde es absichtlich zurückgesetzt oder ersetzt, schalte Anlernen ein, damit die Companions des Haushalts dieses Zuhause wieder hinzufügen, und füge sie wieder hinzu; hat das niemand getan, frag zuerst die Admins."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -5469,7 +5645,7 @@ msgctxt "dashboard"
 msgid "The second line also counts the radio's adverts, acknowledgements and repeats."
 msgstr "Die zweite Linie zählt auch Adverts, Bestätigungen und Wiederholungen des Funkgeräts mit."
 
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The start of every contact's entity IDs."
@@ -5481,7 +5657,7 @@ msgctxt "dashboard"
 msgid "The switch is off for this person."
 msgstr "Der Schalter ist für diese Person aus."
 
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The switches and buttons on Contacts."
@@ -5565,15 +5741,39 @@ msgctxt "dashboard"
 msgid "This gateway does not report its settings: that needs version 2.1 or later. Ask your administrator to update the gateway."
 msgstr "Dieses Gateway meldet seine Einstellungen nicht: Dafür braucht es Version 2.1 oder neuer. Bitte die Admins, das Gateway zu aktualisieren."
 
+#. the first step and its state: last and next are clock times such as 10:31; reason says why, such as messages are on their way; count and most are whole numbers, most the adverts it may send in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "This home announces itself"
+msgstr "Dieses Zuhause kündigt sich an"
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "This home keeps no list of nodes heard."
 msgstr "Dieses Zuhause führt keine Liste gehörter Knoten."
 
+#. Add by key or contact link names the field under Add a contact below, as its label says
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "This home keeps no list of nodes heard: paste the new device's key or contact link into Add by key or contact link below."
+msgstr "Dieses Zuhause führt keine Liste gehörter Knoten: Füge den Schlüssel oder Kontaktlink des neuen Geräts unten in „Per Schlüssel oder Kontaktlink hinzufügen“ ein."
+
+#. Add at once names the list under Add a contact below, as its label begins
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "This home keeps only the keys of nodes heard: in Add at once below, those heard since it was switched on come first, by their digits."
+msgstr "Dieses Zuhause speichert von gehörten Knoten nur die Schlüssel: Unten in „Sofort hinzufügen“ stehen die seit dem Einschalten gehörten zuerst, mit ihren Stellen."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "This home keeps only the keys of radios it hears, not their names, for their owners' privacy. A name shows once the node is a contact."
 msgstr "Dieses Zuhause speichert von gehörten Funkgeräten nur die Schlüssel, nicht die Namen, zum Schutz der Privatsphäre der Leute, denen sie gehören. Ein Name erscheint, sobald der Knoten ein Kontakt ist."
+
+#. security texts (docs/translations.md): the items on adverts of others and on who can switch it on (shown only while Home Assistant's users can); 30 minutes more, Ask for position and battery and Advert to radios nearby name controls of Contacts, as their labels say; the words in bold are those after Waiting: above; most is the number of adverts in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "This home's radio announces itself to the radios in direct range every 10 minutes, so that the new device lists it among the nodes it heard. Repeaters do not pass it on."
+msgstr "Das Funkgerät dieses Zuhauses kündigt sich alle 10 Minuten den Funkgeräten in direkter Reichweite an, damit das neue Gerät es unter den gehörten Knoten aufführt. Repeater leiten es nicht weiter."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -5700,6 +5900,13 @@ msgctxt "dashboard"
 msgid "Waiting messages"
 msgstr "Wartende Nachrichten"
 
+#. the first step and its state: last and next are clock times such as 10:31; reason says why, such as messages are on their way; count and most are whole numbers, most the adverts it may send in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "Waiting: {reason}."
+msgstr "Wartet: {reason}."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Wanted"
@@ -5715,6 +5922,12 @@ msgstr "Soll-Name"
 msgctxt "dashboard"
 msgid "Wanted: – means the gateway leaves the setting as it finds it."
 msgstr "Soll: – heißt, das Gateway lässt die Einstellung, wie es sie vorfindet."
+
+#. Enrolling names the switch below, as its label says
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "What a new key means"
+msgstr "Was ein neuer Schlüssel bedeutet"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6127,7 +6340,7 @@ msgctxt "dashboard"
 msgid "Write a shorter text."
 msgstr "Schreib einen kürzeren Text."
 
-#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there
+#. Write here is the label of a chat's message field, as translated there; Return (↵) is the keyboard's key, the same word as in the name beside the Send button (Return, then Send); Advert to radios nearby and Send name the row under Let someone add this home on Contacts and its button, as written there; Enrolling, 30 minutes more and Extend name the switch under Enrolling a new device on Contacts, the row under it and its button, as written there
 #. the label of a chat's message field, which the page's title names; it
 #. stands on one line in the field: on a phone about 40 letters
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -6191,6 +6404,12 @@ msgctxt "dashboard"
 msgid "Your administrator runs:"
 msgstr "Die Admins führen dazu aus:"
 
+#. Enrolling names the switch of this part, as its label says
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Your administrator turned Enrolling off for Home Assistant; the QR code below still works."
+msgstr "Die Admins haben Anlernen für Home Assistant abgeschaltet; der QR-Code unten funktioniert weiterhin."
+
 #. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6211,6 +6430,12 @@ msgstr "Die Admins haben das Advert für Home Assistant abgeschaltet; der QR-Cod
 msgctxt "dashboard"
 msgid "Your administrator turned these controls off: contacts are managed outside Home Assistant."
 msgstr "Die Admins haben diese Bedienelemente abgeschaltet: Kontakte werden außerhalb von Home Assistant verwaltet."
+
+#. Enrolling names the switch below, as its label says
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Your companions know this home by its old key: messages between them and this home do not get through until they add it again."
+msgstr "Die Companions des Haushalts kennen dieses Zuhause unter seinem alten Schlüssel: Nachrichten zwischen ihnen und diesem Zuhause kommen nicht an, bis sie es wieder hinzufügen."
 
 #. the problems the first line of Overview names, after Needs a look: in lower case, so that they read as one sentence
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -6275,6 +6500,8 @@ msgid "an old command again"
 msgstr "Wiederholung eines alten Befehls"
 
 #. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#. after a node's digits and name: whether its adverts carry its position; more is a whole number of nodes not listed
+#. each device added: whether it was heard since, then after Asking what asking for its position and battery found; Advert is the button of the MeshCore app; more is a whole number of devices not listed
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
@@ -6329,6 +6556,12 @@ msgctxt "dashboard"
 msgid "asked for position and battery"
 msgstr "wird nach Position und Batterie gefragt"
 
+#. each device added: whether it was heard since, then after Asking what asking for its position and battery found; Advert is the button of the MeshCore app; more is a whole number of devices not listed
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "asked, no answer yet: on the device, check that it added this home and allows it telemetry, then press Advert"
+msgstr "abgefragt, noch keine Antwort: Prüfe auf dem Gerät, dass es dieses Zuhause hinzugefügt hat und ihm Telemetrie erlaubt, und drücke dann auf Advert"
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "asking for position and battery is paused"
@@ -6339,6 +6572,13 @@ msgstr "die Abfrage von Position und Batterie ist pausiert"
 msgctxt "dashboard"
 msgid "at home"
 msgstr "zu Hause"
+
+#. security texts (docs/translations.md): the items on adverts of others and on who can switch it on (shown only while Home Assistant's users can); 30 minutes more, Ask for position and battery and Advert to radios nearby name controls of Contacts, as their labels say; the words in bold are those after Waiting: above; most is the number of adverts in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "at most {most} adverts go out in any 24 hours; the next goes once the oldest is 24 hours old."
+msgstr "in 24 Stunden gehen höchstens {most} Adverts hinaus; das nächste geht, sobald das älteste 24 Stunden alt ist."
 
 #. area is the name of the zone of Home Assistant where the device was last known
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -6532,6 +6772,12 @@ msgctxt "dashboard"
 msgid "heard for the first time"
 msgstr "zum ersten Mal gehört"
 
+#. each device added: whether it was heard since, then after Asking what asking for its position and battery found; Advert is the button of the MeshCore app; more is a whole number of devices not listed
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "heard since it was added"
+msgstr "seit dem Hinzufügen gehört"
+
 #. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
 #. heard and since are times, such as 10:31 or yesterday 10:31: when the gateway last heard the person
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -6554,6 +6800,12 @@ msgstr "wirksam, Verlauf nicht gelöscht"
 msgctxt "dashboard"
 msgid "in effect, not stored yet"
 msgstr "wirksam, noch nicht gespeichert"
+
+#. the step on the new device; Advert is the button of the MeshCore app that sends the device's advert, telemetry as the app calls it
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "in the MeshCore app, add this home from the nodes it heard, allow it telemetry, then press Advert."
+msgstr "Füge in der MeshCore-App dieses Zuhause aus den gehörten Knoten hinzu, erlaube ihm Telemetrie und drücke dann auf Advert."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6578,6 +6830,7 @@ msgid "its adverts carried its position until then"
 msgstr "seine Adverts enthielten bis dahin seine Position"
 
 #. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#. after a node's digits and name: whether its adverts carry its position; more is a whole number of nodes not listed
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "its adverts carry its position"
@@ -6601,6 +6854,13 @@ msgstr "nur Schlüssel"
 msgctxt "dashboard"
 msgid "keys, names, times and signal"
 msgstr "Schlüssel, Namen, Zeiten und Signal"
+
+#. the first step and its state: last and next are clock times such as 10:31; reason says why, such as messages are on their way; count and most are whole numbers, most the adverts it may send in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "last advert at {last}."
+msgstr "letztes Advert um {last}."
 
 #. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -6723,6 +6983,12 @@ msgctxt "dashboard"
 msgid "no acknowledgement"
 msgstr "keine Bestätigung"
 
+#. the first step and its state: last and next are clock times such as 10:31; reason says why, such as messages are on their way; count and most are whole numbers, most the adverts it may send in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "no advert yet."
+msgstr "noch kein Advert."
+
 #. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6761,6 +7027,12 @@ msgstr "wird nicht mehr nach Position und Batterie gefragt"
 msgctxt "dashboard"
 msgid "no position"
 msgstr "keine Position"
+
+#. after a node's digits and name: whether its adverts carry its position; more is a whole number of nodes not listed
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "no position in its adverts"
+msgstr "keine Position in seinen Adverts"
 
 #. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -6801,6 +7073,12 @@ msgstr "keine"
 msgctxt "dashboard"
 msgid "none yet"
 msgstr "noch nichts"
+
+#. since is a clock time such as 10:31, when Enrolling was switched on
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "none yet."
+msgstr "noch keine."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6865,6 +7143,12 @@ msgstr "seit {hours} h nicht gehört"
 msgctxt "dashboard"
 msgid "not heard for {minutes} min"
 msgstr "seit {minutes} min nicht gehört"
+
+#. each device added: whether it was heard since, then after Asking what asking for its position and battery found; Advert is the button of the MeshCore app; more is a whole number of devices not listed
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "not heard since it was added"
+msgstr "seit dem Hinzufügen nicht gehört"
 
 #. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
 #. a device the gateway has heard nothing from since it became a contact (its Heard)
@@ -6944,7 +7228,7 @@ msgstr "noch nicht"
 #. since is a version, such as 2.3.0; reason says why, a sentence
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #. the privacy settings; messages, positions and readings are whole numbers of days
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #. the settings of the radio; budget and burst are seconds, such as 36 and 2.5, written with this language's decimal mark
 #. the versions of this dashboard, of the gateway and of the radio, a newer version of the gateway that its daily check found, and whether the gateway checks daily for a new one
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -6964,7 +7248,7 @@ msgctxt "dashboard"
 msgid "off: chats show only messages since the gateway started"
 msgstr "aus: Chats zeigen nur Nachrichten seit dem Start des Gateways"
 
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "off: your administrator manages contacts outside Home Assistant"
@@ -6979,7 +7263,7 @@ msgstr "alte Position vom Funkgerät gelöscht"
 #. since is a version, such as 2.3.0; reason says why, a sentence
 #. the settings of the chats; more, n, window, seconds, size, minutes and tries are whole numbers
 #. the privacy settings; messages, positions and readings are whole numbers of days
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #. the settings of the radio; budget and burst are seconds, such as 36 and 2.5, written with this language's decimal mark
 #. the versions of this dashboard, of the gateway and of the radio, a newer version of the gateway that its daily check found, and whether the gateway checks daily for a new one
 #. whether the gateway asks this person's device for its position and battery
@@ -7275,6 +7559,12 @@ msgctxt "dashboard"
 msgid "the dashboard and the gateway are of different versions"
 msgstr "Dashboard und Gateway haben verschiedene Versionen"
 
+#. security texts (docs/translations.md): the items on adverts of others and on who can switch it on (shown only while Home Assistant's users can); 30 minutes more, Ask for position and battery and Advert to radios nearby name controls of Contacts, as their labels say; the words in bold are those after Waiting: above; most is the number of adverts in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "the gateway sends an advert only once it has stored when, so that a restart keeps to the limits. Tell your administrator."
+msgstr "das Gateway sendet ein Advert erst, wenn es den Zeitpunkt gespeichert hat, damit auch nach einem Neustart die Grenzen gelten. Sag den Admins Bescheid."
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "the gateway was stopping"
@@ -7291,10 +7581,23 @@ msgctxt "dashboard"
 msgid "the gateway's settings"
 msgstr "den Einstellungen des Gateways"
 
+#. security texts (docs/translations.md): the items on adverts of others and on who can switch it on (shown only while Home Assistant's users can); 30 minutes more, Ask for position and battery and Advert to radios nearby name controls of Contacts, as their labels say; the words in bold are those after Waiting: above; most is the number of adverts in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "the gateway's state file cannot be written"
+msgstr "die Zustandsdatei des Gateways kann nicht geschrieben werden"
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "the installer on the Proxmox host"
 msgstr "dem Installer auf dem Proxmox-Host"
+
+#. why this home's radio does not announce itself now while Enrolling is on, after Waiting:
+#. security texts (docs/translations.md): the items on adverts of others and on who can switch it on (shown only while Home Assistant's users can); 30 minutes more, Ask for position and battery and Advert to radios nearby name controls of Contacts, as their labels say; the words in bold are those after Waiting: above; most is the number of adverts in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "the limit of adverts in 24 hours is reached"
+msgstr "die Höchstzahl an Adverts in 24 Stunden ist erreicht"
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -7411,7 +7714,7 @@ msgctxt "dashboard"
 msgid "unsupported node type"
 msgstr "Knotentyp nicht unterstützt"
 
-#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert; devices is a whole number
+#. the settings of the contacts in Home Assistant; Advert button in Home Assistant names the setting radio_controls, whether everyone who uses Home Assistant can make the radio send its advert and switch on Enrolling, the switch on Contacts as its label says; devices is a whole number
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
@@ -7471,6 +7774,13 @@ msgstr "gestern {time}"
 msgctxt "dashboard"
 msgid "{budget} s an hour, bursts of {burst} s"
 msgstr "{budget} s pro Stunde, am Stück bis {burst} s"
+
+#. the first step and its state: last and next are clock times such as 10:31; reason says why, such as messages are on their way; count and most are whole numbers, most the adverts it may send in any 24 hours
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "{count} of at most {most} adverts in 24 hours."
+msgstr "{count} von höchstens {most} Adverts in 24 Stunden."
 
 #. count and limit are whole numbers: the contacts on the radio and how many it holds
 #: src/meshcore_home_gateway/dashboard.yaml
@@ -7821,6 +8131,15 @@ msgstr "Firmware {firmware} ist keine, mit der das Gateway getestet ist: es nimm
 #, python-brace-format
 msgid "no update check succeeded for 3 days ({error}): journalctl -u meshcore-home-gateway-update-check shows why"
 msgstr "seit 3 Tagen ist keine Prüfung auf eine neue Version gelungen ({error}): journalctl -u meshcore-home-gateway-update-check zeigt, warum"
+
+#. security text (docs/translations.md): the radio's key changed; {key} is its
+#. first 12 hex digits. Enrolling is the name of the gateway's mode in which the radio
+#. announces itself to new devices for a while, as its switch in Home Assistant names it;
+#. translate all of it, add nothing
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "the radio has a new key ({key}…), which the household's companions do not know: if it was reset or replaced on purpose, open Enrolling, so that they add this home again, and add them to the radio again (docs/companions.md); if nobody did, first check which radio the gateway reaches: over TCP another host can pose as the radio"
+msgstr "das Funkgerät hat einen neuen Schlüssel ({key}…), den die Companions des Haushalts nicht kennen: wurde es absichtlich zurückgesetzt oder ersetzt, schalte Anlernen ein, damit sie dieses Zuhause wieder hinzufügen, und füge sie dem Funkgerät wieder hinzu (docs/companions.md); hat das niemand getan, prüfe zuerst, welches Funkgerät das Gateway erreicht: über TCP kann sich ein anderer Host als das Funkgerät ausgeben"
 
 #. security text (docs/translations.md): the radio's TCP interface has no
 #. authentication (SEC-003)
@@ -8208,6 +8527,22 @@ msgstr "Empfangene Direktnachrichten"
 msgctxt "home assistant"
 msgid "Direct messages sent"
 msgstr "Gesendete Direktnachrichten"
+
+#. switch of the gateway: while on, for 30 minutes, its radio announces
+#. itself to the radios in direct range every 10 minutes, the nodes heard since come
+#. first in Add heard node, and a device added meanwhile is asked for its position at
+#. once; it turns off by itself. Enrolling: bringing a household's new device in
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Enrolling"
+msgstr "Anlernen"
+
+#. button of the gateway: keeps the switch "Enrolling" on for 30 minutes
+#. more, at most 2 hours after it was switched on
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Enrolling: 30 minutes more"
+msgstr "Anlernen: 30 Minuten mehr"
 
 #. sensor of the gateway: how many findings it has, things easily missed
 #. such as automatic updates that are off, each saying where to fix it (ADR 0040)

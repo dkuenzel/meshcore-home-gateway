@@ -13,6 +13,7 @@ every other value stay the same in every language.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -83,6 +84,39 @@ UPDATE_STATE = (
     "'release_summary': value_json.release_summary or ''} | tojson }}"
 )
 
+# Enrolling (ADR 0038): its requests on `advert/send`, without an id (Home Assistant publishes at
+# QoS 0, so none is a copy); its state is the `enrolling` document's, which a cleared topic lacks
+ENROLLING_ON, ENROLLING_EXTEND, ENROLLING_OFF = (
+    json.dumps({"enrolling": action}) for action in ("on", "extend", "off")
+)
+ENROLLING_STATE = "{{ value_json.state if value_json is defined else None }}"
+ENROLLING_KEYS = (  # the document's, as the switch's attributes: its `state` is the switch's
+    "id",
+    "started_at",
+    "until",
+    "until_max",
+    "advert_at",
+    "next_advert_at",
+    "advert_waiting",
+    "adverts_24h",
+    "adverts_max_24h",
+    "added",
+    "added_total",
+    "truncated",
+)
+ENROLLING_ATTRIBUTES = (  # none from a cleared topic, without a warning
+    "{{ ({"
+    + ", ".join(f"'{key}': value_json.get('{key}')" for key in ENROLLING_KEYS)
+    + "} if value_json is defined and value_json is mapping else {}) | tojson }}"
+)
+# *30 minutes more* while a window is open whose end is before the latest it can reach: both are
+# views.iso's, UTC with whole seconds, so their texts compare as their times do
+ENROLLING_EXTENDABLE = (
+    "{{ 'online' if value_json is defined and value_json.state == 'on' "
+    "and value_json.until is string and value_json.until_max is string "
+    "and value_json.until < value_json.until_max else 'offline' }}"
+)
+
 
 def device_id(config: Config) -> str:
     """The node ID unchanged: node IDs that differ only in '-' and '_' are two devices (Home
@@ -104,11 +138,12 @@ def never_available(topics: Topics) -> dict[str, str]:
 
 def controls_off(config: Config, topics: Topics, *, radio: bool = False) -> list[dict[str, str]]:
     """With `[homeassistant] controls = false`, an availability that is always offline, for the
-    controls that change the radio's contacts or the telemetry, and *Send advert nearby*: Home
-    Assistant shows them unavailable and leaves them out of service calls, while MQTT and the
-    command line keep working (SEC-008). Unavailable rather than removed: a disabled entity that
-    goes takes its whole device away (`never_available`). `radio`: a control that makes the radio
-    transmit, also off with `[homeassistant] radio_controls = false` (ADR 0033)."""
+    controls that change the radio's contacts or the telemetry, *Send advert nearby* and
+    Enrolling's: Home Assistant shows them unavailable and leaves them out of service calls,
+    while MQTT and the command line keep working (SEC-008). Unavailable rather than removed: a
+    disabled entity that goes takes its whole device away (`never_available`). `radio`: a control
+    that makes the radio transmit, also off with `[homeassistant] radio_controls = false`
+    (ADR 0033, ADR 0038)."""
     ha = config.homeassistant
     if ha.controls and (ha.radio_controls or not radio):
         return []
@@ -442,6 +477,7 @@ def discovery_payload(
             ],
             availability_mode="all",
         ),
+        **_enrolling_components(config, component, topics, ha_name),
     }
     if config.commands.words:
         components["command"] = component(
@@ -633,6 +669,61 @@ def with_removed(
         if key not in components:
             stand_in = placeholder(f"{uid}_{key}", platform, topics, ha_name) if bind else None
             components[key] = stand_in or {"p": platform}
+
+
+def _enrolling_components(
+    config: Config,
+    component: Callable[..., dict[str, Any]],
+    topics: Topics,
+    ha_name: Callable[..., str],
+) -> dict[str, dict[str, Any]]:
+    """Enrolling (ADR 0038): its switch and *30 minutes more*. As *Send advert nearby*, anyone who
+    uses Home Assistant may use them, unless `radio_controls` or `controls` is off; at QoS 0, so
+    that a press made while Home Assistant's link to the broker is down is not sent after the
+    reconnect. They do not wait for the radio: a window opened while it is away advertises once
+    it is back."""
+    off = controls_off(config, topics, radio=True)
+    return {
+        "enrolling": component(
+            "enrolling",
+            "switch",
+            # Translators: switch of the gateway: while on, for 30 minutes, its radio announces
+            # itself to the radios in direct range every 10 minutes, the nodes heard since come
+            # first in Add heard node, and a device added meanwhile is asked for its position at
+            # once; it turns off by itself. Enrolling: bringing a household's new device in
+            ha_name("Enrolling"),
+            command_topic=topics.advert_request,
+            payload_on=ENROLLING_ON,
+            payload_off=ENROLLING_OFF,
+            qos=0,
+            state_topic=topics.enrolling,
+            value_template=ENROLLING_STATE,
+            state_on="on",
+            state_off="off",
+            json_attributes_topic=topics.enrolling,
+            json_attributes_template=ENROLLING_ATTRIBUTES,
+            icon="mdi:account-multiple-plus",
+            availability=[{"topic": topics.availability}, *off],
+            availability_mode="all",
+        ),
+        "enrolling_extend": component(
+            "enrolling_extend",
+            "button",
+            # Translators: button of the gateway: keeps the switch "Enrolling" on for 30 minutes
+            # more, at most 2 hours after it was switched on
+            ha_name("Enrolling: 30 minutes more"),
+            command_topic=topics.advert_request,
+            payload_press=ENROLLING_EXTEND,
+            qos=0,
+            icon="mdi:timer-plus-outline",
+            availability=[
+                {"topic": topics.availability},
+                {"topic": topics.enrolling, "value_template": ENROLLING_EXTENDABLE},
+                *off,
+            ],
+            availability_mode="all",
+        ),
+    }
 
 
 def _count_components(

@@ -27,6 +27,61 @@ format, the command line and Home Assistant discovery are public interfaces
   the administrator that Home Assistant lists it under *Settings → System → Updates* with what it
   brings, a page only for the administrator. Make the dashboard again after the update (#185,
   [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments), amended).
+- *Enrolling* on MQTT and the command line: a request on `advert/send` with the key `enrolling`
+  (`on`, `extend` or `off`, with an `id`) opens a window of 30 minutes, extends it by 30 minutes up
+  to 2 hours after its start, or closes it. The window ends by itself, also across a restart, and is
+  written to the state file at once. While it is open the radio advertises its name and key zero
+  hop, without a position: when it opens, then every 10 minutes since its last advert, a press of
+  *Send advert nearby* included, at most 12 times in any 24 hours. The retained document `enrolling`
+  says whether a window is open, until when, when the next advert may go and, if it waits, why
+  (`advert_waiting`); a copy of a request by its `id` within 10 minutes changes nothing, and more
+  than one request a second beyond a burst of 30 is refused as `rate_limited`.
+  `meshcore-home-gateway enrolling [on | extend | off]` sends such a request through the broker and
+  prints the document that answers it, without an action the one retained; it exits 1 when the
+  request was refused, the gateway is offline or no document came within `--wait` (30 s by default).
+  After the radio's name changed, where the managed profile writes to the radio (`[radio.profile]
+  manage = "observe"` stops it), the gateway sends one such advert at the next status tick, counted
+  in the 12, so that companions in range that have this home as a contact take the new name (an
+  `advert` event with the source `new_name`). After a factory reset or a replaced radio, which give
+  it a new key, it sends none: the finding `radio_key_changed` (a warning, fixed in the MeshCore
+  app) names the new key's first 12 digits, on the dashboard and in `doctor`, until a window opens,
+  at most 7 days ([after a new name](docs/mqtt-api.md#after-a-new-name-after-a-new-key)). A contact
+  the household adds while a window is open is listed in the document (`added`, with its name,
+  type, presence, telemetry state, when it was last heard and when the radio last asked it) and
+  included in telemetry at once, a `contact` event `included` with the request `enrolling` after
+  the add's own (`refused` with `too_many` while `ask = "household"` keeps 1024 inclusions, as for
+  `on`); a key the household excluded stays excluded. While the window lasts, each advert of such
+  a device that has not answered yet asks it again, by flood also within its own flood gap, within
+  the gateway's 4 floods an hour, so that *Advert* on the device is the retry after its owner
+  allowed telemetry
+  ([the devices added during a window](docs/mqtt-api.md#the-devices-added-during-a-window)). To
+  roll back to a version before 2.3.0a4, clear it with
+  `mosquitto_pub -r -n -t meshcore/<node>/enrolling`; such a version takes any Enrolling request,
+  `off` too, as an advert request
+  ([mqtt-api.md](docs/mqtt-api.md#enrolling-advertsend-with-enrolling-and-enrolling),
+  [ADR 0038](docs/decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)).
+- *Enrolling* in Home Assistant: the gateway's device has the switch *Enrolling*, on while a
+  window is open, with the `enrolling` document's other keys as its attributes, and the button
+  *Enrolling: 30 minutes more*, available while the window can still grow. Both publish on
+  `advert/send` at QoS 0, so Home Assistant needs no new line in the broker's ACL. As *Send advert
+  nearby*, every user may use them, and `[homeassistant] radio_controls = false`, or `controls =
+  false`, makes them unavailable. While a window is open, *Add heard node* offers the nodes heard
+  since it opened first, newest first. Home Assistant exposes the switch to Assist by default, and
+  its recorder stores the attributes, the names of the devices added among them, with every
+  change of the window; the guide gives the exclusion
+  ([Enrolling](docs/home-assistant.md#enrolling), [privacy](docs/home-assistant.md#privacy)).
+  The dashboard's *Contacts* has the part *Enrolling a new device* under *Add or remove*: the
+  switch and *30 minutes more*, until when it is on, and the steps with their state: this home's
+  adverts (the last, the next, or why it waits, in words, and how many of the cap went in 24
+  hours) and, on the new device, adding this home, comparing the first digits of its key, allowing
+  it telemetry and pressing *Advert*; while it is on, the nodes heard since it was switched on
+  that *Add at once* offers, marked as there, each with whether its adverts carry its position,
+  and how to add one; and each device added, whether it was heard since its add and what asking
+  for its position and battery found, "asked, no answer yet" with what to check on the device. A
+  radio that adds contacts by itself, and `radio_controls` or `controls` off, show as a line
+  instead; a new radio key shows as a warning above it. *Settings* says that *Advert button in
+  Home Assistant* covers Enrolling too. Make the dashboard again after the update
+  ([Dashboard](docs/home-assistant.md#dashboard)).
 - The release plan refuses a setting whose default differs from the last release's while the
   settings registry has no newer `Default` for it, so that the update review asks existing
   installations about every changed default; the interface snapshot records the version of each
@@ -133,6 +188,12 @@ format, the command line and Home Assistant discovery are public interfaces
   rows ([home-assistant.md](docs/home-assistant.md#requirements)). A release's changelog section
   opens with what changes for the household, then *For the administrator*, then *Known limits*,
   then where its pre-releases' sections are ([development.md](docs/development.md#release)).
+- The 10 minutes between two adverts of the radio hold across a restart: the gateway stores the
+  time of each advert in the state file, with the airtime budget's level, before it writes the
+  advert, and a start takes its 10 minutes from it. Before, a restart allowed the next advert at
+  once. The `advert` event has a new key `source`: `request` for a request on `advert/send`, a
+  press of *Send advert nearby* too, and `enrolling` or `new_name` for the gateway's own adverts
+  ([ADR 0038](docs/decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)).
 - `config review`'s report says what taking an item does on a line of its own, in the words of
   the installer's dialog; it printed the effect's code in brackets inside a translated line
   (#273).

@@ -914,6 +914,97 @@ def test_a_sign_of_life_does_not_undo_a_retry_delay() -> None:
     assert poll(s, heard, 2167.0).key == B
 
 
+# --- asked again at its advert during an Enrolling window (ADR 0038) -----------------------------
+
+
+def flooded_unanswered(s: Scheduler, key: str = A, now: float = 0.0) -> None:
+    """A contact without a path, heard, flooded at `now` and silent: its own flood gap is a day,
+    as it never answered."""
+    first = poll(s, [pathless(key, heard_at=now)], now)
+    assert first.flood
+    s.sent(first, flood=True, now=now)
+    s.unanswered(key, now + 9)
+
+
+def test_an_advert_during_a_window_waives_the_contacts_own_flood_gap_once() -> None:
+    """A device added during the window that has not answered is asked again at its advert,
+    by flood while there is no path, although its own gap of a day holds; once per advert:
+    the request the radio sends uses the waiver up, and the next advert waives once more."""
+    s = Scheduler(0.0, lanes=wide)
+    flooded_unanswered(s)
+    heard = [pathless(A, heard_at=600.0)]  # its advert 10 minutes later
+    assert s.decide(EU, heard, 600.0) == telemetry.STEP_S  # without the window: a day's gap
+    s.ask_again(A, 600.0)
+    again = poll(s, heard, 600.0)
+    assert (again.key, again.flood, again.purpose) == (A, True, "flood")
+    s.sent(again, flood=True, now=600.0)
+    s.unanswered(A, 609.0)
+    # used up: heard again by other means (a message), its gap holds again
+    assert s.decide(EU, [pathless(A, heard_at=700.0)], 700.0) == telemetry.STEP_S
+    s.ask_again(A, 1200.0)  # its next advert
+    third = poll(s, [pathless(A, heard_at=1200.0)], 1200.0)
+    assert (third.key, third.flood) == (A, True)
+
+
+def test_the_waiver_keeps_the_gateways_four_floods_an_hour() -> None:
+    """The flood waits while the gateway's 4 floods of the hour are spent, planned, and goes
+    once the oldest leaves the hour."""
+    s = Scheduler(0.0, lanes=wide)
+    for number, key in enumerate((A, B, C, D)):
+        flooded_unanswered(s, key, 20.0 * number)
+    s.ask_again(A, 600.0)
+    assert due_at(s, [pathless(A, heard_at=600.0)], 600.0, 2 * HOUR) == pytest.approx(HOUR)
+
+
+@pytest.mark.parametrize("end", ["window", "answer", "forget"])
+def test_a_waiver_not_used_ends_with_the_window_an_answer_or_a_forget(end: str) -> None:
+    """After the window ADR 0018's schedule holds; an answer ends the asking again, and so
+    does an exclusion or inclusion, which forgets the answers. A drop takes the schedule, the
+    waiver with it."""
+    s = Scheduler(0.0, lanes=wide)
+    flooded_unanswered(s)
+    s.ask_again(A, 600.0)
+    if end == "window":
+        s.end_asking_again()
+    elif end == "answer":
+        answered(s, A, 600.0, None, late=True)  # the flood's answer, late
+    else:
+        s.forget(A, 600.0)
+    assert s.decide(EU, [pathless(A, heard_at=600.0)], 600.0) == telemetry.STEP_S
+
+
+def test_a_contact_that_answered_since_its_inclusion_gets_no_waiver() -> None:
+    s = Scheduler(0.0, lanes=wide)
+    ask(s, [direct(A)], 0.0)  # answered: its own gap is 30 minutes, doubling with each flood
+    flooded_unanswered(s, A, 900.0)  # its path was reset; heard
+    s.ask_again(A, 1200.0)
+    assert s.decide(EU, [pathless(A, heard_at=1200.0)], 1200.0) == telemetry.STEP_S
+
+
+def test_a_contact_with_a_path_is_due_at_once_and_asked_direct() -> None:
+    """A sign of life alone brings a silent contact with a path back only an interval after
+    its last request; the advert during the window makes it due at once."""
+    s = Scheduler(0.0, lanes=wide)
+    ask(s, [direct(A)], 0.0, answer=False)  # silent: due an hour later
+    heard = [direct(A, heard_at=600.0)]
+    assert s.decide(EU, heard, 600.0) == telemetry.STEP_S
+    s.ask_again(A, 600.0)
+    again = poll(s, heard, 600.0)
+    assert (again.key, again.flood) == (A, False)
+
+
+def test_the_schedule_says_when_the_radio_last_sent_a_request() -> None:
+    """For `enrolling`'s `asked_at`: kept by an exclusion and across a restart."""
+    s = Scheduler(0.0, lanes=wide)
+    assert s.polled_at(A) is None
+    ask(s, [direct(A)], 100.0)
+    assert s.polled_at(A) == 100.0
+    s.forget(A, 200.0)
+    assert s.polled_at(A) == 100.0
+    restored = Scheduler(1000.0, saved=s.export(300.0), elapsed_s=50.0)
+    assert restored.polled_at(A) == pytest.approx(1000.0 - 200.0 - 50.0)
+
+
 def test_a_debt_carried_over_is_paid_back_also_before_the_first_decision() -> None:
     saved = Saved({}, (), own_debt_s=0.5, mesh_debt_s=20.0)
     r = Scheduler(100.0, saved=saved, elapsed_s=200.0)

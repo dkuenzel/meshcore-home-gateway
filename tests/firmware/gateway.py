@@ -39,14 +39,16 @@ WAIT_S = 30.0
 ASK_ALL = '[telemetry]\nask = "all"\n'
 
 
-def configuration(serial: Path, broker: Broker, more: str = "", *, mqtt: str = "") -> str:
+def configuration(
+    serial: Path, broker: Broker, more: str = "", *, mqtt: str = "", discovery: bool = False
+) -> str:
     """The service on the radio at `serial`; `mqtt` adds settings of [mqtt], `more` settings of
-    [diagnostics], then tables. Home Assistant discovery is off: these tests read the documents
-    themselves."""
+    [diagnostics], then tables. Home Assistant discovery is off unless `discovery`: these tests
+    read the documents themselves, and a test of Home Assistant's controls their discovery."""
     return (
         f'[radio]\ntransport = "serial"\ndevice = "{serial}"\n'
         f'[mqtt]\nhost = "{broker.host}"\nport = {broker.port}\nbase_topic = "meshcore"\n'
-        f'node_id = "test"\n{mqtt}[homeassistant]\ndiscovery = false\n'
+        f'node_id = "test"\n{mqtt}[homeassistant]\ndiscovery = {str(discovery).lower()}\n'
         f'[diagnostics]\nlog_level = "debug"\n{more}'
     )
 
@@ -63,7 +65,8 @@ class Published:
 
 
 class Watcher:
-    """Subscribes to everything below BASE; paho runs its loop in a thread of its own."""
+    """Subscribes to everything below BASE, and to the topics a test adds (`subscribe`); paho
+    runs its loop in a thread of its own."""
 
     def __init__(self, broker: Broker) -> None:
         self.messages: list[Published] = []
@@ -83,6 +86,11 @@ class Watcher:
     def close(self) -> None:
         self._client.loop_stop()
         self._client.disconnect()
+
+    def subscribe(self, topic: str) -> None:
+        """Keeps what comes on a topic outside BASE too, such as a discovery document, under its
+        whole name; a retained message comes with the subscription."""
+        self._client.subscribe(topic, qos=1)
 
     def publish(self, topic: str, payload: str) -> None:
         self._client.publish(f"{BASE}/{topic}", payload.encode(), qos=1).wait_for_publish(5)

@@ -15,9 +15,12 @@ loop until the stop; wiring.py builds it with its parts and connects them.
   replaced what the service loaded (replaced.py, #185);
 * announcements to Home Assistant (announcer.py), contact requests (contact_manager.py);
 * advert requests (advertiser.py, ADR 0033): one zero-hop advert of the radio at a time;
+* Enrolling (enrolling.py, ADR 0038): at the status tick, the window's end and its adverts; at
+  each connect, the radio's key and name;
 * telemetry, if enabled: asks the radio's companions one at a time, after the messages
   (telemetry_poller.py, ADR 0018); it gives the observer each companion's state and hears of
-  every exclusion;
+  every exclusion; a checked advert is a sign of life to it, and then, for a device added
+  during an open window of Enrolling, a reason to ask again (ADR 0038);
 * the observer gets every report of the radio, every received message and every delivery, for
   the documents of the providers and the history (observer.py).
 """
@@ -36,6 +39,7 @@ from meshcore_home_gateway.config import Config
 from meshcore_home_gateway.config_checks import start_warnings
 from meshcore_home_gateway.config_view import review_section, shown_settings, target_settings
 from meshcore_home_gateway.contact_manager import ContactManager
+from meshcore_home_gateway.enrolling import Enrolling
 from meshcore_home_gateway.health import FAILURES
 from meshcore_home_gateway.inbox import Inbox, target_channels
 from meshcore_home_gateway.mqtt.payloads import encode, rx_payload
@@ -100,6 +104,7 @@ class Bridge:
         status: Status,
         contacts: ContactManager,
         advertiser: Advertiser,
+        enrolling: Enrolling,
         telemetry: TelemetryPoller | None,
         profile: RadioProfileHook | None,
         notifier: Callable[[str], bool],
@@ -114,7 +119,7 @@ class Bridge:
         self.radio, self._events, self.observer = radio, events, observer
         self.outbox, self.inbox, self.announcer, self.status = outbox, inbox, announcer, status
         self._contacts, self._telemetry, self._profile = contacts, telemetry, profile
-        self.advertiser = advertiser
+        self.advertiser, self.enrolling = advertiser, enrolling
         self._notify, self._mono = notifier, monotonic
         self._clock_restarted_at: float | None = None  # the monotonic clock's
         self._replaced = replaced
@@ -243,6 +248,10 @@ class Bridge:
         observe(self._configuration, info)  # a channel text's room follows the radio's name
         for report in self._profile.take_reports() if self._profile else []:
             observe(self.observer.profile_applied, report)
+        # the radio's key and name as the profile left them: a new name's advert, a new key's
+        # finding (ADR 0038)
+        writes = self._contacts.profile_writes(info)
+        observe(self.enrolling.connected, info.public_key, info.name, writes)
         if self.config.homeassistant.discovery and self.announcer.radio_changed():
             self.announcer.announce()  # the device page shows the radio
         else:
@@ -358,7 +367,9 @@ class Bridge:
         if isinstance(event, PacketLogged):
             observe(telemetry.packet_logged, event.rx)
         elif isinstance(event, AdvertHeard) and _may_be_asked(event.advert):
-            observe(telemetry.heard, event.advert.public_key.hex())
+            key = event.advert.public_key.hex()
+            observe(telemetry.heard, key)
+            observe(self.enrolling.advert_heard, key)  # after it: a sign of life (ADR 0038)
 
     # --- status ---------------------------------------------------------------------------------
 
@@ -375,6 +386,7 @@ class Bridge:
             self.advertiser.report_unpublished()
             observe(self.observer.exclusions.flush)  # an exclusion not stored yet
             observe(self.observer.tick)
+            observe(self.enrolling.tick)  # the window's end and adverts; no timer (ADR 0038)
             self._ledger.store.flush()  # what the sections changed since the last tick (ARC-004)
             observe(self._restart_after_update)
             if self._mono() >= next_state:

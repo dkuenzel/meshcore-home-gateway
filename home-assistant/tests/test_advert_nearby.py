@@ -211,7 +211,13 @@ async def test_each_outcome_reaches_the_event_entity(
     of nothing."""
     await connected(hass)
     event = self_advert_event(
-        kind, "x1", reason=reason, name=name, airtime_s=airtime_s, next_at=NOW + 600
+        kind,
+        "x1",
+        source="request",
+        reason=reason,
+        name=name,
+        airtime_s=airtime_s,
+        next_at=NOW + 600,
     )
     await fire(hass, TOPICS.advert_event, event)
     state = hass.states.get(EVENT)

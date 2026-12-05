@@ -676,3 +676,83 @@ recommended:
   (`adverts_24h` at 12);
 * *Pause asking* (decision 4) is built: both should share the rules of a situation that ends by
   itself.
+
+### Amendments
+
+* Amended on 2026-12-05 (the build): `name_advert` in the state file holds the name that is due,
+  or `null`, not a time. An advert written to the radio that carries that name settles it,
+  whatever its source; a time would need the clock rule, and after a clock that went back an
+  advert written later could never settle it. A newer name replaces it; a new key, an empty name
+  and `manage = "observe"` at a connect drop it. A new key also closes an open window: it was
+  opened for the old identity, and a new one is announced only when a person opens a window for
+  it. `next_advert_at` is `null` also while nothing holds the next advert back (the 10 minutes
+  over and the cap not reached): it goes at the tick, or `advert_waiting` says why not, and the
+  document does not change at every tick. An entry's `asked_at` shows a request from the
+  device's add on, else `null`: a contact removed and added again within a day keeps the time it
+  was last asked, which was not this enrolment's request. Its `type` is that of
+  `contacts/<key>` (`chat` for a companion). The `advert` event's `source` is `request` on every
+  event that ends a request on `advert/send`, also one refused for its form, as `retained` or as
+  `rate_limited`, an Enrolling request among them: the event keeps one shape, and the record's
+  three values stay. `enrolling` and `new_name` stand only on `sent` and `failed` of the
+  gateway's own adverts.
+  The window closes at the first status tick after its end, at most 60 s later (30 s under the
+  unit's watchdog), when the document says so; no advert of it goes after its end or after `off`:
+  each attempt checks the time, and the claim at the radio's lock asks again whether the advert is
+  due, so that one handed to the worker before the window closed, while it read the radio's clock,
+  is withdrawn without a count or an event. A request taken whose write fails takes effect in
+  memory, and the next write of the state file takes it; meanwhile the window's adverts wait with
+  `state_file`, as only an advert whose time is on disk may go. While the state file cannot be
+  written (its last write failed), an attempt waits with `state_file` before the radio, without a
+  read of its clock, and the tick after a write that went through tries again: a full disk costs
+  no read of the radio's clock at each tick. While the worker has an attempt, `advert_waiting`
+  keeps the reason of the last one, so that the document does not change at each attempt.
+  `advert_waiting` names `daily_cap` only while the cap holds the next advert back past the 10
+  minutes; while the 10 minutes hold it, it is `null` and `next_advert_at` says when. An advert of
+  the gateway's own that failed once written (its `advert` event `failed`) makes the next wait 10
+  minutes, as a clock refusal does, so that a radio that keeps failing does not put a `failed`
+  event into the history at every tick.
+  The radio's key and name a connect compares go into the state file with the next status
+  tick's write (ARC-004), not at once: a connect that a crash cuts short compares them again at
+  the next one, with the same outcome, and the advert after a new name is stored before it goes
+  as every advert of the gateway's own.
+  An add counts as one during the window when its result comes while the window is open, after the
+  table read that shows it; Enrolling writes its entry at once. The inclusion of such a device, as
+  `telemetry` `on` would, ends in a `contact` event of its own after the add's `added`:
+  `included`; `refused` with `too_many` when, with `ask = "household"`, 1024 keys are included
+  already, the limit a `telemetry` `on` keeps, so that adds during windows cannot grow the
+  inclusions past it; or `failed` with `state_unwritable` when the exclusions file cannot take it,
+  each with `request` `enrolling` and the add's `id`, so that a client that follows its add sees
+  the inclusion; a key the household excluded gets none. The waiver of the flood gap is kept in
+  memory only, once per advert, and an answer, an exclusion or inclusion, a forget and the
+  window's end drop it: a restart during a window loses only a waiver not used, which the next
+  advert gives again. An entry's `name`, `type`, `presence`, `telemetry_state` and `heard_at`, an
+  added key, are those of its contact's last `contacts/<key>` document, and its `asked_at` is
+  refreshed at the status tick, so that the document does not change at every request.
+  `added_total` counts in memory the devices added during the window that are still contacts, also
+  beyond the 16 listed; after a restart it counts those listed.
+  The dashboard's block is the part *Enrolling a new device* under *Add or remove*, above *Add a
+  contact*, so that the nodes it lists stand right above the list and the field that add them; the
+  line of `radio_key_changed` is its first card, above the switch. With `heard_nodes = "keys"` the
+  `nodes` document has no names, times or position flags, so the block lists none of the window's
+  nodes and points to *Add heard node*, where they come first by their digits; with `"off"` it
+  points to *Add contact (key or link)*. It lists only the nodes *Add heard node* offers, so no
+  look-alike and no repeater, each with the marks of its option, "(room)", "(sensor)" and "(name
+  taken)", and at most 10 nodes, with how many more; their names, from *Nodes heard*, pass `m()`
+  as the added devices' do (B4). A device added reads as heard since its add by its entry's
+  `heard_at` from `added_at` on, not by its `presence`: an advert before the add, as the one that
+  led to it, makes it `heard` already. As the add forgets the device's answers, "asked, no answer
+  yet" is a device with an `asked_at` whose `telemetry_state` is `waiting`, `no_answer` or
+  `no_path`; any other state reads as on a chat page. The last advert shows only from 10 minutes
+  before the window's start, as a clock time of another day would mislead, and the cap is
+  `adverts_max_24h`, not a number of the dashboard. With `radio_controls` or `controls` off the
+  switch is unavailable and Home Assistant keeps none of its attributes, so its row goes and the
+  block says so in place of the steps.
+  The command line's `enrolling` with an action and `--wait 0` only sends the request and exits 0
+  once the broker took it, as `advert --wait 0` does; without an action it prints the document
+  retained, which comes with the subscription, also with `--wait 0`. A refused request prints its
+  `advert` event `refused`, as `advert` prints its event, and exits 1.
+  The switch *Enrolling* has no entity category, so that it stands among the controls of the
+  gateway's device. Home Assistant exposes such a switch to its voice assistant by default; that
+  grants no right a user lacks, as every user of Home Assistant may switch it, and the assistant
+  is given none of its attributes. So it stays exposed by default, and the guide and the threat
+  model (B5) name the *Expose* tab to take it out.

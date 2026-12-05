@@ -89,7 +89,11 @@ class Clock:
 
 
 def controls(
-    mesh: Mesh, *, records: AnnouncedComponents | None = None, online: list[bool] | None = None
+    mesh: Mesh,
+    *,
+    records: AnnouncedComponents | None = None,
+    online: list[bool] | None = None,
+    window_since: Callable[[], float | None] = lambda: None,
 ) -> tuple[ManageEntities, Recorder, Timers, Clock]:
     bus, timers, clock, state = Recorder(), Timers(), Clock(), online or [True]
     entities = ManageEntities(
@@ -102,6 +106,7 @@ def controls(
         wall_clock=lambda: NOW,
         call_later=timers,
         connected=lambda: state[0],
+        window_since=window_since,
     )
     return entities, bus, timers, clock
 
@@ -291,6 +296,89 @@ def test_the_most_recently_heard_are_offered() -> None:
     options = node_options(mesh)
     assert len(options) == manage_entities.NODE_OPTIONS == 20
     assert [o.split(" ", 1)[1] for o in options] == [f"node {i:02}" for i in range(5, 25)]
+
+
+# --- the window of Enrolling (ADR 0038) -----------------------------------------------------------
+
+
+def label(key: str, suffix: str = "") -> str:
+    return f"{key[:12]}…{key[-8:]}{suffix}"
+
+
+def test_while_a_window_is_open_the_nodes_heard_since_it_opened_come_first() -> None:
+    """ADR 0038: the nodes heard at or after the window's start (`since`) come first, newest
+    first, then the others as without a window: by name, with `keys` by their label. A look-alike
+    is still left out and a taken name still marked; `off` offers none. No new field: the time
+    compared is the one the `nodes` document gives as `heard_at`."""
+    mesh = Mesh()
+    mesh.contacts_read([Node(BOB, "Bob", 1)], NOW)
+    weather = "f4" * 32
+    heard(mesh, ROOM, "Club", node_type=3, at=NOW - 60)  # before the window
+    heard(mesh, weather, "Weather", node_type=4, at=NOW - 30)
+    heard(mesh, CAROL, "Zoe", at=NOW)  # as it opened
+    heard(mesh, BOB[:12] + "00" * 26, "Bobby", at=NOW + 10)  # a look-alike of the contact Bob
+    heard(mesh, HILL, "BOB", at=NOW + 20)  # the newest, with a taken name
+    assert node_options(mesh) == [
+        label(HILL, " BOB (name taken)"),
+        label(ROOM, " Club (room)"),
+        label(weather, " Weather (sensor)"),
+        label(CAROL, " Zoe"),
+    ]
+    assert node_options(mesh, since=NOW) == [
+        label(HILL, " BOB (name taken)"),
+        label(CAROL, " Zoe"),
+        label(ROOM, " Club (room)"),
+        label(weather, " Weather (sensor)"),
+    ]
+    assert node_options(mesh, since=NOW + 1) == [
+        label(HILL, " BOB (name taken)"),
+        label(ROOM, " Club (room)"),
+        label(weather, " Weather (sensor)"),
+        label(CAROL, " Zoe"),  # heard before this window: by name
+    ]
+    assert node_options(mesh, heard="keys", since=NOW) == [
+        label(HILL, " (name taken)"),
+        label(CAROL),
+        label(ROOM, " (room)"),
+        label(weather, " (sensor)"),
+    ]
+    assert node_options(mesh, heard="keys") == sorted(node_options(mesh, heard="keys", since=NOW))
+    assert node_options(mesh, heard="off", since=NOW) == []
+
+
+def test_a_window_offers_still_only_the_20_nodes_heard_last() -> None:
+    """Its nodes are the newest anyway: they come first among the same 20, the others follow by
+    name."""
+    mesh = Mesh()
+    for i in range(25):
+        heard(mesh, f"{i + 1:02x}" * 32, f"node {i:02}", at=NOW + i)
+    options = node_options(mesh, since=NOW + 20)
+    assert len(options) == manage_entities.NODE_OPTIONS
+    names = [f"node {i:02}" for i in (24, 23, 22, 21, 20, *range(5, 20))]
+    assert [o.split(" ", 1)[1] for o in options] == names
+
+
+def test_the_window_opening_and_closing_sends_the_changed_options_at_once() -> None:
+    """Enrolling tells the controls when its window opens or closes, as a change of the table
+    (`read`): the new order goes at once, not 30 s after the last send, within the change budget
+    (tests above)."""
+    mesh = Mesh()
+    since: list[float | None] = [None]
+    entities, bus, timers, clock = controls(mesh, window_since=lambda: since[0])
+    heard(mesh, ROOM, "Club", node_type=3, at=NOW - 60)
+    heard(mesh, CAROL, "Zoe", at=NOW + 10)
+    entities.announce()
+    by_name = [label(ROOM, " Club (room)"), label(CAROL, " Zoe")]
+    assert bus.options() == [by_name]
+    clock.now += 600  # the change budget filled up again
+    since[0] = NOW  # a window open since NOW: Zoe was heard during it
+    entities.nodes_changed(True)
+    assert bus.options()[-1] == [label(CAROL, " Zoe"), label(ROOM, " Club (room)")]
+    clock.now += 1
+    since[0] = None  # it closed
+    entities.nodes_changed(True)
+    assert bus.options()[-1] == by_name
+    assert (len(bus.published), timers.pending) == (3, [])
 
 
 # --- publishing ---------------------------------------------------------------------------------

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from meshcore_home_gateway import findings
+from meshcore_home_gateway import findings, i18n
 from meshcore_home_gateway.config import Config, parse_config
 from meshcore_home_gateway.config_checks import start_warnings
 from meshcore_home_gateway.findings import CODES, Finding
@@ -254,6 +254,7 @@ def test_what_only_the_service_finds_is_read_from_its_document() -> None:
         "radio_replugged",
         "radio_download_mode",
         "update_check_failing",
+        "radio_key_changed",
     } == findings.FROM_SERVICE
     malformed: list[object] = [
         None,
@@ -267,3 +268,54 @@ def test_what_only_the_service_finds_is_read_from_its_document() -> None:
     ]
     for bad in malformed:
         assert findings.from_service(bad) == []
+
+
+NEW_KEY = "a1b2c3d4e5f6"  # the first 12 digits of the radio's new key
+
+
+def test_a_new_radio_key_is_fixed_in_the_meshcore_app() -> None:
+    """ADR 0038: after another key the gateway sends no advert, and the household is told where
+    it fixes it: every companion keeps the old key, so each adds this home again in its MeshCore
+    app. The value is the new key's first 12 digits; nothing while the finding does not last."""
+    (found,) = findings.radio_key(NEW_KEY)
+    assert (found.code, found.level, found.where, dict(found.values)) == (
+        "radio_key_changed",
+        "warning",
+        "meshcore_app",
+        {"key": NEW_KEY},
+    )
+    assert CODES["radio_key_changed"] == ("warning", "meshcore_app", ("key",))
+    assert named_as_declared([found])
+    assert NEW_KEY in str(found.text)
+    assert findings.radio_key(None) == []
+
+
+@pytest.mark.real_catalogs
+def test_a_new_radio_key_is_told_in_every_language() -> None:
+    """doctor shows it in its language: every shipped catalogue has its words."""
+    (found,) = findings.radio_key(NEW_KEY)
+    for language in i18n.LANGUAGES:
+        said = i18n.translator(language).render(found.text)
+        assert f"{NEW_KEY}…" in said
+        assert (said == str(found.text)) == (language == "en"), language
+
+
+def test_doctor_takes_a_new_radio_key_from_the_service_with_12_digits_only() -> None:
+    """Only the running service compares the radio's key with the one of its last connect, so
+    doctor reads the finding from its document (ADR 0040, amended). A value that is not 12
+    lowercase hex digits, as the gateway publishes them, is not shown: a client that may write
+    the document must not put other text into doctor's line."""
+    published = {"findings": [{"code": "radio_key_changed", "values": {"key": NEW_KEY}}]}
+    (found,) = findings.from_service(published)
+    assert (found.code, dict(found.values)) == ("radio_key_changed", {"key": NEW_KEY})
+    for bad in (
+        NEW_KEY.upper(),
+        NEW_KEY[:-1],
+        NEW_KEY + "7",
+        "\x1b[2Ja1b2c3d4",
+        int(NEW_KEY[1:], 16),
+        None,
+    ):
+        entry = {"code": "radio_key_changed", "values": {"key": bad}}
+        assert findings.from_service({"findings": [entry]}) == [], bad
+    assert findings.from_service({"findings": [{"code": "radio_key_changed"}]}) == []

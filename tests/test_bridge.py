@@ -14,8 +14,10 @@ import pytest
 import tests.bridge_harness as harness
 from meshcore_home_gateway import bridge as bridge_module
 from meshcore_home_gateway import outbox as outbox_module
+from meshcore_home_gateway.bridge import Bridge
 from meshcore_home_gateway.config import ProfileConfig, parse_config
 from meshcore_home_gateway.core import telemetry
+from meshcore_home_gateway.enrolling import Enrolling
 from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.observer import Observer
 from meshcore_home_gateway.ports import ContactRequest, RadioEvent, Transport
@@ -28,6 +30,7 @@ from meshcore_home_gateway.radio.transport import TcpTransport
 from meshcore_home_gateway.state import (
     EXCLUSIONS_FILE,
     CommandLedger,
+    EnrollingRecord,
     JsonStateFile,
     TelemetryExclusions,
     TelemetryRecords,
@@ -229,6 +232,92 @@ def test_an_exclusion_not_stored_is_written_at_the_next_status_tick(
             assert not exclusions.pending
 
     scenario(main)
+
+
+def test_the_status_tick_runs_enrolling_before_the_state_file_is_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0038, no new timer: Enrolling's tick (the clock rule, the window's end, its adverts)
+    runs in the bridge's status loop, before the flush of the same pass, which writes what it
+    changed. A host clock that went back sets the stored advert's time to now."""
+    monkeypatch.setattr(bridge_module, "STATUS_INTERVAL_S", 0.05)
+    steps: list[str] = []
+
+    def recorded(owner: type, name: str, step: str) -> None:
+        real = getattr(owner, name)
+
+        def call(self: object) -> object:
+            steps.append(step)
+            return real(self)
+
+        monkeypatch.setattr(owner, name, call)
+
+    recorded(Enrolling, "tick", "tick")
+    recorded(JsonStateFile, "flush", "flush")
+    recorded(Bridge, "_restart_after_update", "end")  # the last step of a pass
+    wall = [NOW]
+
+    def advert_at() -> float | None:
+        return EnrollingRecord(JsonStateFile(tmp_path / "state.json")).load().advert_at
+
+    async def main() -> None:
+        radio = EmulatedRadio()
+        async with running(make_config(), radio, tmp_path, wall_clock=lambda: wall[0]) as (
+            _,
+            bus,
+            _n,
+        ):
+            bus.advert()
+            await bus.wait_for("/advert", lambda e: e["event_type"] == "sent")
+            await until(lambda: advert_at() == NOW)
+            wall[0] = NOW - 3600  # the host's clock went back an hour
+            await until(lambda: advert_at() == NOW - 3600)
+            passes = " ".join(steps).split("end")[:-1]
+            assert passes
+            for done in passes:
+                taken = done.split()
+                assert "flush" in taken[taken.index("tick") :], taken
+
+    scenario(main)
+
+
+def test_each_connect_hands_enrolling_the_radios_key_and_name_after_the_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0038: at each connect, after the managed profile's writes, Enrolling compares the
+    radio's key and name with those of the last connect: the name as the profile set it, and
+    whether the profile writes to this radio, on which the advert after a new name depends."""
+    calls: list[tuple[object, ...]] = []
+    applied = Observer.profile_applied
+
+    def profile_applied(self: Observer, report: Any) -> None:
+        calls.append(("profile",))
+        applied(self, report)
+
+    monkeypatch.setattr(Observer, "profile_applied", profile_applied)
+    monkeypatch.setattr(Enrolling, "connected", lambda _, *given: calls.append(given))
+    radio = EmulatedRadio(name="Bridge")
+    profile = RadioProfile(ProfileConfig(name="Home"))
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path, profile=profile) as (_, bus, _n):
+            assert calls == [("profile",), (SELF_KEY.hex(), "Home", True)]
+            count = len(bus.payloads("/state"))
+            radio.disconnect()
+            await bus.wait_for("/state", lambda s: s["radio"] == "disconnected", since=count)
+            count = len(bus.payloads("/state"))
+            await bus.wait_for("/state", lambda s: s["radio"] == "connected", since=count)
+            assert calls[2:] == [("profile",), (SELF_KEY.hex(), "Home", True)]
+
+    scenario(main)
+    observing = make_config('[radio.profile]\nmanage = "observe"')
+
+    async def observed() -> None:
+        calls.clear()
+        async with running(observing, EmulatedRadio(name="Bridge"), tmp_path):
+            assert calls == [(SELF_KEY.hex(), "Bridge", False)]
+
+    scenario(observed)
 
 
 def test_radio_reconnects_after_unplugging(tmp_path: Path) -> None:

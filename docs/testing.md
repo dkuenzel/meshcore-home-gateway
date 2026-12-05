@@ -92,23 +92,23 @@ discovery topic once for each entity it removes (`CLEARS_PER_ENTITY` in `test_co
 
 | Suite | Files | Needs |
 | --- | --- | --- |
-| Core rules | `tests/test_text.py`, `test_budget.py`, `test_commands.py`, `test_contacts.py`, `test_airtime.py`, `test_mesh.py`, `test_lpp.py` (CayenneLPP frames and the names of their readings), `test_telemetry.py` (the telemetry schedule and each companion's state on a set clock), `test_adverts.py` (the check for positions in adverts: logged adverts, the radio's push and the record) | nothing |
+| Core rules | `tests/test_text.py`, `test_budget.py`, `test_commands.py`, `test_contacts.py`, `test_airtime.py`, `test_mesh.py`, `test_lpp.py` (CayenneLPP frames and the names of their readings), `test_telemetry.py` (the telemetry schedule and each companion's state on a set clock), `test_adverts.py` (the check for positions in adverts: logged adverts, the radio's push and the record), `test_enrolling.py` (Enrolling's rules: the window, the daily cap, the stored times and a clock that steps, the radio's key and name, the devices added, the document), `test_clock_bound.py` (one bound for the radio's clock, #268) | nothing |
 | Architecture | `tests/test_architecture.py` (the core and the codec import no I/O modules, the application no adapter; ADR 0007) | nothing |
 | Protocol | `tests/test_framing.py`, `test_codec.py` (golden frames from the firmware source), `test_packet.py`, `test_links.py` | nothing |
-| Radio session and bridge | `tests/test_session.py`, `test_bridge.py` and the tests of its parts (`test_outbox.py`, `test_inbox.py`, `test_announcer.py`, `test_status.py`, `test_config_checks.py`; what they share in `bridge_harness.py`), `test_observer.py`, `test_contact_manager.py`, `test_advertiser.py` (the advert nearby: each reason, the claim at the radio's lock, the 10 minutes, the budget and its reserve, copies, one event per request), `test_profile.py`, `test_telemetry_poller.py` (emulated radio, with remote companions that answer telemetry) | nothing |
+| Radio session and bridge | `tests/test_session.py`, `test_bridge.py` and the tests of its parts (`test_outbox.py`, `test_inbox.py`, `test_announcer.py`, `test_status.py`, `test_config_checks.py`; what they share in `bridge_harness.py`), `test_observer.py`, `test_contact_manager.py`, `test_advertiser.py` (the advert nearby and the gateway's own adverts: each reason, the claim at the radio's lock with the advert's time on disk, the 10 minutes also across a restart, the budget and its reserve, copies, one event per request), `test_enrolling_service.py` (Enrolling on the bus: its requests, the window's adverts at the status tick, why one waits, the devices added and the document), `test_profile.py`, `test_telemetry_poller.py` (emulated radio, with remote companions that answer telemetry) | nothing |
 | MQTT | `tests/test_mqtt_client.py` | `mosquitto` for the tests marked `broker` |
 | Documents, Home Assistant discovery, payloads | `tests/test_views.py`, `test_config_view.py`, `test_discovery.py`, `test_payloads.py`, `test_contact_devices.py`, `test_manage_entities.py` | nothing |
 | Transports | `tests/test_transport.py` (pseudo terminal, local TCP) | Linux |
 | Configuration, state, history, packaging | `tests/test_config.py`, `test_state.py`, `test_history.py`, `test_build_pyz.py` (the zipapp holds the catalogs and the dashboard's template, no compiled catalog), `test_release_notes.py` | nothing |
 | Translations | `tests/test_texts.py`, `test_catalog.py` (the PO reader and the MO writer, against a golden catalog and GNU `msgfmt`), `test_i18n.py` (the language asked for, the catalogs, the guard against a translation that would break a text), `test_i18n_tool.py` (extraction, merge, checks, the installer's packs, their pins and the packs of a release), `test_translations.py` (the committed templates, catalogs and packs as `make translations` writes them), `test_adding_a_language.py` (a copy of the checkout gains a pseudo-language through the steps of [Adding a language](translations.md#adding-a-language) alone, and the suites that read the languages pass in it) | GNU gettext (`msgfmt`) for the tests that compare with it; git |
-| CLI | `tests/test_cli.py`, `test_cli_contacts.py`, `test_cli_advert.py` (`advert` through the broker: its event, a refusal, an offline gateway), `test_cli_language.py` (every command in a pseudo-language and with catalogs that would break it; machine output the same in every language; `run` English), `test_cli_dashboard.py` | `mosquitto` for the tests marked `broker` |
+| CLI | `tests/test_cli.py`, `test_cli_contacts.py`, `test_cli_advert.py` (`advert` through the broker: its event, a refusal, an offline gateway), `test_cli_enrolling.py` (`enrolling` through the broker: the document with the request's id, the one retained, a refusal, an offline gateway, the names of the corpus escaped), `test_cli_language.py` (every command in a pseudo-language and with catalogs that would break it; machine output the same in every language; `run` English), `test_cli_dashboard.py` | `mosquitto` for the tests marked `broker` |
 | Dashboard | `tests/test_dashboard.py` (the generator, and the template's rules on the shipped template: markers, the macro `m`, quoting, translator notes, the mapping macros against the gateway's value lists) | nothing |
 | systemd | `tests/test_systemd.py` (notification protocol on a local socket) | Linux |
 | Service manager | `tests/test_unit_run.py` (`make unit-run` after `make dist`: the zipapp and the unit installed as an installation has them and run under systemd as the service user, with an emulated radio over TCP and a private broker: readiness, the unit's sandbox, `doctor`, a broker restart, the watchdog fed and firing on `SIGSTOP`) | root, systemd, `mosquitto`, the distribution's `python3` with paho-mqtt 2; it installs into the system, so only on a machine to throw away: CI's job *unit check* |
 | System | `tests/test_system.py` (the service as a process with an emulated radio and a broker; a broker restart, without its retained messages), `test_emulated_radio.py` (the browser check's gateway on the emulated radio, [above](#the-dashboard-in-a-browser): the household it fills, a draft sent once, the stuck messages, and the round trip against a stand-in for Home Assistant's REST API) | `mosquitto` |
 | Documentation, tooling | `tests/test_docs.py` (relative links and headings in every Markdown file), `test_tooling.py`, `test_public_interface.py` (the snapshot of the public interfaces, [development.md](development.md#compatibility)), `test_release_plan.py`, `test_release_notes.py` (the release notes, and the form of a release's section), `test_fetch_firmware.py` (the pinned fetch of the firmware, from a local repository) | git |
-| Home Assistant contract | `home-assistant/tests/test_contract.py`, `test_contact_devices.py`, `test_manage_contacts.py`, `test_telemetry.py`, `test_adverts.py`, `test_traces.py`, `test_drafts.py`, `test_languages.py`, `test_dashboard.py`, `test_overview.py`, `test_chats.py`, `test_contacts.py`, `test_gateway.py` (the dashboard's pages, above), `test_advert_nearby.py` (*Send advert nearby* and *Advert nearby* with each setting, any user can press it), `test_numbers.py` (above), `test_helpers.py` (above) | `make ha-test`: Python 3.14.2 or newer |
-| Firmware | `tests/firmware/test_smoke.py` (the companion and the repeater start on the simulated air, all on EU/UK Narrow with CR 4/8; a channel message crosses the air; the gateway's probe reads the companion through its serial transport, twice; the port is exclusive and opens again right after a close), `test_air.py` (the air with stand-in nodes: time on air, collisions, half duplex, one-way links, loss, delay, radio settings), the scenarios of checklist steps 3–6 and 10 (`test_messages.py`: to a channel and to B, a text cut to 160 bytes, B out of reach, what B sends), 11–13, 55 and 56 (`test_commands.py`: commands of a sender and of another contact, one that waited in the radio, codes and replies) and 14 (`test_radio_profile.py`: the profile set back and kept), of steps 29, 30, 33, 34, 35 and 39 (`test_first_start.py`, `test_permissions.py`, `test_paths.py`, `test_answer_sizes.py`, `test_message_order.py`), the parts of steps 41 and 43 on the check for positions in adverts (`test_advert_check.py`), and `test_adverts_and_positions.py`, the firmware's part of step 31 ([below](#scenarios-of-the-hardware-checklist)), `test_clock.py`, a radio clock ahead set back by a restart (the firmware starts at its newest contact time plus a second, the next connect sets it forward), also one a jump of MeshCore's nRF52 clock ahead whose contact time an advert stamped ahead, `test_advert_nearby.py`, the gateway's advert on request: zero hop, no position, no repeater passes it on, none while the radio would share its position, and `test_acknowledgements.py`, forged acknowledgements (SEC-001): a stand-in beside A who knows the text confirms a message B never received, not with `confirm_nonce`, and one that answers sooner than a repeater allows is `suspect` while B's genuine one is not | `make firmware-test`: git, `g++`, `libssl-dev`, `patch`, `mosquitto` |
+| Home Assistant contract | `home-assistant/tests/test_contract.py`, `test_contact_devices.py`, `test_manage_contacts.py`, `test_telemetry.py`, `test_adverts.py`, `test_traces.py`, `test_drafts.py`, `test_languages.py`, `test_dashboard.py`, `test_overview.py`, `test_chats.py`, `test_contacts.py`, `test_gateway.py` (the dashboard's pages, above), `test_advert_nearby.py` (*Send advert nearby* and *Advert nearby* with each setting, any user can press it), `test_enrolling.py` (*Enrolling* and *Enrolling: 30 minutes more* with each setting and a window at its longest, any user can switch it, the block on *Contacts*), `test_numbers.py` (above), `test_helpers.py` (above) | `make ha-test`: Python 3.14.2 or newer |
+| Firmware | `tests/firmware/test_smoke.py` (the companion and the repeater start on the simulated air, all on EU/UK Narrow with CR 4/8; a channel message crosses the air; the gateway's probe reads the companion through its serial transport, twice; the port is exclusive and opens again right after a close), `test_air.py` (the air with stand-in nodes: time on air, collisions, half duplex, one-way links, loss, delay, radio settings), the scenarios of checklist steps 3–6 and 10 (`test_messages.py`: to a channel and to B, a text cut to 160 bytes, B out of reach, what B sends), 11–13, 55 and 56 (`test_commands.py`: commands of a sender and of another contact, one that waited in the radio, codes and replies) and 14 (`test_radio_profile.py`: the profile set back and kept), of steps 29, 30, 33, 34, 35 and 39 (`test_first_start.py`, `test_permissions.py`, `test_paths.py`, `test_answer_sizes.py`, `test_message_order.py`), the parts of steps 41 and 43 on the check for positions in adverts (`test_advert_check.py`), and `test_adverts_and_positions.py`, the firmware's part of step 31 ([below](#scenarios-of-the-hardware-checklist)), `test_clock.py`, a radio clock ahead set back by a restart (the firmware starts at its newest contact time plus a second, the next connect sets it forward), also one a jump of MeshCore's nRF52 clock ahead whose contact time an advert stamped ahead, `test_advert_nearby.py`, the gateway's advert on request: zero hop, no position, no repeater passes it on, none while the radio would share its position, `test_enrolling.py`, Enrolling, part of step 71 ([below](#scenarios-of-the-hardware-checklist)), and `test_acknowledgements.py`, forged acknowledgements (SEC-001): a stand-in beside A who knows the text confirms a message B never received, not with `confirm_nonce`, and one that answers sooner than a repeater allows is `suspect` while B's genuine one is not | `make firmware-test`: git, `g++`, `libssl-dev`, `patch`, `mosquitto` |
 | Installer | `tests/test_installer.py` (stub `pct`, `pveam`, `pvesm`, `pvesh`, `pveversion`, `dpkg-query`, `whiptail`; a copy of the script that offers English only), `test_installer_language.py` (the messages block cut out and run alone, packs and their pins, the language menu with a pseudo-language, where a pack comes from, the program's messages in the dialogs' language, the size of the published script) | bash |
 
 ### The dashboard in the frontend's Markdown pipeline
@@ -344,7 +344,7 @@ change before one runs it (G0).
 ### Scenarios of the hardware checklist
 
 The scenarios play steps of the [hardware checklist](#hardware-checklist) with the gateway's
-service and the real firmware: 3–6, 10–14, 55 and 56, and parts of 29–43;
+service and the real firmware: 3–6, 10–14, 55 and 56, and parts of 29–43 and of 71;
 [the table after the checklist](#where-each-step-is-checked) says which. `tests/firmware/household.py`
 starts radio A, Bob's companion B with a GPS (its fix at a public landmark) and, for the steps with
 hops, repeaters in a chain; `test_commands.py` adds C, a companion on A's table that is no command
@@ -385,6 +385,24 @@ service: a request on `advert/send` gives a neighbour the radio's current name f
 advert without a position, no repeater passes it on, and a radio that would share its position
 (the profile only observing) sends none until its app switches that off.
 
+`tests/firmware/test_enrolling.py` runs Enrolling
+([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)) in the service,
+with Home Assistant's discovery on, so that it reads the options of *Add heard node* as Home
+Assistant gets them, and with `fast_schedule`. A window switched on over MQTT sends A's advert
+zero hop without a position: a repeater takes it and passes it on to nobody, a companion that
+adds contacts by itself (the firmware's default) adds the gateway, and one that adds by hand
+pushes it as a new advert (0x8A) and adds nothing. The new companion's Advert button puts it
+first among the options, before a node heard before the window whose name comes first. Picked
+there, it is added and included (`request` `enrolling`), and A floods a telemetry request at
+once, which the companion leaves unanswered while it denies telemetry, as the firmware does by
+default; within a tick the `enrolling` document shows when it was asked. Once its owner allows
+the gateway base telemetry, its next Advert brings a second flood, before its flood gap of a day
+has passed, and its answer. The repeater leaves A's range after the window's advert, because it
+would pass the flooded requests on into the companion's answers. A second test starts the
+service three times: the first start stores the radio's key and name; after the radio's app
+renamed it, a start that only observes the radio sends nothing; the next start with the
+profile's name sends one advert zero hop with it at its first tick, which the companion takes.
+
 `tests/firmware/test_advert_check.py` runs that check in the gateway's service, with telemetry
 off, so that a position on B's document can only come from B's adverts. The board's control line
 `advert` presses B's Advert button; the request on `add_contact`, which `contacts add` sends,
@@ -392,7 +410,7 @@ stands in for Home Assistant's *Add heard node*. The restart test stops and star
 one state directory. A stand-in on the air (`StandIn` in `air.py`) plays a stranger's radio that
 sends A copies of B's adverts with a path of its own.
 
-The whole suite takes about 17 minutes on four cores, the longest test about 2 minutes, so none is
+The whole suite takes about 21 minutes on four cores, the longest test about 2 minutes, so none is
 marked slow. A failed scenario's report ends with the last lines of each node's log
 and of the air's; `--log-file=gateway.log --log-file-level=DEBUG` keeps the gateway's own log.
 
@@ -652,6 +670,15 @@ pull request, and the boot time and the facts that differ from the table into
 | 69 | 24 hours with telemetry and messages | no stall and no reconnect but the clock's restarts |
 | 70 | Optional, with a power meter or an SDR: send at settings 0, 10 and 22 | the conducted power per setting; on a Heltec V4, write the measured gain into platform-notes.md |
 
+Step 71 checks Enrolling
+([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)) on the dashboard,
+with a companion and its phone app that do not know the gateway yet: a new one, or B after its
+app removed the gateway and A removed B (*Remove from radio*).
+
+| # | Step | Expected |
+| --- | --- | --- |
+| 71 | On *Contacts*, switch *Enrolling* on and follow the block's steps on the device: add this home from the nodes it heard (compare the first digits of the key), allow it telemetry, press *Advert*; then pick it, first in *Add heard node*. Let a second device that adds contacts by itself listen. Leave the window open for 12 minutes, then switch it off. Last, set another `[radio.profile] name` and restart the service | A's advert within seconds of the switch, zero hop, without a position (an `advert` event `sent` with `source` `enrolling`), the next one about 10 minutes later; the app lists the gateway under its name, the second device has it as a contact; the block shows the device among the nodes heard and, once added, as asked, then its answer; *Telemetry* on on its device; a device that had not answered yet is asked again at its next *Advert*; *Enrolling* off at once: the block says *Off*, lists no nodes heard and shows the device under *Added the last time it was on*; after the restart one advert with the new name, which the app shows for the gateway |
+
 ### Where each step is checked
 
 | Steps | Checked by |
@@ -676,6 +703,7 @@ pull request, and the boot time and the facts that differ from the table into
 | 57 | the unit tests of telemetry from sensors (`test_telemetry_poller.py`); MeshCore's sensor firmware: not checked |
 | 58 | the unit tests of the Homie documents (`test_homie.py`); openHAB: not checked, Homie is maintained by whoever uses it |
 | 59–70 | not checked before a release: they need the board itself. The tests against the real firmware run its source built for Linux ([below](#builds-of-the-firmware)); the transport's tests check that it asserts DTR and clears RTS (`test_transport.py`) |
+| 71 | `tests/firmware/test_enrolling.py`: the window's advert, the companions that add and list the gateway, the order of *Add heard node*, the inclusion and both requests, the advert after a new name; the unit tests of Enrolling (`test_enrolling.py`, `test_enrolling_service.py`, `test_advertiser.py`, `test_telemetry_poller.py`) for the 10 minutes, the daily cap, the window's end and a restart; the Home Assistant contract tests for the switch, the button and the block; the phone app and a window of real minutes: not checked |
 
 ### Steps 29–45 on the simulated air
 

@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 
 from meshcore_home_gateway import advertiser as advertiser_module
+from meshcore_home_gateway.bridge import Bridge
 from meshcore_home_gateway.config import Config
 from meshcore_home_gateway.core.airtime import (
     direct_attempt_airtime_s,
@@ -25,12 +26,14 @@ from meshcore_home_gateway.core.airtime import (
     self_advert_bytes,
     time_on_air_s,
 )
+from meshcore_home_gateway.core.enrolling import OWN_SOURCES, WINDOW_S, OwnSource, Stored
+from meshcore_home_gateway.enrolling import Enrolling
 from meshcore_home_gateway.ports import AdvertRequest, NotSentError, RadioPort
 from meshcore_home_gateway.protocol.codec import MAX_TEXT_BYTES
 from meshcore_home_gateway.protocol.codes import Command
 from meshcore_home_gateway.radio.profile import RadioProfile
 from meshcore_home_gateway.radio.session import CompanionSession
-from meshcore_home_gateway.state import AirtimeLevel, JsonStateFile
+from meshcore_home_gateway.state import AirtimeLevel, EnrollingRecord, JsonStateFile
 from meshcore_home_gateway.views import iso
 from tests.bridge_harness import (
     ALICE,
@@ -85,6 +88,82 @@ def written(radio: EmulatedRadio, since: int = 0) -> list[int]:
     return [c for c in radio.commands()[since:] if c in ANSWER]
 
 
+def on_disk(tmp_path: Path) -> Stored:
+    """Enrolling's section as the state file on disk holds it (ADR 0038)."""
+    return EnrollingRecord(JsonStateFile(tmp_path / "state.json")).load()
+
+
+def in_memory(tmp_path: Path) -> Stored:
+    """Enrolling's section as the running service holds it, written or not."""
+    return EnrollingRecord(run_state(tmp_path)).load()
+
+
+def owed(tmp_path: Path, source: OwnSource = "enrolling") -> None:
+    """The gateway's own advert of `source` due as the last run left it (ADR 0038): a window
+    open, or a new name to carry. The claim asks again whether it is due."""
+    stored = Stored(started_at=NOW, until=NOW + WINDOW_S)
+    if source == "new_name":
+        stored = Stored(name_advert="Bridge")
+    assert EnrollingRecord(JsonStateFile(tmp_path / "state.json")).save(stored)
+
+
+def ledger(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:
+    """What the advertiser tells Enrolling, its ledger (ADR 0038), in order: each call with its
+    arguments; Enrolling still does what each asks."""
+    calls: list[tuple[Any, ...]] = []
+
+    def recorded(name: str) -> Any:
+        real = getattr(Enrolling, name)
+
+        def call(self: Enrolling, *args: Any) -> Any:
+            calls.append((name, *args))
+            return real(self, *args)
+
+        return call
+
+    for name in ("claim", "unclaim", "written", "refused", "failed"):
+        monkeypatch.setattr(Enrolling, name, recorded(name))
+    return calls
+
+
+def refusals(calls: list[tuple[Any, ...]]) -> list[tuple[Any, ...]]:
+    return [call for call in calls if call[0] == "refused"]
+
+
+async def refused_times(calls: list[tuple[Any, ...]], count: int) -> None:
+    """Until the ledger heard `count` refusals."""
+    await until(lambda: len(refusals(calls)) >= count)
+
+
+class Disk:
+    """The writes of a run's state file: the next `fails` of them fail (math.inf: every one)."""
+
+    def __init__(self, store: JsonStateFile, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.fails: float = 0
+        self.failed = 0
+        real = store._write
+
+        def write(data: dict[str, Any]) -> None:
+            if self.fails:
+                self.fails -= 1
+                self.failed += 1
+                store.failed = True  # as a real write that fails: until one goes through
+                raise OSError(28, "No space left on device")
+            real(data)
+
+        monkeypatch.setattr(store, "_write", write)
+
+
+async def refused_own(bridge: Bridge, bus: FakeBus, reason: str) -> None:
+    """The gateway's own adverts (ADR 0038) are refused for `reason` before the radio, as a
+    request is: the reason comes back, and no event goes out (the document says it)."""
+    published = len(events(bus))
+    for source in OWN_SOURCES:
+        assert bridge.advertiser.own(source) == reason
+    await asyncio.sleep(0.05)
+    assert len(events(bus)) == published
+
+
 def config(extra: str = "", airtime: str = "") -> Config:
     return make_config(extra, airtime=airtime)
 
@@ -103,6 +182,7 @@ def test_a_request_sends_one_zero_hop_advert_and_one_sent_event(tmp_path: Path) 
             assert event == {
                 "event_type": "sent",
                 "id": event["id"],
+                "source": "request",
                 "reason": None,
                 "name": "Bridge",
                 "airtime_ms": round(BRIDGE_S * 1000),
@@ -165,6 +245,259 @@ def test_the_profile_clears_the_position_policy_before_the_advert(tmp_path: Path
     scenario(main)
 
 
+# --- the gateway's own adverts (ADR 0038) -------------------------------------------------------
+
+
+@pytest.mark.parametrize("source", OWN_SOURCES)
+def test_the_gateways_own_advert_goes_the_way_of_a_request(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: OwnSource
+) -> None:
+    """The same checks, claim and worker, zero hop. Its time, one more of the daily cap and the
+    budget's level are on disk before the advert is written; `sent` names its source and an id
+    the gateway made, and its 10 minutes hold for a request too."""
+    owed(tmp_path, source)
+    radio = EmulatedRadio(held={Command.SEND_SELF_ADVERT})
+    calls = ledger(monkeypatch)
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (bridge, bus, _n):
+            before = bridge.outbox.budget.available_s(time.monotonic())
+            since = len(radio.received)
+            assert bridge.advertiser.own(source) is None
+            await until(lambda: Command.SEND_SELF_ADVERT in radio.commands()[since:])
+            stored = on_disk(tmp_path)
+            assert (stored.advert_at, stored.adverts) == (NOW, (NOW,))
+            level = AirtimeLevel(JsonStateFile(tmp_path / "state.json")).load(NOW)
+            assert level is not None
+            assert level[0] == pytest.approx(before - BRIDGE_S, abs=0.01)
+            radio.release(Command.SEND_SELF_ADVERT)
+            event = await outcome(bus)
+            assert event == {
+                "event_type": "sent",
+                "id": event["id"],
+                "source": source,
+                "reason": None,
+                "name": "Bridge",
+                "airtime_ms": round(BRIDGE_S * 1000),
+                "next_at": iso(NOW + 600),
+            }
+            assert re.fullmatch(r"[0-9a-f]{8}", event["id"])
+            assert radio.adverts == [b"\x07"]
+            assert written(radio, since) == [Command.GET_DEVICE_TIME, Command.SEND_SELF_ADVERT]
+            assert calls == [("claim", NOW, "Bridge", source), ("written", source)]
+            ask(bus, {"id": event["id"]})  # no copy of it: a request of its own, too soon
+            soon = await outcome(bus, 2)
+            assert (soon["event_type"], soon["reason"]) == ("refused", "too_soon")
+
+    scenario(main)
+
+
+def test_the_gateways_own_adverts_take_no_token_of_the_requests_radio_work(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The 10 minutes bound them; the tokens stay the requests'. A clock ahead lets each attempt
+    read the clock and be refused by the worker, so that nothing ends their run."""
+    radio = EmulatedRadio()
+    calls = ledger(monkeypatch)
+    burst = int(advertiser_module.WORK_BURST)
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (bridge, bus, _n):
+            radio.clock = int(NOW) + 120
+            since = len(radio.received)
+            for count in range(1, 4):  # own attempts first: the requests keep their burst
+                assert bridge.advertiser.own("enrolling") is None
+                await refused_times(calls, count)
+            for count in range(1, burst + 1):
+                ask(bus)
+                assert (await outcome(bus, count))["reason"] == "clock_ahead"
+            ask(bus)
+            limited = await outcome(bus, burst + 1)
+            assert (limited["event_type"], limited["reason"]) == ("refused", "rate_limited")
+            assert bridge.advertiser.own("enrolling") is None  # not limited by the requests
+            await refused_times(calls, 4)
+            assert written(radio, since) == [Command.GET_DEVICE_TIME] * (burst + 4)
+            assert set(refusals(calls)) == {("refused", "clock_ahead")}
+            assert len(events(bus)) == burst + 1  # the requests' only
+
+    scenario(main)
+
+
+def test_one_advert_at_a_time_whatever_its_source(tmp_path: Path) -> None:
+    """A request while the gateway's own advert is handled is `busy`, and so is an own advert
+    while a request is: the worker's queue never holds two."""
+    owed(tmp_path)
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (bridge, bus, _n):
+            radio.held.add(Command.GET_DEVICE_TIME)  # the clock read: the advert in progress
+            since = len(radio.received)
+            assert bridge.advertiser.own("enrolling") is None
+            await until(lambda: Command.GET_DEVICE_TIME in radio.commands()[since:])
+            ask(bus, {"id": "press"})
+            busy = await outcome(bus)
+            assert (busy["id"], busy["event_type"], busy["reason"]) == ("press", "refused", "busy")
+            assert bridge.advertiser.own("new_name") == "busy"
+            radio.release(Command.GET_DEVICE_TIME)
+            own = await outcome(bus, 2)
+            assert (own["event_type"], own["source"]) == ("sent", "enrolling")
+
+    async def request_first() -> None:
+        radio = EmulatedRadio()
+        async with running(config(), radio, tmp_path / "2") as (bridge, bus, _n):
+            radio.held.add(Command.GET_DEVICE_TIME)
+            since = len(radio.received)
+            ask(bus, {"id": "press"})
+            await until(lambda: Command.GET_DEVICE_TIME in radio.commands()[since:])
+            assert bridge.advertiser.own("enrolling") == "busy"
+            radio.release(Command.GET_DEVICE_TIME)
+            sent = await outcome(bus)
+            assert (sent["id"], sent["event_type"], sent["source"]) == ("press", "sent", "request")
+
+    scenario(main)
+    (tmp_path / "2").mkdir()
+    scenario(request_first)
+
+
+@pytest.mark.parametrize("reason", ["clock_ahead", "clock_unknown"])
+def test_a_refusal_after_the_clock_read_goes_to_the_ledger_not_into_an_event(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reason: str
+) -> None:
+    """The document says why the gateway's own advert waits (`advert_waiting`); an event for
+    each attempt would fill the event's history. Nothing is written, charged or claimed."""
+    radio = EmulatedRadio()
+    calls = ledger(monkeypatch)
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (bridge, bus, _n):
+            if reason == "clock_ahead":
+                radio.clock = int(NOW) + 61
+            else:
+                radio.errors[Command.GET_DEVICE_TIME] = 6  # once: illegal_arg
+            since = len(radio.received)
+            assert bridge.advertiser.own("enrolling") is None
+            await until(lambda: bool(refusals(calls)))
+            await asyncio.sleep(0.05)
+            assert calls == [("refused", reason)]
+            assert written(radio, since) == [Command.GET_DEVICE_TIME]
+            assert events(bus) == []
+            assert bridge.outbox.budget.used_s(time.monotonic()) == 0
+            assert in_memory(tmp_path).advert_at is None
+
+    scenario(main)
+
+
+def test_an_own_advert_whose_time_cannot_be_stored_is_withdrawn(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only a write that succeeded claims one: a crash loop never grants one more, also with a
+    full disk. The section goes back before the airtime, so the refund's write, once the disk
+    takes it, stores no advert that did not go; the 10 minutes do not start."""
+    owed(tmp_path)
+    radio = EmulatedRadio()
+    calls = ledger(monkeypatch)
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (bridge, bus, _n):
+            disk = Disk(run_state(tmp_path), monkeypatch)
+            budget = bridge.outbox.budget
+            before = budget.available_s(time.monotonic())
+            disk.fails = 1  # the claim's write; the refund's goes
+            since = len(radio.received)
+            assert bridge.advertiser.own("enrolling") is None
+            await until(lambda: bool(refusals(calls)))
+            assert calls == [
+                ("claim", NOW, "Bridge", "enrolling"),
+                ("unclaim",),
+                ("refused", "state_file"),
+            ]
+            assert disk.failed == 1
+            assert written(radio, since) == [Command.GET_DEVICE_TIME]
+            assert (radio.adverts, events(bus)) == ([], [])
+            assert budget.available_s(time.monotonic()) == pytest.approx(before, abs=0.01)
+            stored = on_disk(tmp_path)
+            assert (stored.advert_at, stored.adverts) == (None, ())
+            level = AirtimeLevel(JsonStateFile(tmp_path / "state.json")).load(NOW)
+            assert level is not None
+            assert level[0] == pytest.approx(before, abs=0.01)
+            assert bridge.advertiser.own("enrolling") is None
+            assert (await outcome(bus))["event_type"] == "sent"
+
+    scenario(main)
+
+
+def test_a_press_whose_time_cannot_be_stored_is_sent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0033's behaviour for a person's act: not withdrawn. Its time is kept in memory, and
+    the next write that succeeds stores it."""
+    radio = EmulatedRadio()
+    calls = ledger(monkeypatch)
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (_, bus, _n):
+            disk = Disk(run_state(tmp_path), monkeypatch)
+            disk.fails = math.inf
+            ask(bus)
+            event = await outcome(bus)
+            assert (event["event_type"], event["source"]) == ("sent", "request")
+            assert calls == [("claim", NOW, "Bridge", "request"), ("written", "request")]
+            assert disk.failed >= 1
+            assert (on_disk(tmp_path).advert_at, in_memory(tmp_path).advert_at) == (None, NOW)
+            assert in_memory(tmp_path).adverts == ()  # a press is not in the daily cap
+            disk.fails = 0
+            assert run_state(tmp_path).flush()
+            assert on_disk(tmp_path).advert_at == NOW
+
+    scenario(main)
+
+
+@pytest.mark.parametrize("stored_again", [True, False], ids=["written", "unwritable"])
+def test_a_radio_error_takes_the_time_of_an_own_advert_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stored_again: bool
+) -> None:
+    """The radio built no advert (MyMesh.cpp:1304-1316): the time leaves the section, and the
+    refund's write stores it with the level. If that write fails, the file keeps the time,
+    which errs to fewer adverts after a crash."""
+    owed(tmp_path)
+    radio = EmulatedRadio(held={Command.SEND_SELF_ADVERT})
+    calls = ledger(monkeypatch)
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (bridge, bus, _n):
+            disk = Disk(run_state(tmp_path), monkeypatch)
+            radio.errors[Command.SEND_SELF_ADVERT] = 3
+            since = len(radio.received)
+            assert bridge.advertiser.own("enrolling") is None
+            await until(lambda: Command.SEND_SELF_ADVERT in radio.commands()[since:])
+            assert on_disk(tmp_path).advert_at == NOW  # claimed, and on disk
+            if not stored_again:
+                disk.fails = math.inf
+            radio.release(Command.SEND_SELF_ADVERT)
+            event = await outcome(bus)
+            assert event == {
+                "event_type": "failed",
+                "id": event["id"],
+                "source": "enrolling",
+                "reason": "table_full",
+                "name": "Bridge",
+                "airtime_ms": None,
+                "next_at": None,
+            }
+            assert calls == [
+                ("claim", NOW, "Bridge", "enrolling"),
+                ("unclaim",),
+                ("failed", "table_full"),
+            ]
+            assert bridge.outbox.budget.used_s(time.monotonic()) == pytest.approx(0)
+            assert (in_memory(tmp_path).advert_at, in_memory(tmp_path).adverts) == (None, ())
+            kept = on_disk(tmp_path)
+            assert (kept.advert_at, kept.adverts) == ((None, ()) if stored_again else (NOW, (NOW,)))
+
+    scenario(main)
+
+
 # --- refused --------------------------------------------------------------------------------------
 
 
@@ -195,6 +528,7 @@ def test_a_request_in_a_wrong_form_is_refused_and_writes_nothing(
             event = await outcome(bus)
             assert (event["event_type"], event["reason"]) == ("refused", reason)
             assert (event["name"], event["airtime_ms"], event["next_at"]) == (None, None, None)
+            assert event["source"] == "request"
             await asyncio.sleep(0.05)
             assert written(radio, since) == []
             assert len(events(bus)) == 1
@@ -240,11 +574,13 @@ def test_a_retained_request_is_refused(tmp_path: Path) -> None:
 def test_without_a_radio_it_is_refused(tmp_path: Path) -> None:
     async def main() -> None:
         bus = FakeBus()
-        async with running(config(), EmulatedRadio(), tmp_path, Unreachable, bus=bus):
+        radio = EmulatedRadio()
+        async with running(config(), radio, tmp_path, Unreachable, bus=bus) as (bridge, _b, _n):
             await until(lambda: bool(bus.payloads("/state")))
             ask(bus)
             event = await outcome(bus)
             assert (event["event_type"], event["reason"]) == ("refused", "no_radio")
+            await refused_own(bridge, bus, "no_radio")
 
     scenario(main)
 
@@ -257,11 +593,12 @@ def test_untested_firmware_is_refused_also_with_manage_always(tmp_path: Path, ma
 
     async def main() -> None:
         settings = config(f'[radio.profile]\nmanage = "{manage}"')
-        async with running(settings, radio, tmp_path) as (_, bus, _n):
+        async with running(settings, radio, tmp_path) as (bridge, bus, _n):
             since = len(radio.received)
             ask(bus)
             event = await outcome(bus)
             assert (event["event_type"], event["reason"]) == ("refused", "untested_firmware")
+            await refused_own(bridge, bus, "untested_firmware")
             assert written(radio, since) == []
 
     scenario(main)
@@ -276,11 +613,12 @@ def test_a_radio_that_would_send_its_position_is_refused_also_when_observed(
     profile = RadioProfile(settings.radio.profile)
 
     async def main() -> None:
-        async with running(settings, radio, tmp_path, profile=profile) as (_, bus, _n):
+        async with running(settings, radio, tmp_path, profile=profile) as (bridge, bus, _n):
             since = len(radio.received)
             ask(bus)
             event = await outcome(bus)
             assert (event["event_type"], event["reason"]) == ("refused", "advert_location")
+            await refused_own(bridge, bus, "advert_location")
             assert written(radio, since) == []
             assert radio.advert_location == 1
 
@@ -292,10 +630,11 @@ def test_a_radio_without_a_name_is_refused(tmp_path: Path) -> None:
     radio = EmulatedRadio(name="")
 
     async def main() -> None:
-        async with running(config(), radio, tmp_path) as (_, bus, _n):
+        async with running(config(), radio, tmp_path) as (bridge, bus, _n):
             ask(bus)
             event = await outcome(bus)
             assert (event["event_type"], event["reason"]) == ("refused", "no_name")
+            await refused_own(bridge, bus, "no_name")
             assert radio.adverts == []
 
     scenario(main)
@@ -321,7 +660,7 @@ def test_at_most_one_advert_in_ten_minutes(tmp_path: Path) -> None:
     clock = Clock()
 
     async def main() -> None:
-        async with running(config(), radio, tmp_path, monotonic=clock) as (_, bus, _n):
+        async with running(config(), radio, tmp_path, monotonic=clock) as (bridge, bus, _n):
             ask(bus)
             assert (await outcome(bus))["event_type"] == "sent"
             clock.offset += 599
@@ -329,6 +668,7 @@ def test_at_most_one_advert_in_ten_minutes(tmp_path: Path) -> None:
             soon = await outcome(bus, 2)
             assert (soon["event_type"], soon["reason"]) == ("refused", "too_soon")
             assert soon["next_at"] == iso(NOW + 600)
+            await refused_own(bridge, bus, "too_soon")
             clock.offset += 1
             ask(bus)
             again = await outcome(bus, 3)
@@ -338,9 +678,9 @@ def test_at_most_one_advert_in_ten_minutes(tmp_path: Path) -> None:
     scenario(main)
 
 
-def test_the_ten_minutes_are_kept_in_memory_only(tmp_path: Path) -> None:
-    """A restart allows the next advert at once; the budget's level, which the next start takes
-    back (ARC-005), is lower by the first advert's airtime."""
+def test_the_ten_minutes_survive_a_restart(tmp_path: Path) -> None:
+    """ADR 0038: the advert's time is stored with it, and the next start takes its 10 minutes
+    from it, as the budget's level, which is lower by the first advert's airtime (ARC-005)."""
     radio = EmulatedRadio()
 
     async def main() -> None:
@@ -352,8 +692,39 @@ def test_the_ten_minutes_are_kept_in_memory_only(tmp_path: Path) -> None:
                 10.0 - BRIDGE_S, abs=0.05
             )
             ask(bus)
-            assert (await outcome(bus))["event_type"] == "sent"
-        assert radio.adverts == [b"\x07", b"\x07"]
+            soon = await outcome(bus)
+            assert (soon["event_type"], soon["reason"]) == ("refused", "too_soon")
+            assert soon["next_at"] == iso(NOW + 600)
+        assert radio.adverts == [b"\x07"]
+
+    scenario(main)
+
+
+@pytest.mark.parametrize(
+    ("stored_at", "sent", "next_at"),
+    [
+        (NOW - 180, False, NOW - 180 + 600),  # 3 minutes ago: 7 to wait
+        (NOW - 660, True, NOW + 600),  # 11 minutes ago: over
+        (NOW + 3600, False, NOW + 600),  # ahead: the clock went back, the 10 minutes start now
+    ],
+    ids=["3-minutes-ago", "11-minutes-ago", "ahead"],
+)
+def test_the_ten_minutes_start_from_the_stored_advert(
+    tmp_path: Path, stored_at: float, sent: bool, next_at: float
+) -> None:
+    """Wall times in the state file; a time ahead of the host's clock is set to now and written
+    back at the start."""
+    EnrollingRecord(JsonStateFile(tmp_path / "state.json")).save(Stored(advert_at=stored_at))
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (_, bus, _n):
+            ask(bus)
+            event = await outcome(bus)
+            assert event["event_type"] == ("sent" if sent else "refused")
+            assert event["reason"] == (None if sent else "too_soon")
+            assert event["next_at"] == iso(next_at)
+            assert on_disk(tmp_path).advert_at == (NOW if sent else min(stored_at, NOW))
 
     scenario(main)
 
@@ -363,12 +734,13 @@ def test_a_message_on_its_way_refuses_the_advert(tmp_path: Path) -> None:
     radio = EmulatedRadio(contacts=[ALICE], held={Command.SEND_TXT_MSG})
 
     async def main() -> None:
-        async with running(config(), radio, tmp_path) as (_, bus, _n):
+        async with running(config(), radio, tmp_path) as (bridge, bus, _n):
             bus.send("alice", "Dinner is ready")
             await until(lambda: Command.SEND_TXT_MSG in radio.commands())
             ask(bus)
             event = await outcome(bus)
             assert (event["event_type"], event["reason"]) == ("refused", "messages_waiting")
+            await refused_own(bridge, bus, "messages_waiting")
             radio.release(Command.SEND_TXT_MSG)
             await bus.wait_for("/delivery", lambda d: d["event_type"] == "confirmed")
             assert radio.adverts == []
@@ -445,6 +817,7 @@ def test_the_budget_must_hold_the_advert_and_one_long_message_beside_it(
             ask(bus)
             event = await outcome(bus)
             assert (event["event_type"], event["reason"]) == ("refused", "airtime_budget")
+            await refused_own(bridge, bus, "airtime_budget")
             budget.charge(-0.02, time.monotonic())  # given back: the reserve is there
             ask(bus)
             assert (await outcome(bus, 2))["event_type"] == "sent"
@@ -906,6 +1279,7 @@ def test_a_radio_refusal_fails_with_its_name_and_counts_for_nothing(
             assert event == {
                 "event_type": "failed",
                 "id": "welcome",
+                "source": "request",
                 "reason": reason,
                 "name": "Bridge",
                 "airtime_ms": None,
@@ -983,6 +1357,7 @@ def test_a_bug_fails_internal_error_and_the_requests_go_on(
                 ask(bus, {"id": f"r{count}"})
                 event = await outcome(bus, count)
                 assert (event["event_type"], event["id"]) == (expected, f"r{count}")
+                assert event["source"] == "request"
                 if expected == "failed":
                     assert event["reason"] == "internal_error"
                     assert (event["name"], event["airtime_ms"]) == (None, None)
@@ -1139,6 +1514,7 @@ def test_every_request_ends_in_one_event_in_order(tmp_path: Path) -> None:
                 ("*", "refused"),
                 ("d", "refused"),
             ]
+            assert {e["source"] for e in events(bus)} == {"request"}
 
     scenario(main)
 
@@ -1159,3 +1535,137 @@ def test_refused_events_are_limited_and_counted(
     with caplog.at_level(logging.WARNING):
         scenario(main)
     assert "advert events of refused requests not published" in caplog.text
+
+
+# --- Enrolling requests (ADR 0038) --------------------------------------------------------------
+
+ENROLLING = f"{ROOT}/enrolling"
+
+
+def enrolling_documents(bus: FakeBus) -> list[dict[str, Any]]:
+    return [json.loads(p) for t, p, _ in bus.published if t == ENROLLING]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"enrolling": 1},
+        {"enrolling": None},
+        {"enrolling": "maybe"},
+        {"enrolling": "ON"},
+        {"enrolling": {"state": "on"}},
+        {"enrolling": ["on"]},
+        {"enrolling": "on", "id": "bad id"},
+        {"enrolling": "on", "id": 5},
+    ],
+    ids=["number", "null", "word", "upper", "object", "list", "bad-id", "id-number"],
+)
+def test_an_enrolling_request_in_a_wrong_form_is_refused_as_a_request(
+    tmp_path: Path, payload: dict[str, Any]
+) -> None:
+    """A JSON request with the key `enrolling` is Enrolling's, whatever its value: anything but
+    `on`, `extend` or `off`, or a bad id, ends in an `advert` event `refused` `invalid_request`
+    with the source `request`. Nothing is written to the radio or the state file, and no window
+    opens."""
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (_, bus, _n):
+            since, documents = len(radio.received), len(enrolling_documents(bus))
+            ask(bus, payload)
+            event = await outcome(bus)
+            assert (event["event_type"], event["reason"], event["source"]) == (
+                "refused",
+                "invalid_request",
+                "request",
+            )
+            await asyncio.sleep(0.05)
+            assert written(radio, since) == []
+            assert len(enrolling_documents(bus)) == documents
+            assert on_disk(tmp_path) == Stored()
+
+    scenario(main)
+
+
+def test_a_retained_enrolling_request_is_refused_with_its_id(tmp_path: Path) -> None:
+    """A left-over on the broker opens no window at each connect."""
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (_, bus, _n):
+            ask(bus, {"enrolling": "on", "id": "old"}, retained=True)
+            event = await outcome(bus)
+            assert (event["event_type"], event["reason"], event["id"], event["source"]) == (
+                "refused",
+                "retained",
+                "old",
+                "request",
+            )
+            await asyncio.sleep(0.05)
+            assert radio.adverts == []
+            assert in_memory(tmp_path).until is None
+
+    scenario(main)
+
+
+def test_enrolling_requests_beyond_a_burst_of_30_are_rate_limited(tmp_path: Path) -> None:
+    """Each one taken is written to the state file at once: one a second beyond a burst of 30,
+    as the telemetry requests. The refusal is an `advert` event of the request; the advert
+    requests' own limit is not touched."""
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (_, bus, _n):
+            for number in range(31):
+                ask(bus, {"enrolling": "off", "id": f"r{number}"})
+            event = await outcome(bus)
+            assert (event["event_type"], event["reason"], event["id"], event["source"]) == (
+                "refused",
+                "rate_limited",
+                "r30",
+                "request",
+            )
+            await asyncio.sleep(0.05)
+            assert len(events(bus)) == 1  # the 30 taken end in the document, not in an event
+            assert enrolling_documents(bus)[-1]["id"] == "r29"
+            ask(bus)  # an advert request still has its own radio work
+            assert (await outcome(bus, 2))["event_type"] == "sent"
+
+    scenario(main)
+
+
+def test_an_enrolling_request_without_an_id_gets_one_in_the_document(tmp_path: Path) -> None:
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (_, bus, _n):
+            ask(bus, {"enrolling": "off"})
+            document = await bus.wait_for("/enrolling", lambda d: d["id"] is not None)
+            assert re.fullmatch(r"[0-9a-f]{8}", document["id"])
+            assert document["state"] == "off"
+            await asyncio.sleep(0.05)
+            assert events(bus) == []
+
+    scenario(main)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [b"send", b'{"id": "x"}', b"[1]", b'{"enrolment": "on"}', b'"enrolling"'],
+    ids=["text", "id", "list", "other-key", "string"],
+)
+def test_a_request_without_the_key_enrolling_is_an_advert_request_as_before(
+    tmp_path: Path, payload: bytes
+) -> None:
+    """Only a JSON object with the key `enrolling` asks for Enrolling (ADR 0038)."""
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (_, bus, _n):
+            ask(bus, payload)
+            event = await outcome(bus)
+            assert (event["event_type"], event["source"]) == ("sent", "request")
+            assert all(d["state"] == "off" for d in enrolling_documents(bus))
+            assert in_memory(tmp_path).until is None
+
+    scenario(main)

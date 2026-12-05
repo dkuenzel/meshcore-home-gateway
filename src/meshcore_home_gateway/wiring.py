@@ -4,11 +4,14 @@ of what.
 The parts tell one another through lists of callables, each one a seam for the tests. All of them
 are connected here (`gateway`). Who tells, when, and the listeners in the order they are called:
 
-* `observer.on_contacts`, the radio's contact table was read: `devices.update`;
+* `observer.on_contacts`, the radio's contact table was read: `enrolling.contacts_read`, which
+  drops the devices added during a window that left the table; `devices.update`;
   `homie.contacts_read`, with `[homie] enabled`;
 * `observer.on_old_positions`, after each table read, the companions whose record keeps a
   position their newest checked advert lacks: `contacts.old_positions`, which clears them;
 * `observer.on_nodes`, the nodes heard changed: `manage.nodes_changed`;
+* `enrolling.on_window`, Enrolling's window opened or closed (ADR 0038): `manage.nodes_changed`,
+  whose options put the nodes heard since it opened first (`enrolling.window_since`);
 * `observer.on_telemetry_exclusion`, a contact was excluded from telemetry or included again:
   `poller.exclusion_changed`; with telemetry off, the saved schedule forgets the contact;
 * `observer.on_contact_added`, the radio added a contact: `poller.contact_added`; with telemetry
@@ -19,8 +22,11 @@ are connected here (`gateway`). Who tells, when, and the listeners in the order 
   `inbox.forgotten`, its refused commands;
 * `observer.telemetry_state`, a document shows a companion's telemetry: `poller.state_of`;
 * `poller.on_status`, the telemetry's status changed: `status.publish`;
+* `enrolling.on_key_changed`, the finding of a new radio key starts or ends (ADR 0038):
+  `status.findings.radio_key`;
 * the announcer's `publish_state`, an announcement went out: `status.publish`;
-* `bus.on_connected`, the broker connected: `announcer.connected`, `observer.publish_all`;
+* `bus.on_connected`, the broker connected: `announcer.connected`, `observer.publish_all`,
+  `enrolling.republish`;
 * `bus.on_stopping`, the bus stops, before its `offline`: `outbox.bus_stopping`, which refuses
   the requests that came after the stop's last step (`stopping`), then `drafts.stop` (below),
   then `homie.stopping`, with `[homie] enabled`, which takes no text any more;
@@ -38,13 +44,23 @@ are connected here (`gateway`). Who tells, when, and the listeners in the order 
   than its new `max` and publishes it; after the discovery that follows Home Assistant's birth
   messages, at most one per ANNOUNCE_MIN_INTERVAL_S however many come: `drafts.republish`;
 * `observer.on_document` and `status.on_document`, a document was published (or cleared):
-  `homie.document`, with `[homie] enabled`;
+  `enrolling.contact_document` (the observer's only), for the entries of the devices added during
+  a window; `homie.document`, with `[homie] enabled`;
+* `contacts.enrolling_add`, a contact added on a request: `enrolling.added`, True while a window
+  is open, and the contact manager includes it in telemetry (ADR 0038);
+* `enrolling.telemetry`, with telemetry on: the poller, which asks a device added during the window
+  again at its advert and says when it last asked it;
 * a radio session's `on_contact_key`, the radio named a key: `inbox.contact_key`;
 * a radio session's `profile`, the connect reads the radio's settings: the radio profile
   (ADR 0020).
 
 The bridge hands `bus.contact_requests` to `contacts.accept` and `bus.advert_requests` to
-`advertiser.accept` (ADR 0033).
+`advertiser.accept` (ADR 0033), which hands a request for Enrolling on to `enrolling.request`; at
+each connect, after the managed profile's reports, it hands `enrolling.connected` the radio's key
+and name and whether the profile writes to the radio (`contacts.profile_writes`).
+The advertiser tells Enrolling, its ledger, of each advert's claim at the radio's lock and of what
+became of the gateway's own; Enrolling hands the advertiser its own adverts (`own`), at a request
+that opens the window and at the bridge's status tick (`enrolling.tick`) (ADR 0038).
 
 The radio's events go through one queue, which the bridge hands out (bridge.py).
 """
@@ -67,6 +83,8 @@ from meshcore_home_gateway.contact_manager import ContactManager, firmware_decid
 from meshcore_home_gateway.core.companion import DAY_S
 from meshcore_home_gateway.core.telemetry import LaneFactory
 from meshcore_home_gateway.drafts import Drafts
+from meshcore_home_gateway.enrolling import Enrolling
+from meshcore_home_gateway.findings_board import FindingsBoard
 from meshcore_home_gateway.history import History, Retention
 from meshcore_home_gateway.inbox import Inbox, channel_published, published_channels
 from meshcore_home_gateway.mqtt.client import MqttBus
@@ -101,6 +119,7 @@ from meshcore_home_gateway.state import (
     ContactDeviceRecords,
     CountsRecord,
     CurrentDocuments,
+    EnrollingRecord,
     ForgetJournal,
     JsonStateFile,
     ProfileRecords,
@@ -292,6 +311,40 @@ def _hear_forgets(
     observer.on_forget.append(inbox.forgotten)
 
 
+def _manage(
+    config: Config,
+    topics: Topics,
+    bus: Bus,
+    observer: Observer,
+    enrolling: Enrolling,
+    *,
+    records: AnnouncedComponents | None,
+    protected: frozenset[str],
+    monotonic: Callable[[], float],
+    wall_clock: Callable[[], float],
+) -> ManageEntities | None:
+    """Home Assistant's controls that add contacts, with discovery on; they hear of the nodes
+    heard and of Enrolling's window, whose opening and closing change the options at once (the
+    table above)."""
+    if not config.homeassistant.discovery:
+        return None
+    manage = ManageEntities(
+        config,
+        topics,
+        bus,
+        observer.mesh,
+        records=records,
+        protected=protected,
+        monotonic=monotonic,
+        wall_clock=wall_clock,
+        connected=lambda: bus.connected,
+        window_since=enrolling.window_since,
+    )
+    observer.on_nodes.append(manage.nodes_changed)
+    enrolling.on_window.append(lambda: manage.nodes_changed(True))
+    return manage
+
+
 def _contacts(
     config: Config,
     observer: Observer,
@@ -308,6 +361,56 @@ def _contacts(
     )
     observer.on_old_positions.append(contacts.old_positions)
     return contacts
+
+
+def _hear_enrolling(
+    observer: Observer,
+    enrolling: Enrolling,
+    contacts: ContactManager,
+    poller: TelemetryPoller | None,
+) -> None:
+    """The devices added during a window of Enrolling (ADR 0038): listed from the contact
+    manager's adds, kept with their contacts' documents, asked again by the poller."""
+    observer.on_contacts.append(enrolling.contacts_read)
+    observer.on_document.append(lambda topic, doc: observe(enrolling.contact_document, topic, doc))
+    contacts.enrolling_add = enrolling.added
+    enrolling.telemetry = poller
+
+
+def _adverts(
+    bus: Bus,
+    topics: Topics,
+    store: JsonStateFile,
+    radio: RadioLink,
+    outbox: Delivery,
+    *,
+    findings: FindingsBoard,
+    observer: Observer,
+    contacts: ContactManager,
+    poller: TelemetryPoller | None,
+    monotonic: Callable[[], float],
+    wall_clock: Callable[[], float],
+) -> tuple[Enrolling, Advertiser]:
+    """Enrolling and the advertiser, which hand each other the gateway's own adverts and what
+    became of them (ADR 0038). Enrolling first: it keeps the adverts' times across a restart,
+    from which the advertiser starts its 10 minutes. The findings board hears of a new radio
+    key, Enrolling of the contacts added during a window (the table above)."""
+    enrolling = Enrolling(
+        EnrollingRecord(store), bus, topics, monotonic=monotonic, wall_clock=wall_clock
+    )
+    enrolling.on_key_changed.append(findings.radio_key)
+    advertiser = Advertiser(
+        bus,
+        topics,
+        radio=radio,
+        outbox=outbox,
+        ledger=enrolling,
+        monotonic=monotonic,
+        wall_clock=wall_clock,
+    )
+    enrolling.adverts = advertiser
+    _hear_enrolling(observer, enrolling, contacts, poller)
+    return enrolling, advertiser
 
 
 def transport_for(config: Config) -> Transport:
@@ -425,24 +528,8 @@ def gateway(
             lanes=telemetry_lanes,
             rest_radius_m=float(config.telemetry.rest_radius_m),
         )
-    manage = None  # Home Assistant's controls to add contacts
-    if config.homeassistant.discovery:
-        manage = ManageEntities(
-            config,
-            topics,
-            bus,
-            observer.mesh,
-            records=manage_components,
-            protected=protected,
-            monotonic=monotonic,
-            wall_clock=wall_clock,
-            connected=lambda: bus.connected,
-        )
     contacts = _contacts(
         config, observer, events, radio.live, protected=protected, monotonic=monotonic
-    )
-    advertiser = Advertiser(
-        bus, topics, radio=radio, outbox=outbox, monotonic=monotonic, wall_clock=wall_clock
     )
     inbox = Inbox(
         config,
@@ -475,6 +562,30 @@ def gateway(
         wall_clock=wall_clock,
         state_dir=state_dir,
     )
+    enrolling, advertiser = _adverts(
+        bus,
+        topics,
+        ledger.store,
+        radio,
+        outbox,
+        findings=status.findings,
+        observer=observer,
+        contacts=contacts,
+        poller=poller,
+        monotonic=monotonic,
+        wall_clock=wall_clock,
+    )
+    manage = _manage(  # Home Assistant's controls to add contacts
+        config,
+        topics,
+        bus,
+        observer,
+        enrolling,
+        records=manage_components,
+        protected=protected,
+        monotonic=monotonic,
+        wall_clock=wall_clock,
+    )
     announcer = Announcer(
         config,
         topics,
@@ -492,8 +603,6 @@ def gateway(
     # who hears of what: the table above
     if devices is not None:
         observer.on_contacts.append(devices.update)
-    if manage is not None:
-        observer.on_nodes.append(manage.nodes_changed)
     if poller is not None:
         observer.telemetry_state = poller.state_of
         observer.telemetry_interval, observer.telemetry_motion = (
@@ -517,7 +626,13 @@ def gateway(
         devices=devices,
         inbox=inbox,
     )
-    bus.on_connected.extend((announcer.connected, lambda: observe(observer.publish_all)))
+    bus.on_connected.extend(
+        (
+            announcer.connected,
+            lambda: observe(observer.publish_all),
+            lambda: observe(enrolling.republish),
+        )
+    )
     bus.on_stopping.append(lambda: observe(outbox.bus_stopping))
     bus.on_ha_online.append(lambda: announcer.schedule(birth=True))
     bus.on_ha_device.append(announcer.device_message)
@@ -556,6 +671,7 @@ def gateway(
         status=status,
         contacts=contacts,
         advertiser=advertiser,
+        enrolling=enrolling,
         telemetry=poller,
         profile=profile,
         notifier=notifier,

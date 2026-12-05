@@ -886,6 +886,24 @@ class TelemetryPoller:
         """The bridge has a session: the step that finds it comes now, not a STEP_S later."""
         self._wake.set()
 
+    def ask_again(self, key: str) -> None:
+        """Enrolling (ADR 0038): a device added during the open window advertised. Unless it
+        answered since it was added or included, the schedule asks it at once, by flood also
+        within its own flood gap, once; the task wakes."""
+        self._scheduler.ask_again(key, self._mono())
+        self._wake.set()
+
+    def end_asking_again(self) -> None:
+        """Enrolling's window closed: ADR 0018's flood gap holds again for its devices."""
+        self._scheduler.end_asking_again()
+
+    def asked_at(self, key: str) -> float | None:
+        """When the radio last sent the contact a telemetry request (the wall clock), from the
+        schedule, which keeps it across a restart; None before the first (`enrolling`'s
+        `asked_at`)."""
+        at = self._scheduler.polled_at(key)
+        return None if at is None else self._wall() - max(0.0, self._mono() - at)
+
     def _late(self, key: str, event: TelemetryReceived) -> None:
         self._held.append((key, event))
         self._wake.set()

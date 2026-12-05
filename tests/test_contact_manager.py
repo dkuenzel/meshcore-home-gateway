@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import struct
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -25,6 +26,7 @@ from meshcore_home_gateway.core.contacts import HeardNodes
 from meshcore_home_gateway.core.mesh import AdvertCheck, Heard, Node
 from meshcore_home_gateway.core.telemetry import Answer
 from meshcore_home_gateway.core.text import CONTACT_NAME_BYTES, contact_name
+from meshcore_home_gateway.enrolling import Enrolling
 from meshcore_home_gateway.history import History
 from meshcore_home_gateway.mqtt import manage_entities
 from meshcore_home_gateway.mqtt.topics import Topics
@@ -1436,6 +1438,233 @@ def test_a_bug_behind_the_exclusion_still_ends_the_request(
         "excluded",
         "not_forgotten",
     )
+
+
+# --- a device added during an Enrolling window (ADR 0038) ---------------------------------------
+
+ENROLLING = f"{ROOT}/enrolling"
+
+
+def enrolled(bus: FakeBus) -> list[str]:
+    """The keys of the devices the last `enrolling` document lists as added during the window."""
+    return [entry["key"] for entry in bus.payloads(ENROLLING)[-1]["added"]]
+
+
+def household(path: Path, *, ask_household: bool = True) -> Callable[[FakeBus], Observer]:
+    """An observer whose exclusions are kept in `path`, with `[telemetry] ask = "household"`
+    unless `ask_household` is False."""
+
+    def observer(bus: FakeBus) -> Observer:
+        exclusions = TelemetryExclusions(path, household=ask_household)
+        return Observer(
+            bus, Topics("meshcore", "radio1"), exclusions=exclusions, wall_clock=lambda: NOW
+        )
+
+    return observer
+
+
+async def add_in_window(
+    bridge: Any,
+    bus: FakeBus,
+    radio: EmulatedRadio,
+    node: EmulatedContact = DAVE,
+    *,
+    window: bool = True,
+) -> dict[str, Any]:
+    """`node` heard, a window opened (with `window`), then added on a request: its `added`
+    event, once the worker has finished with the request."""
+    await heard(bus, radio, node)
+    if window:
+        bridge.enrolling.request("on", "w1")
+    request(bus, "add", {"contact": node.public_key.hex(), "id": "t1"})
+    added = await result(bus, "t1")
+    request(bus, "add", {"contact": ALICE_KEY, "id": "next"})  # the worker's next request
+    await result(bus, "next")
+    return added
+
+
+def enrolment_events(bus: FakeBus) -> list[dict[str, Any]]:
+    return [e for e in bus.payloads(f"{ROOT}/contact") if e["request"] == "enrolling"]
+
+
+def test_a_device_added_during_a_window_is_included_and_due_at_once(tmp_path: Path) -> None:
+    """With `ask = "household"` a new contact is not asked until the household includes it. One
+    the household adds while a window is open is included at once, as `telemetry` `on` would:
+    stored, then the `contact` event `included` with the request `enrolling` and the add's id,
+    after the add's own `added`. The poller hears of it, so it is due at once."""
+    path = tmp_path / EXCLUSIONS_FILE
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+    told: list[tuple[str, bool]] = []
+
+    def observer(bus: FakeBus) -> Observer:
+        found = household(path)(bus)
+        found.on_telemetry_exclusion.append(lambda key, excluded: told.append((key, excluded)))
+        return found
+
+    async def main() -> None:
+        config = make_config(telemetry=True)
+        async with running(config, radio, tmp_path, observer=observer) as (bridge, bus, _n):
+            added = await add_in_window(bridge, bus, radio)
+            assert (added["event_type"], added["request"]) == ("added", "add")
+            assert enrolment_events(bus) == [
+                {
+                    "event_type": "included",
+                    "key": DAVE_KEY,
+                    "prefix": DAVE_KEY[:12],
+                    "name": "Dave",
+                    "type": "chat",
+                    "request": "enrolling",
+                    "id": "t1",
+                    "reason": None,
+                    "forgotten": None,
+                }
+            ]
+            topic = f"{ROOT}/contact"
+            first = index_of(bus, topic, lambda p: b'"added"' in p)
+            assert first < index_of(bus, topic, lambda p: b'"included"' in p)
+            assert TelemetryExclusions(path, household=True).included == {DAVE_KEY}
+            assert told == [(DAVE_KEY, False)]
+            document = bus.payloads(f"{ROOT}/contacts/{DAVE_KEY}")[-1]
+            assert (document["telemetry_excluded"], document["telemetry_state"]) == (
+                False,
+                "waiting",
+            )
+            assert enrolled(bus) == [DAVE_KEY]
+
+    scenario(main)
+
+
+@pytest.mark.parametrize("case", ["excluded", "repeater", "no_window", "by_itself"])
+def test_a_device_is_included_only_when_the_household_adds_one_it_asks_during_a_window(
+    tmp_path: Path, case: str
+) -> None:
+    """The excluded mark wins: a household that once said "do not ask" is not overruled by a
+    window. A type the gateway does not ask is listed and not included. Outside a window an add
+    is only an add. A contact the radio's table gained by itself, not on a request, is no
+    household's act: neither listed nor included."""
+    path = tmp_path / EXCLUSIONS_FILE
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+    node = RELAY if case == "repeater" else DAVE
+    key = node.public_key.hex()
+
+    async def main() -> None:
+        config = make_config(telemetry=True)
+        async with running(config, radio, tmp_path, observer=household(path)) as (bridge, bus, _n):
+            if case == "excluded":
+                request(bus, "telemetry", {"telemetry": "off", "id": "x1"}, key=key)
+                await result(bus, "x1")
+            if case == "by_itself":
+                bridge.enrolling.request("on", "w1")
+                radio.contacts.append(DAVE)
+                radio.emit(bytes([Push.CONTACTS_FULL]))  # the radio's table changed: read again
+                await bus.wait_for(f"{ROOT}/contact", lambda e: e["event_type"] == "added")
+                request(bus, "add", {"contact": ALICE_KEY, "id": "next"})
+                await result(bus, "next")
+            else:
+                await add_in_window(bridge, bus, radio, node, window=case != "no_window")
+            assert enrolment_events(bus) == []
+            assert enrolled(bus) == ([] if case in ("no_window", "by_itself") else [key])
+            assert TelemetryExclusions(path, household=True).included == set()
+            assert (key in bridge.observer.exclusions.keys) is (case == "excluded")
+
+    scenario(main)
+
+
+@pytest.mark.parametrize("telemetry", [True, False], ids=["ask-all", "telemetry-off"])
+def test_ask_all_and_telemetry_off_still_include_the_device(
+    tmp_path: Path, telemetry: bool
+) -> None:
+    """With `ask = "all"` it is asked anyway, and the event still says so. With telemetry off the
+    mark is kept, as the household's switch keeps it, and nobody is asked."""
+    path = tmp_path / EXCLUSIONS_FILE
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+    observer = household(path, ask_household=not telemetry)
+
+    async def main() -> None:
+        config = make_config(telemetry=telemetry)
+        async with running(config, radio, tmp_path, observer=observer) as (bridge, bus, _n):
+            await add_in_window(bridge, bus, radio)
+            ((event,),) = [enrolment_events(bus)]
+            assert (event["event_type"], event["id"], event["reason"]) == ("included", "t1", None)
+            stored = TelemetryExclusions(path, household=True).included
+            assert stored == (set() if telemetry else {DAVE_KEY})
+            await asyncio.sleep(0.1)
+            assert radio.telemetry_requests == []
+
+    scenario(main)
+
+
+def test_an_inclusion_the_exclusions_file_cannot_take_fails(tmp_path: Path) -> None:
+    """As a `telemetry` `on` would: `failed` with `state_unwritable`, here with the request
+    `enrolling`; the device stays listed."""
+    path = tmp_path / EXCLUSIONS_FILE
+    path.write_bytes(b"{not json")  # unreadable: never written to
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path, observer=household(path)) as (
+            bridge,
+            bus,
+            _n,
+        ):
+            await add_in_window(bridge, bus, radio)
+            ((event,),) = [enrolment_events(bus)]
+            assert (event["event_type"], event["reason"], event["id"]) == (
+                "failed",
+                "state_unwritable",
+                "t1",
+            )
+            assert enrolled(bus) == [DAVE_KEY]
+
+    scenario(main)
+
+
+def test_an_inclusion_beyond_the_bound_of_the_inclusions_is_refused(tmp_path: Path) -> None:
+    """With `ask = "household"` the inclusions are bounded as a `telemetry` `on` finds them
+    (SEC-016): a window does not let adds grow them past 1024 keys. The device stays listed;
+    the event says why it is not asked, and the file stays as it was."""
+    path = tmp_path / EXCLUSIONS_FILE
+    full = sorted(f"{n:064x}" for n in range(1, TelemetryExclusions.LIMIT + 1))
+    path.write_text(json.dumps({"excluded": [], "included": full}), encoding="utf-8")
+    before = path.read_bytes()
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+
+    async def main() -> None:
+        config = make_config(telemetry=True)
+        async with running(config, radio, tmp_path, observer=household(path)) as (bridge, bus, _n):
+            await add_in_window(bridge, bus, radio)
+            ((event,),) = [enrolment_events(bus)]
+            assert (event["event_type"], event["reason"], event["id"], event["key"]) == (
+                "refused",
+                "too_many",
+                "t1",
+                DAVE_KEY,
+            )
+            assert DAVE_KEY not in bridge.observer.exclusions.included
+            assert len(bridge.observer.exclusions.included) == TelemetryExclusions.LIMIT
+            assert path.read_bytes() == before
+            assert enrolled(bus) == [DAVE_KEY]
+
+    scenario(main)
+
+
+def test_a_bug_in_enrolling_leaves_the_adds_result_and_the_worker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(*_: object) -> bool:
+        raise RuntimeError("bug in Enrolling")
+
+    monkeypatch.setattr(Enrolling, "added", broken)
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (bridge, bus, _n):
+            added = await add_in_window(bridge, bus, radio)  # the next request ends too
+            assert (added["event_type"], added["id"]) == ("added", "t1")
+            assert enrolment_events(bus) == []
+
+    scenario(main)
+    assert "bug in Enrolling" in caplog.text
 
 
 # --- the clear of old advert positions (ADR 0035) ------------------------------------------------

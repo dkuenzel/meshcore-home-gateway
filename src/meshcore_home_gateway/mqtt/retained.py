@@ -79,6 +79,7 @@ class RetainedTopics:
                 topics.settings,
                 topics.config,
                 topics.refused_commands,
+                topics.enrolling,
                 topics.counts,
                 topics.update,
                 topics.findings,

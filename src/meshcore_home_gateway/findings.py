@@ -10,9 +10,9 @@ the service or the container), `radio` (the radio itself: its firmware, its rese
 beyond its first 12 digits, a password, a host or an address.
 
 Some codes only the running service can find: why it cannot reach the radio, a restart an
-update waits for, and an update check that has not succeeded since long enough after the
-service's start (`FROM_SERVICE`). `doctor` reads those from the service's `findings` document
-and checks the rest itself.
+update waits for, an update check that has not succeeded since long enough after the service's
+start, and a radio key other than the one of the last connect (`FROM_SERVICE`). `doctor` reads
+those from the service's `findings` document and checks the rest itself.
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ from typing import Final, Literal
 
 from meshcore_home_gateway import config_checks
 from meshcore_home_gateway.config import Config
+from meshcore_home_gateway.core import clock
 from meshcore_home_gateway.health import DISK_LOW_MB
 from meshcore_home_gateway.texts import Text
 
@@ -37,7 +38,9 @@ Value = str | int
 
 WARNING: Final = "warning"
 PROBLEM: Final = "problem"
-CLOCK_OFF_S: Final = 60.0  # a radio clock this far off the host's is worth a word (SEC-002)
+# a radio clock further off the host's is worth a word (SEC-002); the bound of core.clock, which
+# the dashboard takes from here
+CLOCK_OFF_S: Final = clock.CLOCK_OFF_S
 UPGRADER: Final = Path("/usr/bin/unattended-upgrade")  # installed by the installer (OPS-001)
 APT_CONFIG: Final = Path("/usr/bin/apt-config")
 # what apt's daily job reads (apt.systemd.daily): it updates the package lists, then runs
@@ -47,6 +50,7 @@ REBOOT_REQUIRED: Final = Path("/run/reboot-required")  # Debian: an update waits
 KEY_DIGITS: Final = 12  # of a key, a finding names its first 12 hex digits only
 UPDATE_CHECK_LATE_S: Final = 72 * 3600.0  # three daily update checks (ADR 0039, amended)
 _ERROR: Final = re.compile(r"[a-z][a-z0-9_]{0,39}")  # the update check's: network, http_403
+_KEY_PREFIX: Final = re.compile(rf"[0-9a-f]{{{KEY_DIGITS}}}")  # as the gateway publishes it
 
 # every code with its level, where to fix it and the names of its values; a code keeps its
 # meaning within a major version (ADR 0040)
@@ -73,12 +77,20 @@ CODES: Final[Mapping[str, tuple[Level, Where, tuple[str, ...]]]] = {
     "radio_link_contested": (WARNING, "radio", ()),
     "radio_replugged": (PROBLEM, "host", ()),
     "radio_download_mode": (PROBLEM, "radio", ()),
+    "radio_key_changed": (WARNING, "meshcore_app", ("key",)),
 }
 PLACES: Final[tuple[Where, ...]] = ("gateway", "installer", "host", "radio", "meshcore_app")
-# the codes only the running service can find, in its link to the radio, in what it loaded and
-# since its start; doctor takes them from the service's `findings` document
+# the codes only the running service can find, in its link to the radio, in what it loaded, since
+# its start and against the radio's last connect; doctor takes them from the service's `findings`
+# document
 FROM_SERVICE: Final = frozenset(
-    {"update_waits_for_restart", "radio_replugged", "radio_download_mode", "update_check_failing"}
+    {
+        "update_waits_for_restart",
+        "radio_replugged",
+        "radio_download_mode",
+        "update_check_failing",
+        "radio_key_changed",
+    }
 )
 
 
@@ -354,11 +366,34 @@ def _update_check_failing(error: str) -> Finding:
     return Finding("update_check_failing", text, {"error": error})
 
 
+def radio_key(changed: str | None) -> list[Finding]:
+    """The radio has another key than at the last connect (ADR 0038): a factory reset, a replaced
+    radio, or a host that poses as the radio over TCP (threat model T5). `changed` is the new
+    key's first 12 digits while the finding lasts, from the connect that found it until a window
+    of Enrolling opens, at most 7 days (core.enrolling.changed_key); None: none. Every companion
+    keeps the old key as a contact, so the household fixes it in each one's MeshCore app."""
+    if changed is None:
+        return []
+    # Translators: security text (docs/translations.md): the radio's key changed; {key} is its
+    # first 12 hex digits. Enrolling is the name of the gateway's mode in which the radio
+    # announces itself to new devices for a while, as its switch in Home Assistant names it;
+    # translate all of it, add nothing
+    text = Text(
+        "the radio has a new key ({key}…), which the household's companions do not know: if it "
+        "was reset or replaced on purpose, open Enrolling, so that they add this home again, and "
+        "add them to the radio again (docs/companions.md); if nobody did, first check which "
+        "radio the gateway reaches: over TCP another host can pose as the radio",
+        key=changed,
+    )
+    return [Finding("radio_key_changed", text, {"key": changed})]
+
+
 def from_service(document: object) -> list[Finding]:
     """The findings of the service's `findings` document that only the running service can find
     (`FROM_SERVICE`), for `doctor`: so that its report and the household's dashboard say the same
     (ADR 0040). Nothing for a document it cannot read, nor for an entry whose code is no text,
-    nor for a failing update check whose error is no code."""
+    nor for a failing update check whose error is no code, nor for a new radio key that is not
+    12 hex digits."""
     entries = document.get("findings") if isinstance(document, Mapping) else None
     named = {
         entry["code"]: entry.get("values")
@@ -372,4 +407,8 @@ def from_service(document: object) -> list[Finding]:
     error = values.get("error") if isinstance(values, Mapping) else None
     if isinstance(error, str) and _ERROR.fullmatch(error):
         found.append(_update_check_failing(error))
+    values = named.get("radio_key_changed")
+    key = values.get("key") if isinstance(values, Mapping) else None
+    if isinstance(key, str) and _KEY_PREFIX.fullmatch(key):
+        found += radio_key(key)
     return found

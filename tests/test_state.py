@@ -4,6 +4,7 @@ import dataclasses
 import json
 import logging
 import os
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,7 @@ from meshcore_home_gateway.core.commands import (
     Refusal,
 )
 from meshcore_home_gateway.core.companion import Record
+from meshcore_home_gateway.core.enrolling import Stored
 from meshcore_home_gateway.core.mesh import AdvertCheck
 from meshcore_home_gateway.core.telemetry import Saved, SavedContact
 from meshcore_home_gateway.state import (
@@ -31,6 +33,7 @@ from meshcore_home_gateway.state import (
     ContactDeviceRecords,
     CurrentDocuments,
     DeviceRecord,
+    EnrollingRecord,
     ForgetJournal,
     JsonStateFile,
     OutboxRecords,
@@ -1166,6 +1169,133 @@ def test_invalid_kept_messages_are_skipped_with_a_warning(
         messages, _ = OutboxRecords(JsonStateFile(path)).take(1.0)
     assert messages == [SavedMessage("b", "alerts", "y", None, 2.0, None, 0)]
     assert "invalid messages of the last stop skipped, 1 kept" in caplog.text
+
+
+# --- Enrolling (ADR 0038) -----------------------------------------------------------------------
+
+ENROLLED = Stored(
+    started_at=1_796_378_400.0,
+    until=1_796_380_200.0,
+    id="cli-1a2b3c4d",
+    adverts=(1_796_378_401.2,),
+    advert_at=1_796_378_401.2,
+    added=((A, 1_796_378_800.4),),
+    radio_key=B,
+    radio_name="Gateway",
+    name_advert="Gateway",
+    key_changed_at=1_796_378_000.0,
+)
+ENROLLED_SECTION: dict[str, Any] = {
+    "started_at": 1_796_378_400.0,
+    "until": 1_796_380_200.0,
+    "id": "cli-1a2b3c4d",
+    "adverts": [1_796_378_401.2],
+    "advert_at": 1_796_378_401.2,
+    "added": [[A, 1_796_378_800.4]],
+    "radio_key": B,
+    "radio_name": "Gateway",
+    "name_advert": "Gateway",
+    "key_changed_at": 1_796_378_000.0,
+}
+
+
+def test_the_enrolling_section_round_trips_in_the_records_form(tmp_path: Path) -> None:
+    """Wall times, the radio's key and name, the keys added; no position."""
+    path = tmp_path / "state.json"
+    record = EnrollingRecord(JsonStateFile(path))
+    assert record.load() == Stored()  # none yet
+    assert record.save(ENROLLED)
+    assert JsonStateFile(path).load()["enrolling"] == ENROLLED_SECTION
+    assert EnrollingRecord(JsonStateFile(path)).load() == ENROLLED
+    nameless = replace(ENROLLED, radio_name="", name_advert=None, id=None)  # a radio without one
+    assert record.save(nameless)
+    assert EnrollingRecord(JsonStateFile(path)).load() == nameless
+    assert record.save(Stored())
+    assert EnrollingRecord(JsonStateFile(path)).load() == Stored()
+
+
+def test_the_enrolling_section_keeps_12_adverts_and_16_devices_on_save_and_on_load(
+    tmp_path: Path,
+) -> None:
+    """The newest adverts and the first devices, which are the newest."""
+    path = tmp_path / "state.json"
+    keys = [f"{n:064x}" for n in range(20)]
+    many = replace(
+        ENROLLED,
+        adverts=tuple(float(n) for n in range(15)),
+        added=tuple((key, float(n)) for n, key in enumerate(keys)),
+    )
+    assert EnrollingRecord(JsonStateFile(path)).save(many)
+    raw = JsonStateFile(path).load()["enrolling"]
+    assert raw["adverts"] == [float(n) for n in range(3, 15)]
+    assert raw["added"] == [[key, float(n)] for n, key in enumerate(keys[:16])]
+    raw["adverts"] = [14, *range(14)]
+    raw["added"] = [[key, n] for n, key in enumerate(keys)]
+    JsonStateFile(path).save({"enrolling": raw})
+    loaded = EnrollingRecord(JsonStateFile(path)).load()
+    assert loaded.adverts == tuple(float(n) for n in range(3, 15))
+    assert loaded.added == tuple((key, float(n)) for n, key in enumerate(keys[:16]))
+
+
+@pytest.mark.parametrize(
+    "section",
+    [
+        [],
+        "on",
+        {key: value for key, value in ENROLLED_SECTION.items() if key != "name_advert"},
+        {**ENROLLED_SECTION, "until": "soon"},
+        {**ENROLLED_SECTION, "until": None},
+        {**ENROLLED_SECTION, "started_at": float("nan")},
+        {**ENROLLED_SECTION, "advert_at": float("inf")},
+        {**ENROLLED_SECTION, "key_changed_at": True},
+        {**ENROLLED_SECTION, "adverts": [1.0, float("nan")]},
+        {**ENROLLED_SECTION, "adverts": "1.0"},
+        {**ENROLLED_SECTION, "added": {A: 1.0}},
+        {**ENROLLED_SECTION, "id": 5},
+        {**ENROLLED_SECTION, "id": "x" * 65},
+        {**ENROLLED_SECTION, "radio_key": "A1" * 32},
+        {**ENROLLED_SECTION, "radio_name": ["Gateway"]},
+        {**ENROLLED_SECTION, "radio_name": "x" * 65},
+        {**ENROLLED_SECTION, "name_advert": 1},
+    ],
+)
+def test_an_enrolling_section_that_cannot_be_read_counts_as_none(
+    tmp_path: Path, section: object
+) -> None:
+    """No window and nothing due, so it cannot cause an advert (ADR 0038)."""
+    path = tmp_path / "state.json"
+    JsonStateFile(path).save({"enrolling": section})
+    assert EnrollingRecord(JsonStateFile(path)).load() == Stored()
+
+
+def test_an_added_device_that_is_no_key_and_time_is_left_out(tmp_path: Path) -> None:
+    path = tmp_path / "state.json"
+    added = [[A, 1.0], ["A1" * 32, 2.0], ["a1", 3.0], [B, "x"], [B], "x", ["c3" * 32, float("inf")]]
+    JsonStateFile(path).save({"enrolling": {**ENROLLED_SECTION, "added": [*added, [B, 4], [B, 5]]}})
+    assert EnrollingRecord(JsonStateFile(path)).load().added == ((A, 1.0), (B, 4.0))
+
+
+def test_the_enrolling_section_is_put_without_a_write_and_saved_at_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """put() for the claim, whose write is the charge's; save() for a request. A save that
+    cannot be written says so, and the section put back is the one the next write stores."""
+    path = tmp_path / "state.json"
+    store = JsonStateFile(path)
+    record = EnrollingRecord(store)
+    writes = counted_writes(monkeypatch)
+    record.put(ENROLLED)
+    assert (writes, record.load()) == ([], ENROLLED)
+    assert store.flush()
+    assert writes == ["state.json"]
+    claimed = replace(ENROLLED, adverts=(*ENROLLED.adverts, 1_796_379_001.0))
+    with monkeypatch.context() as patch:
+        attempts = read_only_disk(patch)
+        assert not record.save(claimed)
+        assert (attempts, record.load()) == (["state.json"], claimed)
+        record.put(ENROLLED)  # the claim withdrawn
+    assert store.flush()
+    assert EnrollingRecord(JsonStateFile(path)).load() == ENROLLED
 
 
 # --- telemetry exclusions -------------------------------------------------------------------------

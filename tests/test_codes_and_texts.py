@@ -101,6 +101,7 @@ WORDED: dict[str, Worded] = {
     "advert:event_type": Worded((Near("event.@gw@_advert", "step"),)),
     "advert:reason": Worded((Macro("cause"),), extra=frozenset({"table_full"}), why="rule 2"),
     "contact:event_type": Worded((Macro("what"),)),
+    "enrolling:advert_waiting": Worded((Macro("waits"),)),
     "contacts/<key>:telemetry_state": Worded((Macro("telemetry"),)),
     "contacts/<key>:type": Worded((Macro("node"),)),
     "delivery:event_type": Worded(
@@ -148,6 +149,7 @@ WORDED: dict[str, Worded] = {
 # the lists no reader words, each with why
 UNWORDED: dict[str, str] = {
     "availability": "Home Assistant's availability of every entity; the cards say offline",
+    "advert:source": AUTOMATIONS,
     "contact:request": AUTOMATIONS,
     "contacts/<key>:flags": "the radio's flags; Contacts words the ones that matter as problems",
     "findings:findings.level": "a finding's words say what to do; the level orders and colours",
@@ -357,7 +359,8 @@ def _every_finding(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[find
     state = {"radio_clock_offset_s": 120.0, "radio_link_contested": True, "firmware": "v1"}
     found += findings.radio(state, {"manage_reason": "untested_firmware"})
     found += findings.radio({"radio_clock_offset_s": -90.0}, None)
-    entries = [{"code": code, "values": {"error": "network"}} for code in findings.FROM_SERVICE]
+    values = {"error": "network", "key": "0123456789ab"}  # a failing check, a new radio key
+    entries = [{"code": code, "values": values} for code in findings.FROM_SERVICE]
     found += findings.from_service({"findings": entries})
     return found
 

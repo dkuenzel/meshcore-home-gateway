@@ -226,6 +226,10 @@ class App:
         request = codec.set_other_params(manual_add, telemetry_modes, int(share_position))
         await self.ok(request, "other settings")
 
+    async def set_name(self, name: str) -> None:
+        """The node's name, which its adverts carry."""
+        await self.ok(codec.set_advert_name(name), "name")
+
     async def set_var(self, name: str, value: str) -> None:
         await self.ok(bytes([SET_CUSTOM_VAR]) + f"{name}:{value}".encode(), f"set {name}")
 

@@ -231,9 +231,9 @@ its rule; the shipped template breaks none of them.
    `<table role="presentation" width="100%">` elements, or into the `data` attribute of an
    `<ha-qr-code>` element without content.
 2. A mapping macro (`said`, `mark`, `why`, `what`, `telemetry`, `status`, `profile`, `part`,
-   `place`, `problem`, `mon`, `kind`, `audience`, `node`, `cause`) gives each branch a text, an
-   unknown value through `m()`, and has a branch for each value of the gateway's list where there
-   is one.
+   `place`, `problem`, `mon`, `kind`, `audience`, `node`, `cause`, `waits`) gives each branch a
+   text, an unknown value through `m()`, and has a branch for each value of the gateway's list
+   where there is one.
 3. A condition holds no marker and no `m()`, and never `has_value()`. The entity ID of a contact
    appears only inside a card or row whose template condition tests, for that entity, that it
    exists, that it is not `unavailable`, its device's `via_device_id` and `serial_number`; for a

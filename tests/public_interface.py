@@ -63,6 +63,7 @@ from meshcore_home_gateway.core import lpp, profile
 from meshcore_home_gateway.core import settings as registry
 from meshcore_home_gateway.core.commands import Rejection
 from meshcore_home_gateway.core.contacts import Contact, ContactBook
+from meshcore_home_gateway.core.enrolling import Stored
 from meshcore_home_gateway.core.lpp import Named
 from meshcore_home_gateway.core.mesh import (
     NODE_TYPES,
@@ -132,6 +133,7 @@ from meshcore_home_gateway.radio.session import CompanionSession, default_sessio
 from meshcore_home_gateway.state import (
     CommandLedger,
     ContactDeviceRecords,
+    EnrollingRecord,
     JsonStateFile,
     ProfileRecords,
 )
@@ -659,6 +661,8 @@ async def _published(tmp: Path) -> tuple[_Paho, _Paho]:
     # (HOLD_S, here 0) ends: the device with the gateway's node alone
     await asyncio.sleep(0.01)
     store = JsonStateFile(tmp / "state.json")
+    # an Enrolling window open, with a device added during it (ADR 0038), a contact throughout
+    EnrollingRecord(store).put(Stored(started_at=T - 60, until=T + 1740, added=((KEY, T - 30),)))
     records = ContactDeviceRecords(store)
     devices = ContactDevices(config, topics, bus, records, wall_clock=lambda: T)
     bridge = gateway(
@@ -787,18 +791,37 @@ async def _published(tmp: Path) -> tuple[_Paho, _Paho]:
     for state in (b"off", b"on"):  # excluded, included
         bridge._contacts.accept(ContactRequest("telemetry", state, retained=False, key=KEY))
     bridge._contacts.accept(ContactRequest("telemetry", b"off", retained=True, key=KEY))  # refused
+    # an add whose result came during the window: the device included, with the request
+    # `enrolling` (ADR 0038)
+    bridge._contacts._enrolled(Job("add", KEY, "id", "key", "Alice"))
     # an advert request as any client publishes it, refused without a radio; an advert sent and
-    # one the radio refused, as the worker reports them (ADR 0033)
+    # one the radio refused, as the worker reports them, of a request (ADR 0033) and of each of
+    # the gateway's own (ADR 0038)
     client.on_message(
         client, None, SimpleNamespace(topic=topics.advert_request, payload=b"send", retain=False)
     )
     await asyncio.sleep(0)  # the request reaches the event loop
     bridge.advertiser.accept(bus.advert_requests.get_nowait())
-    for kind, reason in (("sent", None), ("failed", "table_full")):
-        advert = views.self_advert_event(
-            kind, "id", reason=reason, name="Gateway", airtime_s=1.2, next_at=T + 600
-        )
-        bridge.advertiser._publish(advert)
+    # a request for Enrolling, taken: its outcome is the `enrolling` document, whose advert waits
+    # for the radio (ADR 0038)
+    enrolling = b'{"enrolling": "extend", "id": "id"}'
+    client.on_message(
+        client, None, SimpleNamespace(topic=topics.advert_request, payload=enrolling, retain=False)
+    )
+    await asyncio.sleep(0)
+    bridge.advertiser.accept(bus.advert_requests.get_nowait())
+    for source in views.ADVERT_SOURCES:
+        for kind, reason in (("sent", None), ("failed", "table_full")):
+            advert = views.self_advert_event(
+                kind,
+                "id",
+                source=source,
+                reason=reason,
+                name="Gateway",
+                airtime_s=1.2,
+                next_at=T + 600,
+            )
+            bridge.advertiser._publish(advert)
     events = asyncio.create_task(bridge._event_loop())
     added = Job("add", KEY_N, "id", "key", "Relay", NodeType.REPEATER)
     await _until(events, bridge._contacts._write(session, added, _refused_write()))  # failed
@@ -894,13 +917,16 @@ def _vocabularies(published: Sequence[tuple[str, bytes, bool, int]]) -> dict[str
     _within(reasons, _emitted(published, "state", "telemetry_reason"), PAUSE_REASONS)
     _within(event_states, {*EVENT_STATES}, STATES)  # an event carries a contact's state
     _within(event_states, _emitted(published, "telemetry", "state"), EVENT_STATES)
-    advert_reasons = "advert:reason"
+    advert_reasons, advert_sources = "advert:reason", "advert:source"
     radio_refusals = [*(code.name.lower() for code in ErrorCode), "disabled"]  # codec.Err.name
     _within(
         advert_reasons,
         _emitted(published, "advert", "reason"),
         [*views.SELF_ADVERT_REASONS, *radio_refusals],
     )
+    _within(advert_sources, _emitted(published, "advert", "source"), views.ADVERT_SOURCES)
+    waiting = "enrolling:advert_waiting"
+    _within(waiting, _emitted(published, "enrolling", "advert_waiting"), views.ADVERT_WAITING)
     return emitted | {
         "delivery:event_type": [state.value for state in DeliveryState],
         "received:event_type": [kind.value for kind in MessageKind],
@@ -930,6 +956,8 @@ def _vocabularies(published: Sequence[tuple[str, bytes, bool, int]]) -> dict[str
         reasons: list(PAUSE_REASONS),
         event_states: list(EVENT_STATES),
         advert_reasons: list(views.SELF_ADVERT_REASONS),
+        advert_sources: list(views.ADVERT_SOURCES),
+        waiting: list(views.ADVERT_WAITING),
         # ADR 0040: every code and where to fix it (each code's values: docs/mqtt-api.md)
         "findings:findings.code": list(findings.CODES),
         "findings:findings.level": sorted({level for level, _, _ in findings.CODES.values()}),

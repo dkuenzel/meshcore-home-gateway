@@ -25,6 +25,7 @@ and no closed lists of values: this page stays normative.
 | `counts` | gateway → | yes | JSON: what the gateway did, counted across restarts ([activity counters](#activity-counters-counts)) |
 | `update` | gateway → | yes | JSON: the installed version and a newer one, which the daily check found ([update](#update-update)) |
 | `findings` | gateway → | yes | JSON: what is easily missed, as codes, each with where to fix it ([findings](#findings-findings)) |
+| `enrolling` | gateway → | yes | JSON: the window of *Enrolling* and the gateway's own adverts ([Enrolling](#enrolling-advertsend-with-enrolling-and-enrolling)) |
 | `contacts` | gateway → | yes | JSON index of the radio's contact table |
 | `contacts/<key>` | gateway → | yes | JSON per contact, `<key>` its full public key in lower-case hex; cleared (empty retained message) when the contact leaves the table |
 | `contacts/<key>/send` | → gateway | must not be | UTF-8 text for a companion in the contact table |
@@ -32,7 +33,7 @@ and no closed lists of values: this page stays normative.
 | `add_contact` | → gateway | must not be | a public key, contact link or contact card, or JSON `{"contact": "…", "id": "…"}`: add a contact to the radio |
 | `contacts/<key>/telemetry` | → gateway | must not be | `on` or `off`, or JSON `{"telemetry": "off", "id": "…", "forget": true}`: ask a companion for its telemetry, or exclude it ([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)) |
 | `contacts/<key>/received` | gateway → | no | the `received` events of messages from that contact |
-| `advert/send` | → gateway | must not be | any payload, or JSON `{"id": "…"}`: make the radio send its advert once to the radios in direct range, zero hop ([advert nearby](#advert-nearby-advertsend-and-advert)) |
+| `advert/send` | → gateway | must not be | any payload, or JSON `{"id": "…"}`: make the radio send its advert once to the radios in direct range, zero hop ([advert nearby](#advert-nearby-advertsend-and-advert)); JSON `{"enrolling": "on", "id": "…"}` (`on`, `extend` or `off`): open, extend or close the window of *Enrolling* ([Enrolling](#enrolling-advertsend-with-enrolling-and-enrolling)) |
 | `nodes` | gateway → | yes | JSON: nodes heard but not added |
 | `history` | gateway → | yes | JSON: the latest messages in and out |
 | `pending` | gateway → | yes | JSON: the messages on their way, accepted and not final yet |
@@ -41,7 +42,7 @@ and no closed lists of values: this page stays normative.
 | `config` | gateway → | yes | JSON: the settings of the configuration in effect, by an allowlist ([configuration](#configuration-config)) |
 | `contact` | gateway → | no | JSON, `event_type` = `added`, `removed`, `forgotten`, `hidden`, `shown`, `excluded`, `included`, `refused`, `failed`, `position_in_advert` or `position_cleared` |
 | `telemetry` | gateway → | no | JSON, `event_type` = `answered` or `unanswered`: a companion answers again or stopped answering ([telemetry events](#telemetry-events-telemetry)) |
-| `advert` | gateway → | no | JSON, `event_type` = `sent`, `refused` or `failed`: what became of an advert request; adverts heard are `node` events and the `nodes` document |
+| `advert` | gateway → | no | JSON, `event_type` = `sent`, `refused` or `failed`: what became of an advert request, of the gateway's own advert, or of a refused request for *Enrolling*; adverts heard are `node` events and the `nodes` document |
 | `node` | gateway → | no | JSON, `event_type` = `new`: a node heard for the first time |
 | `setting` | gateway → | no | JSON, `event_type` = `written`, `failed`, `not_taken`, `not_converging` or `drift`: a radio setting of the profile |
 | `homeassistant/show_hidden` | → gateway | must not be | any payload: show the contacts deleted in Home Assistant again |
@@ -518,11 +519,12 @@ Retained; what is easily missed, as codes, each saying where to fix it
 `meshcore-home-gateway doctor`, which prints them in the command line's language; a front end
 words each code in its own. `doctor` runs the checks itself, except those only the running
 service can make (`radio_replugged`, `radio_download_mode`, `update_waits_for_restart`,
-`update_check_failing`), which it reads from this document. The configuration's findings are
-found at the start, the host's and the update check's at the start and then hourly, the radio's
-with each `state` document; the document goes out when it changed, and with every document after
-a connect to the broker. `doctor` alone checks what needs a login of its own: whether the broker
-takes clients without a user name.
+`update_check_failing`, `radio_key_changed`), which it reads from this document. The
+configuration's findings are found at the start, the host's and the update check's at the start
+and then hourly, the radio's with each `state` document, a new radio key at each connect to the
+radio; the document goes out when it changed, and with every document after a connect to the
+broker. `doctor` alone checks what needs a login of its own: whether the broker takes clients
+without a user name.
 
 ```json
 {"checked_at": "2026-12-03T09:00:00+00:00", "total": 1, "truncated": false,
@@ -564,6 +566,7 @@ takes clients without a user name.
 | `radio_link_contested` | radio | | another client took the radio's TCP link in the last hour |
 | `radio_replugged` | host | | the radio was plugged in again and got another device number, which the container gets when it starts again (a problem) |
 | `radio_download_mode` | radio | | an ESP32 radio restarted into its download mode and waits for a firmware upload, until it answers again (a problem) |
+| `radio_key_changed` | meshcore_app | `key` | the radio has another key than at its last connect, `key` its first 12 digits: a factory reset, a replaced radio, or a host that poses as the radio over TCP. The household's companions know the old key: each adds this home again during *Enrolling* ([below](#after-a-new-name-after-a-new-key)). No advert announces the new key by itself. Until a window of *Enrolling* opens, at most 7 days from the change, also across a restart |
 
 ## Contacts: `contacts` and `contacts/<key>`
 
@@ -1000,7 +1003,10 @@ stored text ends in no event, its outcome is the draft published back.
 the results of contact requests (`refused`, `failed`, and `added` or `removed` with `request` and
 `id`; see [managing contacts](#managing-contacts-add_contact-and-contactskeyremove)), also of
 telemetry requests (`excluded`, `included`, with `request: "telemetry"`; see
-[excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)). `removed` carries
+[excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)), and the inclusion of a
+device the household adds while *Enrolling* is open (`included`, `refused` with `too_many`, or
+`failed` with `state_unwritable`, with `request: "enrolling"` and the add's `id`; see
+[the devices added during a window](#the-devices-added-during-a-window)). `removed` carries
 `forgotten`: `true` when the gateway also forgot the contact, `false` otherwise; `forgotten`, an
 event of its own, reports a former contact the gateway forgot on request (both
 [ADR 0037](decisions/0037-forgetting-a-contact.md)); the other events carry `forgotten: null`.
@@ -1207,7 +1213,7 @@ order; the first check that fails is the `reason` of a `refused` event:
 | `rate_limited` | more than one telemetry request a second, beyond a burst of 30 (every request that got this far counts) |
 | `unknown_contact` | the topic level is not a key as the gateway writes it; for `on`: neither a contact of the table as last read nor an excluded key |
 | `not_a_companion` | the table as last read has the key as a type that is not asked: a repeater or room server, or a sensor unless `[telemetry] ask_types` names sensors |
-| `too_many` | `off` for a key not yet excluded while 1024 keys are; with `ask = "household"`, `on` for a key not yet included while 1024 keys are |
+| `too_many` | `off` for a key not yet excluded while 1024 keys are; with `ask = "household"`, `on` for a key not yet included while 1024 keys are, which also holds for a device added during a window of *Enrolling* ([below](#the-devices-added-during-a-window)) |
 
 Then, at once: the exclusion is stored, the contact's document (if it is on the radio) and the
 index are published, the history's rows are deleted if `forget` asks so, and the event follows. It
@@ -1221,6 +1227,10 @@ has them (`null` for a key not on the radio):
 | `excluded` | `not_forgotten` | in effect, but `forget` found no history it could write (broken, or of a newer version; with `[history] enabled = false`, a file left that cannot be used or written). It comes before `not_saved`: if the exclusion is not stored yet either, the gateway writes it again as for `not_saved` (the log says when) |
 | `included` | `null` | stored |
 | `failed` | `state_unwritable` | `on` could not be stored, or the file cannot be read: nothing changed, the contact stays excluded |
+
+A device the household adds while a window of *Enrolling* is open is included by itself, with an
+event whose `request` is `enrolling`
+([the devices added during a window](#the-devices-added-during-a-window)).
 
 A repeated request gives the same event again, except `on` for a key that is not on the radio:
 once it is no longer excluded, a repeat is refused `unknown_contact`. The file is written only
@@ -1267,15 +1277,18 @@ range: zero hop, so no repeater passes it on, and never with a position
 ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)). The advert
 carries the radio's name, its public key and its clock, signed with its key. A companion in range
 that has the gateway as a contact shows its current name from then on: a node keeps a contact's
-name until an advert newer than the one it stored brings another, and the radio sends none by
-itself. One that does not have it lists it among the nodes it heard, so its owner can add the
-gateway without the QR code, after comparing the key. Repeaters keep no companion's advert, and
-nothing confirms that anyone heard it. Adverts the radio hears are `node` events and the `nodes`
-document, not this.
+name until an advert newer than the one it stored brings another, which the radio sends only when
+asked to; after its name changed the gateway asks once by itself
+([below](#after-a-new-name-after-a-new-key)). One that does not have it lists it among the nodes
+it heard, so its owner can add the gateway without the QR code, after comparing the key.
+Repeaters keep no companion's advert, and nothing confirms that anyone heard it. Adverts the radio
+hears are `node` events and the `nodes` document, not this.
 
 The request takes any payload of at most 1 KiB, or a JSON object (its first character other than
 a space is `{`) such as `{"id": "x1"}`: the `id` (1 to 64 of `A-Z a-z 0-9 . _ : -`) comes back
-in the event; without one the gateway makes one of 8 hex digits. Other keys are ignored. Home
+in the event; without one the gateway makes one of 8 hex digits. Other keys are ignored, except
+`enrolling`: a JSON object with that key asks for *Enrolling* instead
+([below](#enrolling-advertsend-with-enrolling-and-enrolling)). Home
 Assistant's button *Send advert nearby* publishes `send` at QoS 0
 ([home-assistant.md](home-assistant.md#advert-nearby)); the command line has
 `meshcore-home-gateway advert`. A request published while the gateway is offline is lost (clean
@@ -1299,8 +1312,8 @@ event, and nothing reaches the radio:
 | `untested_firmware` | firmware the gateway is not tested with, also with `radio.profile.manage = "always"`: the advert's route and position are facts of the tested firmware, which the gateway cannot read back |
 | `advert_location` | the radio's advert location policy, as the radio reports it, is not 0: its advert would carry a position (with policy 1 always, 0, 0 included). Also when `radio.profile.manage = "observe"` leaves it as found; the managed profile sets it to 0 ([configuration.md](configuration.md#radioprofile)) |
 | `no_name` | the radio has no name: every node drops an advert without one |
-| `busy` | another request is between its checks and its outcome |
-| `too_soon` | an advert was written to the radio less than 10 minutes ago; `next_at` says when the next may go. The gateway keeps that time in memory only, so a restart allows the next advert at once |
+| `busy` | another advert, a request's or the gateway's own, is between its checks and its outcome |
+| `too_soon` | an advert was written to the radio less than 10 minutes ago, of any source; `next_at` says when the next may go. The gateway stores that time, so the 10 minutes hold across a restart ([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)) |
 | `messages_waiting` | a message is queued or being delivered: the radio is half-duplex, and messages have the first claim on the airtime budget |
 | `airtime_budget` | the message budget cannot pay the advert's estimated time on air at once and still hold one long message beside it, so that an alert after it goes out at once. Where the advert and a long message do not fit into the burst together, no advert goes: with `burst_s` set too small until it is raised, and with the burst the gateway derives only at the slowest presets, where the cap holds it at `budget_s_per_hour`. The log names the `burst_s` that holds both at each connect ([Radio presets](configuration.md#radio-presets)) |
 | `rate_limited` | the requests that passed these checks asked the radio too often: each reads its clock, also when it is then refused; 10 in a row, then one a minute, as the contact requests' radio work |
@@ -1311,16 +1324,17 @@ event, and nothing reaches the radio:
 other checks. Then the gateway writes `SEND_SELF_ADVERT` without its flood byte
 ([protocol.md](protocol.md#2-commands)). Once the command holds the radio, it checks the radio's
 firmware, its position policy, its name, the 10 minutes, the messages and the budget again (a
-message that came meanwhile goes first), charges the advert's estimated time on air to the airtime budget (the level
-is stored at once) and starts the 10 minutes. The advert carries the radio's clock, which the
-gateway sets from the host's: the host's clock must be right (NTP). A radio clock behind the time
-of an advert a node already has makes that node drop this one; the event still says `sent`.
+message that came meanwhile goes first), stores the advert's time, charges its estimated time on
+air to the airtime budget (both written to the state file at once) and starts the 10 minutes. The
+advert carries the radio's clock, which the gateway sets from the host's: the host's clock must be
+right (NTP). A radio clock behind the time of an advert a node already has makes that node drop
+this one; the event still says `sent`.
 
 ```json
-{"event_type": "sent", "id": "1a2b3c4d", "reason": null, "name": "Gateway",
+{"event_type": "sent", "id": "1a2b3c4d", "source": "request", "reason": null, "name": "Gateway",
  "airtime_ms": 1164, "next_at": "2026-11-13T10:10:00+00:00"}
-{"event_type": "refused", "id": "cli-5e6f7a8b", "reason": "too_soon", "name": null,
- "airtime_ms": null, "next_at": "2026-11-13T10:10:00+00:00"}
+{"event_type": "refused", "id": "cli-5e6f7a8b", "source": "request", "reason": "too_soon",
+ "name": null, "airtime_ms": null, "next_at": "2026-11-13T10:10:00+00:00"}
 ```
 
 Not retained. Every key is always there:
@@ -1329,17 +1343,163 @@ Not retained. Every key is always there:
 | --- | --- |
 | `event_type` | `sent`: the radio answered OK, it queued the advert (it goes on air when the radio's own duty-cycle limit lets it). `refused`: a check said no, nothing was written. `failed`: the advert was written and is not confirmed: the radio refused it, the connection ended, or a bug |
 | `id` | the request's `id`, or the one the gateway made |
+| `source` | `request`: a request on `advert/send`, a press of *Send advert nearby* too, and a request for *Enrolling* that was refused. `enrolling` or `new_name`: the gateway's own advert, during *Enrolling* or once after the radio's name changed ([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)), with an `id` the gateway made. The gateway's own advert passes the checks above after the form, without the requests' `rate_limited`, and goes only once its time is in the state file; it ends in `sent` or `failed` only: why it waits is no event |
 | `reason` | `null` for `sent`; for `refused` a reason of the table above; for `failed` the radio's error name, with which it built no advert and nothing was sent (`table_full`: the radio had no free packet buffer just then; also `unsupported_cmd`, `not_found`, `bad_state`, `file_io_error`, `illegal_arg`, `disabled`, `error_<code>`), `outcome_unknown` (the connection ended after the write: the advert may have gone out) or `internal_error` (a bug; see the log) |
 | `name` | the radio's name the advert carries; `null` unless the advert was written |
 | `airtime_ms` | its estimated time on air, charged to the budget, in milliseconds; `null` while nothing is charged: for `refused`, for a `failed` with the radio's error name (given back) and for an `internal_error` before the charge |
-| `next_at` | ISO 8601 UTC: from when the next advert may go, 10 minutes after the last one written; `null` when none was written in the last 10 minutes of this run |
+| `next_at` | ISO 8601 UTC: from when the next advert may go, 10 minutes after the last one written; `null` when none was written in the last 10 minutes |
 
-An advert that went out, or may have, counts for the budget and starts the 10 minutes: `sent`,
-and a `failed` with `airtime_ms` (`outcome_unknown`, or an `internal_error` after the charge). A
-`failed` with the radio's error name gives its airtime back and starts no 10 minutes: the radio
-built no advert, so the next request may go at once. `refused` counts for neither. `refused` events are limited as those of the
+An advert that went out, or may have, counts for the budget and starts the 10 minutes, whatever
+its source: `sent`, and a `failed` with `airtime_ms` (`outcome_unknown`, or an `internal_error`
+after the charge). A `failed` with the radio's error name gives its airtime back, takes its time
+out of the state file and starts no 10 minutes: the radio built no advert, so the next request
+may go at once. `refused` counts for neither. `refused` events are limited as those of the
 contact requests (20 a second, bursts of 100); the log counts the rest at most once a minute.
 Otherwise every request that is not a copy has exactly one event.
+
+## Enrolling: `advert/send` with `enrolling`, and `enrolling`
+
+*Enrolling* is a household mode that ends by itself
+([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)): while its window
+is open, the radio sends its advert zero hop to the radios in direct range, when the window opens
+and then every 10 minutes, so that a new companion in range can add this home without the QR
+code.
+
+A request is a JSON object on `advert/send` with the key `enrolling`, at most 1 KiB, such as
+`{"enrolling": "on", "id": "cli-1a2b3c4d"}`:
+
+* `on` opens a window of 30 minutes from now; while one is open it changes nothing.
+* `extend` adds 30 minutes to the open window, up to 2 hours after its start (`until_max`);
+  while none is open it opens one, as `on` does.
+* `off` closes the open window at once; while none is open it changes nothing.
+
+Home Assistant's switch *Enrolling* publishes `on` and `off` without an `id`, its button
+*Enrolling: 30 minutes more* `extend`, at QoS 0 ([home-assistant.md](home-assistant.md#enrolling)).
+`meshcore-home-gateway enrolling [on | extend | off]` publishes one at QoS 1 with an `id` such as
+the one above, and prints the document with it, or without an action the one retained
+([design §6.9](design.md#69-command-line)).
+
+It is checked as an advert request is, up to `retained`: `too_large`, `invalid_utf8`,
+`invalid_request` (also for any value other than these three words, or an `id` that is no string
+as for an advert request) and `retained`; then `rate_limited`, more than one request for
+Enrolling a second beyond a burst of 30, as each is written to the state file at once. A refused
+one ends in an `advert` event `refused` with the source `request`. A request taken ends in the
+`enrolling` document with its `id`, or one the gateway made of 8 hex digits, also when it changed
+nothing. A request whose `id` is that of the last request taken, within 10 minutes of it, is a
+copy, such as a QoS 1 resend: it changes nothing, and the document is published again. Requests
+without an `id` are never copies. A window needs no radio to open: one opened while the radio is
+away advertises once it is back.
+
+The window's adverts go through the checks of an advert request from `no_radio` on, without
+`rate_limited`, and end in `advert` events `sent` or `failed` with the source `enrolling`. The
+first goes when the window opens; then one at the gateway's status tick (every minute, or every
+30 s under systemd's watchdog) once 10 minutes have passed since the last advert written to the
+radio, of any source: a press of *Send advert nearby* counts. A window of 30 minutes so sends at
+most 3, one of 2 hours at most 12. The gateway sends at most 12 adverts of its own in any
+24 hours; presses and advert requests do not count. A window that opens with them spent still
+opens, and its adverts wait until the oldest is 24 hours old. Each advert's time is in the state
+file before it goes, so that a restart, even in a loop, never grants one more; while the file
+cannot be written, none goes (`state_file`), and the radio is not asked until a write of the file
+went through again. An attempt the checks refuse is no event: the document's `advert_waiting`
+says why, and the next tick tries again; the reason stays while the next attempt is under way.
+After `clock_unknown` or `clock_ahead`, which follow a read of the radio's clock, and after an
+advert that `failed`, the next attempt waits 10 minutes.
+
+The window ends by itself at `until`. Its times are kept in the state file, so a restart resumes
+it, and the time the gateway was stopped counts: a window whose end passed meanwhile is closed at
+the start, as is one whose end is more than 2 hours ahead of the host's clock. No advert goes
+after the end or after `off`, also none already on its way: the gateway checks again that it is
+due just before it is written. The document says `off` at the first status tick after the end.
+
+```json
+{"state": "on", "id": "cli-1a2b3c4d", "started_at": "2026-12-04T10:00:00+00:00",
+ "until": "2026-12-04T10:30:00+00:00", "until_max": "2026-12-04T12:00:00+00:00",
+ "advert_at": "2026-12-04T10:00:01+00:00", "next_advert_at": "2026-12-04T10:10:01+00:00",
+ "advert_waiting": null, "adverts_24h": 1, "adverts_max_24h": 12,
+ "added": [], "added_total": 0, "truncated": false}
+```
+
+Retained; published when it changes, again for each request taken, and with every document after
+a connect to the broker. The gateway restores it when another client writes it
+([securing the broker](#securing-the-broker)). It stays below 16 KiB and carries no position.
+
+| Key | Value |
+| --- | --- |
+| `state` | `on` while a window is open, else `off` |
+| `id` | the `id` of the last request taken, or the one the gateway made for a request without one; `null` before the first |
+| `started_at`, `until`, `until_max` | the open window or the last one: its start, its end, and the latest end `extend` can reach (2 hours after the start, and at most 2 hours from now); `null` before the first |
+| `advert_at` | the last advert written to the radio, of any source; `null` before the first |
+| `next_advert_at` | while a window is open or an advert after a new name is due: when the gateway's next advert of its own may go, the later of 10 minutes after the last advert (or after an attempt that waits, above) and the time the cap frees one; `null` while nothing holds it back, and when the window ends first |
+| `advert_waiting` | why the gateway's due advert of its own, the window's or the one after a new name, has not gone: `daily_cap`, `state_file` (the state file cannot take its time) or a reason of the advert's table (`no_radio`, `untested_firmware`, `advert_location`, `no_name`, `busy`, `messages_waiting`, `airtime_budget`, `clock_unknown`, `clock_ahead`); `null` otherwise. Never `too_soon`: `next_advert_at` says when the 10 minutes end |
+| `adverts_24h`, `adverts_max_24h` | the gateway's own adverts in the last 24 hours, and the cap, 12 |
+| `added` | the devices added during the open or the last window, newest first, at most 16: `key`, `prefix`, `name`, `type`, `added_at`, `asked_at`, `presence`, `telemetry_state` and `heard_at` ([below](#the-devices-added-during-a-window)) |
+| `added_total`, `truncated` | as in every bounded list |
+
+After a roll back to a version before 2.3.0a4 the document stays retained until it is cleared
+([deployment.md](deployment.md#update-reconfigure-remove)), and such a version takes a request for
+Enrolling, `off` too, as an advert request.
+
+### The devices added during a window
+
+A contact the household adds on a request
+([managing contacts](#managing-contacts-add_contact-and-contactskeyremove), *Add contact* or *Add
+heard node* in Home Assistant, `contacts add`) whose result comes while a window is open is a
+device added during it: the gateway lists it in `added`, the newest first, and writes the list to
+the state file at once. An add outside a window, and a contact the radio's table gained by itself,
+are no such device.
+
+**Included at once.** A device of a type the gateway asks (`[telemetry] ask_types`) is included
+in telemetry, as `on` on `contacts/<key>/telemetry` would: after the add's own `added` comes a
+`contact` event `included` with `request: "enrolling"` and the add's `id`; `refused` with
+`too_many` when, with `[telemetry] ask = "household"`, 1024 keys are included already, the limit
+`on` keeps; or `failed` with `state_unwritable` when `telemetry-excluded.json` cannot take it.
+Either way the device stays listed. A key the household excluded stays excluded, with no event: a
+window does not overrule "do not ask".
+With `[telemetry] ask = "all"` it is asked anyway, and the event still comes; with telemetry off
+the mark is kept, as the switch keeps it, and nobody is asked. The radio knows no path to a device
+just added, so its first request is a flood, which the gateway sends to a contact heard in the
+last 30 minutes ([ADR 0018](decisions/0018-telemetry-pulled-from-the-households-companions.md)).
+
+**Asked again at its adverts.** A device whose owner has not yet added this home or allowed it
+telemetry ([companions](companions.md)) does not answer, and the gateway would flood it again
+only a day later. So while the window is open, an advert of a listed device that has not answered
+since its inclusion makes it due at once, and its own flood gap does not hold for the next request:
+once per advert, within the gateway's 4 floods an hour. *Advert*, the last step on the device, is
+the retry. After the window the usual schedule holds again; an advert asks nothing more.
+
+**Each entry** shows `name`, `type` (as `contacts/<key>` names it, `chat` for a companion),
+`presence`, `telemetry_state` and `heard_at` as its contact's document last showed them;
+`added_at`, when the add's result came; and `asked_at`, when the radio last sent the device a
+telemetry request, which the telemetry schedule keeps across a restart, refreshed at each status
+tick: `null` before a request after the add (a contact removed and added again within a day keeps
+its last time), and with telemetry off. A `heard_at` from `added_at` on tells a device heard since
+its add, as its `presence` can be `heard` from an advert before the add. As the add forgets the
+device's answers, an `asked_at` with `telemetry_state` `waiting`, `no_answer` or `no_path` is a
+device asked that has not answered since its add. An entry goes when its contact leaves the
+radio's table, a removal or a forget; a forget writes that to the state file at once, with its
+other steps. `added_total` counts the devices added during the window that are still contacts,
+also beyond the 16 listed; after a restart it counts from the list. A new window starts with none.
+
+### After a new name, after a new key
+
+At each connect to the radio, after the managed profile's writes, the gateway compares the
+radio's key and name with those of the last connect, which the state file keeps:
+
+* **None kept** (a new installation, or the first start of 2.3.0a4): both are kept; nothing else.
+* **The same key, another name**: one advert of the gateway's own is due, so that companions in
+  range that have this home as a contact take the new name. It goes at the next status tick,
+  through the checks of the window's adverts, counts in the 12 a day, ends in an `advert` event
+  with the source `new_name`, and is tried at each tick until one goes; meanwhile the
+  `enrolling` document says why it waits. Any advert written to the radio after the change
+  carries the new name and settles it: the window's, and a press of *Send advert nearby* too. It
+  follows the managed profile ([configuration.md](configuration.md#radioprofile)): under
+  `[radio.profile] manage = "observe"`, or on firmware the profile does not write to, the new
+  name is kept and no advert goes. `[homeassistant] radio_controls` does not stop it: it is the
+  gateway's act, not a user's.
+* **Another key** (a factory reset, a replaced radio): no advert, as a new identity is announced
+  only when a person opens *Enrolling* for it. An open window closes, and the finding
+  `radio_key_changed` names the new key's first 12 digits ([findings](#findings-findings)) until
+  a window opens, at most 7 days.
 
 ## Radio profile: `settings` and `setting`
 
@@ -1634,7 +1794,8 @@ draft's request topic can send it.
 Home Assistant's button *Send advert nearby* needs the line `advert/send`; without it, Home
 Assistant cannot make the radio advertise, not even with `mqtt.publish`. Leave it out with
 `[homeassistant] radio_controls = false`. A client that may write `advert/send` makes the radio
-announce its name and key to everyone in range, at most every 10 minutes.
+announce its name and key to everyone in range, at most every 10 minutes, and may open
+*Enrolling*, whose window does that by itself, at most 12 times a day.
 
 Without an ACL every client of the broker can do what the gateway does: publish `command`
 events, write a contact's document with any position, send to every target and read every

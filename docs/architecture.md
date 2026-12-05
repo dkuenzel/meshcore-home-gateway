@@ -31,9 +31,9 @@ flowchart LR
 The layers ([design §5.1](design.md#51-ports-and-adapters),
 [ADR 0007](decisions/0007-hexagonal-architecture-with-an-asyncio-core.md)): `core` and `protocol`
 are pure (no I/O, an injected clock); the application (`bridge`, `outbox`, `inbox`, `announcer`,
-`status`, `observer`, `telemetry_poller`, `contact_manager`, `advertiser`) asks the radio and the bus through
-`ports`; the adapters (`radio`, `mqtt.client`, `state`, `history`, `systemd`) do the I/O; `wiring`
-puts them together.
+`status`, `observer`, `telemetry_poller`, `contact_manager`, `advertiser`, `enrolling`) asks the
+radio and the bus through `ports`; the adapters (`radio`, `mqtt.client`, `state`, `history`,
+`systemd`) do the I/O; `wiring` puts them together.
 
 ## How a message travels
 

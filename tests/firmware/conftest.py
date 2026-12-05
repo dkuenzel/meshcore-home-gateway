@@ -180,8 +180,10 @@ class Scene:
     directory: Path
     caplog: pytest.LogCaptureFixture
 
-    def configuration(self, radio: Node, more: str = "", *, mqtt: str = "") -> str:
-        return configuration(radio.serial, self.broker, more, mqtt=mqtt)
+    def configuration(
+        self, radio: Node, more: str = "", *, mqtt: str = "", discovery: bool = False
+    ) -> str:
+        return configuration(radio.serial, self.broker, more, mqtt=mqtt, discovery=discovery)
 
     @property
     def state_dir(self) -> Path:

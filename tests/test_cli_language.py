@@ -587,6 +587,7 @@ VALUES = (
     "radio.device",
     "systemctl reload mosquitto",
     "docs/deployment.md, troubleshooting",
+    "docs/mqtt-api.md",
     "meshcore-home-gateway listen --topic contact",
     "meshcore-home-gateway listen --topic advert",
     "meshcore-home-gateway",
@@ -596,6 +597,11 @@ VALUES = (
     "A" * 32,  # the secret of 20 zero bytes, as `commands enrol` shows it
     "bogus",
     "maybe",
+    "enrolling",
+    "action",
+    "extend",
+    "rate_limited",
+    "2.3.0a4",
     "run",
     "check-config",
     "probe",
@@ -1015,6 +1021,41 @@ def _contacts(tmp: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return printed
 
 
+def _enrolling_answer(answer: str | None) -> Answer:
+    """The gateway's answer to a request for Enrolling: its document with the request's id, an
+    `advert` event that refused it, or none."""
+
+    def answered(_topic: str, payload: bytes) -> list[tuple[str, Any]]:
+        request_id = json.loads(payload)["id"]
+        if answer == "refused":
+            event = {"event_type": "refused", "id": request_id, "reason": "rate_limited"}
+            return [(TOPICS.advert_event, event | {"source": "request"})]
+        return [(TOPICS.enrolling, {"state": "on", "id": request_id})] if answer else []
+
+    return answered
+
+
+def _enrolling(tmp: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """`enrolling`: what it says on standard error; the document it prints is for programs."""
+    config = _written(tmp, "config.toml", SUMMARIES["tcp"])
+    shown = {"state": "off", "id": None}
+    runs: list[tuple[dict[str, Any], list[str]]] = [  # the broker's behaviour, and the command
+        ({"unreachable": True}, ["on"]),
+        ({"documents": {TOPICS.availability: "offline"}}, []),
+        ({"documents": _online()}, ["--wait", "0.01"]),
+        ({"documents": _online(enrolling=shown)}, []),
+        ({"documents": _online(), "answer": _enrolling_answer("document")}, ["extend"]),
+        ({"documents": _online(), "answer": _enrolling_answer("refused")}, ["on"]),
+        ({"documents": _online(), "answer": _enrolling_answer(None)}, ["off", "--wait", "0.01"]),
+        ({"documents": _online(), "sending": "the client is not connected"}, ["on"]),
+    ]
+    printed = []
+    for behaviour, command in runs:
+        _broker(monkeypatch, **behaviour)
+        printed.append(_main(["enrolling", "--config", config, *command]).err)
+    return printed
+
+
 def _render(tmp: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     answers = _written(
         tmp,
@@ -1049,6 +1090,7 @@ def _usage(tmp: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
         ["send", "--wait", "999999", "alerts", "hello"],
         ["listen", "--count", "-1"],
         ["contacts", "telemetry", KEY, "maybe"],
+        ["enrolling", "maybe"],
         ["check-config", "--bogus"],
         ["history", "export", "--since", "yesterday"],
     ):
@@ -1163,6 +1205,7 @@ SCENARIOS = {
     "probe": _probe,
     "send": _send,
     "contacts": _contacts,
+    "enrolling": _enrolling,
     "render": _render,
     "usage": _usage,
     "dashboard": _dashboard,
@@ -1304,7 +1347,7 @@ def test_every_command_builds_and_helps_in_every_language(language: str) -> None
     with cli_common._speaking(translator):
         parser = cli._parser()
         helps = [command.format_help() for command in _parsers(parser)]
-    assert len(helps) == 33  # the program, its commands and theirs
+    assert len(helps) == 34  # the program, its commands and theirs
     if language == "xx":
         assert all(text.startswith("‹usage: ›") for text in helps)
     if language in {"hostile", "percents"}:  # argparse formats them: English

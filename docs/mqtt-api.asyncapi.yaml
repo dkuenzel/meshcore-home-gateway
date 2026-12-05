@@ -92,6 +92,13 @@
                   "too_soon",
                   "untested_firmware"
                 ]
+              },
+              "source": {
+                "x-values": [
+                  "enrolling",
+                  "new_name",
+                  "request"
+                ]
               }
             }
           }
@@ -113,7 +120,7 @@
       "messages": {
         "advert_send": {
           "name": "advert_send",
-          "summary": "any payload, or JSON {\"id\": \"...\"}: make the radio send its advert once, zero hop; never retained",
+          "summary": "any payload, or JSON {\"id\": \"...\"}: make the radio send its advert once, zero hop; JSON {\"enrolling\": \"on\", \"id\": \"...\"} (on, extend or off): open, extend or close the window of Enrolling; never retained",
           "payload": {}
         }
       },
@@ -424,6 +431,7 @@
               "request": {
                 "x-values": [
                   "add",
+                  "enrolling",
                   "remove",
                   "telemetry"
                 ]
@@ -877,6 +885,77 @@
         }
       }
     },
+    "enrolling": {
+      "address": "{base_topic}/{node_id}/enrolling",
+      "messages": {
+        "enrolling": {
+          "name": "enrolling",
+          "contentType": "application/json",
+          "summary": "a document",
+          "payload": {
+            "type": "object",
+            "properties": {
+              "added": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "added_at": {},
+                    "asked_at": {},
+                    "heard_at": {},
+                    "key": {},
+                    "name": {},
+                    "prefix": {},
+                    "presence": {},
+                    "telemetry_state": {},
+                    "type": {}
+                  }
+                }
+              },
+              "added_total": {},
+              "advert_at": {},
+              "advert_waiting": {
+                "x-values": [
+                  "advert_location",
+                  "airtime_budget",
+                  "busy",
+                  "clock_ahead",
+                  "clock_unknown",
+                  "daily_cap",
+                  "messages_waiting",
+                  "no_name",
+                  "no_radio",
+                  "state_file",
+                  "untested_firmware"
+                ]
+              },
+              "adverts_24h": {},
+              "adverts_max_24h": {},
+              "id": {},
+              "next_advert_at": {},
+              "started_at": {},
+              "state": {},
+              "truncated": {},
+              "until": {},
+              "until_max": {}
+            }
+          }
+        }
+      },
+      "parameters": {
+        "base_topic": {
+          "description": "`[mqtt] base_topic`",
+          "default": "meshcore"
+        },
+        "node_id": {
+          "description": "`[mqtt] node_id`",
+          "default": "radio1"
+        }
+      }
+    },
     "findings": {
       "address": "{base_topic}/{node_id}/findings",
       "messages": {
@@ -909,6 +988,7 @@
                         "radio_clock_ahead",
                         "radio_clock_behind",
                         "radio_download_mode",
+                        "radio_key_changed",
                         "radio_link_contested",
                         "radio_over_tcp",
                         "radio_replugged",
@@ -3185,6 +3265,24 @@
         }
       ]
     },
+    "receive_enrolling": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/enrolling"
+      },
+      "summary": "the gateway reads its own topic, to undo what another client writes there",
+      "bindings": {
+        "mqtt": {
+          "qos": 1,
+          "bindingVersion": "0.2.0"
+        }
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/enrolling/messages/enrolling"
+        }
+      ]
+    },
     "receive_findings": {
       "action": "receive",
       "channel": {
@@ -3686,6 +3784,24 @@
       "messages": [
         {
           "$ref": "#/channels/discovery_component/messages/discovery_component"
+        }
+      ]
+    },
+    "send_enrolling": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/enrolling"
+      },
+      "bindings": {
+        "mqtt": {
+          "qos": 1,
+          "retain": true,
+          "bindingVersion": "0.2.0"
+        }
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/enrolling/messages/enrolling"
         }
       ]
     },
