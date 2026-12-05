@@ -352,11 +352,14 @@ def test_a_move_needs_a_probe_beyond_r_and_rest_needs_two_answers_within_it() ->
 
 def test_the_rest_radius_is_the_schedulers_and_a_restart_seeds_the_rest_fix() -> None:
     """`[telemetry] rest_radius_m`; after a restart, the fix the gateway publishes is the
-    reference, so a companion that did not move stays at rest and one that moved is probed."""
+    reference, so a companion that did not move stays at rest and one that moved is probed.
+    A schedule that knows no answer of it with a position (forgotten, or new: dropped after a
+    day as no candidate, or not restored) never saw it rest there: on a trip from it, its next
+    fix is published (#278)."""
     s = Scheduler(0.0, lanes=wide, rest_radius_m=25.0)
     ask(s, [direct(A)], 0.0)
     assert answered(s, A, 902.0, (HOME[0] + 3, HOME[1])).move == "hold"  # 33 m
-    saved = Saved({A: SavedContact(0.0, answered_age_s=10.0, located=True)})
+    saved = Saved({A: SavedContact(0.0, answered_age_s=10.0, located=True, located_age_s=10.0)})
     rest = centre(*HOME)
     for cells, move in [(HOME, "keep"), ((HOME[0] + 10, HOME[1]), "hold")]:
         r = Scheduler(0.0, saved=saved, lanes=wide)
@@ -365,6 +368,13 @@ def test_the_rest_radius_is_the_schedulers_and_a_restart_seeds_the_rest_fix() ->
     r = Scheduler(0.0, saved=saved, lanes=wide)
     r.sent(poll(r, [direct(A)], 0.0), flood=False, now=0.0)
     assert r.answered(A, 1.0, HOME, 19, rest=None).move == "publish"  # none from telemetry
+    unlocated = Saved({A: SavedContact(0.0, answered_age_s=10.0)})  # no answer with a position
+    for schedule in (unlocated, None):
+        for cells in (HOME, (HOME[0] + 10, HOME[1])):
+            r = Scheduler(0.0, saved=schedule, lanes=wide)
+            r.sent(poll(r, [direct(A)], 0.0), flood=False, now=0.0)
+            assert r.answered(A, 1.0, cells, 19, rest=rest).move == "publish"
+            assert r.motion(A) == ("moving", 1.0)
 
 
 def test_the_published_telemetry_fix_is_the_reference_of_every_answer() -> None:
@@ -1177,15 +1187,17 @@ def test_forget_drops_the_answers_and_keeps_the_flood_limits() -> None:
     flood = poll(s, [pathless(A, heard_at=900.0)], 900.0)  # its path was reset; heard
     s.sent(flood, flood=True, now=900.0)
     answered(s, A, 903.0, HOME, route=(1, 1))
+    s.export(903.0)  # the flood saved: nothing urgent
     version = s.version
     s.forget(A, 963.0)  # excluded a minute after the answer
-    assert s.version != version  # saved with the next save
+    assert (s.version != version, s.urgent) == (True, True)  # saved at once (#278)
     assert s.state(A, 963.0) == "waiting"
     assert s.failures(A) == 0
     assert not s.answered_within_day(A, 963.0)
     assert s.located_ages(963.0) == {}
+    assert s.forgotten_ages(1000.0) == {A: 37.0}
     assert s.export(963.0).contacts[A] == SavedContact(
-        0.0, polled_age_s=63.0, flood_age_s=63.0, floods=1
+        0.0, polled_age_s=63.0, flood_age_s=63.0, floods=1, forgotten_age_s=0.0
     )
     # a candidate again: due at once, and its flood gap of a day holds
     assert s.decide(EU, [pathless(A, heard_at=1000.0)], 1000.0) == telemetry.STEP_S
@@ -1217,7 +1229,7 @@ def test_forget_drops_the_answers_and_keeps_the_flood_limits() -> None:
     r.forget(A, 0.0)
     assert r.state(A, 0.0) == "waiting"
     assert r.export(0.0).contacts[A] == SavedContact(
-        0.0, polled_age_s=12.0, flood_age_s=20.0, floods=2
+        0.0, polled_age_s=12.0, flood_age_s=20.0, floods=2, forgotten_age_s=0.0
     )
     assert poll(r, [direct(A)], 0.0).key == A
     # the outcome of a request in flight still clears it
@@ -1267,7 +1279,10 @@ def test_located_ages() -> None:
 
 def test_a_held_fix_asks_for_the_schedule_to_be_saved_at_once() -> None:
     """#278: the observer holds the fix in memory only, and silence may settle it into the
-    history; the schedule on the disk says on a trip before that can happen."""
+    history; the schedule on the disk says on a trip before that can happen. The probe and its
+    retry left unanswered are on the disk before the observer hears of them: their silence is
+    what settles the fix, which must not come back beside a schedule that still answers. Later
+    failures change nothing of that: saved with the next save."""
     s = Scheduler(0.0, lanes=wide)
     ask(s, [direct(A)], 0.0)  # at home: published
     s.export(10.0)
@@ -1275,27 +1290,30 @@ def test_a_held_fix_asks_for_the_schedule_to_be_saved_at_once() -> None:
     ask(s, [direct(A)], now, cells=(HOME[0] + 100, HOME[1]))  # 1.1 km north: held
     assert s.urgent
     assert s.export(now + 10.0).contacts[A].still == 0
-    assert not s.urgent
+    assert (s.failures(A), s.urgent) == (0, False)
+    for failures, urgent in [(1, True), (2, True), (3, False)]:
+        now = due_at(s, [direct(A)], now + 10.0, now + 90_000.0)
+        assert ask(s, [direct(A)], now, answer=False).key == A
+        assert (s.failures(A), s.urgent) == (failures, urgent)
+        s.export(now + 5.0)
 
 
-def test_the_contacts_known_without_an_answer_with_a_position() -> None:
-    """#278: their answers were forgotten, or none carried a position; a position from
-    telemetry that the history kept of them is not restored."""
+def test_when_the_answers_were_last_forgotten_is_kept() -> None:
+    """#278: an exclusion, an inclusion or an add forgets a contact's answers; when, the saved
+    schedule keeps, wherever the schedule is, so that a start restores no readings or position
+    from telemetry from before, also after a later answer. A later answer does not clear it."""
     s = Scheduler(0.0, lanes=wide)
-    assert s.unlocated() == frozenset()
-    ask(s, [direct(A), direct(B)], 0.0)  # A, with a position
-    ask(s, [direct(A), direct(B)], 12.0, cells=None)  # B, without
-    s.decide(EU, [direct(A), direct(B), direct(C)], 100.0)  # C, not asked yet
-    assert s.unlocated() == {B, C}
-    s.decide(EU, [direct(B), direct(C)], 1000.0)  # A left: parked, still with its position
-    assert s.unlocated() == {B, C}
-    s.forget(A, 1000.0)  # excluded or included, or added again: its answers are forgotten
-    assert s.unlocated() == {A, B, C}
-    now = due_at(s, [direct(B)], 1000.0, 9000.0)
-    ask(s, [direct(B)], now)  # B with a position now; C left
-    assert s.unlocated() == {A, C}
+    assert s.forgotten_ages(0.0) == {}
+    ask(s, [direct(A), direct(B)], 0.0)
+    s.decide(EU, [direct(B)], 100.0)  # A left: parked
+    s.forget(A, 100.0)
+    s.forget(B, 200.0)
+    assert s.forgotten_ages(300.0) == {A: 200.0, B: 100.0}
+    now = due_at(s, [direct(B)], 200.0, 9000.0)
+    ask(s, [direct(B)], now)  # B answers again
+    assert s.forgotten_ages(now) == {A: now - 100.0, B: now - 200.0}
     restored = Scheduler(now + 1000.0, saved=s.export(now + 100.0), elapsed_s=900.0, lanes=wide)
-    assert restored.unlocated() == {A, C}  # parked; B until compared with a table
+    assert restored.forgotten_ages(now + 1000.0) == {A: now + 900.0, B: now + 800.0}
 
 
 def test_answered_ages() -> None:

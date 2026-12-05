@@ -10,19 +10,30 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ### Fixed
 
-- A position from telemetry that an exclusion or a removal withdrew came back at the gateway's
-  next start (#278, [ADR 0035](docs/decisions/0035-the-companion-state-model.md)). The history
-  keeps the fix, and the start restored it, though the contact was included or added again and
-  had not answered with a position since. After an exclusion it came back as the contact's
-  position since 2.0.0a1, and as its last known position on the map since 2.3.0a2. Since
-  2.3.0a4 the movement rule also rested at it: where silence had settled a far fix, the next
-  answer at home was held, and the far place showed as current. A start now restores no position
-  from telemetry of a contact whose saved schedule knows no answer with a position, also with a
-  state file an earlier version wrote, such as 2.3.0a2 to 2.3.0a4. A contact the radio's table
-  adds again starts without its earlier readings and position from telemetry, at the first table
-  read after a start too, as within a run. The schedule is also written at once when a fix is
-  held for its probe, so that a crash soon after cannot make a settled far fix the place the
-  companion rests at.
+- Readings and a position from telemetry that an exclusion or a removal withdrew came back at
+  the gateway's next start (#278). The history keeps them, and the start restored them, though
+  the contact was included or added again and had not answered since, or had answered without
+  them. They came back as the contact's values since 1.1.0a2, and the position as its last known
+  position since 2.3.0a2. With telemetry on, a start now restores readings and a position from
+  telemetry only of answers the saved schedule knows, and none from before the schedule last
+  forgot the contact's answers. The schedule is written at once when it forgets them (an
+  exclusion, an inclusion, an add, also while telemetry is off), so that a crash brings none
+  back. A contact the radio's table adds again starts without its earlier readings and position
+  from telemetry at any table read: also at the first one after a start, or at a later one after
+  a start that found it gone. Fewer values, never more: a start that cannot use the saved
+  schedule, or whose schedule dropped the contact after a day as no candidate, restores none of
+  them, and after the clock went back while the gateway was stopped a start restores no position
+  from telemetry at all.
+- A far fix could show as current while the companion's answer at home was held (#278,
+  [ADR 0035](docs/decisions/0035-the-companion-state-model.md#amendments) R2, R4). The movement
+  rule rested at the published fix also where the contact's schedule knew no answer of it with a
+  position: after an exclusion and a restart, which brought the withdrawn fix back, after a start
+  that could not use the saved schedule, or after a day as no candidate (a contact with the same
+  key prefix came and went). Since 2.3.0a2 with a far fix of a trip, since 2.3.0a4 also with one
+  that silence had settled. Such a schedule now counts the companion as on a trip from the
+  published fix, so its next fix is published at once. The schedule is also written at once when
+  a fix is held for its probe and when a request of that probe goes unanswered, so that a crash
+  cannot restore the companion as answering beside a far fix that silence settled meanwhile.
 
 ## [2.3.0a4] - 2026-12-05
 

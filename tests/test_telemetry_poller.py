@@ -29,7 +29,7 @@ from meshcore_home_gateway.core.airtime import Costs, meshcore_lora
 from meshcore_home_gateway.core.budget import AirtimeBudget
 from meshcore_home_gateway.core.mesh import ANSWERED_SLACK_S, Fix, Heard, Signal
 from meshcore_home_gateway.core.model import Position
-from meshcore_home_gateway.core.telemetry import Candidate, Poll, Scheduler
+from meshcore_home_gateway.core.telemetry import Candidate, Poll, Saved, SavedContact, Scheduler
 from meshcore_home_gateway.history import History
 from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.observer import Observer
@@ -1478,7 +1478,10 @@ def test_late_answers_are_ordered_by_frame_within_a_session_only() -> None:
 
 def test_after_a_restart_the_published_fix_is_the_reference_of_the_movement_rule() -> None:
     """ADR 0035: the scheduler of a new run has no rest fix; the poller gives it the telemetry
-    fix the gateway publishes, so an answer within R moves nothing and one beyond R is held."""
+    fix the gateway publishes, so an answer within R moves nothing and one beyond R is held.
+    A schedule that knows no answer with a position never saw her rest there: its next fix is
+    published at once (#278)."""
+    located = Saved({KEY: SavedContact(0.0, answered_age_s=60.0, located=True, located_age_s=60.0)})
 
     async def main() -> None:
         session = StandInSession()
@@ -1489,8 +1492,8 @@ def test_after_a_restart_the_published_fix_is_the_reference_of_the_movement_rule
         observer.radio_event(ContactsRead({KEY: record}, NOW))
         prefix = DANA.public_key[:6]
 
-        async def take(cells: int, seq: int, at: float) -> float:
-            poller._scheduler = Scheduler(time.monotonic())  # a new run
+        async def take(cells: int, seq: int, at: float, saved: Saved | None = located) -> float:
+            poller._scheduler = Scheduler(time.monotonic(), saved=saved)  # a new run
             poller._scheduler.decide(EU, [Candidate(KEY, 0, 0, None)], time.monotonic())
             await poller._accept(KEY, TelemetryReceived(prefix, gps(cells), at, seq, 1), late=True)
             fix = observer.mesh.contacts[KEY].fix
@@ -1500,6 +1503,7 @@ def test_after_a_restart_the_published_fix_is_the_reference_of_the_movement_rule
         assert await take(501234, 1, NOW + 10) == NOW + 10  # nothing published: taken
         assert await take(501238, 2, NOW + 20) == NOW + 10  # 44 m: kept
         assert await take(501250, 3, NOW + 30) == NOW + 10  # 178 m: held for its probe
+        assert await take(501250, 4, NOW + 40, None) == NOW + 40  # a new schedule: published
         assert observer.telemetry_fix("ff" * 32) is None
 
     asyncio.run(main())
@@ -2174,16 +2178,22 @@ def test_answers_expiring_after_a_restart_before_the_first_step_are_published(
     asyncio.run(main())
 
 
+@pytest.mark.parametrize(
+    "saved_as",
+    ["forgotten", "forgotten, answered since", "not in the schedule", "unreadable", "known"],
+)
 def test_a_start_brings_back_no_position_from_before_the_answers_were_forgotten(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, saved_as: str
 ) -> None:
-    """#278: the state file and the history as 2.3.0a2 to 2.3.0a4 leave them when silence settled
-    a fix far from home and an exclusion and an inclusion then forgot her answers. The saved
-    schedule knows her without an answer, and the history's newest position is the far fix. The
-    start brings back no position from telemetry: none to show as last known, none for the
-    forgotten schedule to rest at, so her answer at home is published at once."""
+    """#278: the history holds her readings and a fix that silence settled far from home. The
+    saved schedule forgot her answers (an exclusion and an inclusion, as 2.3.0a2 to 2.3.0a4 save
+    it too), or forgot them and then took an answer without a position, or does not hold her (it
+    was dropped after a day as no candidate), or this version cannot read it. The start brings
+    back neither the readings nor the position from telemetry: none to show as last known, none
+    for her schedule to rest at, so her answer at home is published at once. Where the schedule
+    knows her answer with a position, both come back."""
     store = JsonStateFile(tmp_path / "state.json")
-    forgotten = {  # as Scheduler.forget leaves her schedule, and TelemetryRecords saves it
+    entry = {  # as Scheduler.forget leaves her schedule, and TelemetryRecords saves it
         "due_in_s": 0.0,
         "failures": 0,
         "answered_age_s": None,
@@ -2199,19 +2209,30 @@ def test_a_start_brings_back_no_position_from_before_the_answers_were_forgotten(
         "motion": None,
         "motion_age_s": None,
     }
-    saved = {"version": 1, "saved_at": NOW - 60.0, "contacts": {KEY: forgotten}}
+    if saved_as == "forgotten, answered since":  # 10 s after the readings, and 20 s later an
+        # answer without a position, within a minute of them (Mesh.restore_answered's slack)
+        entry |= {"answered_age_s": 1910.0, "forgotten_age_s": 1930.0}
+    elif saved_as == "known":
+        entry |= {"answered_age_s": 1940.0, "located": True, "located_age_s": 1940.0}
+    contacts = {} if saved_as == "not in the schedule" else {KEY: entry}
+    version = 2 if saved_as == "unreadable" else 1
+    saved = {"version": version, "saved_at": NOW - 60.0, "contacts": contacts}
     store.save({"telemetry": saved | {"floods_age_s": [], "own_debt_s": 0.0, "mesh_debt_s": 0.0}})
     history = History.open(tmp_path / "history.sqlite3")
     assert history is not None
     history.add_position(KEY, Fix(Position(50.12345, 8.56775), NOW - 3000.0, "telemetry"))
     history.add_position(KEY, Fix(Position(50.13345, 8.56775), NOW - 2000.0, "telemetry"))
+    history.add_readings(KEY, NOW - 2000.0, {"battery_v": 4.1})
 
     async def main() -> None:
         r = rig(monkeypatch, DANA, records=TelemetryRecords(store), history=history, read=False)
         r.observer.last_known_s = 7 * 86_400.0
         r.read()
         document = r.bus.payloads(f"/contacts/{KEY}")[-1]
-        assert (document["latitude"], document["position_state"]) == (None, None)
+        restored = (document["latitude"], document["battery_v"])
+        assert restored == ((50.13345, 4.1) if saved_as == "known" else (None, None))
+        if saved_as == "known":
+            return
         r.radio.answers[KEY] = gps(501234)  # at home
         await r.until_asked(1)
         document = r.bus.payloads(f"/contacts/{KEY}")[-1]
@@ -2245,6 +2266,77 @@ def test_a_held_fix_is_on_the_disk_as_a_trip_at_once(
         await r.until_asked(2)
         r.poller._save()
         assert still_on_disk() == 0
+
+    asyncio.run(main())
+
+
+def on_disk(store: JsonStateFile, key: str = KEY) -> dict[str, Any]:
+    """The contact's saved schedule as the disk holds it: what a crash would leave."""
+    saved = JsonStateFile(store.path).load().get("telemetry", {})
+    entry: dict[str, Any] = saved.get("contacts", {}).get(key, {})
+    return entry
+
+
+@pytest.mark.parametrize("withdrawal", ["excluded", "added again"])
+def test_answers_forgotten_are_on_the_disk_at_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, withdrawal: str
+) -> None:
+    """#278: an exclusion, an inclusion and an add make the schedule forget her answers, and it
+    is written at once, not with the next save within 5 minutes: after a crash the start brings
+    back neither her readings nor her position from telemetry from before."""
+    store = JsonStateFile(tmp_path / "state.json")
+
+    async def main() -> None:
+        r = rig(monkeypatch, DANA, records=TelemetryRecords(store))
+        r.radio.answers[KEY] = gps(501234)
+        await r.until_asked(1)
+        r.poller._save(at_once=True)
+        assert on_disk(store)["located_age_s"] is not None
+        r.clock[0] += 60.0
+        if withdrawal == "excluded":
+            r.exclude(KEY)
+        else:
+            record = r.radio.contact_records.pop(KEY)
+            r.read()
+            r.radio.contact_records[KEY] = record
+            r.read()
+        saved = on_disk(store)
+        assert (saved["answered_age_s"], saved["located_age_s"]) == (None, None)
+        assert saved["forgotten_age_s"] == 0.0
+
+    asyncio.run(main())
+
+
+def test_a_lost_probe_is_on_the_disk_before_the_observer_hears_of_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """ADR 0035, R4: the probe of a held fix and its retry go unanswered, and the observer then
+    settles the held fix into the history at once. Each lost request is written before the
+    observer hears of it, so a crash cannot restore her as answering beside the settled fix,
+    which would show it as current."""
+    store = JsonStateFile(tmp_path / "state.json")
+    told: list[object] = []
+
+    async def main() -> None:
+        r = rig(monkeypatch, DANA, records=TelemetryRecords(store))
+        r.observer.last_known_s = 7 * 86_400.0
+        r.radio.answers[KEY] = gps(501234)  # at home
+        await r.until_asked(1)
+        r.radio.answers[KEY] = gps(501334)  # 1.1 km north: held for its probe
+        await r.until_asked(2)
+        r.poller._save()  # as after each step
+        del r.radio.answers[KEY]  # the probe and its retry go unanswered
+        unanswered = r.observer.companion_unanswered
+
+        def heard(key: str) -> None:
+            told.append(on_disk(store)["failures"])
+            unanswered(key)
+
+        monkeypatch.setattr(r.observer, "companion_unanswered", heard)
+        await r.until_asked(4)
+        assert told == [1, 2]
+        document = r.bus.payloads(f"/contacts/{KEY}")[-1]
+        assert (document["latitude"], document["position_state"]) == (50.13345, "last_known")
 
     asyncio.run(main())
 

@@ -414,8 +414,8 @@ it deletes nothing the gateway recorded. The chat stays in *Message history*, so
 positions and readings until they are older than `[history]` allows, 30 days by default
 ([configuration.md](configuration.md#history)). Whether the contact was included in telemetry
 stays too: added again, it is asked as before, and shows none of its earlier readings and
-positions from telemetry. To delete its readings and its positions from telemetry at once,
-exclude it with `meshcore-home-gateway contacts telemetry --forget KEY off`,
+positions from telemetry, also after a restart. To delete its readings and its positions from
+telemetry at once, exclude it with `meshcore-home-gateway contacts telemetry --forget KEY off`,
 which also works for a key no longer on the radio (added again, it then stays excluded until
 its *Telemetry* is switched on); its messages and the positions its adverts carried stay until
 they age out, or until it is forgotten (*Remove and delete*, `contacts remove --forget KEY`). Home Assistant's recorder keeps the history of

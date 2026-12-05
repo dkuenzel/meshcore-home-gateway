@@ -24,7 +24,7 @@ from __future__ import annotations
 import logging
 import time
 from collections import deque
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Protocol
@@ -605,15 +605,25 @@ class Observer:
         self.mesh.restore_received(key, at)
         self._publish_contact(key)
 
-    def restore_unlocated(self, key: str) -> None:
-        """The saved schedule knows the contact, but no answer of it that carried a position: its
-        answers were forgotten (an exclusion and an inclusion, an add, also while telemetry was
-        off), or none carried one. A position from telemetry the history kept is from before:
-        it is not restored, so that a start brings back neither a position an exclusion or a
-        removal withdrew nor the movement rule's reference (ADR 0035, #278); the position its
-        record carries takes the place."""
-        if self.mesh.forget_telemetry_fix(key, self._wall()):
+    def restore_known(self, answered: Collection[str], located: Collection[str]) -> None:
+        """The contacts whose newest answer the saved schedule knows (`answered`), and whose
+        newest answer with a position (`located`), before the first table read. The history
+        keeps readings and positions from telemetry beyond them: of answers the schedule forgot
+        (an exclusion and an inclusion, a removal and an add, also while telemetry was off) or
+        never had (its schedule was dropped after a day as no candidate, or the start could not
+        use it). Those are not restored: a start brings back neither values an exclusion or a
+        removal withdrew nor a place for the movement rule to rest at that no answer it knows
+        reported (ADR 0035, #278). The position its record carries takes the place. Fewer
+        values, never more: after the clock went back while the gateway was stopped no answer
+        with a position is dated, and no position from telemetry is restored."""
+        for key in self.mesh.keep_known(answered, located, self._wall()):
             self._publish_contact(key)
+
+    def restore_forgotten(self, key: str, at: float) -> None:
+        """When the saved schedule last forgot the contact's answers (an exclusion, an inclusion,
+        an add), before the first table read: readings and a position from telemetry the history
+        kept from before are not restored, also after the contact answered again (#278)."""
+        self.mesh.restore_forgotten(key, at)
 
     def restore_answered(self, key: str, at: float) -> None:
         """When the contact's newest answer came, from the saved schedule (before the first table
@@ -844,6 +854,7 @@ class Observer:
             gone = tuple(sorted(known - set(records)))
             change = TableChange(tuple(k for k in change.added if k not in known), gone)
         for key in change.added:  # the poller forgets its answers: none of its values from before
+            self._held_fixes.pop(key, None)
             self.mesh.forget_telemetry(key, at)  # (a run's first read restored them, #278)
         self._keep_companions(first)
         self._forgotten -= set(change.added)  # added again: its messages are recorded again

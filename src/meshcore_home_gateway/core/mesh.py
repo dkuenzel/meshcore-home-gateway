@@ -16,7 +16,7 @@ days, and whether its newest carries a position (#173, ADR 0032).
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field, replace
 
 from meshcore_home_gateway.core.lpp import Named
@@ -186,6 +186,20 @@ class Mesh:
         if kept is None or kept.readings is None or kept.readings.at >= at - ANSWERED_SLACK_S:
             return
         self._restored[key] = replace(kept, readings=None)
+
+    def restore_forgotten(self, key: str, at: float) -> None:
+        """When the saved schedule last forgot the contact's answers (an exclusion, an inclusion,
+        an add), before its first table read: readings and a position from telemetry the history
+        kept from before are not restored, also beside a later answer (#278)."""
+        kept = self._restored.get(key)
+        if kept is None:
+            return
+        readings, fix = kept.readings, kept.fix
+        if readings is not None and readings.at < at:
+            readings = None
+        if fix is not None and fix.source == "telemetry" and fix.at < at:
+            fix = None
+        self._restored[key] = replace(kept, readings=readings, fix=fix)
 
     def restore_advert(self, key: str, check: AdvertCheck) -> None:
         """The check an earlier run stored; it applies at the contact's first table read."""
@@ -403,6 +417,26 @@ class Mesh:
             tracked.fix = None
             self._advert_fix(tracked, None, at)
             changed = True
+        return changed
+
+    def keep_known(
+        self, answered: Collection[str], located: Collection[str], at: float
+    ) -> list[str]:
+        """What the saved schedule knows, before the first table read: the contacts whose newest
+        answer it knows (`answered`), and whose newest answer with a position (`located`).
+        Readings are kept only of the first, a position from telemetry only of the second; of
+        every other contact they are forgotten (`forget_telemetry`, `forget_telemetry_fix`).
+        Returns the contacts that changed."""
+        changed = []
+        for key in sorted({*self._restored, *self.contacts}):
+            if key not in answered:
+                forgot = self.forget_telemetry(key, at)
+            elif key not in located:
+                forgot = self.forget_telemetry_fix(key, at)
+            else:
+                continue
+            if forgot:
+                changed.append(key)
         return changed
 
     def forget(self, key: str) -> bool:

@@ -361,9 +361,12 @@ class TelemetryPoller:
             log.exception("telemetry: recovery failed")
 
     def _save(self, *, at_once: bool = False) -> None:
-        """Every 5 minutes after a change (written with the state file's next flush), at once
-        after a flood (so a restart cannot repeat it) and after a fix held for its probe (so a
-        restart finds the companion on a trip, ADR 0035), and at the stop. Never raises."""
+        """Every 5 minutes after a change (written with the state file's next flush); at once
+        when the scheduler asks for it (`urgent`): after a flood (so a restart cannot repeat it),
+        after a fix held for its probe and each request of its probe left unanswered (so a
+        restart finds the companion on a trip, and counts the silence that may settle the fix,
+        ADR 0035), and after answers forgotten (so a restart cannot bring them back, #278); and
+        at the stop. Never raises."""
         if self._records is None:
             return
         try:
@@ -621,6 +624,7 @@ class TelemetryPoller:
             )
         before = self._scheduler.failures(key)
         after = self._scheduler.unanswered(key, now, uncertain=uncertain)
+        self._save()  # a lost probe at once: before the observer may settle the held fix
         if after > before:  # counted: its presence counts it too (ADR 0035)
             try:
                 self._observer.companion_unanswered(key)
@@ -849,18 +853,20 @@ class TelemetryPoller:
     def exclusion_changed(self, key: str, excluded: bool) -> None:
         """Observer listener: the contact was excluded or included again. Either way its
         schedule forgets its answers, so an included contact is `waiting` and due at once, also
-        after a retry while it was excluded. Its state is taken as reported (the observer
-        publishes its document next); the task wakes."""
+        after a retry while it was excluded, and the schedule is saved at once. Its state is
+        taken as reported (the observer publishes its document next); the task wakes."""
         self._scheduler.forget(key, self._mono())
+        self._save()  # at once: a crash brings back no answer it forgot (#278)
         self._reported[key] = self.state_of(key) or "waiting"
         self._wake.set()
 
     def contact_added(self, key: str) -> None:
         """Observer listener: a table read added the contact, whose values the mesh no longer
         has. Its schedule forgets its answers as at an inclusion (one removed and added again
-        within a day would get them back), so its next answer is its first; its state is
-        evaluated anew (the observer publishes its document next)."""
+        within a day would get them back), so its next answer is its first, and the schedule is
+        saved at once; its state is evaluated anew (the observer publishes its document next)."""
         self._scheduler.forget(key, self._mono())
+        self._save()  # at once: a crash brings back no answer it forgot (#278)
         self._reported.pop(key, None)
 
     def forgotten(self, key: str) -> None:
@@ -998,16 +1004,17 @@ def restore_observer(
     """What the saved schedule tells the observer before the first table read (`now` on the
     schedule's clock, `wall` on the observer's): the schedule of every excluded contact forgets
     its answers (excluded while telemetry was off), and the observer learns when each contact
-    last answered, and last answered with a position, and which contacts the schedule knows
-    without such an answer: a position from telemetry the history kept of them is from before
-    their answers were forgotten (#278)."""
+    last answered, and last answered with a position. The history's readings and positions
+    from telemetry of answers the schedule does not know, or forgot, are not restored (#278)."""
     for key in observer.exclusions.keys:
         scheduler.forget(key, now)
-    for key, age in scheduler.located_ages(now).items():
+    located, answered = scheduler.located_ages(now), scheduler.answered_ages(now)
+    observer.restore_known(answered, located)
+    for key, age in scheduler.forgotten_ages(now).items():
+        observer.restore_forgotten(key, wall - age)
+    for key, age in located.items():
         observer.restore_position_received(key, wall - age)
-    for key in scheduler.unlocated():
-        observer.restore_unlocated(key)
-    for key, age in scheduler.answered_ages(now).items():
+    for key, age in answered.items():
         observer.restore_answered(key, wall - age)
 
 

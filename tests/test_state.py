@@ -861,21 +861,31 @@ def test_the_telemetry_schedule_round_trips_relative_to_its_save(tmp_path: Path)
     moving = SavedContact(812.5, 0, 95.0, 96.0, motion="moving", motion_age_s=600.0)
     records.save(Saved({A: moving}), 1_800_000_000.0)  # the movement published (ADR 0035)
     assert records.load(1_800_000_000.0) == (Saved({A: moving}), 0.0)
+    forgotten = SavedContact(0.0, polled_age_s=96.0, forgotten_age_s=60.0)
+    records.save(Saved({A: forgotten}), 1_800_000_000.0)  # its answers forgotten (#278)
+    assert records.load(1_800_000_000.0) == (Saved({A: forgotten}), 0.0)
 
 
 def test_a_saved_schedule_forgets_the_answers_of_a_contact_excluded_meanwhile(
     tmp_path: Path,
 ) -> None:
     """Excluded or included while telemetry is off (design §6.11): as Scheduler.forget, its
-    answers are gone and it is due at once; when it was asked and flooded stays."""
+    answers are gone, forgotten since the save (no answer came while telemetry was off), and it
+    is due at once; when it was asked and flooded stays. Written at once, as the poller saves a
+    forget: a crash brings back no answer it forgot (#278)."""
     store = JsonStateFile(tmp_path / "state.json")
     records = TelemetryRecords(store)
     asked = SavedContact(812.5, 1, 95.0, 96.0, 4000.0, 1, True, 0, 19, None, 8373.0, 95.0)
-    records.save(Saved({A: asked, B: SavedContact(10.0)}), 1_800_000_000.0)
+    records.save(Saved({A: asked, B: SavedContact(10.0)}), 1_800_000_000.0, at_once=True)
     records.forget(A)
     records.forget("c" * 64)  # not in the schedule: nothing
-    forgotten = SavedContact(0.0, 0, None, 96.0, 4000.0, 1, False, lpp_bytes=19)
-    assert records.load(1_800_000_000.0) == (Saved({A: forgotten, B: SavedContact(10.0)}), 0.0)
+    forgotten = SavedContact(
+        0.0, 0, None, 96.0, 4000.0, 1, False, lpp_bytes=19, forgotten_age_s=0.0
+    )
+    expected = (Saved({A: forgotten, B: SavedContact(10.0)}), 0.0)
+    assert records.load(1_800_000_000.0) == expected
+    on_disk = TelemetryRecords(JsonStateFile(store.path))  # what a crash leaves
+    assert on_disk.load(1_800_000_000.0) == expected
 
 
 @pytest.mark.parametrize(
@@ -901,6 +911,8 @@ def test_a_saved_schedule_forgets_the_answers_of_a_contact_excluded_meanwhile(
         {"due_in_s": 1.0, "located_age_s": False},
         {"due_in_s": 1.0, "motion": "walking", "motion_age_s": 1.0},
         {"due_in_s": 1.0, "motion": "moving", "motion_age_s": -1.0},
+        {"due_in_s": 1.0, "forgotten_age_s": -1.0},
+        {"due_in_s": 1.0, "forgotten_age_s": "1"},
         [],
     ],
 )

@@ -176,6 +176,7 @@ class SavedContact:
     located_age_s: float | None = None  # since its newest answer that carried a position
     motion: Motion | None = None  # the movement published, and since when (ADR 0035)
     motion_age_s: float | None = None
+    forgotten_age_s: float | None = None  # since its answers were last forgotten (#278)
 
 
 @dataclass(frozen=True, slots=True)
@@ -229,6 +230,7 @@ class _Contact:
     # its advert during an Enrolling window waives its own flood gap for the next request the
     # radio sends (ADR 0038); memory only
     waived: bool = False
+    forgotten_at: float | None = None  # its answers were last forgotten (excluded, added, #278)
 
 
 def _recent(s: _Contact, now: float) -> bool:
@@ -239,19 +241,22 @@ def _fresh(t: float | None, now: float) -> bool:
     return t is not None and 0 <= now - t <= HEARD_RECENTLY_S
 
 
-def _referred(movement: Movement, rest: Position | None) -> Movement:
+def _referred(movement: Movement, rest: Position | None, *, located: bool) -> Movement:
     """The movement from the published telemetry fix `rest` where it differs from the rule's
     own reference (ADR 0035, R1). None in memory (a restart): the companion rests there, in the
-    class saved. None published (an advert took its place): the next fix is published, in the
-    same class. Another fix (silence settled an excursion, R4): the companion went there, so it
-    is on a trip from it, and its next fix is published at once."""
-    if rest is None or movement.rest is None:
+    class saved, if the schedule knows an answer of it with a position (`located`). None
+    published (an advert took its place): the next fix is published, in the same class.
+    Another fix (silence settled an excursion, R4), or one a schedule without such an answer
+    never saw it rest at (it is new, or forgot its answers, #278): the companion went there, so
+    it is on a trip from it, and its next fix is published at once."""
+    if rest is None or (movement.rest is None and located):
         return Movement(rest, movement.still)
     return Movement(rest, still=0)
 
 
 def _forgotten(s: _Contact, now: float) -> _Contact:
-    """The schedule without its answers, due at once; when it was asked and flooded stays."""
+    """The schedule without its answers, due at once, and when they were forgotten; when it was
+    asked and flooded stays."""
     return _Contact(
         due_at=now,
         polled_at=s.polled_at,
@@ -263,6 +268,7 @@ def _forgotten(s: _Contact, now: float) -> _Contact:
         heard_at=s.heard_at,
         tried_at=s.tried_at,
         last_flood=s.last_flood,
+        forgotten_at=now,
     )
 
 
@@ -296,7 +302,8 @@ class Scheduler:
         self._gap_until = -math.inf
         self._owed = (0.0, 0.0, now)  # lane debts carried over (own, mesh) and since when
         self.version = 0  # changes with every change of the schedule
-        # a flood was sent, or a fix held (ADR 0035), since the last export: save at once
+        # since the last export a flood was sent, a fix held or its probe lost (ADR 0035), or
+        # answers forgotten (#278): save at once
         self.urgent = False
         if saved is not None:
             self._restore(saved, now, elapsed_s)
@@ -545,7 +552,7 @@ class Scheduler:
             s.hops, s.path_bytes = route
         s.located = cells is not None  # without a fix, the movement and its class stay
         if rest != s.movement.rest:  # the published fix is the reference
-            s.movement = _referred(s.movement, rest)
+            s.movement = _referred(s.movement, rest, located=s.located_at is not None)
         fix = centre(*cells) if cells is not None else None
         s.movement, move = moved(s.movement, fix, self.rest_radius_m)
         if move == "hold":  # saved as on a trip: silence may settle the fix (#278)
@@ -577,6 +584,8 @@ class Scheduler:
         s.uncertain = False
         base = self._interval(s, now)  # before this failure counts
         s.failures = min(MAX_FAILURES, s.failures + 1)
+        if s.movement.held and s.failures <= 2:  # the probe or its retry: saved before silence
+            self.urgent = True  # may settle the held fix (ADR 0035, R4)
         if s.failures == 1 and _recent(s, now) and not s.last_flood:
             s.due_at = now + RETRY_S  # one quick retry: a single lost packet
         else:
@@ -586,9 +595,10 @@ class Scheduler:
 
     def forget(self, key: str, now: float) -> None:
         """The contact was excluded: its answers are forgotten, wherever its schedule is
-        (candidates, restored, parked). It is `waiting` and due at once when it is a candidate
-        again; when it was last asked and flooded stays, so the flood limits hold. An outcome of
-        a request in flight still clears `in_flight`."""
+        (candidates, restored, parked), and saved at once, so that a crash cannot bring them
+        back (#278). It is `waiting` and due at once when it is a candidate again; when it was
+        last asked and flooded stays, so the flood limits hold. An outcome of a request in flight
+        still clears `in_flight`."""
         if (s := self._contacts.get(key)) is not None:
             self._contacts[key] = _forgotten(s, now)
         elif (s := self._restored.get(key)) is not None:
@@ -599,6 +609,7 @@ class Scheduler:
         else:
             return
         self.version += 1
+        self.urgent = True
 
     def drop(self, key: str) -> None:
         """The contact is forgotten (ADR 0037): its schedule goes, wherever it is. An outcome of a
@@ -743,13 +754,14 @@ class Scheduler:
             if s.located_at is not None
         }
 
-    def unlocated(self) -> frozenset[str]:
-        """The contacts it knows (candidates, restored and parked) without an answer that
-        carried a position: their answers were forgotten (an exclusion, an inclusion, an add), or
-        none carried one, or when it came is unknown (the clock went back while the gateway was
-        stopped). A position from telemetry that the history kept of them is not restored
-        (ADR 0035, #278)."""
-        return frozenset(key for key, s in self._everyone().items() if s.located_at is None)
+    def forgotten_ages(self, now: float) -> dict[str, float]:
+        """How long ago each contact's answers were last forgotten (candidates, restored and
+        parked): readings and positions from telemetry from before are not restored (#278)."""
+        return {
+            key: max(0.0, now - s.forgotten_at)
+            for key, s in self._everyone().items()
+            if s.forgotten_at is not None
+        }
 
     def answered_ages(self, now: float) -> dict[str, float]:
         """How long ago each contact's newest answer came (candidates, restored and parked)."""
@@ -790,6 +802,7 @@ class Scheduler:
                 located_age_s=age(s.located_at),
                 motion=s.motion,
                 motion_age_s=age(s.motion_since) if s.motion is not None else None,
+                forgotten_age_s=age(s.forgotten_at),
             )
             for key, (since, s) in everyone.items()
         }
@@ -829,6 +842,7 @@ class Scheduler:
                 located_at=located(c.located_age_s),
                 motion=c.motion,
                 motion_since=at(c.motion_age_s) if c.motion is not None else None,
+                forgotten_at=at(c.forgotten_age_s),
             )
             since = at(c.parked_age_s)
             if since is None:  # a candidate when saved: until compared with the next table

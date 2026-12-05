@@ -132,14 +132,17 @@ flowchart LR
   keeps its messages and positions. Readings are kept for `readings_days`; beyond 200 000 rows the
   oldest go, but never the rows of a contact's newest answer, which is restored at start, unless
   telemetry is on and its saved schedule knows a later answer the history missed (it was off or
-  broken, or an older version ran): old values must not read as current. After the clock went
-  back while the gateway was stopped the schedule cannot tell (every answer counts as more than a
-  day old), and the history's newest comes back, not as current. A contact's document and the
-  history show the same answer.
+  broken, or an older version ran): old values must not read as current. With telemetry on, a
+  start restores readings and a position from telemetry only of answers the saved schedule
+  knows, and none from before it last forgot the contact's answers (an inclusion, an add, #278).
+  After the clock went back while the gateway was stopped the schedule cannot tell (every answer
+  counts as more than a day old), and the history's newest comes back, not as current. A
+  contact's document and the history show the same answer.
 * **Exclusion** ([design §6.11](design.md#611-telemetry)): an excluded companion's readings, its time of the newest position and a
   position from telemetry are forgotten, and the position its record carries takes the place, as
   at a first table read, while its last checked advert, if any, carried one; its rows in the
-  history stay until their age removes them and are not restored while it is excluded. `forget`
+  history stay until their age removes them and are not restored while it is excluded, nor,
+  with telemetry on, after an inclusion until an answer brings new values (#278). `forget`
   deletes its readings and positions from telemetry in one transaction; its advert positions and
   when it was last heard stay.
 * **Heard nodes**: the 50 most recently heard of the last 7 days. When 50 are kept, a node heard
@@ -265,8 +268,11 @@ stateDiagram-v2
 ([design-telemetry.md](design-telemetry.md#611-telemetry), *Movement*):
 
 * the reference is the telemetry fix the observer publishes, passed to the scheduler with every
-  answer: restored from the history after a restart, none after an advert took its place (the
-  next fix is published), the settled fix after silence (below);
+  answer: restored from the history after a restart, where the saved schedule knows the answer
+  with a position that reported it (#278), none after an advert took its place (the next fix is
+  published), the settled fix after silence (below); a schedule that knows no answer with a
+  position (new, or one that forgot its answers) counts the published fix as the start of a
+  trip, so its next fix is published;
 * at rest, the published position is the fix where the companion came to rest; each answer with
   a fix refreshes its report time, never its coordinates;
 * a fix farther than `[telemetry] rest_radius_m` (50 m; 25 to 500) from it is an excursion: the

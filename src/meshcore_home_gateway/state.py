@@ -985,6 +985,7 @@ class TelemetryRecords:
                     "located_age_s": c.located_age_s,
                     "motion": c.motion,
                     "motion_age_s": c.motion_age_s,
+                    "forgotten_age_s": c.forgotten_age_s,
                 }
                 for key, c in saved.contacts.items()
             },
@@ -1025,8 +1026,11 @@ class TelemetryRecords:
                 "located_age_s": None,
                 "motion": None,
                 "motion_age_s": None,
+                # telemetry was off since the save: no answer came after it (#278)
+                "forgotten_age_s": 0.0,
             }
             self._store.put(self._KEY, {**raw, "contacts": {**entries, key: forgotten}})
+            self._store.flush()  # at once, as the poller saves a forget (#278)
 
     def drop(self, key: str) -> None:
         """The contact is forgotten while telemetry is off (ADR 0037): its entry goes whole.
@@ -1438,6 +1442,7 @@ def _saved_contact(entry: object) -> SavedContact | None:
     current = entry.get("current_s", telemetry.CURRENT_MIN_S)
     located_age = entry.get("located_age_s")
     motion, motion_age = entry.get("motion"), entry.get("motion_age_s")
+    forgotten_age = entry.get("forgotten_age_s")
     if (
         _age(due)
         and _small(failures, telemetry.MAX_FAILURES)
@@ -1454,6 +1459,7 @@ def _saved_contact(entry: object) -> SavedContact | None:
         and _age_or_none(located_age)
         and _motion(motion)
         and _age_or_none(motion_age)
+        and _age_or_none(forgotten_age)
     ):
         return SavedContact(
             min(due, telemetry.MAX_DUE_S),
@@ -1470,6 +1476,7 @@ def _saved_contact(entry: object) -> SavedContact | None:
             located_age,
             motion if motion_age is not None else None,
             motion_age if motion is not None else None,
+            forgotten_age,
         )
     return None
 

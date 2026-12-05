@@ -814,6 +814,21 @@ clocks, and the reasons for what stays. Accepted on 2026-12-04.
   #170), as *What waits for the redesign* decides. The rows keep to a phone 360 pixels wide by the
   width model of the tests; the browser check at 360 px comes with the release.
 
+* Amended on 2026-12-05 (#278): what a restart restores, and the reference of a schedule that
+  saw no fix. A start restores a position from telemetry only of a contact whose saved schedule
+  knows its newest answer with a position, readings only of one whose newest answer it knows,
+  and neither from before the schedule last forgot the contact's answers (an exclusion, an
+  inclusion, an add): the history keeps what an exclusion or a removal withdrew, and *Restart*
+  under *Movement* ("the first table read restores from the history") brought it back. A
+  schedule that knows no answer of the contact with a position (a new one, or one that forgot its
+  answers) never saw it rest anywhere: it counts as on a trip from the published fix, whose next
+  fix is published at once, also within a run after a day as no candidate. The reading "In
+  memory none (a restart): the companion rests at the one restored from the history, in the
+  class saved" under *As built* holds only for a schedule with such an answer. The schedule is
+  written at once when it forgets a contact's answers, when a fix is held for its probe and when
+  a request of that probe goes unanswered, so that a crash brings back neither answers forgotten
+  nor the companion as answering beside a fix that silence settled (R2, R4).
+
 ### Amended records
 
 Each carries a dated amendment line of 2026-11-15 that names this record as a proposal for
