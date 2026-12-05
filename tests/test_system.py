@@ -36,9 +36,13 @@ class Watcher:
         self._lock = threading.Lock()
         self.client = paho.Client(callback_api_version=CallbackAPIVersion.VERSION2)
         self.client.on_message = self._on_message
+        subscribed = threading.Event()
+        self.client.on_subscribe = lambda *_: subscribed.set()
         self.client.connect(broker.host, broker.port)
         self.client.subscribe([("meshcore/#", 1), ("homeassistant/#", 1)])
         self.client.loop_start()
+        # what the gateway publishes from here on reaches the watcher, also what it does not retain
+        assert subscribed.wait(10), "the broker did not answer the subscription"
 
     def _on_message(self, _c: Any, _u: Any, m: Any) -> None:
         with self._lock:
