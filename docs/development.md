@@ -167,6 +167,12 @@ The rules:
 * `tests/i18n_helpers.py` offers languages to a test: `speaking(monkeypatch, pseudo())` gives the
   pseudo-language `xx`, which marks every text (`‹…›`); `wide()`, `hostile()` and `percents()`
   give catalogs that would break a careless caller.
+* A document or event publishes codes, and every reader words them from the catalogs.
+  `tests/test_codes_and_texts.py` takes the value lists of the public-interface snapshot and
+  the program's lists it lacks, and fails for a list declared nowhere in it: declare a new one
+  with the dashboard macro or comparison that words it, or with why no reader does. Each code
+  then needs a branch whose texts every shipped catalog translates, and `config review --list`
+  and `doctor` a text for each of theirs.
 
 **The dashboard's template** (`src/meshcore_home_gateway/dashboard.yaml`) is YAML with a few
 lines of its own, which `dashboard.py` reads:
