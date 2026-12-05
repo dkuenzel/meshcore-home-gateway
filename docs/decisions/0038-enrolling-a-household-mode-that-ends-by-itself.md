@@ -695,3 +695,12 @@ recommended:
   `rate_limited`, an Enrolling request among them: the event keeps one shape, and the record's
   three values stay. `enrolling` and `new_name` stand only on `sent` and `failed` of the
   gateway's own adverts.
+  The window closes at the first status tick after its end, at most 60 s later (30 s under the
+  unit's watchdog), when the document says so; no advert of it goes after its end, as each
+  attempt checks the time. A request taken whose write fails takes effect in memory, and the
+  next write of the state file takes it; meanwhile the window's adverts wait with `state_file`,
+  as only an advert whose time is on disk may go. `advert_waiting` names `daily_cap` only while
+  the cap holds the next advert back past the 10 minutes; while the 10 minutes hold it, it is
+  `null` and `next_advert_at` says when. An advert of the gateway's own that failed once written
+  (its `advert` event `failed`) makes the next wait 10 minutes, as a clock refusal does, so that
+  a radio that keeps failing does not put a `failed` event into the history at every tick.

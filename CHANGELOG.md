@@ -27,6 +27,19 @@ format, the command line and Home Assistant discovery are public interfaces
   the administrator that Home Assistant lists it under *Settings → System → Updates* with what it
   brings, a page only for the administrator. Make the dashboard again after the update (#185,
   [ADR 0040](docs/decisions/0040-findings-as-codes-where-the-household-is.md#amendments), amended).
+- *Enrolling* on MQTT: a request on `advert/send` with the key `enrolling` (`on`, `extend` or
+  `off`, with an `id`) opens a window of 30 minutes, extends it by 30 minutes up to 2 hours after
+  its start, or closes it. The window ends by itself, also across a restart, and is written to the
+  state file at once. While it is open the radio advertises its name and key zero hop, without a
+  position: when it opens, then every 10 minutes since its last advert, a press of *Send advert
+  nearby* included, at most 12 times in any 24 hours. The retained document `enrolling` says
+  whether a window is open, until when, when the next advert may go and, if it waits, why
+  (`advert_waiting`); a copy of a request by its `id` within 10 minutes changes nothing, and more
+  than one request a second beyond a burst of 30 is refused as `rate_limited`. To roll back to a
+  version before 2.3.0a4, clear it with `mosquitto_pub -r -n -t meshcore/<node>/enrolling`; such
+  a version takes any Enrolling request, `off` too, as an advert request
+  ([mqtt-api.md](docs/mqtt-api.md#enrolling-advertsend-with-enrolling-and-enrolling),
+  [ADR 0038](docs/decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)).
 
 ### Changed
 
