@@ -745,8 +745,8 @@ contact's answers (an exclusion, an inclusion, a removal and an add). So values 
 exclusion or a removal withdrew do not come back until an answer brings new ones. Fewer values,
 never more: a start that cannot use the saved schedule, or whose schedule dropped the contact
 after a day as no candidate, takes neither, nor does a start after the clock went back while the
-gateway was stopped, when no answer can be dated. With telemetry off the start takes them as
-before; their `position_state` is `null` then.
+gateway was stopped, when no answer can be dated. With telemetry off the start still takes them
+as before (#292); their `position_state` is `null` then.
 
 ### Reading keys
 

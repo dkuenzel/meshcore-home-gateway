@@ -292,7 +292,9 @@ class Scheduler:
     ) -> None:
         """`saved` and `elapsed_s`: the schedule of the last run and the time since it was
         saved; None if unknown (the clock went back), counted as nothing except for the last
-        answers, which then count as more than a day old (fewer requests, never more).
+        answers, which then count as more than a day old (fewer requests, never more), and as
+        forgotten at the start, without a located time (no readings or position from telemetry
+        restored, fewer values, never more, #278).
         `lanes`: builds the lanes (tests); they are built at the first decision, when the radio's
         settings are known. `rest_radius_m`: R of the movement rule (`[telemetry]
         rest_radius_m`)."""

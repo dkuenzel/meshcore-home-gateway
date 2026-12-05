@@ -196,14 +196,16 @@ sequenceDiagram
   forgotten at the start, so no readings or position from telemetry are restored (fewer values,
   never more). Restored before any task runs, the schedule gives each contact its state back at
   once, and the observer the time of its newest answer with a position, so a restart flips no
-  state and raises no event. The observer restores readings from the history only for a contact
-  whose newest answer the schedule knows, a position from telemetry only for one whose newest
-  answer with a position it knows, and neither from before the schedule last forgot the
-  contact's answers (#278): an exclusion's or a removal's values stay withdrawn, and the movement
-  rule rests at no fix its answers did not report. A schedule of 2.3.0a4 or earlier saved no
-  time of a forget, and could bring back a fix an exclusion withdrew and hold the next answer
-  against it: for a contact it saved with a fix held, or right after a move, a minute before its
-  newest answer with a position stands in for one. The
+  state and raises no event. With telemetry on, the observer restores readings from the history
+  only for a contact whose newest answer the schedule knows, a position from telemetry only for
+  one whose newest answer with a position it knows, and neither from before the schedule last
+  forgot the contact's answers (#278): an exclusion's or a removal's values stay withdrawn, and
+  the movement rule rests at no fix its answers did not report. With telemetry off the poller
+  does not start, and the history's values come back, not as current (#292). A schedule of
+  2.3.0a4 or earlier saved no time of a forget, and could bring back a fix an exclusion withdrew
+  and, since 2.3.0a2, hold the next answer against it: for a contact saved right after a move,
+  or saved by 2.3.0a4 with a fix held, a minute before its newest answer with a position stands
+  in for one. 2.3.0a2 and 2.3.0a3 saved a held fix as at rest: their entries cannot show one. The
   observer keeps the last document of each companion whose answers are current in the state file
   too (at once when one turns current or no longer, or loses a position from adverts, so that a
   crash brings back none a check dropped; else with its minute tick and at the stop).

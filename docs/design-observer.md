@@ -137,7 +137,9 @@ flowchart LR
   position from telemetry only for one whose schedule knows its newest answer with a position;
   neither from before the schedule last forgot the contact's answers (an inclusion, an add,
   #278). After the clock went back while the gateway was stopped the schedule cannot date any
-  answer, and none comes back. A contact's document and the history show the same answer.
+  answer, and no readings or position from telemetry come back. With telemetry off the start
+  does not check the schedule, and the history's newest readings and position come back, not as
+  current (#292). A contact's document and the history show the same answer.
 * **Exclusion** ([design §6.11](design.md#611-telemetry)): an excluded companion's readings, its time of the newest position and a
   position from telemetry are forgotten, and the position its record carries takes the place, as
   at a first table read, while its last checked advert, if any, carried one; its rows in the
