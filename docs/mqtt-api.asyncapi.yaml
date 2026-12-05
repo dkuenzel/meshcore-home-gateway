@@ -3211,6 +3211,24 @@
         }
       ]
     },
+    "receive_counts": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/counts"
+      },
+      "summary": "the gateway reads its own topic, to undo what another client writes there",
+      "bindings": {
+        "mqtt": {
+          "qos": 1,
+          "bindingVersion": "0.2.0"
+        }
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/counts/messages/counts"
+        }
+      ]
+    },
     "receive_discovery": {
       "action": "receive",
       "channel": {
@@ -3262,6 +3280,24 @@
       "messages": [
         {
           "$ref": "#/channels/enrolling/messages/enrolling"
+        }
+      ]
+    },
+    "receive_findings": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/findings"
+      },
+      "summary": "the gateway reads its own topic, to undo what another client writes there",
+      "bindings": {
+        "mqtt": {
+          "qos": 1,
+          "bindingVersion": "0.2.0"
+        }
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/findings/messages/findings"
         }
       ]
     },
@@ -3514,6 +3550,24 @@
       "messages": [
         {
           "$ref": "#/channels/status_topic/messages/status_topic"
+        }
+      ]
+    },
+    "receive_update": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/update"
+      },
+      "summary": "the gateway reads its own topic, to undo what another client writes there",
+      "bindings": {
+        "mqtt": {
+          "qos": 1,
+          "bindingVersion": "0.2.0"
+        }
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/update/messages/update"
         }
       ]
     },

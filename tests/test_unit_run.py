@@ -165,12 +165,14 @@ def test_the_unit_runs_the_service_as_an_installation_does(installation: Install
     broker restarts, the service comes back by itself. It keeps the watchdog fed longer than
     `WatchdogSec`; step 17: stopped (SIGSTOP), it is restarted by the watchdog. The file that
     lets the update check run is there while the service runs, and gone once it stopped."""
-    started = run("systemctl", "start", SERVICE, timeout=120)
-    assert started.returncode == 0, started.stderr
-    assert show("ActiveState") == "active"
-    assert show("User") == SERVICE
-    assert MARKER.is_file()
+    # subscribed before the start: the device's discovery is not retained, and the service may
+    # announce it before `systemctl start` returns
     with watching(installation.broker) as watcher:
+        started = run("systemctl", "start", SERVICE, timeout=120)
+        assert started.returncode == 0, started.stderr
+        assert show("ActiveState") == "active"
+        assert show("User") == SERVICE
+        assert MARKER.is_file()
         watcher.wait("meshcore/radio1/availability", lambda p: p == b"online", 30)
         watcher.wait("meshcore/radio1/state", lambda p: json.loads(p)["radio"] == "connected", 30)
         watcher.wait("homeassistant/device/meshcore_home_gateway_radio1/config", timeout=30)

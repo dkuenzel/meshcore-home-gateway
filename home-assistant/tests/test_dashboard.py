@@ -952,6 +952,66 @@ async def test_a_contacts_row_says_how_long_it_was_not_heard(
     assert problems(caplog) == []
 
 
+@pytest.mark.parametrize("language", LANGUAGES)
+async def test_a_contacts_row_says_where_a_companion_was_while_its_position_is_not_current(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    language: str,
+) -> None:
+    """ADR 0035, What the dashboard shows: beside the presence, the position's age while the
+    position is not current, in the words of Where everyone is: "position from" and the time of
+    an ageing one, "last known" and how long ago; nothing while it is current or there is none,
+    as before. The battery stays as it was: Home Assistant has it only while the answers are
+    current (ADR 0024). Each word fits a phone's line."""
+    config = speaking(language, monkeypatch)
+    loaded = await made(hass, hass_ws_client, config, tmp_path)
+    topics = await gateway(hass, config)
+    people = [Node(f"{i:02x}" * 32, f"Contact {i}", COMPANION) for i in range(16, 20)]
+    broker, mesh = Broker(), household(*people)
+    contacts_of(config, tmp_path, broker).update(mesh)
+    await deliver(hass, config, broker, mesh)
+    now = time.time()
+    situations = (  # heard ago, presence, the tracker, the Last known position
+        (330, "heard", "home", None),
+        (330, "heard", "home", (3 * 3600, False)),  # ageing
+        (3.5 * 3600, "quiet", "unavailable", (3.5 * 3600, True)),  # last known
+        (2.5 * 86400, "long_quiet", "unavailable", None),  # withdrawn, or past the horizon
+    )
+    for node, (ago, presence, _, _) in zip(people, situations, strict=True):
+        document = published(mesh.contacts[node.public_key], presence=presence)
+        await fire(hass, topics.contact(node.public_key), document | {"heard_at": iso(now - ago)})
+    for node, (_, _, tracker, last) in zip(people, situations, strict=True):
+        slug = node.name.lower().replace(" ", "_")
+        hass.states.async_set(f"device_tracker.mesh_{slug}", tracker)
+        where = {"latitude": 48.0, "longitude": 11.0} if last and last[1] else {}
+        reported = iso(now - last[0]) if last else "unknown"
+        hass.states.async_set(f"sensor.mesh_{slug}_last_position", reported, where)
+    table = render(hass, card(loaded, TABLE))
+
+    def row(node: Node) -> str:
+        found = re.search(re.escape(node.name) + r"(?:</a>)?</bdi></b>.*?</small>", table)
+        assert found is not None, node.name
+        return found.group(0)
+
+    label, battery = said(config, "Where"), said(config, "Battery")
+    assert f" · {label}: " not in row(people[0])
+    ageing = said(config, "position from {reported}", reported=d9(config, now - 3 * 3600, now))
+    assert f" · {label}: {ageing} · {battery}: " in row(people[1])
+    quiet = said(config, "not heard for {hours} h", hours="3")
+    known = said(config, "last known {hours} h ago", hours="3")
+    assert f" · {quiet} · {label}: {known} · {battery}: " in row(people[2])
+    assert f" · {label}: " not in row(people[3])
+    assert said(config, "not heard for {days} days", days="2") in row(people[3])
+    pieces = [(piece, px) for node in people for piece, px in widths.pieces(row(node))]
+    assert [piece for piece, px in pieces if px > widths.TABLE_ROOM] == []
+    assert problems(caplog) == []
+
+
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 

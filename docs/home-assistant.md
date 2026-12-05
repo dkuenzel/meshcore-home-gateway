@@ -1043,19 +1043,24 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   The thread's help links to *Help*, which explains each reason. The line that says why a
   message was refused stands above the thread, where the field does not cover it; it does not
   repeat the text, which stays in the field, and a text sent twice is in the thread. Under the
-  thread, why writing is not possible when it is not, and *About*: where the person is, the
-  battery, asking for position and battery with how the device answers, or the chat's text
-  before and after messages. The page ends in the field to write in and its *Send* button
-  (writing, below). A person whose device is gone, removed from
-  the radio or hidden ([Contacts](#contacts)), keeps the page with the messages; its head says
-  how to get the contact back.
+  thread, why writing is not possible when it is not, and *About*: where the person is, in the
+  words of *Where everyone is* (*Map*, below), the battery, asking for position and battery with
+  how the device answers, or the chat's text before and after messages. The page ends in the field
+  to write in and its *Send* button (writing, below). A person's page says in its head when the
+  gateway last heard the person, or, while the gateway has not heard them lately, how long
+  ("not heard for 3 h", and "since 10:31" in small print) or "not heard yet", as *Contacts* does.
+  A person whose device is gone, removed from the radio or hidden ([Contacts](#contacts)), keeps
+  the page with the messages; its head says how to get the contact back.
 * *Contacts*: buttons to *Gateway*, *Settings* and *Help* at the top; *People and devices*, this
   gateway's contacts by their devices, heard newest first, each with its type (person, repeater,
   room or sensor), *Last heard* (when, as the device's sensor of that name says, and how long not
-  heard while it is quiet), its battery and the column *Asking*: whether the gateway asks its device
-  for its position and battery and how it answers, in the words of a chat's page; *Sensors*, the
-  readings of the contacts that report some; *Ask for position and battery*, a switch for each
-  person, and for each sensor asked for readings (`[telemetry] ask_types`); *Add or remove*:
+  heard while it is quiet), *Where* while its position is not current (the time of an ageing
+  position, or how long ago a last known one was reported, in the words of *Where everyone is*),
+  its battery (only while its answers are current, so it needs no age) and the column *Asking*:
+  whether the gateway asks its device for its position and battery and how it answers, in the
+  words of a chat's page; *Sensors*, the readings of the contacts that report some, with *Last
+  heard* and *Asking* as above; *Ask for position and battery*, a switch for each person, and for
+  each sensor asked for readings (`[telemetry] ask_types`); *Add or remove*:
   first *Enrolling a new device* ([Enrolling](#enrolling)), with a warning above it while the
   radio has a new key (`radio_key_changed`, with its first 12 digits): the switch *Enrolling*, and
   *30 minutes more* with *Extend* while the window can still grow; until when it is on and how
@@ -1104,7 +1109,9 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   hours ago; the map's help says so, a marker for where a device is now and a dot for each
   position of its line. *Where everyone is* says where each contact is and since when; "position
   from 10:31" when no new position came for two rounds of asking; "last known 3 h ago", with the
-  zone it lies in, for a last known position; and "no position", with the reasons in its fold.
+  zone it lies in, for a last known position; and "no position", with the reasons in its fold. A
+  companion the gateway has not heard lately says that first, "not heard for 3 h" or "not heard
+  yet", as on *Contacts*, then where it was; on *Overview* alike.
 * *Gateway*: *Health*, each part of the gateway with its state, those that need a look named first,
   the messages on their way and those waiting over a minute, counted as the first line of *Overview*
   counts them, and the airtime left of the hour's budget; *Findings*, what the gateway found easily

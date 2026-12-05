@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import re
 import time
 from datetime import timedelta
 from pathlib import Path
@@ -46,12 +47,14 @@ from test_contact_devices import ALICE, ALICE_NODE, COMPANION, HILL_NODE, NOW, B
 from test_dashboard import (
     BOB,
     CONFIGURATION,
+    LANGUAGES,
     NONE,
     SHOWS_NOTHING,
     ZED,
     card,
     cards,
     contacts_of,
+    d9,
     deliver,
     gateway,
     household,
@@ -64,12 +67,13 @@ from test_dashboard import (
     shows_nothing,
     speaking,
     topics_of,
+    widths,
 )
 from test_telemetry import elapse
 
 # the cards of Contacts, by a part of their template
 PEOPLE = "set c = namespace(heard='', word='', battery=none, path='', presence='')"
-SENSORS = "set c = namespace(heard='', word='', values=[], readings=0)"
+SENSORS = "set c = namespace(heard='', word='', values=[], readings=0"
 ASKING = "(is_state(radio, 'unavailable') or off) -%}"  # why the switches are missing
 # why adding does not work
 ADDING = "(is_state(radio, 'unavailable') or is_state(radio, 'off') or off or code) -%}"
@@ -254,6 +258,64 @@ async def test_a_sensor_nodes_voltage_is_a_reading_and_no_battery(
     assert "<b><bdi>Shed sensor</bdi></b><br><small>Voltage 2 3.3 V</small>" in sensors
     # the battery as People and devices shows it, to a tenth of a volt
     assert "<b><bdi>Alice</bdi></b><br><small>Battery 4.1 V · Voltage 2 3.3 V</small>" in sensors
+    assert problems(caplog) == []
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+async def test_sensors_say_how_long_a_contact_was_not_heard_as_people_and_devices_does(
+    hass: HomeAssistant,
+    mqtt: Any,
+    hass_ws_client: Any,
+    *,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    language: str,
+) -> None:
+    """ADR 0035, What the dashboard shows: a contact that reports readings, a companion or a
+    sensor node the gateway asks, says on Sensors after its Last heard how long it was not
+    heard, or not yet, in the words of People and devices; heard: the time alone. Each word
+    fits a phone's line."""
+    config = speaking(language, monkeypatch)
+    asked = dataclasses.replace(config.telemetry, ask_types=frozenset({"chat", "sensor"}))
+    config = dataclasses.replace(config, telemetry=asked)
+    shed = Node(SHED, "Shed sensor", NodeType.SENSOR)
+    broker, mesh = Broker(), household(ALICE_NODE, shed)
+    payload = lpp.decode(bytes.fromhex("0274014a"))  # channel 2: 3.3 V
+    for key in (ALICE, SHED):
+        mesh.contact_answered(key, NOW, None, None, Readings(NOW, lpp.named(payload)))
+    contacts_of(config, tmp_path, broker).update(mesh)
+    loaded = await made(hass, hass_ws_client, config, tmp_path)
+    topics = await gateway(hass, config)
+    await deliver(hass, config, broker, mesh)
+    people, sensors = (card(cards(loaded, "contacts"), c) for c in (PEOPLE, SENSORS))
+    label, asking = said(config, "Last heard"), said(config, "Asking")
+    now = time.time()
+
+    async def heard(key: str, presence: str, ago: float | None) -> str:
+        """The contact's Last heard on Sensors, after it was checked against People and
+        devices: from the label to the next fact."""
+        document = published(mesh.contacts[key], telemetry_state="answering", presence=presence)
+        at = {"heard_at": iso(now - ago) if ago is not None else None}
+        await fire(hass, topics.contact(key), document | at)
+        name = re.escape(mesh.contacts[key].node.name)
+        listed = render(hass, sensors)
+        row = re.search(f"{name}</bdi></b><br><small>[^<]*</small><br><small>(.*?)</small>", listed)
+        assert row is not None, listed
+        pieces = [piece for piece, px in widths.pieces(row.group(0)) if px > widths.TABLE_ROOM]
+        assert pieces == []
+        said_here = row.group(1).split(f" · {asking}: ")[0]
+        assert f"<small>{said_here} · " in render(hass, people)  # the same words
+        return said_here
+
+    hours = said(config, "not heard for {hours} h", hours="3")
+    at = d9(config, now - 3.5 * 3600, now)
+    assert await heard(ALICE, "quiet", 3.5 * 3600) == f"{label}: {at} · {hours}"
+    days = said(config, "not heard for {days} days", days="2")
+    at = d9(config, now - 2.5 * 86400, now)
+    assert await heard(SHED, "long_quiet", 2.5 * 86400) == f"{label}: {at} · {days}"
+    assert await heard(SHED, "heard", 330) == f"{label}: {d9(config, now - 330, now)}"
+    assert await heard(SHED, "never", None) == f"{label}: {said(config, 'not yet')}"
     assert problems(caplog) == []
 
 

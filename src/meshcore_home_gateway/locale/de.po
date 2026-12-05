@@ -2848,7 +2848,7 @@ msgctxt "dashboard"
 msgid "Asked, but no answer for a day: it does not allow this home, does not have it as a contact, or is out of range."
 msgstr "Abgefragt, aber seit einem Tag keine Antwort: Es lässt dieses Zuhause nicht zu, hat es nicht als Kontakt oder ist außer Reichweite."
 
-#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. Last heard, Where, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; reported is a time, such as 10:31 or yesterday 10:31: of the device's last position while no new one came; volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #. each device added: whether it was heard since, then after Asking what asking for its position and battery found; Advert is the button of the MeshCore app; more is a whole number of devices not listed
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -2960,7 +2960,7 @@ msgctxt "dashboard"
 msgid "Bandwidth"
 msgstr "Bandbreite"
 
-#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. Last heard, Where, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; reported is a time, such as 10:31 or yesterday 10:31: of the device's last position while no new one came; volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #. volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -3490,6 +3490,7 @@ msgctxt "dashboard"
 msgid "GPS off, location not allowed in the app, out of range, or asking is off (Contacts)."
 msgstr "GPS aus, Standort in der App nicht erlaubt, außer Reichweite oder Abfrage aus (Kontakte)."
 
+#. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "GPS off, location not allowed in the app, sharing switched off, asking off (Contacts), or the last position is older than this home keeps one."
@@ -3857,7 +3858,7 @@ msgctxt "dashboard"
 msgid "Language of names"
 msgstr "Sprache der Namen"
 
-#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. Last heard, Where, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; reported is a time, such as 10:31 or yesterday 10:31: of the device's last position while no new one came; volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Last heard"
@@ -4102,6 +4103,7 @@ msgctxt "dashboard"
 msgid "No messages known yet."
 msgstr "Noch keine Nachrichten bekannt."
 
+#. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "No new position for two rounds of asking: the time is that of the last one."
@@ -4117,6 +4119,7 @@ msgctxt "dashboard"
 msgid "No one to write to yet. The administrator sets up channels, and makes a chat page for each contact you add under Contacts."
 msgstr "Noch niemand zum Anschreiben. Die Admins richten Kanäle ein und erstellen für jeden Kontakt, den du unter Kontakte hinzufügst, eine Chatseite."
 
+#. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "No report from the device for a while: where it was at its last report, and how long ago. The map shows it there, in blue-grey with a clock."
@@ -4447,6 +4450,11 @@ msgstr "Nur die Zeit, in der das Gateway zuhört, zählt: Solange es gestoppt od
 msgctxt "dashboard"
 msgid "Only turn it on for people who agreed."
 msgstr "Schalte die Abfrage nur für Personen ein, die zugestimmt haben."
+
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Only while the device's position is not current: the time of its last position, or how long ago it was last known."
+msgstr "Nur solange die Position des Geräts nicht aktuell ist: die Zeit seiner letzten Position oder wie lange es her ist, dass sie zuletzt bekannt war."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6078,6 +6086,7 @@ msgctxt "dashboard"
 msgid "When the gateway last heard the device: a message, an advert, or an answer to asking."
 msgstr "Wann das Gateway das Gerät zuletzt gehört hat: eine Nachricht, ein Advert oder eine Antwort auf die Abfrage."
 
+#. Last heard, Where, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; reported is a time, such as 10:31 or yesterday 10:31: of the device's last position while no new one came; volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #. volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6161,6 +6170,12 @@ msgstr "Ob das Funkgerät die Einstellungen hat, die dieses Zuhause braucht; „
 msgctxt "dashboard"
 msgid "Which channels of the radio show in Chats."
 msgstr "Welche Kanäle des Funkgeräts unter Chats erscheinen."
+
+#. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "While it listened, the gateway heard nothing from the device for longer than it expects, or nothing since it became a contact."
+msgstr "Das Gateway hat beim Zuhören länger nichts von dem Gerät gehört, als es erwartet, oder nichts, seit es ein Kontakt ist."
 
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
@@ -6565,15 +6580,14 @@ msgctxt "dashboard"
 msgid "at most {most} adverts go out in any 24 hours; the next goes once the oldest is 24 hours old."
 msgstr "in 24 Stunden gehen höchstens {most} Adverts hinaus; das nächste geht, sobald das älteste 24 Stunden alt ist."
 
-#. since and reported are times, such as 10:31 or yesterday 10:31; zone and area are names of zones of Home Assistant
+#. area is the name of the zone of Home Assistant where the device was last known
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
 msgid "at {area}"
 msgstr "Zone {area}"
 
-#. since and reported are times, such as 10:31 or yesterday 10:31; zone and area are names of zones of Home Assistant
-#. volts is a battery's voltage, such as 3.9, written with this language's decimal mark
+#. zone is the name of a zone of Home Assistant; since and reported are times, such as 10:31 or yesterday 10:31: since when the device is there, and of its last position while no new one came
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
@@ -6643,13 +6657,13 @@ msgctxt "dashboard"
 msgid "channel {n}"
 msgstr "Kanal {n}"
 
-#. heard is a time, such as 10:31 or yesterday 10:31
+#. heard and since are times, such as 10:31 or yesterday 10:31: when the gateway last heard the person
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "channel · everyone with the channel's key reads it"
 msgstr "Kanal · alle mit dem Schlüssel des Kanals lesen ihn"
 
-#. heard is a time, such as 10:31 or yesterday 10:31
+#. heard and since are times, such as 10:31 or yesterday 10:31: when the gateway last heard the person
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "channel · only automations write here"
@@ -6765,7 +6779,7 @@ msgid "heard since it was added"
 msgstr "seit dem Hinzufügen gehört"
 
 #. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
-#. heard is a time, such as 10:31 or yesterday 10:31
+#. heard and since are times, such as 10:31 or yesterday 10:31: when the gateway last heard the person
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
@@ -6848,6 +6862,7 @@ msgctxt "dashboard"
 msgid "last advert at {last}."
 msgstr "letztes Advert um {last}."
 
+#. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "last known"
@@ -7007,7 +7022,7 @@ msgctxt "dashboard"
 msgid "no longer asked for position and battery"
 msgstr "wird nicht mehr nach Position und Batterie gefragt"
 
-#. since and reported are times, such as 10:31 or yesterday 10:31; zone and area are names of zones of Home Assistant
+#. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "no position"
@@ -7094,29 +7109,35 @@ msgctxt "dashboard"
 msgid "not asked: look-alike"
 msgstr "nicht abgefragt: ähnlicher Schlüssel"
 
+#. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "not heard for"
+msgstr "seit … nicht gehört"
+
 #. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
-#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. how long the gateway, while it listened, has heard nothing from a device (its Heard): minutes, hours and days are whole numbers, days 2 or more
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "not heard for a day"
 msgstr "seit einem Tag nicht gehört"
 
 #. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
-#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. how long the gateway, while it listened, has heard nothing from a device (its Heard): minutes, hours and days are whole numbers, days 2 or more
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
 msgid "not heard for {days} days"
 msgstr "seit {days} Tagen nicht gehört"
 
-#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. how long the gateway, while it listened, has heard nothing from a device (its Heard): minutes, hours and days are whole numbers, days 2 or more
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
 msgid "not heard for {hours} h"
 msgstr "seit {hours} h nicht gehört"
 
-#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. how long the gateway, while it listened, has heard nothing from a device (its Heard): minutes, hours and days are whole numbers, days 2 or more
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
@@ -7130,6 +7151,8 @@ msgid "not heard since it was added"
 msgstr "seit dem Hinzufügen nicht gehört"
 
 #. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
+#. a device the gateway has heard nothing from since it became a contact (its Heard)
+#. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "not heard yet"
@@ -7195,7 +7218,7 @@ msgctxt "dashboard"
 msgid "not taken by the radio"
 msgstr "vom Funkgerät nicht übernommen"
 
-#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. Last heard, Where, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; reported is a time, such as 10:31 or yesterday 10:31: of the device's last position while no new one came; volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "not yet"
@@ -7316,12 +7339,14 @@ msgctxt "dashboard"
 msgid "persons and sensors"
 msgstr "Personen und Sensoren"
 
+#. name is the person's name or the chat's title; short the first 8 digits of the key; hops a whole number; snr the signal in dB, such as 6.25, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "position from"
 msgstr "Position von"
 
-#. since and reported are times, such as 10:31 or yesterday 10:31; zone and area are names of zones of Home Assistant
+#. zone is the name of a zone of Home Assistant; since and reported are times, such as 10:31 or yesterday 10:31: since when the device is there, and of its last position while no new one came
+#. Last heard, Where, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; reported is a time, such as 10:31 or yesterday 10:31: of the device's last position while no new one came; volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
@@ -7468,7 +7493,9 @@ msgid "shown {days} days"
 msgstr "{days} Tage gezeigt"
 
 #. a device per item: its name, then its state and a time. time, heard and since are times, such as 10:31 or yesterday 10:31: time when the gateway heard the device's newest advert, heard and since when the device was last heard; more is a whole number of further devices, beyond those the gateway lists (2 or more in the text that says devices not listed here); days is a whole number, 2 or more
-#. since and reported are times, such as 10:31 or yesterday 10:31; zone and area are names of zones of Home Assistant
+#. zone is the name of a zone of Home Assistant; since and reported are times, such as 10:31 or yesterday 10:31: since when the device is there, and of its last position while no new one came
+#. since is a time, such as 10:31 or yesterday 10:31: since when the position is not current
+#. heard and since are times, such as 10:31 or yesterday 10:31: when the gateway last heard the person
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format
 msgctxt "dashboard"
@@ -7951,7 +7978,7 @@ msgctxt "dashboard"
 msgid "{total} ({waiting} waiting over a minute)"
 msgstr "{total} (davon {waiting} seit über einer Minute wartend)"
 
-#. Last heard, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; volts is a battery's voltage, such as 3.9, written with this language's decimal mark; minutes, hours and days are whole numbers, days 2 or more: how long the gateway has not heard the device, after the time it was last heard
+#. Last heard, Where, Battery and Asking label the facts of a contact under its name, as the fold below explains them; Last heard as the device's sensor of that name in Home Assistant; reported is a time, such as 10:31 or yesterday 10:31: of the device's last position while no new one came; volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #. volts is a battery's voltage, such as 3.9, written with this language's decimal mark
 #: src/meshcore_home_gateway/dashboard.yaml
 #, python-brace-format

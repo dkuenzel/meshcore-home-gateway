@@ -116,6 +116,15 @@ format, the command line and Home Assistant discovery are public interfaces
   gateway heard its newest advert ("advert" and the time), from the attribute `advert_heard_at`
   of the device's *Position in adverts*; with a gateway that does not publish it, the device's
   Last heard, as before. Make the dashboard again to get it.
+- The dashboard says how long the gateway has not heard a contact in the same words on every
+  card that reads its *Heard*: "not heard for 3 h" or "not heard yet", first on *Where everyone
+  is* (*Overview* and *Map*), before where it was; after *Last heard* on *Sensors*, as on *People
+  and devices*; and in the head of its chat page in place of "heard 10:31", with since when in
+  small print. The chat page's *About* says where the person is as *Where everyone is* does:
+  since when, the time of an ageing position, or how long ago a last known one was reported, with
+  its zone. *Contacts* names a position that is not current after *Last heard*: *Where: position
+  from 10:31* or *Where: last known 3 h ago*. Make the dashboard again to get it (#184,
+  [ADR 0035](docs/decisions/0035-the-companion-state-model.md), amended).
 - The installer's plan for the radio's settings comes from the program: `probe --list profile`
   ends with its texts as `plan` lines, `log` ones in English and `box` ones in the command
   line's language, which the installer logs and shows as they are. The installer's own copy of
@@ -202,6 +211,9 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ### Fixed
 
+- The gateway undoes what another broker client writes on its documents `counts`, `update` and
+  `findings` too, as on its other documents
+  ([securing the broker](docs/mqtt-api.md#securing-the-broker)); it read neither of the three.
 - The release workflow refuses a release tag without CI passed on its commit on `main` within its
   first job's five minutes, and says why. It asked ten times with half a minute's wait after
   each, the last one too, and GitHub stopped the job before the refusal, as if the runner had
