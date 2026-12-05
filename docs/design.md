@@ -182,8 +182,8 @@ flowchart TB
 | `announcer` | Announcements to Home Assistant: the discovery document, the controls that add contacts, the contacts' devices; again after a birth message or a cleared device (§6.7). |
 | `drafts` | The drafts of Home Assistant's chats: one per chat in memory, published retained; a text or a press from Home Assistant, the press handed to the outbox at once (§6.7). |
 | `advertiser` | Adverts of the radio: checks each request at once, and the gateway's own adverts the same way; sends one zero-hop advert at a time, at most one every 10 minutes, also across a restart, charged to the airtime budget, and publishes an `advert` event for each request and for each of its own written ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md), [ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)). |
-| `enrolling` | Enrolling: the requests on `advert/send` that the advertiser hands on, written to its section of the state file at once; the window's adverts at the opening and at the status tick, with the daily cap and why one waits; the radio's key and name at each connect, the advert after a new name and the finding of a new key; the retained `enrolling` document; the section settled with the host's clock at the start and at each tick; the advertiser's ledger, which stores each advert's time before it goes (ADR 0038). |
-| `contact_manager` | Contact requests: add to and remove from the radio's table, forget, exclude from telemetry and include again (ADR 0017, ADR 0018, [ADR 0037](decisions/0037-forgetting-a-contact.md)). |
+| `enrolling` | Enrolling: the requests on `advert/send` that the advertiser hands on, written to its section of the state file at once; the window's adverts at the opening and at the status tick, with the daily cap and why one waits; the radio's key and name at each connect, the advert after a new name and the finding of a new key; the retained `enrolling` document; the section settled with the host's clock at the start and at each tick; the advertiser's ledger, which stores each advert's time before it goes; the devices added during a window, listed from the contact manager's adds, with their contacts' documents, and handed to the poller at each of their adverts while the window lasts (ADR 0038). |
+| `contact_manager` | Contact requests: add to and remove from the radio's table, forget, exclude from telemetry and include again, and include a device added while *Enrolling* is open (ADR 0017, ADR 0018, [ADR 0037](decisions/0037-forgetting-a-contact.md), [ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)). |
 | `findings`, `findings_board` | Findings as codes: what `doctor` prints and the service publishes as the `findings` document ([ADR 0040](decisions/0040-findings-as-codes-where-the-household-is.md)). |
 | `updates`, `units`, `update_notice` | The daily update check in units of its own, which the program carries, and the update entity the service shows from its result (ADR 0039). |
 | `status` | The state document with its health section, and systemd's status line. |
@@ -592,7 +592,7 @@ there).
 | `rx` | out | no | JSON per received packet: SNR, RSSI, raw bytes (optional) |
 | `stats`, `contacts`, `contacts/<key>`, `nodes`, `history`, `pending` | out | yes | JSON documents of the observer (§6.6) |
 | `config` | out | yes | JSON: the settings in effect, by an allowlist (module `config_view`), at the start and at each radio connect |
-| `contact`, `node` | out | no | JSON: a contact added or removed, the result of a contact request (also excluded from telemetry or included again); a node heard for the first time |
+| `contact`, `node` | out | no | JSON: a contact added or removed, the result of a contact request (also excluded from telemetry or included again, and the inclusion of a device added during *Enrolling*); a node heard for the first time |
 | `contacts/<key>/telemetry` | in | must not be | `on`, `off` or JSON: include a companion in telemetry, or exclude it (§6.11) |
 | `telemetry` | out | no | JSON: a companion answers again, or stopped answering (§6.11) |
 | `advert/send` | in | must not be | any payload or JSON `{"id": …}`: make the radio send its advert zero hop ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)); JSON `{"enrolling": "on" \| "extend" \| "off", "id": …}`: open, extend or close Enrolling's window ([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)) |
@@ -815,6 +815,12 @@ The interval counts from the companion's last answer, and one movement rule deci
 it is asked and which fixes are published: a companion at rest keeps the fix where it came to rest,
 and only a move that a second answer confirms draws a line
 ([ADR 0035](decisions/0035-the-companion-state-model.md)).
+
+The schedule has one exception, while a window of *Enrolling* is open: a device the household
+adds during it is included at once, and each of its adverts while the window lasts makes it due
+at once, by flood also within its own flood gap, never beyond the gateway's 4 floods an hour
+([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)). After the window,
+ADR 0018's schedule holds again.
 
 The detail is in [design-telemetry.md](design-telemetry.md#611-telemetry).
 

@@ -79,7 +79,11 @@ and not while the radio's clock is ahead
 its name changed where the managed profile writes to it; by itself at most 12 times in any
 24 hours, each advert's time on disk before it goes, so that a restart, even in a loop, never
 grants one more
-([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)). The advert
+([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)). A device the
+household adds during the window is asked again at each of its signed adverts while it lasts,
+also within its own flood gap, but once per advert and within the gateway's 4 floods an hour, so
+a device that advertises often, or adverts relayed many times, cost no more airtime than the
+schedule allows. The advert
 carries the radio's clock, set from the host's: the host's clock must be right (NTP).
 
 **Remains:** jamming; a contact that keeps the radio busy (the radio acknowledges before the
@@ -125,8 +129,11 @@ may write `advert/send` makes the radio advertise its name and key to the radios
 at most every 10 minutes ([advert nearby](mqtt-api.md#advert-nearby-advertsend-and-advert)), and
 can open *Enrolling*, whose window does that by itself, within the 10 minutes and 12 adverts a
 day ([Enrolling](mqtt-api.md#enrolling-advertsend-with-enrolling-and-enrolling)). The `enrolling`
-document tells every client that may read the gateway's topics when a window was open; a forged
-one is restored while the gateway runs.
+document tells every client that may read the gateway's topics when a window was open, and the
+keys, names, presence and telemetry state of the devices added during it, as their `contacts/<key>`
+documents do; a forged one is restored while the gateway runs. A client that may write
+`add_contact` while a window is open also includes the device it adds in telemetry, which one that
+may write `contacts/<key>/telemetry` can anyway; a key the household excluded stays excluded.
 
 ### B4: the broker and Home Assistant
 

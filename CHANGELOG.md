@@ -42,9 +42,17 @@ format, the command line and Home Assistant discovery are public interfaces
   event with the source `new_name`). After a factory reset or a replaced radio, which give it a new
   key, it sends none: the finding `radio_key_changed` (a warning, fixed in the MeshCore app) names
   the new key's first 12 digits, on the dashboard and in `doctor`, until a window opens, at most 7
-  days ([after a new name](docs/mqtt-api.md#after-a-new-name-after-a-new-key)). To roll back to a
-  version before 2.3.0a4, clear it with `mosquitto_pub -r -n -t meshcore/<node>/enrolling`; such
-  a version takes any Enrolling request, `off` too, as an advert request
+  days ([after a new name](docs/mqtt-api.md#after-a-new-name-after-a-new-key)). A contact the
+  household adds while a window is open is listed in the document (`added`, with its name, type,
+  presence, telemetry state and when the radio last asked it) and included in telemetry at once, a
+  `contact` event `included` with the request `enrolling` after the add's own; a key the household
+  excluded stays excluded. While the window lasts, each advert of such a device that has not
+  answered yet asks it again, by flood also within its own flood gap, within the gateway's 4
+  floods an hour, so that *Advert* on the device is the retry after its owner allowed telemetry
+  ([the devices added during a window](docs/mqtt-api.md#the-devices-added-during-a-window)). To
+  roll back to a version before 2.3.0a4, clear it with
+  `mosquitto_pub -r -n -t meshcore/<node>/enrolling`; such a version takes any Enrolling request,
+  `off` too, as an advert request
   ([mqtt-api.md](docs/mqtt-api.md#enrolling-advertsend-with-enrolling-and-enrolling),
   [ADR 0038](docs/decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)).
 

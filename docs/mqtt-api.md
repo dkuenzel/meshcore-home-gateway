@@ -1003,7 +1003,10 @@ stored text ends in no event, its outcome is the draft published back.
 the results of contact requests (`refused`, `failed`, and `added` or `removed` with `request` and
 `id`; see [managing contacts](#managing-contacts-add_contact-and-contactskeyremove)), also of
 telemetry requests (`excluded`, `included`, with `request: "telemetry"`; see
-[excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)). `removed` carries
+[excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)), and the inclusion of a
+device the household adds while *Enrolling* is open (`included`, or `failed` with
+`state_unwritable`, with `request: "enrolling"` and the add's `id`; see
+[the devices added during a window](#the-devices-added-during-a-window)). `removed` carries
 `forgotten`: `true` when the gateway also forgot the contact, `false` otherwise; `forgotten`, an
 event of its own, reports a former contact the gateway forgot on request (both
 [ADR 0037](decisions/0037-forgetting-a-contact.md)); the other events carry `forgotten: null`.
@@ -1225,6 +1228,10 @@ has them (`null` for a key not on the radio):
 | `included` | `null` | stored |
 | `failed` | `state_unwritable` | `on` could not be stored, or the file cannot be read: nothing changed, the contact stays excluded |
 
+A device the household adds while a window of *Enrolling* is open is included by itself, with an
+event whose `request` is `enrolling`
+([the devices added during a window](#the-devices-added-during-a-window)).
+
 A repeated request gives the same event again, except `on` for a key that is not on the radio:
 once it is no longer excluded, a repeat is refused `unknown_contact`. The file is written only
 when the set changes. Refused requests share the limit of the `refused` events above.
@@ -1417,12 +1424,48 @@ a connect to the broker. The gateway restores it when another client writes it
 | `next_advert_at` | while a window is open or an advert after a new name is due: when the gateway's next advert of its own may go, the later of 10 minutes after the last advert (or after an attempt that waits, above) and the time the cap frees one; `null` while nothing holds it back, and when the window ends first |
 | `advert_waiting` | why the gateway's due advert of its own, the window's or the one after a new name, has not gone: `daily_cap`, `state_file` (the state file cannot take its time) or a reason of the advert's table (`no_radio`, `untested_firmware`, `advert_location`, `no_name`, `busy`, `messages_waiting`, `airtime_budget`, `clock_unknown`, `clock_ahead`); `null` otherwise. Never `too_soon`: `next_advert_at` says when the 10 minutes end |
 | `adverts_24h`, `adverts_max_24h` | the gateway's own adverts in the last 24 hours, and the cap, 12 |
-| `added` | the devices added during the open or the last window, newest first, at most 16: `key`, `prefix`, `name`, `type`, `added_at`, `asked_at`, `presence` and `telemetry_state` |
+| `added` | the devices added during the open or the last window, newest first, at most 16: `key`, `prefix`, `name`, `type`, `added_at`, `asked_at`, `presence` and `telemetry_state` ([below](#the-devices-added-during-a-window)) |
 | `added_total`, `truncated` | as in every bounded list |
 
 After a roll back to a version before 2.3.0a4 the document stays retained until it is cleared
 ([deployment.md](deployment.md#update-reconfigure-remove)), and such a version takes a request for
 Enrolling, `off` too, as an advert request.
+
+### The devices added during a window
+
+A contact the household adds on a request
+([managing contacts](#managing-contacts-add_contact-and-contactskeyremove), *Add contact* or *Add
+heard node* in Home Assistant, `contacts add`) whose result comes while a window is open is a
+device added during it: the gateway lists it in `added`, the newest first, and writes the list to
+the state file at once. An add outside a window, and a contact the radio's table gained by itself,
+are no such device.
+
+**Included at once.** A device of a type the gateway asks (`[telemetry] ask_types`) is included
+in telemetry, as `on` on `contacts/<key>/telemetry` would: after the add's own `added` comes a
+`contact` event `included` with `request: "enrolling"` and the add's `id`, or `failed` with
+`state_unwritable` when `telemetry-excluded.json` cannot take it (the device stays listed). A key
+the household excluded stays excluded, with no event: a window does not overrule "do not ask".
+With `[telemetry] ask = "all"` it is asked anyway, and the event still comes; with telemetry off
+the mark is kept, as the switch keeps it, and nobody is asked. The radio knows no path to a device
+just added, so its first request is a flood, which the gateway sends to a contact heard in the
+last 30 minutes ([ADR 0018](decisions/0018-telemetry-pulled-from-the-households-companions.md)).
+
+**Asked again at its adverts.** A device whose owner has not yet added this home or allowed it
+telemetry ([companions](companions.md)) does not answer, and the gateway would flood it again
+only a day later. So while the window is open, an advert of a listed device that has not answered
+since its inclusion makes it due at once, and its own flood gap does not hold for the next request:
+once per advert, within the gateway's 4 floods an hour. *Advert*, the last step on the device, is
+the retry. After the window the usual schedule holds again; an advert asks nothing more.
+
+**Each entry** shows `name`, `type` (as `contacts/<key>` names it, `chat` for a companion),
+`presence` and `telemetry_state` as its contact's document last showed them; `added_at`, when the
+add's result came; and `asked_at`, when the radio last sent the device a telemetry request, which
+the telemetry schedule keeps across a restart, refreshed at each status tick: `null` before a
+request after the add (a contact removed and added again within a day keeps its last time), and
+with telemetry off. An entry goes when its contact leaves the radio's table, a removal or a forget;
+a forget writes that to the state file at once, with its other steps. `added_total` counts the
+devices added during the window that are still contacts, also beyond the 16 listed; after a
+restart it counts from the list. A new window starts with none.
 
 ### After a new name, after a new key
 
