@@ -10,7 +10,8 @@ import os
 import struct
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 from urllib.parse import quote
 
 import pytest
@@ -22,6 +23,7 @@ from meshcore_home_gateway import observer as observer_module
 from meshcore_home_gateway.config import Config, ProfileConfig
 from meshcore_home_gateway.contact_manager import ContactManager
 from meshcore_home_gateway.core import lpp
+from meshcore_home_gateway.core import profile as policy
 from meshcore_home_gateway.core.contacts import HeardNodes
 from meshcore_home_gateway.core.mesh import AdvertCheck, Heard, Node
 from meshcore_home_gateway.core.telemetry import Answer
@@ -31,7 +33,15 @@ from meshcore_home_gateway.history import History
 from meshcore_home_gateway.mqtt import manage_entities
 from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.observer import Observer
-from meshcore_home_gateway.ports import AdvertHeard, ContactRequest, ContactsRead
+from meshcore_home_gateway.ports import (
+    AdvertHeard,
+    Barrier,
+    ContactRequest,
+    ContactsRead,
+    PositionCleared,
+    RadioEvent,
+    RadioPort,
+)
 from meshcore_home_gateway.protocol import codec
 from meshcore_home_gateway.protocol.codes import Command, Push
 from meshcore_home_gateway.protocol.links import contact_link
@@ -1880,3 +1890,75 @@ def test_a_contact_is_cleared_once_in_ten_minutes(tmp_path: Path) -> None:
 
     scenario(main)
     assert len(reads_by_key(radio)) == 1
+
+
+class ClearingSession:
+    """What the clear of an old advert position reads of a session: `clear_position` answers as
+    told, and the table read after it finds no record."""
+
+    def __init__(self, result: PositionCleared) -> None:
+        self.result = result
+        self.serial = 1
+        self.closed = False
+        self.commands_sent = 0
+        self.info = SimpleNamespace(
+            device=SimpleNamespace(firmware_code=min(policy.TESTED_FIRMWARE))
+        )
+        self.contact_records: dict[str, codec.ContactRecord] = {}
+        self.cleared: list[tuple[bytes, int]] = []
+
+    async def clear_position(self, public_key: bytes, last_advert: int) -> PositionCleared:
+        self.cleared.append((public_key, last_advert))
+        return self.result
+
+    async def refresh_contacts(self, *, newer_than: int | None = None) -> None:
+        return None
+
+
+@pytest.mark.parametrize(
+    ("pushed", "unchecked"),
+    [
+        (frozenset({"advert"}), [ALICE_KEY]),
+        (frozenset(), []),
+        (frozenset({"path"}), []),
+    ],
+    ids=["advert", "no push", "path"],
+)
+def test_only_an_advert_the_radio_took_during_the_clear_counts_as_not_checked(
+    monkeypatch: pytest.MonkeyPatch, pushed: frozenset[str], unchecked: list[str]
+) -> None:
+    """The radio took Alice's advert between the clear's read and its write, and the write put
+    back the older advert time: the session reports the clear with the push `advert`, and the
+    contact manager tells the observer once that her advert was not checked (ADR 0035, How,
+    step 4). A clear without a push, or with a path's push only, tells it nothing (#295)."""
+
+    async def main() -> None:
+        clock = Ticks()
+        observer = Observer(FakeBus(), Topics("meshcore", "radio1"), wall_clock=lambda: NOW)
+        told: list[str] = []
+        monkeypatch.setattr(observer, "advert_unchecked", told.append)
+        events: asyncio.Queue[RadioEvent] = asyncio.Queue()
+        session = ClearingSession(PositionCleared("cleared", pushed))
+        stand_in = cast(RadioPort, session)
+        manager = ContactManager(
+            make_config(),
+            observer,
+            events,
+            lambda: stand_in,
+            protected=frozenset(),
+            monotonic=clock,
+        )
+        manager.old_positions({ALICE_KEY: ALICE.last_advert})
+        clock.now += manager_module.CLEAR_RETRY_S
+        worker = asyncio.create_task(manager.run())
+        try:
+            # after its table read the clear waits for the events before it: told by then
+            barrier = await asyncio.wait_for(events.get(), 3)
+            assert isinstance(barrier, Barrier)
+            barrier.done.set()
+        finally:
+            worker.cancel()
+        assert session.cleared == [(ALICE.public_key, ALICE.last_advert)]
+        assert told == unchecked
+
+    asyncio.run(main())
