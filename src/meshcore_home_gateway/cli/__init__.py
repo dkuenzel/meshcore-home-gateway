@@ -9,9 +9,9 @@ output (lists, JSON, `config answers`, `--version`) is the same in every languag
 follows [homeassistant] language, as the names in Home Assistant do.
 
 One module per group of commands (CODE-005): `run`, `config_cmd` (`check-config`, `config render`,
-`config answers`), `probe`, `messages` (`send`, `listen`), `contacts`, `advert` and `dashboard`;
-`common` holds the exit codes and the language of the texts, `broker` the commands' MQTT client.
-This module holds the parser and `main`.
+`config answers`), `probe`, `messages` (`send`, `listen`), `contacts`, `advert`, `enrolling` and
+`dashboard`; `common` holds the exit codes and the language of the texts, `broker` the commands'
+MQTT client. This module holds the parser and `main`.
 """
 
 from __future__ import annotations
@@ -52,6 +52,7 @@ from meshcore_home_gateway.cli.contacts import (
 )
 from meshcore_home_gateway.cli.dashboard import _dashboard
 from meshcore_home_gateway.cli.doctor import _doctor
+from meshcore_home_gateway.cli.enrolling import _enrolling
 from meshcore_home_gateway.cli.history import _history_export, contact_key, since_time
 from meshcore_home_gateway.cli.messages import _listen, _send
 from meshcore_home_gateway.cli.probe import _probe
@@ -59,6 +60,7 @@ from meshcore_home_gateway.cli.retire import _retire
 from meshcore_home_gateway.cli.run import _run
 from meshcore_home_gateway.cli.status import _status
 from meshcore_home_gateway.config import ConfigError
+from meshcore_home_gateway.core.enrolling import ACTIONS
 
 __all__ = ["EX_CONFIG", "EX_FAILURE", "EX_OK", "EX_USAGE", "main"]
 
@@ -190,21 +192,7 @@ def _parser() -> argparse.ArgumentParser:
         "--count", type=_count, default=0, help=tr_help("stop after this many events (0: never)")
     )
 
-    advert = command(
-        "advert",
-        tr_help(
-            "make the radio send one advert to the radios in direct range (zero hop), through "
-            "the broker"
-        ),
-        _advert,
-    )
-    advert.add_argument(
-        "--wait",
-        type=_wait_seconds,
-        default=30.0,
-        metavar="SECONDS",
-        help=tr_help("wait this long for the result; 0: only send the request (default 30)"),
-    )
+    _adverts_parser(command)
 
     _contacts_parser(commands)
 
@@ -263,6 +251,55 @@ def _parser() -> argparse.ArgumentParser:
     answers.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     config_review.add_parser(config_commands, DEFAULT_CONFIG)
     return parser
+
+
+def _adverts_parser(command: Callable[..., argparse.ArgumentParser]) -> None:
+    """The radio's adverts through the broker: `advert`, once (ADR 0033), and `enrolling`, every
+    10 minutes while its window is open (ADR 0038)."""
+    advert = command(
+        "advert",
+        tr_help(
+            "make the radio send one advert to the radios in direct range (zero hop), through "
+            "the broker"
+        ),
+        _advert,
+    )
+    advert.add_argument(
+        "--wait",
+        type=_wait_seconds,
+        default=30.0,
+        metavar="SECONDS",
+        help=tr_help("wait this long for the result; 0: only send the request (default 30)"),
+    )
+
+    enrolling = command(
+        "enrolling",
+        tr_help(
+            "open, extend or close the window of Enrolling, in which the radio advertises every "
+            "10 minutes so that a new device in range can add this home, through the broker; "
+            "without an action, show it"
+        ),
+        _enrolling,
+    )
+    enrolling.add_argument(
+        "action",
+        nargs="?",
+        choices=ACTIONS,
+        help=tr_help(
+            "on: open a window of 30 minutes; extend: 30 minutes more, up to 2 hours after it "
+            "opened; off: close it"
+        ),
+    )
+    enrolling.add_argument(
+        "--wait",
+        type=_wait_seconds,
+        default=30.0,
+        metavar="SECONDS",
+        help=tr_help(
+            "wait this long for the window's document; with an action, 0: only send the request "
+            "(default 30)"
+        ),
+    )
 
 
 def _operations_parser(

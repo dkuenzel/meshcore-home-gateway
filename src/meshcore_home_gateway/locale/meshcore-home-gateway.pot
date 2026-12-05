@@ -179,7 +179,17 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/__init__.py
 #, python-format
+msgid "on: open a window of 30 minutes; extend: 30 minutes more, up to 2 hours after it opened; off: close it"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/__init__.py
+#, python-format
 msgid "only the rows of this contact (its full key)"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/__init__.py
+#, python-format
+msgid "open, extend or close the window of Enrolling, in which the radio advertises every 10 minutes so that a new device in range can add this home, through the broker; without an action, show it"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/__init__.py
@@ -315,6 +325,11 @@ msgstr ""
 
 #: src/meshcore_home_gateway/cli/__init__.py
 #, python-format
+msgid "wait this long for the window's document; with an action, 0: only send the request (default 30)"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/__init__.py
+#, python-format
 msgid "with off: also delete its readings and its positions from telemetry from the gateway's history"
 msgstr ""
 
@@ -351,12 +366,12 @@ msgstr ""
 msgid "no advert sent ({reason}); {document} says why"
 msgstr ""
 
-#: src/meshcore_home_gateway/cli/advert.py src/meshcore_home_gateway/cli/contacts.py
+#: src/meshcore_home_gateway/cli/advert.py src/meshcore_home_gateway/cli/contacts.py src/meshcore_home_gateway/cli/enrolling.py
 #, python-brace-format
 msgid "no result in time (request {request}; it may still be handled: {command})"
 msgstr ""
 
-#: src/meshcore_home_gateway/cli/advert.py src/meshcore_home_gateway/cli/contacts.py
+#: src/meshcore_home_gateway/cli/advert.py src/meshcore_home_gateway/cli/contacts.py src/meshcore_home_gateway/cli/enrolling.py
 msgid "the gateway is offline"
 msgstr ""
 
@@ -923,6 +938,17 @@ msgstr ""
 #: src/meshcore_home_gateway/cli/doctor.py src/meshcore_home_gateway/findings.py
 #, python-brace-format
 msgid "{free} MB free for {path}"
+msgstr ""
+
+#: src/meshcore_home_gateway/cli/enrolling.py
+#, python-brace-format
+msgid "the gateway published no document of Enrolling in time; a version before {version} has none"
+msgstr ""
+
+#. reason is a code such as rate_limited, which stays; document is a path
+#: src/meshcore_home_gateway/cli/enrolling.py
+#, python-brace-format
+msgid "the request for Enrolling was refused ({reason}); {document} says why"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/history.py

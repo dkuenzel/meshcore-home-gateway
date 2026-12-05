@@ -181,8 +181,18 @@ msgstr "off: ausgenommen; on: wieder abgefragt"
 
 #: src/meshcore_home_gateway/cli/__init__.py
 #, python-format
+msgid "on: open a window of 30 minutes; extend: 30 minutes more, up to 2 hours after it opened; off: close it"
+msgstr "on: das Anlernen für 30 Minuten starten; extend: 30 Minuten mehr, bis 2 Stunden nach seinem Start; off: es beenden"
+
+#: src/meshcore_home_gateway/cli/__init__.py
+#, python-format
 msgid "only the rows of this contact (its full key)"
 msgstr "nur die Zeilen dieses Kontakts (sein vollständiger Schlüssel)"
+
+#: src/meshcore_home_gateway/cli/__init__.py
+#, python-format
+msgid "open, extend or close the window of Enrolling, in which the radio advertises every 10 minutes so that a new device in range can add this home, through the broker; without an action, show it"
+msgstr "das Anlernen starten, verlängern oder beenden, bei dem das Funkgerät alle 10 Minuten sein Advert sendet, damit ein neues Gerät in Reichweite dieses Zuhause hinzufügen kann, über den Broker; ohne Aktion seinen Stand zeigen"
 
 #: src/meshcore_home_gateway/cli/__init__.py
 #, python-brace-format
@@ -317,6 +327,11 @@ msgstr "so lange auf das Ergebnis warten; 0: nur die Anfrage senden (Standard 30
 
 #: src/meshcore_home_gateway/cli/__init__.py
 #, python-format
+msgid "wait this long for the window's document; with an action, 0: only send the request (default 30)"
+msgstr "so lange auf das Dokument des Anlernens warten; mit einer Aktion, 0: nur die Anfrage senden (Standard 30)"
+
+#: src/meshcore_home_gateway/cli/__init__.py
+#, python-format
 msgid "with off: also delete its readings and its positions from telemetry from the gateway's history"
 msgstr "mit off: auch seine Messwerte und seine Positionen aus der Telemetrie aus dem Verlauf des Gateways löschen"
 
@@ -353,12 +368,12 @@ msgstr "Advert mit dem Namen {name!r} gesendet; Funkgeräte in direkter Reichwei
 msgid "no advert sent ({reason}); {document} says why"
 msgstr "kein Advert gesendet ({reason}); {document} sagt, warum"
 
-#: src/meshcore_home_gateway/cli/advert.py src/meshcore_home_gateway/cli/contacts.py
+#: src/meshcore_home_gateway/cli/advert.py src/meshcore_home_gateway/cli/contacts.py src/meshcore_home_gateway/cli/enrolling.py
 #, python-brace-format
 msgid "no result in time (request {request}; it may still be handled: {command})"
 msgstr "kein Ergebnis innerhalb der Wartezeit (Anfrage {request}; sie wird vielleicht noch bearbeitet: {command})"
 
-#: src/meshcore_home_gateway/cli/advert.py src/meshcore_home_gateway/cli/contacts.py
+#: src/meshcore_home_gateway/cli/advert.py src/meshcore_home_gateway/cli/contacts.py src/meshcore_home_gateway/cli/enrolling.py
 msgid "the gateway is offline"
 msgstr "das Gateway ist offline"
 
@@ -926,6 +941,17 @@ msgstr "Warnung"
 #, python-brace-format
 msgid "{free} MB free for {path}"
 msgstr "{free} MB frei für {path}"
+
+#: src/meshcore_home_gateway/cli/enrolling.py
+#, python-brace-format
+msgid "the gateway published no document of Enrolling in time; a version before {version} has none"
+msgstr "das Gateway hat nicht rechtzeitig ein Dokument des Anlernens veröffentlicht; eine Version vor {version} hat keines"
+
+#. reason is a code such as rate_limited, which stays; document is a path
+#: src/meshcore_home_gateway/cli/enrolling.py
+#, python-brace-format
+msgid "the request for Enrolling was refused ({reason}); {document} says why"
+msgstr "die Anfrage zum Anlernen wurde abgelehnt ({reason}); {document} sagt, warum"
 
 #: src/meshcore_home_gateway/cli/history.py
 #, python-brace-format

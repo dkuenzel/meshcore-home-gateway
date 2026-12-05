@@ -595,6 +595,40 @@
     },
     "positionals": {}
    },
+   "enrolling": {
+    "options": {
+     "--config": {
+      "default": "/etc/meshcore-home-gateway/config.toml",
+      "names": [
+       "--config"
+      ],
+      "takes_value": true,
+      "type": "path"
+     },
+     "--wait": {
+      "default": 30.0,
+      "max": 86400.0,
+      "min": 0.0,
+      "names": [
+       "--wait"
+      ],
+      "takes_value": true,
+      "type": "seconds"
+     }
+    },
+    "positionals": {
+     "1": {
+      "choices": [
+       "extend",
+       "off",
+       "on"
+      ],
+      "name": "action",
+      "nargs": "?",
+      "takes_value": true
+     }
+    }
+   },
    "history": {
     "options": {},
     "positionals": {
