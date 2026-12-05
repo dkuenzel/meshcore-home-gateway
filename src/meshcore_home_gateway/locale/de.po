@@ -1691,21 +1691,21 @@ msgstr[0] "{count} Einstellung zu entscheiden."
 msgstr[1] "{count} Einstellungen zu entscheiden."
 
 #. a changed default; current and proposed are values as the file writes
-#. them, effect one of deletes, grants, widens, neutral
+#. them
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "{key}: the default changes from {current} to {proposed} ({effect})"
-msgstr "{key}: Der Standardwert ändert sich von {current} zu {proposed} ({effect})"
+msgid "{key}: the default changes from {current} to {proposed}"
+msgstr "{key}: Der Standardwert ändert sich von {current} zu {proposed}"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "{key}: the default {current}, recommended {proposed} ({effect})"
-msgstr "{key}: Standardwert {current}, empfohlen {proposed} ({effect})"
+msgid "{key}: the default {current}, recommended {proposed}"
+msgstr "{key}: Standardwert {current}, empfohlen {proposed}"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "{key}: the file sets {current}, recommended {proposed} ({effect})"
-msgstr "{key}: Die Datei setzt {current}, empfohlen {proposed} ({effect})"
+msgid "{key}: the file sets {current}, recommended {proposed}"
+msgstr "{key}: Die Datei setzt {current}, empfohlen {proposed}"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format

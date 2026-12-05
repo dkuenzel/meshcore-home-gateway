@@ -118,6 +118,9 @@ format, the command line and Home Assistant discovery are public interfaces
   rows ([home-assistant.md](docs/home-assistant.md#requirements)). A release's changelog section
   opens with what changes for the household, then *For the administrator*, then *Known limits*,
   then where its pre-releases' sections are ([development.md](docs/development.md#release)).
+- `config review`'s report says what taking an item does on a line of its own, in the words of
+  the installer's dialog; it printed the effect's code in brackets inside a translated line
+  (#273).
 
 ### Removed
 

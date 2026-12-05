@@ -327,6 +327,17 @@ def test_the_installer_s_review_words_every_kind_concern_and_effect(looked_up: l
             assert not _in_catalogs(looked_up), item
 
 
+def test_the_review_s_report_words_what_taking_an_item_does() -> None:
+    """The report for people words the effect as the installer's dialog does, not by its code
+    in brackets inside a translated line."""
+    with _speaking(i18n.translator("en")):
+        for item in _items():
+            report = "\n".join(cli_review._report([item]))
+            assert f"({item.effect.value})" not in report, report
+            text = cli_review._effect_text(item, None)
+            assert text is None or text in report, report
+
+
 def _every_finding(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[findings.Finding]:
     """A finding of every code, from the checks as `doctor` runs them and from the service's
     document as it reads it."""

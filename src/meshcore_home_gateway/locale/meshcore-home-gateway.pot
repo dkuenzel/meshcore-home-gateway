@@ -1687,20 +1687,20 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. a changed default; current and proposed are values as the file writes
-#. them, effect one of deletes, grants, widens, neutral
+#. them
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "{key}: the default changes from {current} to {proposed} ({effect})"
+msgid "{key}: the default changes from {current} to {proposed}"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "{key}: the default {current}, recommended {proposed} ({effect})"
+msgid "{key}: the default {current}, recommended {proposed}"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "{key}: the file sets {current}, recommended {proposed} ({effect})"
+msgid "{key}: the file sets {current}, recommended {proposed}"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
