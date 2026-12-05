@@ -8192,6 +8192,22 @@ msgctxt "home assistant"
 msgid "Direct messages sent"
 msgstr "Gesendete Direktnachrichten"
 
+#. switch of the gateway: while on, for 30 minutes, its radio announces
+#. itself to the radios in direct range every 10 minutes, the nodes heard since come
+#. first in Add heard node, and a device added meanwhile is asked for its position at
+#. once; it turns off by itself. Enrolling: bringing a household's new device in
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Enrolling"
+msgstr "Anlernen"
+
+#. button of the gateway: keeps the switch "Enrolling" on for 30 minutes
+#. more, at most 2 hours after it was switched on
+#: src/meshcore_home_gateway/mqtt/discovery.py
+msgctxt "home assistant"
+msgid "Enrolling: 30 minutes more"
+msgstr "Anlernen: 30 Minuten mehr"
+
 #. sensor of the gateway: how many findings it has, things easily missed
 #. such as automatic updates that are off, each saying where to fix it (ADR 0040)
 #: src/meshcore_home_gateway/mqtt/discovery.py

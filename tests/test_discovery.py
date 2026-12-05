@@ -8,12 +8,13 @@ from typing import Any
 
 import pytest
 
-from meshcore_home_gateway import __version__, i18n
+from meshcore_home_gateway import __version__, i18n, request_form
 from meshcore_home_gateway.config import DEFAULT_DEVICE_NAME, Config, parse_config
 from meshcore_home_gateway.config_view import shown_settings, target_settings
 from meshcore_home_gateway.core import telemetry
 from meshcore_home_gateway.core.commands import Refusal
 from meshcore_home_gateway.core.counts import COUNTERS
+from meshcore_home_gateway.core.enrolling import ACTIONS, Stored
 from meshcore_home_gateway.core.lpp import Named
 from meshcore_home_gateway.core.mesh import (
     AirtimeMeter,
@@ -51,6 +52,7 @@ from meshcore_home_gateway.views import (
     HistoryEntry,
     config_document,
     contacts_document,
+    enrolling_document,
     history_document,
     nodes_document,
     pending_document,
@@ -168,6 +170,7 @@ def test_document_has_the_mandatory_parts() -> None:
     for key, component in doc["cmps"].items():
         assert component["p"] in {
             *("binary_sensor", "sensor", "event", "notify", "button", "text", "update"),
+            "switch",  # Enrolling (ADR 0038)
         }
         assert component["unique_id"] == f"meshcore_home_gateway_radio-1_{key}"
         # a draft's Send button `write_<alias>__send` keeps the entity ID it had; no other key
@@ -215,6 +218,8 @@ def test_entities_and_their_sources() -> None:
         "show_hidden",
         "send_advert",
         "advert",
+        "enrolling",  # ADR 0038
+        "enrolling_extend",
         "profile",
         "setting",
         "telemetry_status",
@@ -263,6 +268,7 @@ def test_every_template_reads_a_key_of_its_document() -> None:
         TOPICS.refused_commands: refused_document([]),
         TOPICS.update: update_document("2.3.0", (None, None), None, i18n.ENGLISH),
         TOPICS.findings: FindingsBoard(CONFIG, lambda _: None, state_dir=None).document(),
+        TOPICS.enrolling: enrolling_document(Stored(), 0.0),
     }
     for topic, document in documents.items():
         assert _template_keys(cmps, topic) <= set(document), topic
@@ -442,8 +448,9 @@ def test_radio_controls_off_leaves_every_other_control_as_it_is() -> None:
     assert controls_off(config, TOPICS) == []
     on = discovery_payload(CONFIG, TOPICS)["cmps"]
     off = discovery_payload(config, TOPICS)["cmps"]
-    assert {k: v for k, v in off.items() if k != "send_advert"} == {
-        k: v for k, v in on.items() if k != "send_advert"
+    transmit = {"send_advert", "enrolling", "enrolling_extend"}  # what makes the radio advertise
+    assert {k: v for k, v in off.items() if k not in transmit} == {
+        k: v for k, v in on.items() if k not in transmit
     }
 
 
@@ -469,6 +476,118 @@ def test_the_advert_entities_have_german_names() -> None:
     assert (german["send_advert"]["name"], german["advert"]["name"]) == (
         "Advert in der Nähe senden",
         "Advert in der Nähe",
+    )
+
+
+# --- Enrolling (ADR 0038) -------------------------------------------------------------------------
+
+
+def test_the_switch_enrolling_opens_and_closes_the_window_on_the_advert_request_topic() -> None:
+    """*Enrolling* on the gateway's device: `{"enrolling": "on"}` and `{"enrolling": "off"}` on
+    `advert/send` at QoS 0, never retained, as *Send advert nearby*'s press; its state is the
+    `enrolling` document's `state`, which Home Assistant compares with `state_on` and
+    `state_off` (without them, with the JSON payloads), and the document's other keys are its
+    attributes, each by name (none from a cleared topic, which Home Assistant would warn of as no
+    JSON). It does not wait for the radio: a window opened while the radio is away advertises
+    once it is back. A control: no entity category."""
+    switch = discovery_payload(CONFIG, TOPICS)["cmps"]["enrolling"]
+    assert switch == {
+        "p": "switch",
+        "unique_id": "meshcore_home_gateway_radio-1_enrolling",
+        "default_entity_id": "switch.meshcore_home_gateway_radio-1_enrolling",
+        "name": "Enrolling",
+        "command_topic": "meshcore/radio-1/advert/send",
+        "payload_on": '{"enrolling": "on"}',
+        "payload_off": '{"enrolling": "off"}',
+        "qos": 0,
+        "state_topic": "meshcore/radio-1/enrolling",
+        "value_template": "{{ value_json.state if value_json is defined else None }}",
+        "state_on": "on",
+        "state_off": "off",
+        "json_attributes_topic": "meshcore/radio-1/enrolling",
+        "json_attributes_template": switch["json_attributes_template"],
+        "icon": "mdi:account-multiple-plus",
+        "availability": [{"topic": TOPICS.availability}],
+        "availability_mode": "all",
+    }
+    assert TOPICS.enrolling == "meshcore/radio-1/enrolling"
+    document = enrolling_document(Stored(), 0.0)
+    assert {document["state"], "on"} == {switch["state_off"], switch["state_on"]}
+    attributes = switch["json_attributes_template"]  # each key but the state, which is the state
+    assert template_keys(attributes) == set(document) - {"state"}
+    assert "if value_json is defined and value_json is mapping else {}" in attributes
+
+
+def test_the_button_enrolling_extend_is_available_while_the_window_can_grow() -> None:
+    """*Enrolling: 30 minutes more* publishes `{"enrolling": "extend"}` at QoS 0. Available while
+    the gateway is online and a window is open whose end is before `until_max`: both are written
+    by views.iso, UTC with whole seconds, so their texts compare as their times do
+    (home-assistant/tests/test_enrolling.py renders the template)."""
+    button = discovery_payload(CONFIG, TOPICS)["cmps"]["enrolling_extend"]
+    extendable = (
+        "{{ 'online' if value_json is defined and value_json.state == 'on' "
+        "and value_json.until is string and value_json.until_max is string "
+        "and value_json.until < value_json.until_max else 'offline' }}"
+    )
+    assert button == {
+        "p": "button",
+        "unique_id": "meshcore_home_gateway_radio-1_enrolling_extend",
+        "default_entity_id": "button.meshcore_home_gateway_radio-1_enrolling_extend",
+        "name": "Enrolling: 30 minutes more",
+        "command_topic": "meshcore/radio-1/advert/send",
+        "payload_press": '{"enrolling": "extend"}',
+        "qos": 0,
+        "icon": "mdi:timer-plus-outline",
+        "availability": [
+            {"topic": TOPICS.availability},
+            {"topic": TOPICS.enrolling, "value_template": extendable},
+        ],
+        "availability_mode": "all",
+    }
+    assert template_keys(extendable) <= set(enrolling_document(Stored(), 0.0))
+
+
+def test_the_payloads_of_enrolling_are_the_requests_the_advertiser_takes() -> None:
+    """Each control sends one of the three actions as a JSON object with the key `enrolling`;
+    without an `id`, so that none is ever a copy (Home Assistant publishes at QoS 0)."""
+    cmps = discovery_payload(CONFIG, TOPICS)["cmps"]
+    payloads = (
+        cmps["enrolling"]["payload_on"],
+        cmps["enrolling_extend"]["payload_press"],
+        cmps["enrolling"]["payload_off"],
+    )
+    envelopes = [request_form.json_object(request_form.request_text(p.encode())) for p in payloads]
+    assert envelopes == [{"enrolling": action} for action in ACTIONS]
+    assert [request_form.request_id(e) for e in envelopes] == [None] * 3
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"radio_controls": False},
+        {"controls": False},
+        {"radio_controls": False, "controls": False},
+    ],
+)
+def test_without_radio_controls_or_controls_enrolling_is_unavailable(
+    settings: dict[str, bool],
+) -> None:
+    """ADR 0038: as *Send advert nearby*, the switch and the button stay announced and are
+    always unavailable, so that no user of Home Assistant can open a window; MQTT and the
+    command line keep working."""
+    on = discovery_payload(CONFIG, TOPICS)["cmps"]
+    off = discovery_payload(_homeassistant(**settings), TOPICS)["cmps"]
+    for key in ("enrolling", "enrolling_extend"):
+        never = [*on[key]["availability"], never_available(TOPICS)]
+        assert off[key] == on[key] | {"availability": never}, key
+
+
+def test_the_enrolling_entities_have_german_names() -> None:
+    """The catalog's word for the mode, as the finding of a new key uses it."""
+    german = discovery_payload(_maximal("de"), TOPICS)["cmps"]
+    assert (german["enrolling"]["name"], german["enrolling_extend"]["name"]) == (
+        "Anlernen",
+        "Anlernen: 30 Minuten mehr",
     )
 
 

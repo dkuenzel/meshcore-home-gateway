@@ -2136,6 +2136,28 @@
      ],
      "platform": "event"
     },
+    "enrolling": {
+     "attributes": [
+      "added",
+      "added_total",
+      "advert_at",
+      "advert_waiting",
+      "adverts_24h",
+      "adverts_max_24h",
+      "id",
+      "next_advert_at",
+      "started_at",
+      "truncated",
+      "until",
+      "until_max"
+     ],
+     "entity_id": "switch.<device>_enrolling",
+     "platform": "switch"
+    },
+    "enrolling_extend": {
+     "entity_id": "button.<device>_enrolling_extend",
+     "platform": "button"
+    },
     "findings": {
      "attributes": "<document findings>",
      "entity_id": "sensor.<device>_findings",
