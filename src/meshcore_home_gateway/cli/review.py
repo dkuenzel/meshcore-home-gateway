@@ -692,6 +692,7 @@ def _apply(args: argparse.Namespace, text: str, config: Config, items: list[Item
         print(PREFIX + tr("--apply needs --output"), file=sys.stderr)
         return EX_USAGE
     unmarked: set[str] = set()
+    named: dict[str, Answer] = {}
     try:
         source = _read(args.apply)
         if args.unattended:
@@ -707,6 +708,8 @@ def _apply(args: argparse.Namespace, text: str, config: Config, items: list[Item
     if args.unattended:
         for line in _open_items(items, decisions, unmarked):
             print(_safe_text(line))
+        for key in sorted(set(named) - {item.key.key for item in items}):
+            print(f"review: review.{key} answers no question of this review; it waits for one")
     values = _changing(file_keys(text), values)
     if not values and kept == list(config.settings.kept):
         print(tr("nothing to write: the configuration stays as it is"))

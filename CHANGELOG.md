@@ -418,6 +418,13 @@ format, the command line and Home Assistant discovery are public interfaces
   default that the file does not set, as an unattended update does for a neutral one such as
   `[messages] clean_received`, rewrote it without its comments and with a copy of the old one,
   at each update. Such answers write no file now, as ADR 0036 says (#255).
+- An answers file stopped every unattended update after the one that its `review.KEY=keep` line
+  answered: kept, the key was no longer a question, and a line for a key that is none was refused.
+  Since an installation's answers are passed again at each update, a line for a key that the
+  review asks about, but not now, waits for a later update, with a line in the log; a key that
+  it never asks about is still refused
+  ([ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md#amendments),
+  amended, #255).
 
 ## [2.3.0a3] - 2026-12-03
 

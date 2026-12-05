@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from meshcore_home_gateway.cli import main
-from meshcore_home_gateway.cli.common import EX_OK
+from meshcore_home_gateway.cli.common import EX_OK, EX_USAGE
 from meshcore_home_gateway.cli.review import _version
 from meshcore_home_gateway.config import parse_config, read_text
 from meshcore_home_gateway.config_view import effective
@@ -152,3 +152,25 @@ def test_answers_that_change_no_line_write_no_file(tmp_path: Path) -> None:
         None,
         None,
     )
+
+
+def test_an_answers_file_passed_again_skips_the_questions_it_answered(tmp_path: Path) -> None:
+    """ADR 0036 (amended 2026-12-05): an installation's answers file is passed again at each
+    update, so a `review.KEY` line for a key the review asks about, but not in this run, waits
+    for the next one, with a line in the log; a key the review never asks about, a typo, still
+    stops the run before anything is written."""
+    text = MINIMAL + '[contacts]\nheard_nodes = "keys"\n'
+    answers = "review.contacts.heard_nodes=keep\n"
+    out, written = _run(tmp_path, text, "2.2.1", answers)
+    assert written is not None
+    assert parse_config(written).settings.kept == ("contacts.heard_nodes@2.2.0",)
+    out, again = _run(tmp_path, written, _version(), answers)
+    assert again is None
+    assert "review: review.contacts.heard_nodes answers no question of this review" in out
+    path, lines = tmp_path / "config.toml", tmp_path / "answers"
+    lines.write_text(answers + "review.mqtt.host=keep\n", encoding="utf-8")
+    argv = ["config", "review", "--config", str(path), "--from-version", "2.2.1", "--unattended"]
+    with contextlib.redirect_stderr(io.StringIO()) as err:
+        status = main([*argv, "--apply", str(lines), "--output", str(tmp_path / "x.toml")])
+    assert (status, "mqtt.host" in err.getvalue()) == (EX_USAGE, True)
+    assert not (tmp_path / "x.toml").exists()
