@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from meshcore_home_gateway.core import companion, profile
+from meshcore_home_gateway.core import companion, enrolling, profile
 from meshcore_home_gateway.core.commands import Refusal
 from meshcore_home_gateway.core.companion import Motion, PositionState, Presence
 from meshcore_home_gateway.core.contacts import PREFIX_HEX_DIGITS, HeardNodes, name_key
@@ -509,6 +509,72 @@ def self_advert_event(
         "name": name,
         "airtime_ms": round(airtime_s * 1000) if airtime_s is not None else None,
         "next_at": iso(next_at),
+    }
+
+
+# --- Enrolling (ADR 0038) -----------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class AddedDevice:
+    """What the gateway knows of a device added during a window, beside its key and when: its
+    name and type as the observer keeps them, when the telemetry schedule last asked it, and
+    its presence and telemetry state."""
+
+    name: str | None = None
+    type: str | None = None  # as `contacts/<key>` names it
+    asked_at: float | None = None
+    presence: Presence | None = None
+    telemetry_state: TelemetryState | None = None
+
+
+def enrolling_document(
+    stored: enrolling.Stored,
+    now: float,
+    *,
+    next_advert_at: float | None = None,
+    advert_waiting: str | None = None,
+    devices: Mapping[str, AddedDevice] | None = None,
+    added_total: int | None = None,
+) -> dict[str, Any]:
+    """`enrolling`: the open or the last window, the adverts, and the devices added during it
+    (`stored.added`, at most enrolling.ADDED_MAX, with what `devices` knows of each); never a
+    position. `asked_at` shows a request from the device's add on: an earlier one (a contact
+    removed and added again within a day) was not this enrolment's. `added_total` counts the
+    devices beyond the bound too. It needs no cut to stay below 16 KiB: 16 entries with the
+    longest names do (tests/test_enrolling.py)."""
+    known = devices or {}
+    added = []
+    for key, added_at in stored.added:
+        device = known.get(key, AddedDevice())
+        asked = device.asked_at
+        added.append(
+            {
+                "key": key,
+                "prefix": key[:PREFIX_HEX_DIGITS],
+                "name": device.name,
+                "type": device.type,
+                "added_at": iso(added_at),
+                "asked_at": iso(asked) if asked is not None and asked >= added_at else None,
+                "presence": device.presence,
+                "telemetry_state": device.telemetry_state,
+            }
+        )
+    total = len(added) if added_total is None else added_total
+    return {
+        "state": "on" if enrolling.is_open(stored, now) else "off",
+        "id": stored.id,
+        "started_at": iso(stored.started_at),
+        "until": iso(stored.until),
+        "until_max": iso(enrolling.until_max(stored, now)),
+        "advert_at": iso(stored.advert_at),
+        "next_advert_at": iso(next_advert_at),
+        "advert_waiting": advert_waiting,
+        "adverts_24h": enrolling.adverts_24h(stored, now),
+        "adverts_max_24h": enrolling.DAILY_CAP,
+        "added": added,
+        "added_total": total,
+        "truncated": total > len(added),
     }
 
 
