@@ -676,3 +676,18 @@ recommended:
   (`adverts_24h` at 12);
 * *Pause asking* (decision 4) is built: both should share the rules of a situation that ends by
   itself.
+
+### Amendments
+
+* Amended on 2026-12-05 (the build): `name_advert` in the state file holds the name that is due,
+  or `null`, not a time. An advert written to the radio that carries that name settles it,
+  whatever its source; a time would need the clock rule, and after a clock that went back an
+  advert written later could never settle it. A newer name replaces it; a new key, an empty name
+  and `manage = "observe"` at a connect drop it. A new key also closes an open window: it was
+  opened for the old identity, and a new one is announced only when a person opens a window for
+  it. `next_advert_at` is `null` also while nothing holds the next advert back (the 10 minutes
+  over and the cap not reached): it goes at the tick, or `advert_waiting` says why not, and the
+  document does not change at every tick. An entry's `asked_at` shows a request from the
+  device's add on, else `null`: a contact removed and added again within a day keeps the time it
+  was last asked, which was not this enrolment's request. Its `type` is that of
+  `contacts/<key>` (`chat` for a companion).
