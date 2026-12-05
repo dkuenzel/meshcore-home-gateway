@@ -866,6 +866,31 @@ def test_the_telemetry_schedule_round_trips_relative_to_its_save(tmp_path: Path)
     assert records.load(1_800_000_000.0) == (Saved({A: forgotten}), 0.0)
 
 
+def test_an_earlier_schedule_saved_with_a_fix_held_restores_no_older_fix(tmp_path: Path) -> None:
+    """#278: 2.3.0a4 and earlier versions saved no time of a forget. They could bring back at a
+    start a fix that an exclusion withdrew, and hold the next answer against it; saved then, the
+    entry is one with a fix held (`still` 0), and its newest answer with a position is newer than
+    that fix. For such an entry, saved with a fix held or right after a move, a minute before
+    that answer stands in for the time of the forget: no older position or readings from
+    telemetry come back. A trip's fix is that answer's own, and stays. Entries settling or at
+    rest, without a located time, or of this version keep none."""
+    store = JsonStateFile(tmp_path / "state.json")
+    entry = {"due_in_s": 90.0, "answered_age_s": 30.0, "located": True, "located_age_s": 30.0}
+    c, d, e = "c" * 64, "d" * 64, "e" * 64
+    contacts = {
+        A: entry | {"still": 0},
+        B: entry | {"still": 1},  # settling after a trip
+        c: entry | {"still": 0, "located_age_s": None},
+        d: entry | {"still": 0, "forgotten_age_s": None},  # this version's
+        e: entry | {"still": 0, "forgotten_age_s": 600.0},
+    }
+    store.save({"telemetry": {"version": 1, "saved_at": 0.0, "contacts": contacts}})
+    saved, _ = TelemetryRecords(store).load(0.0)
+    assert saved is not None
+    forgotten = {key: saved.contacts[key].forgotten_age_s for key in contacts}
+    assert forgotten == {A: 90.0, B: None, c: None, d: None, e: 600.0}
+
+
 def test_a_saved_schedule_forgets_the_answers_of_a_contact_excluded_meanwhile(
     tmp_path: Path,
 ) -> None:

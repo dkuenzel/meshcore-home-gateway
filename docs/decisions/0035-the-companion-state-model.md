@@ -819,15 +819,20 @@ clocks, and the reasons for what stays. Accepted on 2026-12-04.
   knows its newest answer with a position, readings only of one whose newest answer it knows,
   and neither from before the schedule last forgot the contact's answers (an exclusion, an
   inclusion, an add): the history keeps what an exclusion or a removal withdrew, and *Restart*
-  under *Movement* ("the first table read restores from the history") brought it back. A
+  under *Movement* ("the first table read restores from the history") brought it back. After the
+  clock went back while the gateway was stopped no saved answer can be dated, and every one
+  counts as forgotten at the start. A schedule of 2.3.0a4 or earlier saved no time of a forget:
+  for a contact it saved with a fix held, or right after a move, a minute before its newest
+  answer with a position stands in for one. A
   schedule that knows no answer of the contact with a position (a new one, or one that forgot its
   answers) never saw it rest anywhere: it counts as on a trip from the published fix, whose next
   fix is published at once, also within a run after a day as no candidate. The reading "In
   memory none (a restart): the companion rests at the one restored from the history, in the
   class saved" under *As built* holds only for a schedule with such an answer. The schedule is
-  written at once when it forgets a contact's answers, when a fix is held for its probe and when
-  a request of that probe goes unanswered, so that a crash brings back neither answers forgotten
-  nor the companion as answering beside a fix that silence settled (R2, R4).
+  written at once when it forgets a contact's answers, at the contact's first answer and its
+  first with a position after that, when a fix is held for its probe and when a request of that
+  probe goes unanswered, so that a crash brings back neither answers forgotten nor the companion
+  as answering beside a fix that silence settled (R2, R4), and loses no first answer.
 
 ### Amended records
 

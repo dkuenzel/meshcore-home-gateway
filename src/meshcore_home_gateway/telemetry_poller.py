@@ -365,8 +365,9 @@ class TelemetryPoller:
         when the scheduler asks for it (`urgent`): after a flood (so a restart cannot repeat it),
         after a fix held for its probe and each request of its probe left unanswered (so a
         restart finds the companion on a trip, and counts the silence that may settle the fix,
-        ADR 0035), and after answers forgotten (so a restart cannot bring them back, #278); and
-        at the stop. Never raises."""
+        ADR 0035), after answers forgotten (so a restart cannot bring them back, #278), and after
+        a contact's first answer and first with a position since then or since it is new (so a
+        restart keeps them); and at the stop. Never raises."""
         if self._records is None:
             return
         try:
@@ -1005,7 +1006,8 @@ def restore_observer(
     schedule's clock, `wall` on the observer's): the schedule of every excluded contact forgets
     its answers (excluded while telemetry was off), and the observer learns when each contact
     last answered, and last answered with a position. The history's readings and positions
-    from telemetry of answers the schedule does not know, or forgot, are not restored (#278)."""
+    from telemetry of answers the schedule does not know, or forgot, are not restored; after
+    the clock went back while the gateway was stopped it knows none (#278)."""
     for key in observer.exclusions.keys:
         scheduler.forget(key, now)
     located, answered = scheduler.located_ages(now), scheduler.answered_ages(now)

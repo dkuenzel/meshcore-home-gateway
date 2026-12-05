@@ -186,19 +186,24 @@ sequenceDiagram
   table read lacks it, however long the radio was away), without positions. It is saved every 5
   minutes after a change, at once after a flood (before its wait, so a crash cannot repeat it),
   after a fix held for its probe and each request of the probe left unanswered (before the
-  observer may settle the fix), after answers forgotten, and at the stop. A contact that left the
-  candidates keeps its schedule for a day; one the radio's table adds again forgets its answers,
-  as at an inclusion.
+  observer may settle the fix), after answers forgotten, after a contact's first answer and its
+  first with a position since it is new or forgot its answers (so a crash keeps them), and at the
+  stop. A contact that left the candidates keeps its schedule for a day; one the radio's table
+  adds again forgets its answers, as at an inclusion.
   When the clock went back while the gateway was stopped, the time stopped is unknown: it counts
   as nothing, except that every last answer counts as more than a day old (fewer requests until
-  the next answer, never more) and no located time is kept, so no position from telemetry is
-  restored (fewer positions, never more). Restored before any task runs, the schedule gives each
-  contact its state back at once, and the observer the time of its newest answer with a position,
-  so a restart flips no state and raises no event. The observer restores readings from the history
-  only of an answer the schedule knows, a position from telemetry only of an answer with a
-  position it knows, and neither from before the schedule last forgot the contact's answers
-  (#278): an exclusion's or a removal's values stay withdrawn, and the movement rule rests at no
-  fix its answers did not report. The
+  the next answer, never more), no located time is kept, and every contact's answers count as
+  forgotten at the start, so no readings or position from telemetry are restored (fewer values,
+  never more). Restored before any task runs, the schedule gives each contact its state back at
+  once, and the observer the time of its newest answer with a position, so a restart flips no
+  state and raises no event. The observer restores readings from the history only for a contact
+  whose newest answer the schedule knows, a position from telemetry only for one whose newest
+  answer with a position it knows, and neither from before the schedule last forgot the
+  contact's answers (#278): an exclusion's or a removal's values stay withdrawn, and the movement
+  rule rests at no fix its answers did not report. A schedule of 2.3.0a4 or earlier saved no
+  time of a forget, and could bring back a fix an exclusion withdrew and hold the next answer
+  against it: for a contact it saved with a fix held, or right after a move, a minute before its
+  newest answer with a position stands in for one. The
   observer keeps the last document of each companion whose answers are current in the state file
   too (at once when one turns current or no longer, or loses a position from adverts, so that a
   crash brings back none a check dropped; else with its minute tick and at the stop).

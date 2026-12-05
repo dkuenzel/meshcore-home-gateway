@@ -615,7 +615,7 @@ class Observer:
         removal withdrew nor a place for the movement rule to rest at that no answer it knows
         reported (ADR 0035, #278). The position its record carries takes the place. Fewer
         values, never more: after the clock went back while the gateway was stopped no answer
-        with a position is dated, and no position from telemetry is restored."""
+        can be dated, and no readings or position from telemetry are restored."""
         for key in self.mesh.keep_known(answered, located, self._wall()):
             self._publish_contact(key)
 

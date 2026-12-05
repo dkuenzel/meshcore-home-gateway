@@ -1298,6 +1298,26 @@ def test_a_held_fix_asks_for_the_schedule_to_be_saved_at_once() -> None:
         s.export(now + 5.0)
 
 
+def test_a_first_answer_asks_for_the_schedule_to_be_saved_at_once() -> None:
+    """#278: a start restores readings and a position from telemetry only of answers the saved
+    schedule knows. A contact's first answer, and its first with a position, since it is new or
+    its answers were forgotten, are written at once, so that a crash soon after loses neither.
+    Later answers wait for the next save."""
+    s = Scheduler(0.0, lanes=wide)
+    urgent = []
+    now = 0.0
+    for step in ["without", "with", "with", "forget", "with", "without"]:
+        if step == "forget":  # excluded and included again
+            s.forget(A, now + 10.0)
+            s.export(now + 10.0)
+            continue
+        now = due_at(s, [direct(A)], now + 10.0, now + 90_000.0)
+        ask(s, [direct(A)], now, cells=HOME if step == "with" else None)
+        urgent.append(s.urgent)
+        s.export(now + 5.0)
+    assert urgent == [True, True, False, True, False]
+
+
 def test_when_the_answers_were_last_forgotten_is_kept() -> None:
     """#278: an exclusion, an inclusion or an add forgets a contact's answers; when, the saved
     schedule keeps, wherever the schedule is, so that a start restores no readings or position
@@ -1314,6 +1334,29 @@ def test_when_the_answers_were_last_forgotten_is_kept() -> None:
     assert s.forgotten_ages(now) == {A: now - 100.0, B: now - 200.0}
     restored = Scheduler(now + 1000.0, saved=s.export(now + 100.0), elapsed_s=900.0, lanes=wide)
     assert restored.forgotten_ages(now + 1000.0) == {A: now + 900.0, B: now + 800.0}
+
+
+def test_after_the_clock_went_back_no_saved_answer_counts() -> None:
+    """#278: how long the gateway was stopped is unknown (the clock went back), so neither its
+    saved answers nor the time they were last forgotten can be put on the history's clock. The
+    start counts every contact's answers as forgotten then: none is known for what the observer
+    restores, also at a later start, and the observer restores no readings or position from
+    telemetry. The schedule keeps them for its requests, as more than a day old."""
+    s = Scheduler(0.0, lanes=wide)
+    ask(s, [direct(A), direct(B)], 0.0)  # A
+    ask(s, [direct(A), direct(B)], 12.0, cells=None)  # B, without a position
+    s.forget(A, 100.0)  # excluded and included again
+    now = due_at(s, [direct(A), direct(B)], 100.0, 9000.0)
+    assert ask(s, [direct(A), direct(B)], now, cells=None).key == A  # answered since
+    saved = s.export(now + 100.0)
+    unknown = Scheduler(now + 1000.0, saved=saved, elapsed_s=None, lanes=wide)
+    assert unknown.forgotten_ages(now + 1000.0) == {A: 0.0, B: 0.0}
+    assert unknown.answered_ages(now + 1000.0) == unknown.located_ages(now + 1000.0) == {}
+    kept = unknown.export(now + 1000.0).contacts[B].answered_age_s  # over a day, as before
+    assert kept == telemetry.ANSWERED_RECENTLY_S + 1.0
+    later = Scheduler(now + 2000.0, saved=unknown.export(now + 1060.0), elapsed_s=0.0, lanes=wide)
+    assert later.forgotten_ages(now + 2000.0) == {A: 60.0, B: 60.0}
+    assert later.answered_ages(now + 2000.0) == {}
 
 
 def test_answered_ages() -> None:

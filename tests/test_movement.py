@@ -138,14 +138,17 @@ class Gateway:
         self.disk = (scheduler.export(self.now), self.now)
         self._written = (scheduler.version, self.now)
 
-    def restart(self, stopped_s: float = 60.0, *, schedule: bool = True) -> None:
+    def restart(
+        self, stopped_s: float = 60.0, *, schedule: bool = True, dated: bool = True
+    ) -> None:
         """The gateway stops and starts again: the schedule from the state file (none it can
-        use without `schedule`), the published telemetry fix from the history; what the observer
+        use without `schedule`; not knowing how long it was stopped without `dated`, as after
+        the clock went back), the published telemetry fix from the history; what the observer
         held in memory is gone."""
         self.save(at_once=True)  # at the stop
         if not schedule:
             self.disk = None
-        self._start(stopped_s, stopped_s)
+        self._start(stopped_s if dated else None, stopped_s)
 
     def crash(self, stopped_s: float = 60.0) -> None:
         """The gateway dies and starts again: the schedule as last written, the history as it
@@ -153,7 +156,7 @@ class Gateway:
         written = self.now if self.disk is None else self.disk[1]
         self._start(self.now - written + stopped_s, stopped_s)
 
-    def _start(self, elapsed_s: float, stopped_s: float) -> None:
+    def _start(self, elapsed_s: float | None, stopped_s: float) -> None:
         self.close()
         self.now += stopped_s
         self.history = History.open(self.path) if self.path is not None else None
@@ -460,6 +463,26 @@ def test_a_lost_probe_reaches_the_disk_before_silence_settles_the_held_fix(
     assert shown[-1] == (50.12405, "last_known"), shown
 
 
+@pytest.mark.parametrize("since", ["new", "included again"])
+def test_a_crash_soon_after_a_first_answer_brings_back_its_values(
+    stored: Gateway, since: str
+) -> None:
+    """#278: a start restores readings and a position from telemetry only of answers the saved
+    schedule knows. A contact's first answer, and its first with a position, since it is new or
+    its answers were forgotten, are written at once: a crash within the 5 minutes of the next
+    save brings back its values from the history, as before."""
+    gateway = stored
+    if since == "included again":
+        assert gateway.answer(NO_FIX + gps(HOME + 100)) == "publish"
+        gateway.excluded_and_included()
+    assert gateway.answer(NO_FIX + gps(HOME)) == "publish"
+    sent = len(gateway.bus.published)
+    gateway.crash()
+    document = gateway.documents(sent)[-1]
+    shown = (document["latitude"], document["position_source"], document["battery_v"])
+    assert shown == (50.12345, "telemetry", 3.95)
+
+
 # cells north of home: home, noise within R, beyond R nearby, a street away, 1.1 km
 PLACES = st.sampled_from([0, 2, -3, 6, 9, 20, -40, 100])
 ANSWER = st.tuples(st.just("answer"), st.one_of(st.none(), PLACES))
@@ -478,6 +501,8 @@ STEPS = st.lists(
         # a crash: the start finds the schedule as last written
         st.tuples(st.just("crash"), st.sampled_from([60, 7200])),
         st.tuples(st.just("reset"), st.just(60)),  # a start that cannot use the saved schedule
+        # a start that cannot tell how long it was stopped (the clock went back)
+        st.tuples(st.just("clockback"), st.just(60)),
         # no candidate for a while (a contact with its key prefix): its schedule parked, dropped
         st.tuples(st.just("aside"), st.sampled_from([600, 90_000])),
         # removed and added again: within the run, while stopped, after a start without it
@@ -570,20 +595,25 @@ class Watch:
 @example([("answer", 0), ("answer", 6), ("aside", 90_000), ("answer", 0)])
 @example([("answer", 0), ("answer", 6), ("lost", 1), ("lost", 1), ("reset", 60), ("answer", 0)])
 @example([("answer", 0), ("answer", 6), ("lost", 2), ("crash", 60)])
+# readings from before an exclusion or a removal came back at a start that could not date the
+# forget (the clock went back)
+@example([("answer", None), ("added", 0), ("reset", 60), ("answer", 0), ("clockback", 60)])
+@example([("answer", None), ("reset", 60), ("exclude", 0), ("answer", 0), ("clockback", 60)])
 def test_the_published_fix_stays_the_reference_and_a_held_fix_is_never_current(
     steps: list[tuple[str, int | None]],
 ) -> None:
     """Answers near and far and without a fix, requests lost in a row, adverts with a changed
     position, exclusions (short, or over a day), removals, time as no candidate, and restarts of
-    the gateway (also a crash, or a start without the saved schedule), in any order. After each
-    answer the scheduler's reference is the telemetry fix the observer publishes (R1). A held fix
-    shows in a document whose position is current or ageing only once its probe confirmed it.
-    One silence settled as the last known position (R4) shows so only as the last fix of a trip
-    does: while only answers without a fix came since, within the hour of it (ADR 0024); the
-    next fix replaces it. A last known position from telemetry lies within R of the newest fix
-    an answer reported since the last advert, exclusion, removal, withdrawal or a restart that
-    lost a held fix: no older place. A fix or a reading from before an exclusion or a removal
-    never shows again, also after a restart, and neither leaves a fix held (#278)."""
+    the gateway (also a crash, a start without the saved schedule, or one that cannot tell how
+    long it was stopped), in any order. After each answer the scheduler's reference is the
+    telemetry fix the observer publishes (R1). A held fix shows in a document whose position is
+    current or ageing only once its probe confirmed it. One silence settled as the last known
+    position (R4) shows so only as the last fix of a trip does: while only answers without a fix
+    came since, within the hour of it (ADR 0024); the next fix replaces it. A last known position
+    from telemetry lies within R of the newest fix an answer reported since the last advert,
+    exclusion, removal, withdrawal or a restart that lost a held fix: no older place. A fix or a
+    reading from before an exclusion or a removal never shows again, also after a restart, and
+    neither leaves a fix held (#278)."""
     with tempfile.TemporaryDirectory() as folder:
         gateway = Gateway(Path(folder) / "history.sqlite3")
         try:
@@ -608,13 +638,14 @@ def follow(gateway: Gateway, steps: list[tuple[str, int | None]]) -> None:
         elif kind == "advert":
             gateway.advert(HOME + (value or 0))
             watch.newest = None
-        elif kind in ("restart", "crash", "reset"):
+        elif kind in ("restart", "crash", "reset", "clockback"):
             if KEY in gateway.observer._held_fixes:  # in memory only: lost, never stored
                 watch.newest = None
             if kind == "crash":
                 gateway.crash(float(value or 0))
             else:
-                gateway.restart(float(value or 0), schedule=kind == "restart")
+                schedule, dated = kind != "reset", kind != "clockback"
+                gateway.restart(float(value or 0), schedule=schedule, dated=dated)
         elif kind == "aside":
             gateway.aside(float(value or 0))
         else:

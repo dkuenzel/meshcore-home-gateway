@@ -197,6 +197,10 @@ class Mesh:
         readings, fix = kept.readings, kept.fix
         if readings is not None and readings.at < at:
             readings = None
+        # a fix 2.3.0a4 or earlier brought back after an exclusion: their schedule saved no
+        # forget, and state.py dates one before its newest answer with a position. After a
+        # forget saved by this version the next fix is published: a guard for a history that
+        # missed it
         if fix is not None and fix.source == "telemetry" and fix.at < at:
             fix = None
         self._restored[key] = replace(kept, readings=readings, fix=fix)

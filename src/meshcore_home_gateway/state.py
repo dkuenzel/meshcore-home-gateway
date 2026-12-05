@@ -37,7 +37,7 @@ from meshcore_home_gateway.core.commands import (
 from meshcore_home_gateway.core.contacts import is_key
 from meshcore_home_gateway.core.counts import Counts
 from meshcore_home_gateway.core.enrolling import ADDED_MAX, DAILY_CAP, Stored
-from meshcore_home_gateway.core.mesh import AdvertCheck
+from meshcore_home_gateway.core.mesh import ANSWERED_SLACK_S, AdvertCheck
 from meshcore_home_gateway.core.profile import Applied, Attempt, Value
 from meshcore_home_gateway.core.telemetry import Saved, SavedContact
 from meshcore_home_gateway.core.untrusted import canonical_name
@@ -1461,6 +1461,12 @@ def _saved_contact(entry: object) -> SavedContact | None:
         and _age_or_none(motion_age)
         and _age_or_none(forgotten_age)
     ):
+        if "forgotten_age_s" not in entry and still == 0 and located_age is not None:
+            # 2.3.0a4 or earlier, saved with a fix held or right after a move. Those could
+            # restore a fix an exclusion withdrew and hold the next answer against it; a
+            # minute before its newest answer with a position stands in for the forget they
+            # did not save. A trip's fix is that answer's own and stays (#278).
+            forgotten_age = located_age + ANSWERED_SLACK_S
         return SavedContact(
             min(due, telemetry.MAX_DUE_S),
             failures,

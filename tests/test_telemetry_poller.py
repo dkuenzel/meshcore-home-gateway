@@ -2179,21 +2179,38 @@ def test_answers_expiring_after_a_restart_before_the_first_step_are_published(
 
 
 @pytest.mark.parametrize(
-    "saved_as",
-    ["forgotten", "forgotten, answered since", "not in the schedule", "unreadable", "known"],
+    ("saved_as", "restored"),
+    [
+        ("forgotten", (None, None)),
+        ("forgotten, answered since", (None, None)),
+        ("forgotten, answered since, the clock back", (None, None)),
+        ("2.3.0a4's, answered since", (None, None)),
+        ("2.3.0a4's, a fix held", (None, None)),
+        ("not in the schedule", (None, None)),
+        ("unreadable", (None, None)),
+        ("known", (50.13345, 4.1)),
+        ("known, the clock back", (None, None)),
+    ],
 )
 def test_a_start_brings_back_no_position_from_before_the_answers_were_forgotten(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, saved_as: str
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    saved_as: str,
+    restored: tuple[float | None, float | None],
 ) -> None:
     """#278: the history holds her readings and a fix that silence settled far from home. The
     saved schedule forgot her answers (an exclusion and an inclusion, as 2.3.0a2 to 2.3.0a4 save
-    it too), or forgot them and then took an answer without a position, or does not hold her (it
-    was dropped after a day as no candidate), or this version cannot read it. The start brings
-    back neither the readings nor the position from telemetry: none to show as last known, none
-    for her schedule to rest at, so her answer at home is published at once. Where the schedule
-    knows her answer with a position, both come back."""
+    it too), or forgot them and then took an answer without a position, also before the clock
+    went back while the gateway was stopped, or does not hold her (it was dropped after a day as
+    no candidate), or this version cannot read it. A schedule of 2.3.0a4 took an answer without
+    a position after it forgot hers, or held her answer at home against the far fix that it
+    brought back after an exclusion, and saved her with that fix held. The start brings back
+    neither the readings nor the position from telemetry: none to show as last known, none for
+    her schedule to rest at, so her answer at home is published at once. Where the schedule
+    knows her answer with a position, both come back, unless the clock went back while the
+    gateway was stopped: then no answer can be dated."""
     store = JsonStateFile(tmp_path / "state.json")
-    entry = {  # as Scheduler.forget leaves her schedule, and TelemetryRecords saves it
+    entry: dict[str, object] = {  # as Scheduler.forget leaves her schedule, and it is saved
         "due_in_s": 0.0,
         "failures": 0,
         "answered_age_s": None,
@@ -2209,28 +2226,32 @@ def test_a_start_brings_back_no_position_from_before_the_answers_were_forgotten(
         "motion": None,
         "motion_age_s": None,
     }
-    if saved_as == "forgotten, answered since":  # 10 s after the readings, and 20 s later an
-        # answer without a position, within a minute of them (Mesh.restore_answered's slack)
+    if saved_as.startswith("forgotten, answered since"):  # 10 s after the readings, and 20 s
+        # later an answer without a position, within a minute of them (restore_answered's slack)
         entry |= {"answered_age_s": 1910.0, "forgotten_age_s": 1930.0}
-    elif saved_as == "known":
+    elif saved_as == "2.3.0a4's, answered since":
+        entry |= {"answered_age_s": 1000.0}
+    elif saved_as == "2.3.0a4's, a fix held":  # a minute ago, at home: saved as on a trip
+        entry |= {"answered_age_s": 30.0, "located": True, "located_age_s": 30.0, "still": 0}
+    elif saved_as.startswith("known"):
         entry |= {"answered_age_s": 1940.0, "located": True, "located_age_s": 1940.0}
     contacts = {} if saved_as == "not in the schedule" else {KEY: entry}
     version = 2 if saved_as == "unreadable" else 1
-    saved = {"version": version, "saved_at": NOW - 60.0, "contacts": contacts}
+    saved_at = NOW + 3600.0 if saved_as.endswith("the clock back") else NOW - 60.0
+    saved = {"version": version, "saved_at": saved_at, "contacts": contacts}
     store.save({"telemetry": saved | {"floods_age_s": [], "own_debt_s": 0.0, "mesh_debt_s": 0.0}})
     history = History.open(tmp_path / "history.sqlite3")
-    assert history is not None
-    history.add_position(KEY, Fix(Position(50.12345, 8.56775), NOW - 3000.0, "telemetry"))
-    history.add_position(KEY, Fix(Position(50.13345, 8.56775), NOW - 2000.0, "telemetry"))
-    history.add_readings(KEY, NOW - 2000.0, {"battery_v": 4.1})
+    assert history is not None  # its times on the clock of the save
+    history.add_position(KEY, Fix(Position(50.12345, 8.56775), saved_at - 2940.0, "telemetry"))
+    history.add_position(KEY, Fix(Position(50.13345, 8.56775), saved_at - 1940.0, "telemetry"))
+    history.add_readings(KEY, saved_at - 1940.0, {"battery_v": 4.1})
 
     async def main() -> None:
         r = rig(monkeypatch, DANA, records=TelemetryRecords(store), history=history, read=False)
         r.observer.last_known_s = 7 * 86_400.0
         r.read()
         document = r.bus.payloads(f"/contacts/{KEY}")[-1]
-        restored = (document["latitude"], document["battery_v"])
-        assert restored == ((50.13345, 4.1) if saved_as == "known" else (None, None))
+        assert (document["latitude"], document["battery_v"]) == restored
         if saved_as == "known":
             return
         r.radio.answers[KEY] = gps(501234)  # at home

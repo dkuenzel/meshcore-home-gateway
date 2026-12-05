@@ -14,16 +14,18 @@ format, the command line and Home Assistant discovery are public interfaces
   the gateway's next start (#278). The history keeps them, and the start restored them, though
   the contact was included or added again and had not answered since, or had answered without
   them. They came back as the contact's values since 1.1.0a2, and the position as its last known
-  position since 2.3.0a2. With telemetry on, a start now restores readings and a position from
-  telemetry only of answers the saved schedule knows, and none from before the schedule last
-  forgot the contact's answers. The schedule is written at once when it forgets them (an
-  exclusion, an inclusion, an add, also while telemetry is off), so that a crash brings none
-  back. A contact the radio's table adds again starts without its earlier readings and position
-  from telemetry at any table read: also at the first one after a start, or at a later one after
-  a start that found it gone. Fewer values, never more: a start that cannot use the saved
-  schedule, or whose schedule dropped the contact after a day as no candidate, restores none of
-  them, and after the clock went back while the gateway was stopped a start restores no position
-  from telemetry at all.
+  position since 2.3.0a2. With telemetry on, a start now restores readings only for a contact
+  whose saved schedule knows its newest answer, and a position from telemetry only for one whose
+  schedule knows its newest answer with a position; neither from before the schedule last forgot
+  the contact's answers. The schedule is written at once when it forgets them (an exclusion, an
+  inclusion, an add, also while telemetry is off), and at the contact's first answer and its
+  first answer with a position after that, so that a crash brings back no withdrawn values and
+  keeps the new ones. A contact the radio's table adds again starts without its earlier readings
+  and position from telemetry at any table read: also at the first one after a start, or at a
+  later one after a start that found it gone. Fewer values, never more: a start that cannot use
+  the saved schedule, or whose schedule dropped the contact after a day as no candidate, restores
+  none of them. Neither does a start after the clock went back while the gateway was stopped:
+  it cannot date any answer, and readings no longer come back then.
 - A far fix could show as current while the companion's answer at home was held (#278,
   [ADR 0035](docs/decisions/0035-the-companion-state-model.md#amendments) R2, R4). The movement
   rule rested at the published fix also where the contact's schedule knew no answer of it with a
@@ -33,7 +35,11 @@ format, the command line and Home Assistant discovery are public interfaces
   that silence had settled. Such a schedule now counts the companion as on a trip from the
   published fix, so its next fix is published at once. The schedule is also written at once when
   a fix is held for its probe and when a request of that probe goes unanswered, so that a crash
-  cannot restore the companion as answering beside a far fix that silence settled meanwhile.
+  cannot restore the companion as answering beside a far fix that silence settled meanwhile. A
+  schedule saved by 2.3.0a4 or earlier cannot show whether such a far fix came back: for a contact
+  it saved with a fix held, or right after a move, the first start of this version restores no
+  position from telemetry older than its newest answer with a position, and its next fix is
+  published.
 
 ## [2.3.0a4] - 2026-12-05
 

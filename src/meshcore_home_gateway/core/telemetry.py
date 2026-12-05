@@ -41,7 +41,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal, get_args
+from typing import Literal, TypeGuard, get_args
 
 from meshcore_home_gateway.core import airtime
 from meshcore_home_gateway.core.airtime import Costs, LoRaParams
@@ -235,6 +235,14 @@ class _Contact:
 
 def _recent(s: _Contact, now: float) -> bool:
     return s.answered_at is not None and 0 <= now - s.answered_at <= ANSWERED_RECENTLY_S
+
+
+def _since_forgotten(t: float | None, s: _Contact) -> TypeGuard[float]:
+    """An answer at `t` came after the contact's answers were last forgotten: its values may be
+    restored (#278). A start that cannot tell how long the gateway was stopped (the clock went
+    back) cannot date the saved answers on the history's clock, and counts them all as
+    forgotten at the start: fewer values, never more."""
+    return t is not None and (s.forgotten_at is None or t > s.forgotten_at)
 
 
 def _fresh(t: float | None, now: float) -> bool:
@@ -542,6 +550,9 @@ class Scheduler:
         if s is None:
             return Answered(back=False, move="keep")
         back = s.answered_at is None or s.failures >= 2
+        # its first answer, or first with a position, since it is new or its answers were
+        # forgotten: saved at once, so that a crash keeps what a start restores of it (#278)
+        first = s.answered_at is None or (cells is not None and s.located_at is None)
         came = now if at is None else min(now, at)
         s.failures, s.uncertain, s.answered_at = 0, False, came
         s.flood_waiting_since, s.waived = None, False
@@ -555,7 +566,7 @@ class Scheduler:
             s.movement = _referred(s.movement, rest, located=s.located_at is not None)
         fix = centre(*cells) if cells is not None else None
         s.movement, move = moved(s.movement, fix, self.rest_radius_m)
-        if move == "hold":  # saved as on a trip: silence may settle the fix (#278)
+        if first or move == "hold":  # a hold saved as on a trip: silence may settle the fix
             self.urgent = True
         published = motion(s.movement, *self._paces(s)) if s.movement.rest is not None else None
         if published is not None and published != s.motion:
@@ -594,11 +605,11 @@ class Scheduler:
         return s.failures
 
     def forget(self, key: str, now: float) -> None:
-        """The contact was excluded: its answers are forgotten, wherever its schedule is
-        (candidates, restored, parked), and saved at once, so that a crash cannot bring them
-        back (#278). It is `waiting` and due at once when it is a candidate again; when it was
-        last asked and flooded stays, so the flood limits hold. An outcome of a request in flight
-        still clears `in_flight`."""
+        """The contact was excluded, included again, or added by the radio's table: its answers
+        are forgotten, wherever its schedule is (candidates, restored, parked), and saved at
+        once, so that a crash cannot bring them back (#278). It is `waiting` and due at once
+        when it is a candidate again; when it was last asked and flooded stays, so the flood
+        limits hold. An outcome of a request in flight still clears `in_flight`."""
         if (s := self._contacts.get(key)) is not None:
             self._contacts[key] = _forgotten(s, now)
         elif (s := self._restored.get(key)) is not None:
@@ -747,11 +758,11 @@ class Scheduler:
 
     def located_ages(self, now: float) -> dict[str, float]:
         """How long ago each contact's newest answer with a position came (candidates, restored
-        and parked)."""
+        and parked), unless it came before its answers were last forgotten (#278)."""
         return {
             key: max(0.0, now - s.located_at)
             for key, s in self._everyone().items()
-            if s.located_at is not None
+            if _since_forgotten(s.located_at, s)
         }
 
     def forgotten_ages(self, now: float) -> dict[str, float]:
@@ -764,11 +775,12 @@ class Scheduler:
         }
 
     def answered_ages(self, now: float) -> dict[str, float]:
-        """How long ago each contact's newest answer came (candidates, restored and parked)."""
+        """How long ago each contact's newest answer came (candidates, restored and parked),
+        unless it came before its answers were last forgotten (#278)."""
         return {
             key: max(0.0, now - s.answered_at)
             for key, s in self._everyone().items()
-            if s.answered_at is not None
+            if _since_forgotten(s.answered_at, s)
         }
 
     # --- persistence ----------------------------------------------------------------------------
@@ -827,6 +839,9 @@ class Scheduler:
         def located(age: float | None) -> float | None:  # unknown: fewer positions, never more
             return None if elapsed_s is None else at(age)
 
+        def forgotten(age: float | None) -> float | None:  # unknown: no answer saved counts
+            return now if elapsed_s is None else at(age)
+
         for key, c in saved.contacts.items():
             s = _Contact(
                 due_at=now + max(0.0, min(MAX_DUE_S, c.due_in_s) - elapsed),
@@ -842,7 +857,7 @@ class Scheduler:
                 located_at=located(c.located_age_s),
                 motion=c.motion,
                 motion_since=at(c.motion_age_s) if c.motion is not None else None,
-                forgotten_at=at(c.forgotten_age_s),
+                forgotten_at=forgotten(c.forgotten_age_s),
             )
             since = at(c.parked_age_s)
             if since is None:  # a candidate when saved: until compared with the next table

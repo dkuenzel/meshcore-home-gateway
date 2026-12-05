@@ -133,11 +133,11 @@ flowchart LR
   oldest go, but never the rows of a contact's newest answer, which is restored at start, unless
   telemetry is on and its saved schedule knows a later answer the history missed (it was off or
   broken, or an older version ran): old values must not read as current. With telemetry on, a
-  start restores readings and a position from telemetry only of answers the saved schedule
-  knows, and none from before it last forgot the contact's answers (an inclusion, an add, #278).
-  After the clock went back while the gateway was stopped the schedule cannot tell (every answer
-  counts as more than a day old), and the history's newest comes back, not as current. A
-  contact's document and the history show the same answer.
+  start restores readings only for a contact whose saved schedule knows its newest answer, and a
+  position from telemetry only for one whose schedule knows its newest answer with a position;
+  neither from before the schedule last forgot the contact's answers (an inclusion, an add,
+  #278). After the clock went back while the gateway was stopped the schedule cannot date any
+  answer, and none comes back. A contact's document and the history show the same answer.
 * **Exclusion** ([design §6.11](design.md#611-telemetry)): an excluded companion's readings, its time of the newest position and a
   position from telemetry are forgotten, and the position its record carries takes the place, as
   at a first table read, while its last checked advert, if any, carried one; its rows in the
@@ -268,8 +268,8 @@ stateDiagram-v2
 ([design-telemetry.md](design-telemetry.md#611-telemetry), *Movement*):
 
 * the reference is the telemetry fix the observer publishes, passed to the scheduler with every
-  answer: restored from the history after a restart, where the saved schedule knows the answer
-  with a position that reported it (#278), none after an advert took its place (the next fix is
+  answer: restored from the history after a restart, for a contact whose saved schedule knows
+  its newest answer with a position (#278), none after an advert took its place (the next fix is
   published), the settled fix after silence (below); a schedule that knows no answer with a
   position (new, or one that forgot its answers) counts the published fix as the start of a
   trip, so its next fix is published;
