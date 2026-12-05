@@ -374,6 +374,20 @@ def test_doctor_says_what_only_the_running_service_finds(
     assert "an update replaced" not in out
 
 
+def test_doctor_names_a_new_radio_key_as_the_service_found_it(
+    tmp_path: Path, fake: FakeBroker, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ADR 0038: only the running service compares the radio's key with the one of its last
+    connect; doctor prints the finding from its `findings` document, with the new key's first
+    12 digits, as the dashboard does."""
+    found = _published("radio_key_changed")
+    found["findings"][0]["values"] = {"key": "a1b2c3d4e5f6"}
+    publish(fake, {"availability": "online", "state": state(), "findings": found})
+    main(["doctor", "--config", str(config_file(tmp_path)), "--state-dir", str(tmp_path)])
+    out = capsys.readouterr().out
+    assert "  warning  the radio has a new key (a1b2c3d4e5f6…), which the household's" in out
+
+
 def test_doctor_tells_a_radio_clock_behind_from_one_ahead(
     tmp_path: Path, fake: FakeBroker, capsys: pytest.CaptureFixture[str]
 ) -> None:

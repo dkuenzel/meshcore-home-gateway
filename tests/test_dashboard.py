@@ -1978,6 +1978,15 @@ def test_the_findings_card_leaves_out_what_the_parts_show() -> None:
     assert f'_("Below {DISK_LOW_MB} MB: free some space.")' in gateway
 
 
+def test_the_findings_card_words_a_new_radio_key_with_its_digits() -> None:
+    """ADR 0038: the finding `radio_key_changed` has its words on *Gateway*, with the new key's
+    first 12 digits, so that the household can compare them with what its companions show."""
+    gateway = rules._view_ranges(shipped())["gateway"]
+    branch = gateway.split("{%- elif c == 'radio_key_changed' -%}")[1].split("\n", 1)[0]
+    assert branch.startswith('_("')
+    assert "{prefix}…" in branch
+
+
 PROBLEM_AT = ("problem", "radio")
 
 

@@ -5299,6 +5299,13 @@ msgctxt "dashboard"
 msgid "The radio had no room for it just then. Try again in a minute."
 msgstr ""
 
+#. security text (docs/translations.md): a finding of the gateway (ADR 0040); prefix is the first 12 digits of the radio's new key; Enrolling is the name of the gateway's switch that lets new devices add this home; translate all of it, add nothing
+#: src/meshcore_home_gateway/dashboard.yaml
+#, python-brace-format
+msgctxt "dashboard"
+msgid "The radio has a new key, {prefix}…: if it was reset or replaced on purpose, switch on Enrolling, so that your companions add this home again, and add them again; if nobody did, ask your administrator first."
+msgstr ""
+
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "The radio has the setting this home needs."
@@ -7783,6 +7790,15 @@ msgstr ""
 #: src/meshcore_home_gateway/findings.py
 #, python-brace-format
 msgid "no update check succeeded for 3 days ({error}): journalctl -u meshcore-home-gateway-update-check shows why"
+msgstr ""
+
+#. security text (docs/translations.md): the radio's key changed; {key} is its
+#. first 12 hex digits. Enrolling is the name of the gateway's mode in which the radio
+#. announces itself to new devices for a while, as its switch in Home Assistant names it;
+#. translate all of it, add nothing
+#: src/meshcore_home_gateway/findings.py
+#, python-brace-format
+msgid "the radio has a new key ({key}…), which the household's companions do not know: if it was reset or replaced on purpose, open Enrolling, so that they add this home again, and add them to the radio again (docs/companions.md); if nobody did, first check which radio the gateway reaches: over TCP another host can pose as the radio"
 msgstr ""
 
 #. security text (docs/translations.md): the radio's TCP interface has no

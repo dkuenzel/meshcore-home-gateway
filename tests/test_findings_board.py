@@ -215,3 +215,25 @@ def test_the_bridge_finds_a_replugged_radio_and_clears_it_once_it_answers(
 
 def _codes(document: dict[str, Any]) -> list[str]:
     return [f["code"] for f in document["findings"]]
+
+
+def test_a_new_radio_key_shows_from_when_this_run_found_it() -> None:
+    """ADR 0038: Enrolling tells the board the new key's first 12 digits while the finding
+    lasts (from the connect that found it until a window opens, at most 7 days), and None once
+    it ends; its `since` is, as for every finding, when this run first found it."""
+    clock = Clock()
+    findings, sent = board(wall_clock=clock)
+    findings.radio_key("a1b2c3d4e5f6")
+    (entry,) = sent[-1]["findings"]
+    assert (entry["code"], entry["level"], entry["where"], entry["values"]) == (
+        "radio_key_changed",
+        "warning",
+        "meshcore_app",
+        {"key": "a1b2c3d4e5f6"},
+    )
+    assert entry["since"] == iso(clock.now)
+    clock.now += 600
+    findings.radio_key("a1b2c3d4e5f6")
+    assert sent[-1]["findings"] == [entry]
+    findings.radio_key(None)
+    assert sent[-1]["findings"] == []

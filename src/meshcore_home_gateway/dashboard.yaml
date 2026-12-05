@@ -1889,6 +1889,8 @@ views:
               {%- elif c == 'radio_untested_firmware' -%}_("The radio's firmware {firmware} is not tested with the gateway.")
               {%- elif c == 'radio_replugged' -%}_("The radio was plugged in again: the container gets it when it starts again.")
               {%- elif c == 'radio_download_mode' -%}_("The radio waits for a firmware upload: press its reset button.")
+              {#- Translators: security text (docs/translations.md): a finding of the gateway (ADR 0040); prefix is the first 12 digits of the radio's new key; Enrolling is the name of the gateway's switch that lets new devices add this home; translate all of it, add nothing -#}
+              {%- elif c == 'radio_key_changed' -%}_("The radio has a new key, {prefix}…: if it was reset or replaced on purpose, switch on Enrolling, so that your companions add this home again, and add them again; if nobody did, ask your administrator first.")
               {%- else -%}<code>{{ m(c) }}</code>
               {%- endif -%}
               {%- endmacro -%}

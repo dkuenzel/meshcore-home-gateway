@@ -3534,6 +3534,7 @@
     "radio_clock_ahead",
     "radio_clock_behind",
     "radio_download_mode",
+    "radio_key_changed",
     "radio_link_contested",
     "radio_over_tcp",
     "radio_replugged",
