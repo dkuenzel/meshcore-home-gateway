@@ -372,18 +372,23 @@ TOPICS_2_2 = frozenset(
 
 
 def test_the_roll_back_to_2_2_clears_every_topic_that_2_3_added() -> None:
-    """2.2 neither publishes nor clears the retained topics 2.3 added: `counts`, `update` and
-    `findings`. The note on the roll back to 2.2 clears each, and makes the dashboard again."""
+    """2.2 neither publishes nor clears the retained topics 2.3 added: `counts`, `update`,
+    `findings` and `enrolling`. The note on the roll back to 2.2 clears each, and makes the
+    dashboard again; the roll back to a pre-release of 2.3 before 2.3.0a4 clears `enrolling`
+    (ADR 0038)."""
     from meshcore_home_gateway.mqtt.topics import Topics
 
     topics = Topics("meshcore", "radio1")
     added = {value for name, value in vars(topics).items() if name not in TOPICS_2_2}
-    assert added == {topics.counts, topics.update, topics.findings}
+    assert added == {topics.counts, topics.update, topics.findings, topics.enrolling}
     deployment = _words((ROOT / "docs" / "deployment.md").read_text(encoding="utf-8"))
     note = deployment.partition("* **Roll back to 2.2**")[2].partition(" * **")[0]
     for topic in sorted(added):
         assert f"mosquitto_pub -r -n -t {topic}" in note, topic
     assert "meshcore-home-gateway dashboard" in note
+    within = deployment.partition("* **Roll back within 2.3**")[2].partition(" * **")[0]
+    assert "2.3.0a4" in within
+    assert f"mosquitto_pub -r -n -t {topics.enrolling}" in within
 
 
 def test_the_roll_back_puts_the_configuration_before_back() -> None:

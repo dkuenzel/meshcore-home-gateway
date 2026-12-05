@@ -1,0 +1,493 @@
+"""Enrolling as a service on the bus (ADR 0038), with the emulated radio: a request on
+`advert/send` with the key `enrolling` opens, extends or closes the window, which is written to
+the state file at once; the gateway's own adverts go at the opening and at the status tick,
+within the 10 minutes and the daily cap, or the document says why they wait; the retained
+`enrolling` document follows each change. The pure rules are tests/test_enrolling.py's."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import math
+import re
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from meshcore_home_gateway.bridge import Bridge
+from meshcore_home_gateway.core.companion import DAY_S
+from meshcore_home_gateway.core.enrolling import DAILY_CAP, LONGEST_S, WINDOW_S, Stored
+from meshcore_home_gateway.protocol.codes import Command
+from meshcore_home_gateway.state import EnrollingRecord, JsonStateFile
+from meshcore_home_gateway.views import iso
+from tests.bridge_harness import (
+    ALICE,
+    NOW,
+    FakeBus,
+    fast_timers,  # noqa: F401 - autouse
+    make_config,
+    run_state,
+    running,
+    scenario,
+    until,
+)
+from tests.radio_emulator import EmulatedRadio
+from tests.test_advertiser import Disk, ask, events, in_memory, on_disk, outcome, written
+
+ENROLLING = "meshcore/radio1/enrolling"
+
+
+class Clocks:
+    """The host's clocks, moved on together by a test: the monotonic one and the wall clock."""
+
+    def __init__(self) -> None:
+        self.offset = 0.0
+
+    def monotonic(self) -> float:
+        return time.monotonic() + self.offset
+
+    def wall(self) -> float:
+        return NOW + self.offset
+
+    def advance(self, seconds: float) -> None:
+        self.offset += seconds
+
+
+def documents(bus: FakeBus) -> list[dict[str, Any]]:
+    return [json.loads(p) for t, p, _ in bus.published if t == ENROLLING]
+
+
+def document(bus: FakeBus) -> dict[str, Any]:
+    """The last `enrolling` document."""
+    return documents(bus)[-1]
+
+
+def enrol(bus: FakeBus, action: str, request_id: str | None = None) -> None:
+    request: dict[str, str] = {"enrolling": action}
+    if request_id is not None:
+        request["id"] = request_id
+    ask(bus, request)
+
+
+async def taken(bus: FakeBus, request_id: str, since: int = 0) -> dict[str, Any]:
+    """The document published for the request `request_id`, from the `since`-th document on."""
+    await until(lambda: any(d["id"] == request_id for d in documents(bus)[since:]))
+    return next(d for d in documents(bus)[since:] if d["id"] == request_id)
+
+
+async def adverts_sent(bus: FakeBus, count: int) -> list[dict[str, Any]]:
+    """Until `count` adverts were sent, of any source: their events."""
+    await until(lambda: len([e for e in events(bus) if e["event_type"] == "sent"]) >= count)
+    return [e for e in events(bus) if e["event_type"] == "sent"]
+
+
+async def tick(bridge: Bridge) -> None:
+    """One status tick of Enrolling, and a moment for an advert it hands over."""
+    bridge.enrolling.tick()
+    await asyncio.sleep(0.05)
+
+
+def stored_before(tmp_path: Path, stored: Stored) -> None:
+    """The section as the last run left it."""
+    assert EnrollingRecord(JsonStateFile(tmp_path / "state.json")).save(stored)
+
+
+# --- the request --------------------------------------------------------------------------------
+
+
+def test_on_opens_the_window_writes_it_at_once_and_sends_the_first_advert(tmp_path: Path) -> None:
+    """The window's start and end are on disk before anything else; its first advert goes at
+    once, through the advertiser, with the source `enrolling` and one of the daily cap."""
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (_, bus, _n):
+            enrol(bus, "on", "a")
+            opened = await taken(bus, "a")
+            assert (opened["state"], opened["started_at"], opened["until"]) == (
+                "on",
+                iso(NOW),
+                iso(NOW + WINDOW_S),
+            )
+            assert opened["until_max"] == iso(NOW + LONGEST_S)
+            stored = on_disk(tmp_path)
+            assert (stored.started_at, stored.until, stored.id) == (NOW, NOW + WINDOW_S, "a")
+            (sent,) = await adverts_sent(bus, 1)
+            assert sent["source"] == "enrolling"
+            assert re.fullmatch(r"[0-9a-f]{8}", sent["id"])
+            assert radio.adverts == [b"\x07"]
+            await until(lambda: document(bus)["advert_at"] is not None)
+            after = document(bus)
+            assert (after["advert_at"], after["adverts_24h"], after["adverts_max_24h"]) == (
+                iso(NOW),
+                1,
+                DAILY_CAP,
+            )
+            assert (after["next_advert_at"], after["advert_waiting"]) == (iso(NOW + 600), None)
+            assert on_disk(tmp_path).adverts == (NOW,)
+            assert {r for t, _, r in bus.published if t == ENROLLING} == {True}
+
+    scenario(main)
+
+
+def test_a_copy_of_extend_within_10_minutes_changes_nothing_and_publishes_again(
+    tmp_path: Path,
+) -> None:
+    """A QoS 1 resend carries the id of the last request taken: it would add another 30
+    minutes. The document goes out again, as for every request taken; after 10 minutes the
+    same id is a request of its own."""
+    radio = EmulatedRadio()
+    clocks = Clocks()
+
+    async def main() -> None:
+        async with running(
+            make_config(), radio, tmp_path, monotonic=clocks.monotonic, wall_clock=clocks.wall
+        ) as (_, bus, _n):
+            enrol(bus, "on", "a")
+            await taken(bus, "a")
+            enrol(bus, "extend", "b")
+            extended = await taken(bus, "b")
+            assert extended["until"] == iso(NOW + 2 * WINDOW_S)
+            published = len(documents(bus))
+            enrol(bus, "extend", "b")
+            await until(lambda: len(documents(bus)) > published)
+            assert document(bus)["until"] == iso(NOW + 2 * WINDOW_S)
+            assert on_disk(tmp_path).until == NOW + 2 * WINDOW_S
+            clocks.advance(600)
+            published = len(documents(bus))
+            enrol(bus, "extend", "b")
+            again = await taken(bus, "b", published)
+            assert again["until"] == iso(NOW + 3 * WINDOW_S)
+            assert events(bus)[1:] == []  # only the first advert's: requests end in the document
+
+    scenario(main)
+
+
+def test_off_closes_the_window_at_once_and_on_while_open_changes_nothing(tmp_path: Path) -> None:
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (_, bus, _n):
+            enrol(bus, "on", "a")
+            await adverts_sent(bus, 1)
+            enrol(bus, "on", "b")
+            again = await taken(bus, "b")
+            assert (again["state"], again["until"]) == ("on", iso(NOW + WINDOW_S))
+            enrol(bus, "off", "c")
+            closed = await taken(bus, "c")
+            assert (closed["state"], closed["until"], closed["next_advert_at"]) == (
+                "off",
+                iso(NOW),
+                None,
+            )
+            assert on_disk(tmp_path).until == NOW
+            await asyncio.sleep(0.05)
+            assert radio.adverts == [b"\x07"]
+
+    scenario(main)
+
+
+def test_a_request_whose_write_fails_still_opens_the_window_in_memory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is not refused: the state file's next write takes it. Its adverts wait meanwhile, as
+    only an advert whose time is on disk may go (`state_file`)."""
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (bridge, bus, _n):
+            disk = Disk(run_state(tmp_path), monkeypatch)
+            disk.fails = math.inf
+            enrol(bus, "on", "a")
+            opened = await taken(bus, "a")
+            assert opened["state"] == "on"
+            assert (in_memory(tmp_path).until, on_disk(tmp_path).until) == (NOW + WINDOW_S, None)
+            await until(lambda: document(bus)["advert_waiting"] == "state_file")
+            assert (radio.adverts, events(bus)) == ([], [])
+            disk.fails = 0
+            await tick(bridge)
+            await adverts_sent(bus, 1)
+            assert on_disk(tmp_path).until == NOW + WINDOW_S
+            assert document(bus)["advert_waiting"] is None
+
+    scenario(main)
+
+
+# --- the tick -----------------------------------------------------------------------------------
+
+
+def test_the_window_advertises_at_the_tick_10_minutes_after_any_advert_and_ends_itself(
+    tmp_path: Path,
+) -> None:
+    """No new timer: the status tick sends the next advert once 10 minutes passed since the
+    last advert of any source, a press too, which publishes the document with its time. None
+    goes after the end; the tick after it turns the document off."""
+    radio = EmulatedRadio()
+    clocks = Clocks()
+
+    async def main() -> None:
+        async with running(
+            make_config(), radio, tmp_path, monotonic=clocks.monotonic, wall_clock=clocks.wall
+        ) as (bridge, bus, _n):
+            enrol(bus, "on", "a")
+            await adverts_sent(bus, 1)
+            clocks.advance(600)
+            published = len(documents(bus))
+            ask(bus, {"id": "press"})  # a press: it counts
+            (_, press) = await adverts_sent(bus, 2)
+            assert (press["id"], press["source"]) == ("press", "request")
+            await until(lambda: len(documents(bus)) > published)
+            assert document(bus)["advert_at"] == iso(NOW + 600)
+            assert document(bus)["next_advert_at"] == iso(NOW + 1200)
+            await tick(bridge)
+            clocks.advance(599)
+            await tick(bridge)
+            assert len(radio.adverts) == 2
+            clocks.advance(1)
+            await tick(bridge)
+            (*_, own) = await adverts_sent(bus, 3)
+            assert own["source"] == "enrolling"
+            assert len(radio.adverts) == 3
+            await until(lambda: document(bus)["adverts_24h"] == 2)
+            assert document(bus)["state"] == "on"
+            clocks.advance(600)  # the end: NOW + 1800
+            await tick(bridge)
+            assert document(bus)["state"] == "off"
+            assert document(bus)["next_advert_at"] is None
+            assert len(radio.adverts) == 3
+
+    scenario(main)
+
+
+def test_the_13th_advert_in_24_hours_waits_for_the_cap(tmp_path: Path) -> None:
+    """A window opened with the cap spent still opens; the document says why its adverts wait
+    and when the cap frees one: when the oldest turns 24 hours old."""
+    oldest = NOW - DAY_S + 600
+    adverts = tuple(oldest + 60.0 * number for number in range(DAILY_CAP))
+    stored_before(tmp_path, Stored(adverts=adverts, advert_at=adverts[-1]))
+    radio = EmulatedRadio()
+    clocks = Clocks()
+
+    async def main() -> None:
+        async with running(
+            make_config(), radio, tmp_path, monotonic=clocks.monotonic, wall_clock=clocks.wall
+        ) as (bridge, bus, _n):
+            enrol(bus, "on", "a")
+            opened = await taken(bus, "a")
+            assert opened["state"] == "on"
+            assert (opened["advert_waiting"], opened["next_advert_at"]) == (
+                "daily_cap",
+                iso(oldest + DAY_S),
+            )
+            assert opened["adverts_24h"] == DAILY_CAP
+            await tick(bridge)
+            assert (radio.adverts, events(bus)) == ([], [])
+            clocks.advance(600)  # the oldest leaves the 24 hours
+            await tick(bridge)
+            (sent,) = await adverts_sent(bus, 1)
+            assert sent["source"] == "enrolling"
+            await until(lambda: document(bus)["advert_at"] == iso(NOW + 600))
+            after = document(bus)  # the cap frees the next one before the 10 minutes end
+            assert (after["adverts_24h"], after["advert_waiting"], after["next_advert_at"]) == (
+                DAILY_CAP,
+                None,
+                iso(NOW + 1200),
+            )
+
+    scenario(main)
+
+
+def test_messages_waiting_is_published_once_while_it_holds_and_never_as_an_event(
+    tmp_path: Path,
+) -> None:
+    """The checks before the radio cost nothing and are tried at each tick; the reason goes
+    into the document when it changes, so a minute of messages fills no event history."""
+    radio = EmulatedRadio(contacts=[ALICE], held={Command.SEND_TXT_MSG})
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (bridge, bus, _n):
+            bus.send("alice", "Dinner is ready")
+            await until(lambda: Command.SEND_TXT_MSG in radio.commands())
+            enrol(bus, "on", "a")
+            await until(lambda: document(bus)["advert_waiting"] == "messages_waiting")
+            published = len(documents(bus))
+            for _ in range(3):
+                await tick(bridge)
+            assert len(documents(bus)) == published
+            assert (radio.adverts, events(bus)) == ([], [])
+            radio.release(Command.SEND_TXT_MSG)
+            await bus.wait_for("/delivery", lambda d: d["event_type"] == "confirmed")
+            await tick(bridge)
+            await adverts_sent(bus, 1)
+            await until(lambda: document(bus)["advert_waiting"] is None)
+
+    scenario(main)
+
+
+@pytest.mark.parametrize("reason", ["clock_ahead", "clock_unknown"])
+def test_a_refusal_after_the_clock_read_waits_10_minutes(tmp_path: Path, reason: str) -> None:
+    """One read of the radio's clock every 10 minutes, as after an advert written; the document
+    says why and when the next attempt goes."""
+    radio = EmulatedRadio()
+    clocks = Clocks()
+
+    async def main() -> None:
+        async with running(
+            make_config(), radio, tmp_path, monotonic=clocks.monotonic, wall_clock=clocks.wall
+        ) as (bridge, bus, _n):
+            if reason == "clock_ahead":
+                radio.clock = int(NOW) + 120
+            else:
+                radio.errors[Command.GET_DEVICE_TIME] = 6  # once: illegal_arg
+            since = len(radio.received)
+            enrol(bus, "on", "a")
+            await until(lambda: document(bus)["advert_waiting"] == reason)
+            assert document(bus)["next_advert_at"] == iso(NOW + 600)
+            clocks.advance(599)
+            await tick(bridge)
+            assert written(radio, since) == [Command.GET_DEVICE_TIME]
+            radio.clock = int(NOW)  # the session's clock stands still
+            clocks.advance(1)
+            await tick(bridge)
+            await adverts_sent(bus, 1)
+            assert written(radio, since) == [
+                Command.GET_DEVICE_TIME,
+                Command.GET_DEVICE_TIME,
+                Command.SEND_SELF_ADVERT,
+            ]
+            await until(lambda: document(bus)["advert_waiting"] is None)
+            assert events(bus)[0]["source"] == "enrolling"
+
+    scenario(main)
+
+
+def test_an_advert_that_failed_on_the_radio_waits_10_minutes(tmp_path: Path) -> None:
+    """Its `failed` event says why; the next attempt waits 10 minutes, as after an advert
+    written, so that a radio that keeps failing does not fill the event's history with one
+    event a minute."""
+    radio = EmulatedRadio()
+    clocks = Clocks()
+
+    async def main() -> None:
+        async with running(
+            make_config(), radio, tmp_path, monotonic=clocks.monotonic, wall_clock=clocks.wall
+        ) as (bridge, bus, _n):
+            radio.errors[Command.SEND_SELF_ADVERT] = 3  # once: table_full
+            enrol(bus, "on", "a")
+            failed = await outcome(bus)
+            assert (failed["event_type"], failed["source"], failed["reason"]) == (
+                "failed",
+                "enrolling",
+                "table_full",
+            )
+            await until(lambda: document(bus)["next_advert_at"] == iso(NOW + 600))
+            assert document(bus)["advert_waiting"] is None
+            clocks.advance(599)
+            await tick(bridge)
+            assert len(events(bus)) == 1
+            clocks.advance(1)
+            await tick(bridge)
+            sent = await outcome(bus, 2)
+            assert (sent["event_type"], sent["source"]) == ("sent", "enrolling")
+
+    scenario(main)
+
+
+def test_a_claim_whose_time_cannot_be_written_waits_for_the_state_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only a write that succeeded claims an advert of the gateway's own: the document says
+    `state_file`, nothing goes on the air, and the next tick tries again once the file can be
+    written."""
+    radio = EmulatedRadio()
+    clocks = Clocks()
+
+    async def main() -> None:
+        async with running(
+            make_config(), radio, tmp_path, monotonic=clocks.monotonic, wall_clock=clocks.wall
+        ) as (bridge, bus, _n):
+            enrol(bus, "on", "a")  # written at once
+            await taken(bus, "a")
+            await adverts_sent(bus, 1)
+            disk = Disk(run_state(tmp_path), monkeypatch)
+            clocks.advance(600)
+            disk.fails = math.inf
+            await tick(bridge)
+            await until(lambda: document(bus)["advert_waiting"] == "state_file")
+            assert len(radio.adverts) == 1
+            await tick(bridge)
+            assert len(radio.adverts) == 1
+            disk.fails = 0
+            await tick(bridge)
+            await adverts_sent(bus, 2)
+            await until(lambda: document(bus)["advert_waiting"] is None)
+            assert on_disk(tmp_path).adverts == (NOW, NOW + 600)
+
+    scenario(main)
+
+
+# --- a restart ----------------------------------------------------------------------------------
+
+
+def test_a_window_open_at_a_restart_resumes_and_its_adverts_go_on(tmp_path: Path) -> None:
+    stored_before(tmp_path, Stored(started_at=NOW - 900, until=NOW + 900, id="a"))
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (bridge, bus, _n):
+            await until(lambda: bool(documents(bus)))
+            assert (document(bus)["state"], document(bus)["id"]) == ("on", "a")
+            await tick(bridge)
+            (sent,) = await adverts_sent(bus, 1)
+            assert sent["source"] == "enrolling"
+
+    scenario(main)
+
+
+ENDED = Stored(started_at=NOW - 2400, until=NOW - 600, id="a")
+
+
+@pytest.mark.parametrize(
+    "section",
+    [None, {"started_at": "now", "until": NOW + 900}, [1, 2]],
+    ids=["ended", "unreadable", "a-list"],
+)
+def test_a_window_whose_end_passed_or_that_cannot_be_read_starts_off(
+    tmp_path: Path, section: object
+) -> None:
+    """The time the gateway was stopped counts; a section that cannot be read counts as none,
+    so it cannot cause an advert."""
+    if section is None:
+        stored_before(tmp_path, ENDED)
+    else:
+        (tmp_path / "state.json").write_text(json.dumps({"enrolling": section}), encoding="utf-8")
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (bridge, bus, _n):
+            await until(lambda: bool(documents(bus)))
+            assert document(bus)["state"] == "off"
+            await tick(bridge)
+            assert (radio.adverts, events(bus)) == ([], [])
+
+    scenario(main)
+
+
+def test_the_broker_connect_publishes_the_document_again(tmp_path: Path) -> None:
+    """At every connect, as every retained document: a broker that lost it, or one where
+    another client wrote it while the gateway was offline, gets the gateway's again."""
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(make_config(), radio, tmp_path) as (_, bus, _n):
+            enrol(bus, "off", "a")
+            await taken(bus, "a")
+            published = len(documents(bus))
+            for connected in bus.on_connected:
+                connected()
+            assert len(documents(bus)) == published + 1
+            assert document(bus)["id"] == "a"
+
+    scenario(main)

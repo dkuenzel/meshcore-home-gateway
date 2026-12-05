@@ -24,6 +24,7 @@ class Topics:
         self.counts = f"{self.root}/counts"  # activity counters (#170)
         self.update = f"{self.root}/update"  # what the daily update check found (ADR 0039)
         self.findings = f"{self.root}/findings"  # what is easily missed, as codes (ADR 0040)
+        self.enrolling = f"{self.root}/enrolling"  # the window and its adverts (ADR 0038)
         # events
         self.contact_event = f"{self.root}/contact"  # added, removed; hidden or shown in HA
         self.node_event = f"{self.root}/node"  # a node heard for the first time

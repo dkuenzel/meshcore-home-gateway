@@ -112,7 +112,7 @@ def ledger(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:
 
         return call
 
-    for name in ("claim", "unclaim", "written", "refused"):
+    for name in ("claim", "unclaim", "written", "refused", "failed"):
         monkeypatch.setattr(Enrolling, name, recorded(name))
     return calls
 
@@ -471,7 +471,11 @@ def test_a_radio_error_takes_the_time_of_an_own_advert_back(
                 "airtime_ms": None,
                 "next_at": None,
             }
-            assert calls == [("claim", NOW, "Bridge", "enrolling"), ("unclaim",)]
+            assert calls == [
+                ("claim", NOW, "Bridge", "enrolling"),
+                ("unclaim",),
+                ("failed", "table_full"),
+            ]
             assert bridge.outbox.budget.used_s(time.monotonic()) == pytest.approx(0)
             assert (in_memory(tmp_path).advert_at, in_memory(tmp_path).adverts) == (None, ())
             kept = on_disk(tmp_path)
@@ -1517,3 +1521,137 @@ def test_refused_events_are_limited_and_counted(
     with caplog.at_level(logging.WARNING):
         scenario(main)
     assert "advert events of refused requests not published" in caplog.text
+
+
+# --- Enrolling requests (ADR 0038) --------------------------------------------------------------
+
+ENROLLING = f"{ROOT}/enrolling"
+
+
+def enrolling_documents(bus: FakeBus) -> list[dict[str, Any]]:
+    return [json.loads(p) for t, p, _ in bus.published if t == ENROLLING]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"enrolling": 1},
+        {"enrolling": None},
+        {"enrolling": "maybe"},
+        {"enrolling": "ON"},
+        {"enrolling": {"state": "on"}},
+        {"enrolling": ["on"]},
+        {"enrolling": "on", "id": "bad id"},
+        {"enrolling": "on", "id": 5},
+    ],
+    ids=["number", "null", "word", "upper", "object", "list", "bad-id", "id-number"],
+)
+def test_an_enrolling_request_in_a_wrong_form_is_refused_as_a_request(
+    tmp_path: Path, payload: dict[str, Any]
+) -> None:
+    """A JSON request with the key `enrolling` is Enrolling's, whatever its value: anything but
+    `on`, `extend` or `off`, or a bad id, ends in an `advert` event `refused` `invalid_request`
+    with the source `request`. Nothing is written to the radio or the state file, and no window
+    opens."""
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (_, bus, _n):
+            since, documents = len(radio.received), len(enrolling_documents(bus))
+            ask(bus, payload)
+            event = await outcome(bus)
+            assert (event["event_type"], event["reason"], event["source"]) == (
+                "refused",
+                "invalid_request",
+                "request",
+            )
+            await asyncio.sleep(0.05)
+            assert written(radio, since) == []
+            assert len(enrolling_documents(bus)) == documents
+            assert on_disk(tmp_path) == Stored()
+
+    scenario(main)
+
+
+def test_a_retained_enrolling_request_is_refused_with_its_id(tmp_path: Path) -> None:
+    """A left-over on the broker opens no window at each connect."""
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (_, bus, _n):
+            ask(bus, {"enrolling": "on", "id": "old"}, retained=True)
+            event = await outcome(bus)
+            assert (event["event_type"], event["reason"], event["id"], event["source"]) == (
+                "refused",
+                "retained",
+                "old",
+                "request",
+            )
+            await asyncio.sleep(0.05)
+            assert radio.adverts == []
+            assert in_memory(tmp_path).until is None
+
+    scenario(main)
+
+
+def test_enrolling_requests_beyond_a_burst_of_30_are_rate_limited(tmp_path: Path) -> None:
+    """Each one taken is written to the state file at once: one a second beyond a burst of 30,
+    as the telemetry requests. The refusal is an `advert` event of the request; the advert
+    requests' own limit is not touched."""
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (_, bus, _n):
+            for number in range(31):
+                ask(bus, {"enrolling": "off", "id": f"r{number}"})
+            event = await outcome(bus)
+            assert (event["event_type"], event["reason"], event["id"], event["source"]) == (
+                "refused",
+                "rate_limited",
+                "r30",
+                "request",
+            )
+            await asyncio.sleep(0.05)
+            assert len(events(bus)) == 1  # the 30 taken end in the document, not in an event
+            assert enrolling_documents(bus)[-1]["id"] == "r29"
+            ask(bus)  # an advert request still has its own radio work
+            assert (await outcome(bus, 2))["event_type"] == "sent"
+
+    scenario(main)
+
+
+def test_an_enrolling_request_without_an_id_gets_one_in_the_document(tmp_path: Path) -> None:
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (_, bus, _n):
+            ask(bus, {"enrolling": "off"})
+            document = await bus.wait_for("/enrolling", lambda d: d["id"] is not None)
+            assert re.fullmatch(r"[0-9a-f]{8}", document["id"])
+            assert document["state"] == "off"
+            await asyncio.sleep(0.05)
+            assert events(bus) == []
+
+    scenario(main)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [b"send", b'{"id": "x"}', b"[1]", b'{"enrolment": "on"}', b'"enrolling"'],
+    ids=["text", "id", "list", "other-key", "string"],
+)
+def test_a_request_without_the_key_enrolling_is_an_advert_request_as_before(
+    tmp_path: Path, payload: bytes
+) -> None:
+    """Only a JSON object with the key `enrolling` asks for Enrolling (ADR 0038)."""
+    radio = EmulatedRadio()
+
+    async def main() -> None:
+        async with running(config(), radio, tmp_path) as (_, bus, _n):
+            ask(bus, payload)
+            event = await outcome(bus)
+            assert (event["event_type"], event["source"]) == ("sent", "request")
+            assert all(d["state"] == "off" for d in enrolling_documents(bus))
+            assert in_memory(tmp_path).until is None
+
+    scenario(main)

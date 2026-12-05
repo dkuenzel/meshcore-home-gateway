@@ -182,7 +182,7 @@ flowchart TB
 | `announcer` | Announcements to Home Assistant: the discovery document, the controls that add contacts, the contacts' devices; again after a birth message or a cleared device (§6.7). |
 | `drafts` | The drafts of Home Assistant's chats: one per chat in memory, published retained; a text or a press from Home Assistant, the press handed to the outbox at once (§6.7). |
 | `advertiser` | Adverts of the radio: checks each request at once, and the gateway's own adverts the same way; sends one zero-hop advert at a time, at most one every 10 minutes, also across a restart, charged to the airtime budget, and publishes an `advert` event for each request and for each of its own written ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md), [ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)). |
-| `enrolling` | Enrolling's section of the state file, settled with the host's clock at the start; the advertiser's ledger, which stores each advert's time before it goes (ADR 0038). |
+| `enrolling` | Enrolling: the requests on `advert/send` that the advertiser hands on, written to its section of the state file at once; the window's adverts at the opening and at the status tick, with the daily cap and why one waits; the retained `enrolling` document; the section settled with the host's clock at the start and at each tick; the advertiser's ledger, which stores each advert's time before it goes (ADR 0038). |
 | `contact_manager` | Contact requests: add to and remove from the radio's table, forget, exclude from telemetry and include again (ADR 0017, ADR 0018, [ADR 0037](decisions/0037-forgetting-a-contact.md)). |
 | `findings`, `findings_board` | Findings as codes: what `doctor` prints and the service publishes as the `findings` document ([ADR 0040](decisions/0040-findings-as-codes-where-the-household-is.md)). |
 | `updates`, `units`, `update_notice` | The daily update check in units of its own, which the program carries, and the update entity the service shows from its result (ADR 0039). |
@@ -219,12 +219,14 @@ Long-running tasks on the loop, supervised by a task group:
   for a fresh read of the radio's contact table, §7.3, without delaying acknowledgements);
 * **request reader**: turns MQTT send requests into queue entries or rejections;
 * **status reporter**: publishes the state document on change and every 60 s, pings the systemd
-  watchdog, writes an exclusion from telemetry that could not be stored yet (§6.11) and writes
-  the state file (below);
+  watchdog, writes an exclusion from telemetry that could not be stored yet (§6.11), runs
+  Enrolling's tick (the window's end and its next advert, ADR 0038) and writes the state file
+  (below);
 * **telemetry poller** (only with `[telemetry] enabled`, the default): one request to a companion
   at a time (§6.11). Its saved schedule is restored before any task starts;
 * **advert requests** and the **advertiser's worker**: each request on `advert/send` checked at
-  once, the one that passes sent by the worker, one at a time, as are the gateway's own adverts
+  once, the one that passes sent by the worker, one at a time, as are the gateway's own adverts;
+  a request for Enrolling is handed on to it
   ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md),
   [ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md));
 * **contact requests** and the **contact manager's worker**: each request to add, remove or forget
@@ -267,8 +269,8 @@ observer's kept documents and advert checks when they change (a place a companio
 must not come back, §6.6), the telemetry schedule after a flood and at the first-start hour
 (§6.11), the radio profile's attempts before its setters, the time of each advert of the radio
 with the airtime budget's level before the advert is written (the gateway's own goes only once the
-file took it, so that a crash loop never grants one more, ADR 0038), and from the stop's start the
-messages on their way (above). A crash loses at most the other changes since the last tick, which the next
+file took it, so that a crash loop never grants one more, ADR 0038), Enrolling's window at each
+request taken, and from the stop's start the messages on their way (above). A crash loses at most the other changes since the last tick, which the next
 table read makes again. A file replaced on disk while the service runs is overwritten with every
 section by the next write; a backup is restored with the service stopped (§9).
 
@@ -593,8 +595,9 @@ there).
 | `contact`, `node` | out | no | JSON: a contact added or removed, the result of a contact request (also excluded from telemetry or included again); a node heard for the first time |
 | `contacts/<key>/telemetry` | in | must not be | `on`, `off` or JSON: include a companion in telemetry, or exclude it (§6.11) |
 | `telemetry` | out | no | JSON: a companion answers again, or stopped answering (§6.11) |
-| `advert/send` | in | must not be | any payload or JSON `{"id": …}`: make the radio send its advert zero hop ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)) |
-| `advert` | out | no | JSON: `sent`, `refused` or `failed`, the outcome of an advert request |
+| `advert/send` | in | must not be | any payload or JSON `{"id": …}`: make the radio send its advert zero hop ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)); JSON `{"enrolling": "on" \| "extend" \| "off", "id": …}`: open, extend or close Enrolling's window ([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)) |
+| `advert` | out | no | JSON: `sent`, `refused` or `failed`, the outcome of an advert request, of the gateway's own advert, or of a refused request for Enrolling |
+| `enrolling` | out | yes | JSON: Enrolling's window, its adverts and the devices added during it (module `enrolling`) |
 | `homeassistant/draft/<kind>/<chat>` | out | yes | JSON `{"text": …}`: the draft of a chat in Home Assistant (§6.7) |
 | `homeassistant/draft/<kind>/<chat>/request` | in | must not be | JSON: a text for the draft, or `{"send": true}` (§6.7) |
 
@@ -644,7 +647,8 @@ and `contacts/<key>`, `nodes`, `history`, `pending` (the outbox's messages on th
 `refused_commands` (the latest refused commands, which the bridge hands it at the start and the
 inbox after each refusal, §6.4), `counts` (the activity counters, #170), `update` (what the daily
 update check found, ADR 0039), `findings` (the findings as codes, ADR 0040), and the events
-`contact`, `node` and `telemetry`.
+`contact`, `node` and `telemetry`. Enrolling publishes its own document, `enrolling`
+([ADR 0038](decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)).
 
 One pure module, `core/companion.py`, decides for every contact whether it is heard, where it is and
 whether it moves ([ADR 0035](decisions/0035-the-companion-state-model.md)). Every report enters it
@@ -1277,6 +1281,8 @@ command's packet first, so a replay costs at most one answer per rate-limit toke
 | An advert request the gateway cannot serve: no radio, a radio clock more than 60 s ahead or not told, the budget without room for it and a long message, a message on its way, the 10 minutes, requests that ask the radio too often | the checks of the advertiser, the clock read afresh | refused, nothing sent, nothing counted | `advert`: `refused` with the reason; log info |
 | The radio refuses the advert (`ERR`, no packet buffer free) | the radio's answer | nothing sent: its time taken out of the state file, the airtime given back, the 10 minutes not started; if that write fails, the file keeps the time, which errs to fewer adverts | `advert`: `failed` with the error name; log warning |
 | The state file cannot take the time of the gateway's own advert (ADR 0038) | the write at the claim, before the advert | withdrawn: nothing sent, its time and airtime given back, the 10 minutes not started, so a crash loop never grants one more; a request's advert goes, its time in memory until a write succeeds | `health.state_file = unwritable`; log info |
+| An advert of Enrolling's window that cannot go now: the daily cap, a check of the advertiser, the radio's clock ahead or not told, the state file | Enrolling's cap; the advertiser's checks and its worker | waits: tried again at the next status tick; after a read of the radio's clock or an advert that failed, 10 minutes later. The window ends at its time whatever waits | `enrolling`: `advert_waiting` when it changes, no event; log info |
+| A flood of requests for Enrolling (an automation loop, a client that keeps writing) | rate limit of such requests | each taken is written to the state file at once, so beyond a burst of 30 one a second; the rest refused, the window as it was | `advert`: `refused` `rate_limited`, at the bounded rate of refused events |
 | Recipient out of range | no acknowledgement | retries, flood, then give up | `delivery: failed` |
 | Automation loop floods requests | duplicates, queue | duplicates suppressed, queue full rejects; the events of refused requests are limited to 20 per second (bursts of 100), so they cannot push other events out of a subscriber's queue on the broker | `delivery: duplicate` / `rejected`; a log warning counts the events left out |
 | A flood of adverts from strangers (invented keys, or a busy mesh) | none: each advert is valid | bounded (§7.2): heard nodes heard once make room first; the `nodes` document at most every 30 s; `node` events rate-limited; no table read per advert on firmware 1.12 and newer; the history keeps only the nodes the gateway keeps | *Nodes heard* at 50 with unknown names; the *Add heard node* select offers them |

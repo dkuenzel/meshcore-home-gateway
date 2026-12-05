@@ -20,7 +20,8 @@ are connected here (`gateway`). Who tells, when, and the listeners in the order 
 * `observer.telemetry_state`, a document shows a companion's telemetry: `poller.state_of`;
 * `poller.on_status`, the telemetry's status changed: `status.publish`;
 * the announcer's `publish_state`, an announcement went out: `status.publish`;
-* `bus.on_connected`, the broker connected: `announcer.connected`, `observer.publish_all`;
+* `bus.on_connected`, the broker connected: `announcer.connected`, `observer.publish_all`,
+  `enrolling.republish`;
 * `bus.on_stopping`, the bus stops, before its `offline`: `outbox.bus_stopping`, which refuses
   the requests that came after the stop's last step (`stopping`), then `drafts.stop` (below),
   then `homie.stopping`, with `[homie] enabled`, which takes no text any more;
@@ -44,8 +45,10 @@ are connected here (`gateway`). Who tells, when, and the listeners in the order 
   (ADR 0020).
 
 The bridge hands `bus.contact_requests` to `contacts.accept` and `bus.advert_requests` to
-`advertiser.accept` (ADR 0033). The advertiser tells Enrolling, its ledger, of each advert's claim
-at the radio's lock and of what became of the gateway's own (ADR 0038).
+`advertiser.accept` (ADR 0033), which hands a request for Enrolling on to `enrolling.request`.
+The advertiser tells Enrolling, its ledger, of each advert's claim at the radio's lock and of what
+became of the gateway's own; Enrolling hands the advertiser its own adverts (`own`), at a request
+that opens the window and at the bridge's status tick (`enrolling.tick`) (ADR 0038).
 
 The radio's events go through one queue, which the bridge hands out (bridge.py).
 """
@@ -313,6 +316,35 @@ def _contacts(
     return contacts
 
 
+def _adverts(
+    bus: Bus,
+    topics: Topics,
+    store: JsonStateFile,
+    radio: RadioLink,
+    outbox: Delivery,
+    *,
+    monotonic: Callable[[], float],
+    wall_clock: Callable[[], float],
+) -> tuple[Enrolling, Advertiser]:
+    """Enrolling and the advertiser, which hand each other the gateway's own adverts and what
+    became of them (ADR 0038). Enrolling first: it keeps the adverts' times across a restart,
+    from which the advertiser starts its 10 minutes."""
+    enrolling = Enrolling(
+        EnrollingRecord(store), bus, topics, monotonic=monotonic, wall_clock=wall_clock
+    )
+    advertiser = Advertiser(
+        bus,
+        topics,
+        radio=radio,
+        outbox=outbox,
+        ledger=enrolling,
+        monotonic=monotonic,
+        wall_clock=wall_clock,
+    )
+    enrolling.adverts = advertiser
+    return enrolling, advertiser
+
+
 def transport_for(config: Config) -> Transport:
     radio = config.radio
     if radio.transport == "serial":
@@ -444,15 +476,8 @@ def gateway(
     contacts = _contacts(
         config, observer, events, radio.live, protected=protected, monotonic=monotonic
     )
-    advertiser = Advertiser(
-        bus,
-        topics,
-        radio=radio,
-        outbox=outbox,
-        # Enrolling keeps the adverts' times across a restart (ADR 0038)
-        ledger=Enrolling(EnrollingRecord(ledger.store), wall_clock=wall_clock),
-        monotonic=monotonic,
-        wall_clock=wall_clock,
+    enrolling, advertiser = _adverts(
+        bus, topics, ledger.store, radio, outbox, monotonic=monotonic, wall_clock=wall_clock
     )
     inbox = Inbox(
         config,
@@ -527,7 +552,13 @@ def gateway(
         devices=devices,
         inbox=inbox,
     )
-    bus.on_connected.extend((announcer.connected, lambda: observe(observer.publish_all)))
+    bus.on_connected.extend(
+        (
+            announcer.connected,
+            lambda: observe(observer.publish_all),
+            lambda: observe(enrolling.republish),
+        )
+    )
     bus.on_stopping.append(lambda: observe(outbox.bus_stopping))
     bus.on_ha_online.append(lambda: announcer.schedule(birth=True))
     bus.on_ha_device.append(announcer.device_message)
@@ -566,6 +597,7 @@ def gateway(
         status=status,
         contacts=contacts,
         advertiser=advertiser,
+        enrolling=enrolling,
         telemetry=poller,
         profile=profile,
         notifier=notifier,

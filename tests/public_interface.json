@@ -2645,6 +2645,29 @@
     "target",
     "text"
    ],
+   "enrolling": [
+    "added",
+    "added[].added_at",
+    "added[].asked_at",
+    "added[].key",
+    "added[].name",
+    "added[].prefix",
+    "added[].presence",
+    "added[].telemetry_state",
+    "added[].type",
+    "added_total",
+    "advert_at",
+    "advert_waiting",
+    "adverts_24h",
+    "adverts_max_24h",
+    "id",
+    "next_advert_at",
+    "started_at",
+    "state",
+    "truncated",
+    "until",
+    "until_max"
+   ],
    "findings": [
     "checked_at",
     "findings",
@@ -2971,6 +2994,11 @@
     "payload": "json",
     "qos": 1,
     "retained": false
+   },
+   "<base_topic>/<node_id>/enrolling": {
+    "payload": "json",
+    "qos": 1,
+    "retained": true
    },
    "<base_topic>/<node_id>/findings": {
     "payload": "json",
@@ -3343,6 +3371,9 @@
    "<base_topic>/<node_id>/contacts/+/telemetry": {
     "qos": 1
    },
+   "<base_topic>/<node_id>/enrolling": {
+    "qos": 1
+   },
    "<base_topic>/<node_id>/history": {
     "qos": 1
    },
@@ -3477,6 +3508,19 @@
     "queued",
     "rejected",
     "sent"
+   ],
+   "enrolling:advert_waiting": [
+    "advert_location",
+    "airtime_budget",
+    "busy",
+    "clock_ahead",
+    "clock_unknown",
+    "daily_cap",
+    "messages_waiting",
+    "no_name",
+    "no_radio",
+    "state_file",
+    "untested_firmware"
    ],
    "findings:findings.code": [
     "alias_pair",

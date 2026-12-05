@@ -6,10 +6,13 @@ that holds: its form (`too_large`, `invalid_utf8`, `invalid_request`), a left-ov
 `empty`), the radio (`no_radio`, `untested_firmware`, `advert_location`, `no_name`), and then
 what passes (`busy`, `too_soon`, `messages_waiting`, `airtime_budget`, and `rate_limited`, the
 radio work of the requests that pass). A request that repeats the id of the one in progress, or
-of the advert that started the 10 minutes, is a copy (a QoS 1 resend) and is ignored. The
-gateway's own adverts (Enrolling's, and the one after a new name) pass the same checks after the
-form, without a token of the requests' radio work, which stays theirs: `own()` returns the
-reason, or hands the advert to the worker.
+of the advert that started the 10 minutes, is a copy (a QoS 1 resend) and is ignored. A JSON
+object with the key `enrolling` asks for Enrolling instead (ADR 0038): after its form (a value
+other than `on`, `extend` or `off` is `invalid_request`), `retained` and its own rate
+(`rate_limited`), Enrolling takes it, and the `enrolling` document is its outcome. The gateway's
+own adverts (Enrolling's, and the one after a new name) pass the same checks after the form,
+without a token of the requests' radio work, which stays theirs: `own()` returns the reason, or
+hands the advert to the worker.
 
 One worker takes the adverts that pass, one at a time: it reads the radio's clock afresh
 (`clock_unknown`, `clock_ahead`), then writes SEND_SELF_ADVERT without its flood byte. Once the
@@ -25,11 +28,12 @@ answers with an error built no advert: the section goes back, its airtime is giv
 10 minutes do not start. The 10 minutes start from the stored time of the last advert at the
 start, so that they survive a restart, and stay on the monotonic clock within a run.
 
-Every request that is not a copy ends in one `advert` event with the source `request`: `sent`
-(the radio queued it), `refused` (nothing was written; at a bounded rate) or `failed` (written
-and not confirmed: the radio's error, a connection lost after the write, or a bug). The gateway's
-own adverts end in `sent` or `failed` with their source and an id the gateway made; a refusal
-goes only to the ledger, which keeps why the advert waits.
+Every advert request that is not a copy ends in one `advert` event with the source `request`:
+`sent` (the radio queued it), `refused` (nothing was written; at a bounded rate) or `failed`
+(written and not confirmed: the radio's error, a connection lost after the write, or a bug); so
+does an Enrolling request that is refused. The gateway's own adverts end in `sent` or `failed`
+with their source and an id the gateway made; a refusal goes only to the ledger, which keeps why
+the advert waits.
 """
 
 from __future__ import annotations
@@ -39,14 +43,20 @@ import logging
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Final, Protocol
 
 from meshcore_home_gateway import request_form
 from meshcore_home_gateway.core import profile as policy
 from meshcore_home_gateway.core.airtime import self_advert_bytes, time_on_air_s
 from meshcore_home_gateway.core.budget import RateLimit
 from meshcore_home_gateway.core.clock import CLOCK_OFF_S
-from meshcore_home_gateway.core.enrolling import OwnSource
+from meshcore_home_gateway.core.enrolling import (
+    ACTIONS,
+    REQUESTS_BURST,
+    REQUESTS_PER_S,
+    Action,
+    OwnSource,
+)
 from meshcore_home_gateway.health import FAILURES
 from meshcore_home_gateway.mqtt.payloads import encode
 from meshcore_home_gateway.mqtt.topics import Topics
@@ -73,11 +83,16 @@ REFUSED_REPORT_INTERVAL_S = 60.0
 # radio work: each request that passes its checks reads the radio's clock, also when the worker
 # then refuses it (a clock ahead); as the contact requests'
 WORK_PER_S, WORK_BURST = 1 / 60, 10.0
+ENROLLING = "enrolling"  # the key of a request for Enrolling (ADR 0038)
+_ACTIONS: Final[dict[str, Action]] = {action: action for action in ACTIONS}
 
 
 class Ledger(Protocol):
-    """Where the adverts are kept across a restart, and what becomes of the gateway's own
-    (ADR 0038): Enrolling's section of the state file."""
+    """Enrolling (ADR 0038): where the adverts are kept across a restart, what becomes of the
+    gateway's own, and the requests for it on `advert/send`."""
+
+    def request(self, action: Action, request_id: str) -> None:
+        """A request for Enrolling that passed its form, `retained` and the rate."""
 
     @property
     def advert_at(self) -> float | None:
@@ -95,6 +110,9 @@ class Ledger(Protocol):
 
     def refused(self, reason: str) -> None:
         """One of the gateway's own adverts was not written, for `reason`."""
+
+    def failed(self, reason: str) -> None:
+        """One of the gateway's own adverts failed once written: its `failed` event says why."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,17 +161,23 @@ class Advertiser:
         self._last_id: str | None = None  # the id of the request that wrote it
         self._refusals = RateLimit(REFUSED_EVENTS_PER_S, REFUSED_EVENTS_BURST, now=monotonic())
         self._work = RateLimit(WORK_PER_S, WORK_BURST, now=monotonic())
+        # Enrolling's requests, each written to the state file at once (ADR 0038)
+        self._enrolling = RateLimit(REQUESTS_PER_S, REQUESTS_BURST, now=monotonic())
         self._unpublished = 0
         self._next_report = monotonic()
 
     # --- accept ---------------------------------------------------------------------------------
 
     def accept(self, request: AdvertRequest) -> None:
-        """Ignore a copy, refuse, or hand the request to the worker, at once."""
+        """At once: hand a request for Enrolling to it; ignore a copy of an advert request,
+        refuse one, or hand it to the worker."""
         request_id = secrets.token_hex(4)
         try:
-            given = _form(request.payload)
+            given, envelope = _form(request.payload)
             request_id = given or request_id
+            if envelope is not None and ENROLLING in envelope:
+                self._enrol(request, envelope[ENROLLING], request_id)
+                return
             if given is not None and self._copy(given):
                 log.info("advert request %s ignored: a copy of one taken", given)
                 return
@@ -168,11 +192,23 @@ class Advertiser:
                 request_id,
                 source="request",
                 reason="internal_error",
-                next_at=self._next_at(),
+                next_at=self.next_at(),
             )
             self._publish(event)
             return
         self._hand_over(_Job(request_id, session, "request"))
+
+    def _enrol(self, request: AdvertRequest, value: object, request_id: str) -> None:
+        """A request for Enrolling (ADR 0038): its value, a left-over and the rate of such
+        requests checked; then Enrolling's, whose document ends it."""
+        action = _ACTIONS.get(value) if isinstance(value, str) else None
+        if action is None:
+            raise RefusedError("invalid_request")
+        if request.retained:
+            raise RefusedError("retained")
+        if not self._enrolling.allow(self._mono()):
+            raise RefusedError("rate_limited")
+        self._ledger.request(action, request_id)
 
     def own(self, source: OwnSource) -> str | None:
         """One of the gateway's own adverts (ADR 0038): the checks of a request after its form,
@@ -196,7 +232,7 @@ class Advertiser:
         no id: the same request again is one of its own."""
         if request_id == self._active:
             return True
-        return request_id == self._last_id and self._next_at() is not None
+        return request_id == self._last_id and self.next_at() is not None
 
     def _checked(self, request: AdvertRequest) -> RadioPort:
         """The checks after the form, in their documented order; the session they found."""
@@ -298,7 +334,7 @@ class Advertiser:
             source=job.source,
             name=claim.name,
             airtime_s=claim.airtime_s,
-            next_at=self._next_at(),
+            next_at=self.next_at(),
         )
         self._publish(event)
 
@@ -362,7 +398,7 @@ class Advertiser:
         self._last, self._last_id = claim.before
         claim.airtime_s = None
 
-    def _next_at(self) -> float | None:
+    def next_at(self) -> float | None:
         """When the next advert may go (wall clock), if one was written in the last 10 minutes."""
         last = self._last
         if last is None or self._mono() - last[0] >= INTERVAL_S:
@@ -372,6 +408,8 @@ class Advertiser:
     # --- events ---------------------------------------------------------------------------------
 
     def _failed(self, job: _Job, reason: str, claim: _Claim) -> None:
+        if job.source != "request":
+            self._ledger.failed(reason)
         event = self_advert_event(
             "failed",
             job.id,
@@ -379,7 +417,7 @@ class Advertiser:
             reason=reason,
             name=claim.name,
             airtime_s=claim.airtime_s,
-            next_at=self._next_at(),
+            next_at=self.next_at(),
         )
         self._publish(event)
 
@@ -391,7 +429,7 @@ class Advertiser:
             self.report_unpublished()
             return
         event = self_advert_event(
-            "refused", request_id, source="request", reason=reason, next_at=self._next_at()
+            "refused", request_id, source="request", reason=reason, next_at=self.next_at()
         )
         self._publish(event)
 
@@ -412,13 +450,14 @@ class Advertiser:
             self._next_report = now + REFUSED_REPORT_INTERVAL_S
 
 
-def _form(payload: bytes) -> str | None:
-    """The request's id, if its JSON form gives one; RefusedError for a wrong form. Any other
-    text is a request without an id."""
+def _form(payload: bytes) -> tuple[str | None, dict[str, Any] | None]:
+    """The request's id, if its JSON form gives one, and that JSON object; RefusedError for a
+    wrong form. Any other text is a request without an id."""
     text = request_form.request_text(payload)
     if not text.lstrip().startswith("{"):
-        return None
-    return request_form.request_id(request_form.json_object(text))
+        return None, None
+    envelope = request_form.json_object(text)
+    return request_form.request_id(envelope), envelope
 
 
 def _airtime_s(info: RadioInfo) -> float:

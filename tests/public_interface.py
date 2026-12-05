@@ -62,6 +62,7 @@ from meshcore_home_gateway.contact_manager import Job
 from meshcore_home_gateway.core import lpp, profile
 from meshcore_home_gateway.core.commands import Rejection
 from meshcore_home_gateway.core.contacts import Contact, ContactBook
+from meshcore_home_gateway.core.enrolling import Stored
 from meshcore_home_gateway.core.lpp import Named
 from meshcore_home_gateway.core.mesh import (
     NODE_TYPES,
@@ -131,6 +132,7 @@ from meshcore_home_gateway.radio.session import CompanionSession, default_sessio
 from meshcore_home_gateway.state import (
     CommandLedger,
     ContactDeviceRecords,
+    EnrollingRecord,
     JsonStateFile,
     ProfileRecords,
 )
@@ -658,6 +660,8 @@ async def _published(tmp: Path) -> tuple[_Paho, _Paho]:
     # (HOLD_S, here 0) ends: the device with the gateway's node alone
     await asyncio.sleep(0.01)
     store = JsonStateFile(tmp / "state.json")
+    # an Enrolling window open, with a device added during it (ADR 0038)
+    EnrollingRecord(store).put(Stored(started_at=T - 60, until=T + 1740, added=((KEY_N, T - 30),)))
     records = ContactDeviceRecords(store)
     devices = ContactDevices(config, topics, bus, records, wall_clock=lambda: T)
     bridge = gateway(
@@ -794,6 +798,14 @@ async def _published(tmp: Path) -> tuple[_Paho, _Paho]:
     )
     await asyncio.sleep(0)  # the request reaches the event loop
     bridge.advertiser.accept(bus.advert_requests.get_nowait())
+    # a request for Enrolling, taken: its outcome is the `enrolling` document, whose advert waits
+    # for the radio (ADR 0038)
+    enrolling = b'{"enrolling": "extend", "id": "id"}'
+    client.on_message(
+        client, None, SimpleNamespace(topic=topics.advert_request, payload=enrolling, retain=False)
+    )
+    await asyncio.sleep(0)
+    bridge.advertiser.accept(bus.advert_requests.get_nowait())
     for source in views.ADVERT_SOURCES:
         for kind, reason in (("sent", None), ("failed", "table_full")):
             advert = views.self_advert_event(
@@ -909,6 +921,8 @@ def _vocabularies(published: Sequence[tuple[str, bytes, bool, int]]) -> dict[str
         [*views.SELF_ADVERT_REASONS, *radio_refusals],
     )
     _within(advert_sources, _emitted(published, "advert", "source"), views.ADVERT_SOURCES)
+    waiting = "enrolling:advert_waiting"
+    _within(waiting, _emitted(published, "enrolling", "advert_waiting"), views.ADVERT_WAITING)
     return emitted | {
         "delivery:event_type": [state.value for state in DeliveryState],
         "received:event_type": [kind.value for kind in MessageKind],
@@ -939,6 +953,7 @@ def _vocabularies(published: Sequence[tuple[str, bytes, bool, int]]) -> dict[str
         event_states: list(EVENT_STATES),
         advert_reasons: list(views.SELF_ADVERT_REASONS),
         advert_sources: list(views.ADVERT_SOURCES),
+        waiting: list(views.ADVERT_WAITING),
         # ADR 0040: every code and where to fix it (each code's values: docs/mqtt-api.md)
         "findings:findings.code": list(findings.CODES),
         "findings:findings.level": sorted({level for level, _, _ in findings.CODES.values()}),

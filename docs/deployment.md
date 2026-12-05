@@ -470,22 +470,28 @@ pct stop 105 && pct destroy 105
   `/run/meshcore-home-gateway/update-check`, which 2.2 never writes and systemd removes when the
   gateway stops; after `--release 2.2.1 --update`, which installs 2.2's unit before the restart,
   only once the container restarted, and until then 2.2's program fails the check each day
-  without sending anything. The roll back leaves three retained topics on the broker that 2.2
-  neither publishes nor clears: `counts`, `update` and `findings`. Once 2.2 runs, clear them with
-  an empty retained message on each; for node `radio1`, with the broker's address and a user
-  that may write them (`-h`, `-u`, `-P`):
+  without sending anything. The roll back leaves four retained topics on the broker that 2.2
+  neither publishes nor clears: `counts`, `update`, `findings` and `enrolling`. Once 2.2 runs,
+  clear them with an empty retained message on each; for node `radio1`, with the broker's address
+  and a user that may write them (`-h`, `-u`, `-P`):
 
   ```sh
   mosquitto_pub -r -n -t meshcore/radio1/counts
   mosquitto_pub -r -n -t meshcore/radio1/update
   mosquitto_pub -r -n -t meshcore/radio1/findings
+  mosquitto_pub -r -n -t meshcore/radio1/enrolling
   ```
 
   Then make the dashboard again with 2.2's `meshcore-home-gateway dashboard` and paste it
   ([home-assistant.md](home-assistant.md#dashboard)): the dashboard of 2.3 names entities that
   2.2 does not announce. A later update to 2.3 installs the check again.
+* **Roll back within 2.3** to a pre-release before 2.3.0a4: the retained `enrolling` document
+  stays on the broker, as that version neither publishes nor clears it; clear it once it runs, as
+  above (`mosquitto_pub -r -n -t meshcore/radio1/enrolling`). Such a version takes a request for
+  *Enrolling* on `advert/send`, `off` too, as a request to advertise once, within its 10 minutes:
+  stop automations that send one.
 * **Roll back further**, to 2.1, 2.0 or 1.x: do what the roll back to 2.2 says (the configuration
-  put back, the three topics cleared), then the steps that
+  put back, the four topics cleared), then the steps that
   [the guide of 2.2.1](https://github.com/dkuenzel/meshcore-home-gateway/blob/v2.2.1/docs/deployment.md#update-reconfigure-remove)
   gives for each version on the way back: 2.1 leaves `refused_commands` to clear, 2.0 also
   `pending`, `config` and the drafts of Home Assistant's chats, and before a roll back to 1.x keep

@@ -493,6 +493,22 @@ SELF_ADVERT_REASONS = (
     "outcome_unknown",
     "internal_error",
 )
+# why a due advert of the gateway's own has not gone (`enrolling`'s `advert_waiting`): the daily
+# cap, a state file that cannot take its time, or the advertiser's reason before the radio or
+# after its clock read. Never `too_soon`: Enrolling tries one only once the 10 minutes are over
+ADVERT_WAITING = (
+    "daily_cap",
+    "state_file",
+    "no_radio",
+    "untested_firmware",
+    "advert_location",
+    "no_name",
+    "busy",
+    "messages_waiting",
+    "airtime_budget",
+    "clock_unknown",
+    "clock_ahead",
+)
 
 
 def self_advert_event(
