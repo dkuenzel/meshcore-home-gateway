@@ -1006,6 +1006,60 @@ built named, and the registry's missing guards left to #255; then the radio's pl
 after every update given by the program, and the installer's budget with a reserve for fixes.
 Accepted on 2026-12-04.
 
+### Amendments
+
+* Amended on 2026-12-05 (#255, #273), the guards built, as rules over the registry with no
+  golden file:
+  * **The release plan** refuses a setting whose default differs from the last final release's
+    while its newest `Default` is not newer than that release. The public-interface snapshot
+    records that `Default`'s version (`since`), which the comparator ignores. The check reads
+    *newer than the last release*, not *the version being released*: the plan knows the version
+    it releases only by its changelog, and either way a default changed in place is refused.
+  * **The changelog test** (`tests/test_settings.py`): a changed default is named in the
+    section of the pre-release that brought it (`pre`), else in its release's first section,
+    and `[Unreleased]` stands for a section not yet dated. A recommendation newer than 2.0.0
+    is named in a section of its release.
+  * **The effect table** (`tests/test_settings.py`): what taking each recommendation does from
+    every value the parser accepts that it applies to, and what each changed default did, each
+    with its reason. The registry must agree, and a changed default and the recommendation of
+    the same move must have the same effect. There is no effect *narrows*: a move that shows or
+    keeps less and deletes nothing is neutral, and one that deletes is *deletes*.
+  * **Updates from every version** (`tests/test_review_updates.py`), in place of a `before`
+    fixture per version: an unattended update from each version the changelog dates since
+    2.0.0, pre-releases too, on the file an installer leaves. A changed default that grants or
+    widens stays as that version had it, the others change, and `review=keep` writes and marks
+    the old behaviour, each computed from the registry's history. The file loads every time,
+    which covers *a minimal file with the value of `before` loads and gives it*.
+  * **Two properties**: no secret reaches the report, `--json`, `--list`, `--plan`, an
+    unattended run's log or the `review` section; and an unattended run with an installation's
+    answers, run again on the file it wrote, writes nothing. Again *from this version*: the
+    installer puts the written file in place with the new program and the old file back when
+    the update stops, so no review from the old version reads it.
+* Amended on 2026-12-05 (#255), what the guards found:
+  * Answers that change no line write no file, as *Unattended runs* says: taking a changed
+    default the file does not set leaves it unset, and `--apply` no longer writes the file again
+    for it.
+  * *Keep* of a question that a pre-release asks again, whose kept mark the file holds already,
+    leaves the mark in its place; it moved to the end of `kept`, which wrote the file again.
+  * A `review.KEY` line for a key that the review asks about, by a recommendation or a changed
+    default, but not in this run, waits for a run that asks, with a line in the log; only a key
+    it never asks about stops the run. The table said *one that is no item of this review*
+    stops it, and an installation's answers are passed again at each update: once its question
+    was kept, `review.contacts.heard_nodes=keep` stopped every later unattended update. A
+    `review.KEY` line therefore answers every later question about its key as well, also one of
+    a later release that grants, widens or deletes; the stop had made the administrator remove
+    the line after its update. Where that is not wanted, the administrator removes a
+    `review.KEY=recommended` line once its update is done.
+  * *Settings* says what taking a recommendation deletes, as the dialog does, and the report
+    for people words the effect with the dialog's sentence instead of its code in brackets
+    (#273). *Settings* words neither `kind` nor `concern`: a row shows the recommended value and
+    its reason.
+* Known and left (#255): the review compares a changed default with the newest step of its
+  history only. A key changed twice after an installed version would be offered from the
+  middle value, which that installation never had, and a neutral last step would be taken
+  unattended after a widening one. No key has two steps since 2.0.0; the update test from every
+  version fails once one does.
+
 ### Amended records
 
 Each carries a dated amendment line of 2026-11-15 that names this record as a proposal for

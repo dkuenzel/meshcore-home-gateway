@@ -1687,20 +1687,20 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. a changed default; current and proposed are values as the file writes
-#. them, effect one of deletes, grants, widens, neutral
+#. them
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "{key}: the default changes from {current} to {proposed} ({effect})"
+msgid "{key}: the default changes from {current} to {proposed}"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "{key}: the default {current}, recommended {proposed} ({effect})"
+msgid "{key}: the default {current}, recommended {proposed}"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "{key}: the file sets {current}, recommended {proposed} ({effect})"
+msgid "{key}: the file sets {current}, recommended {proposed}"
 msgstr ""
 
 #: src/meshcore_home_gateway/cli/review.py
@@ -4729,6 +4729,12 @@ msgstr ""
 #: src/meshcore_home_gateway/dashboard.yaml
 msgctxt "dashboard"
 msgid "Such a contact can change the radio's settings and read its contacts from afar. Give it only to a radio you control."
+msgstr ""
+
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Taking it deletes stored data at the next start."
 msgstr ""
 
 #. since is a version, such as 2.3.0; reason says why, a sentence

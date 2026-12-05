@@ -790,6 +790,30 @@ published telemetry fix as the movement rule's only reference, a held excursion 
 silence and saved as on a trip, `advert_heard_at` for every contact and across a restart, the two
 clocks, and the reasons for what stays. Accepted on 2026-12-04.
 
+### Amendments
+
+* Amended on 2026-12-05 (#273): no reader words `position_state` and `motion`. The dashboard
+  reads Home Assistant's tracker and the *Last known position* entity, which show where a device
+  is and since when, and no card maps the two codes to texts; *Contacts* words `presence`, and the
+  contact card the event `position_cleared`. The guard of codes and texts
+  ([design §6.12](../design.md#612-translations), `tests/test_codes_and_texts.py`) checks those two
+  in every shipped language and holds the other two as worded by no reader, with that reason; a
+  card that maps them later is declared there with its words.
+
+* Amended on 2026-12-05 (#184): the precedence table on the other cards, as *What the dashboard
+  shows* decides. One macro, `unheard()`, says a companion's *Heard* in the same words on every
+  card that reads it: first on *Where everyone is* (*Overview* and *Map*), before the position;
+  after the time on *Contacts*, in *People and devices* and in *Sensors*; in a chat page's head in
+  place of "heard 10:31", with "since 10:31" in small print. One macro, `position()`, says the
+  position state on *Where everyone is* and in a chat page's *About*, which said only the place
+  before. *Contacts* names the position (row 7) only while it is not current, "Where: position
+  from 10:31" or "Where: last known 3 h ago", before the battery. The battery needs no age and no
+  word of its own: Home Assistant shows it only while the answers are current
+  ([ADR 0024](0024-telemetry-values-in-home-assistant-expire.md)), so it is never stale. The
+  advert fact stays on its card; on the other cards it comes with the marks of the redesign (2.4,
+  #170), as *What waits for the redesign* decides. The rows keep to a phone 360 pixels wide by the
+  width model of the tests; the browser check at 360 px comes with the release.
+
 ### Amended records
 
 Each carries a dated amendment line of 2026-11-15 that names this record as a proposal for
@@ -1063,17 +1087,3 @@ Related: [ADR 0014](0014-the-gateway-as-the-households-mesh-observer.md),
 [ADR 0017](0017-contacts-on-the-radio-each-with-its-own-device.md),
 [ADR 0029](0029-what-a-contact-is-trusted-with.md),
 [ADR 0031](0031-household-chat-problems-and-settings-on-the-generated-dashboard.md).
-
-Amended on 2026-12-05 (#184): the precedence table on the other cards, as *What the dashboard shows*
-decides. One macro, `unheard()`, says a companion's *Heard* in the same words on every card that
-reads it: first on *Where everyone is* (*Overview* and *Map*), before the position; after the time
-on *Contacts*, in *People and devices* and in *Sensors*; in a chat page's head in place of "heard
-10:31", with "since 10:31" in small print. One macro, `position()`, says the position state on
-*Where everyone is* and in a chat page's *About*, which said only the place before. *Contacts* names
-the position (row 7) only while it is not current, "Where: position from 10:31" or "Where: last
-known 3 h ago", before the battery. The battery needs no age and no word of its own: Home Assistant
-shows it only while the answers are current
-([ADR 0024](0024-telemetry-values-in-home-assistant-expire.md)), so it is never stale. The advert
-fact stays on its card; on the other cards it comes with the marks of the redesign (2.4, #170), as
-*What waits for the redesign* decides. The rows keep to a phone 360 pixels wide by the width model
-of the tests; the browser check at 360 px comes with the release.

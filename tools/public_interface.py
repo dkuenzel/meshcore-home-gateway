@@ -217,6 +217,9 @@ ATTRIBUTES: dict[str, Attribute] = {
     "name": Attribute(_equal, _TEXT),
     "output": Attribute(_equal, _TEXT),
     "identity": Attribute(_ignored, _FLAG),
+    # the version of the setting's newest default in the settings registry, which
+    # tools/release_plan.py reads: a default changed in place is refused there (ADR 0036)
+    "since": Attribute(_ignored, _TEXT),
     "conditional": Attribute(_conditional, _FLAG),
     "names": Attribute(_values, _TEXTS),
     # homeassistant
