@@ -328,7 +328,10 @@ starting with `#` are ignored. There are two kinds of keys:
   each item's line ([configuration.md](configuration.md#recommended-values-and-changed-defaults)).
   Another word stops the script before it does anything; a key that the review never asks about
   stops it before anything is written. A key it asks about, but not at this update, waits for a
-  later one, with a line in the log, so that the same answers serve every update.
+  later one, with a line in the log, so that the same answers serve every update. A line thus
+  answers every later question about its key, also one that grants, widens or deletes: remove a
+  `review.<key>=recommended` line once its update is done if a later question should wait for
+  a person.
 * **Every other key is a configuration setting** (`radio.host`, `mqtt.host`, `mqtt.password`,
   `airtime.budget_s_per_hour`, `commands.senders`, `commands.words`, …; see configuration.md) and
   goes into the configuration as given. The configuration check refuses unknown settings and

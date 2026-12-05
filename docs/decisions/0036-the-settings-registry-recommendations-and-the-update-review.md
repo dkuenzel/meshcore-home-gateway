@@ -1045,7 +1045,11 @@ Accepted on 2026-12-04.
     default, but not in this run, waits for a run that asks, with a line in the log; only a key
     it never asks about stops the run. The table said *one that is no item of this review*
     stops it, and an installation's answers are passed again at each update: once its question
-    was kept, `review.contacts.heard_nodes=keep` stopped every later unattended update.
+    was kept, `review.contacts.heard_nodes=keep` stopped every later unattended update. A
+    `review.KEY` line therefore answers every later question about its key as well, also one of
+    a later release that grants, widens or deletes; the stop had made the administrator remove
+    the line after its update. Where that is not wanted, the administrator removes a
+    `review.KEY=recommended` line once its update is done.
   * *Settings* says what taking a recommendation deletes, as the dialog does, and the report
     for people words the effect with the dialog's sentence instead of its code in brackets
     (#273). *Settings* words neither `kind` nor `concern`: a row shows the recommended value and
