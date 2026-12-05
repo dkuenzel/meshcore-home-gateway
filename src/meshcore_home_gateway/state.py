@@ -5,9 +5,9 @@ times of its recent wrong codes and the latest refused commands, the Home Assist
 of the last discovery document and the contact devices announced (docs/home-assistant.md), the
 contacts whose retained documents were published, the documents of the companions whose answers
 are current (ADR 0024), the last checked advert of each companion (ADR 0018), the radio profile's
-memory (ADR 0020), the telemetry schedule (ADR 0018) and the forgets of contacts not ended yet
-(ADR 0037). The contacts the household excluded from telemetry have a file of their own
-(TelemetryExclusions).
+memory (ADR 0020), the telemetry schedule (ADR 0018), the forgets of contacts not ended yet
+(ADR 0037) and Enrolling's window, adverts and devices with the radio's key and name (ADR 0038).
+The contacts the household excluded from telemetry have a file of their own (TelemetryExclusions).
 """
 
 from __future__ import annotations
@@ -36,10 +36,12 @@ from meshcore_home_gateway.core.commands import (
 )
 from meshcore_home_gateway.core.contacts import is_key
 from meshcore_home_gateway.core.counts import Counts
+from meshcore_home_gateway.core.enrolling import ADDED_MAX, DAILY_CAP, Stored
 from meshcore_home_gateway.core.mesh import AdvertCheck
 from meshcore_home_gateway.core.profile import Applied, Attempt, Value
 from meshcore_home_gateway.core.telemetry import Saved, SavedContact
 from meshcore_home_gateway.core.untrusted import canonical_name
+from meshcore_home_gateway.request_form import REQUEST_ID
 
 log = logging.getLogger(__name__)
 
@@ -1116,6 +1118,106 @@ class ForgetJournal:
         else:
             self._store.drop(self._KEY)
         self._store.flush()
+
+
+class EnrollingRecord:
+    """Enrolling's section `enrolling` (ADR 0038, core.enrolling.Stored): the open or the last
+    window, the gateway's own adverts of the last 24 hours and the last advert of any source,
+    the devices added during the window, and the radio's key and name at the last connect; wall
+    times, never a position. `put()` hands it to the state file: an advert's claim, which the
+    charge of its airtime writes at once with the budget's level. `save()` writes it at once: a
+    request taken. A section that cannot be read counts as none: no window, nothing due."""
+
+    _KEY = "enrolling"
+
+    def __init__(self, store: JsonStateFile) -> None:
+        self._store = store
+
+    def load(self) -> Stored:
+        return _enrolling(self._store.load().get(self._KEY))
+
+    def put(self, stored: Stored) -> None:
+        """Change the section; the next write takes it."""
+        self._store.put(
+            self._KEY,
+            {
+                "started_at": stored.started_at,
+                "until": stored.until,
+                "id": stored.id,
+                "adverts": sorted(stored.adverts)[-DAILY_CAP:],
+                "advert_at": stored.advert_at,
+                "added": [[key, at] for key, at in stored.added[:ADDED_MAX]],
+                "radio_key": stored.radio_key,
+                "radio_name": stored.radio_name,
+                "name_advert": stored.name_advert,
+                "key_changed_at": stored.key_changed_at,
+            },
+        )
+
+    def save(self, stored: Stored) -> bool:
+        """Change the section and write the file at once; False while it cannot be written (the
+        change stays in memory, and a later write takes it)."""
+        self.put(stored)
+        return self._store.flush()
+
+
+_ENROLLING_TIMES = ("started_at", "until", "advert_at", "key_changed_at")
+_ENROLLING_KEYS = frozenset(
+    {*_ENROLLING_TIMES, "id", "adverts", "added", "radio_key", "radio_name", "name_advert"}
+)
+
+
+def _enrolling(raw: object) -> Stored:
+    """The section, or the empty one if it cannot be read: not an object, a key missing, a value
+    of another type, a time that is no finite number, a start without an end. A device that is
+    no key and time is left out; of the adverts the newest DAILY_CAP stay, of the devices the
+    first ADDED_MAX (the newest)."""
+    if not isinstance(raw, dict) or not raw.keys() >= _ENROLLING_KEYS:
+        return Stored()
+    times = [raw[name] for name in _ENROLLING_TIMES]
+    adverts, added, request_id, key = raw["adverts"], raw["added"], raw["id"], raw["radio_key"]
+    names = (raw["radio_name"], raw["name_advert"])
+    if not (
+        all(at is None or _finite(at) for at in times)
+        and (times[0] is None) == (times[1] is None)
+        and isinstance(adverts, list)
+        and all(_finite(at) for at in adverts)
+        and isinstance(added, list)
+        and (
+            request_id is None or (isinstance(request_id, str) and REQUEST_ID.fullmatch(request_id))
+        )
+        and (key is None or (isinstance(key, str) and is_key(key)))
+        and all(name is None or (isinstance(name, str) and len(name) <= 64) for name in names)
+    ):
+        return Stored()
+    started, until, advert_at, changed = (None if at is None else float(at) for at in times)
+    devices: dict[str, float] = {}
+    for entry in added:
+        if _added_device(entry):
+            devices.setdefault(entry[0], float(entry[1]))
+    return Stored(
+        started_at=started,
+        until=until,
+        id=request_id,
+        adverts=tuple(sorted(float(at) for at in adverts)[-DAILY_CAP:]),
+        advert_at=advert_at,
+        added=tuple(devices.items())[:ADDED_MAX],
+        radio_key=key,
+        radio_name=names[0],
+        name_advert=names[1],
+        key_changed_at=changed,
+    )
+
+
+def _added_device(entry: object) -> TypeGuard[list[Any]]:
+    """[key, time]: a device added during a window, as the section keeps it."""
+    return (
+        isinstance(entry, list)
+        and len(entry) == 2
+        and isinstance(entry[0], str)
+        and is_key(entry[0])
+        and _finite(entry[1])
+    )
 
 
 class AirtimeLevel:
