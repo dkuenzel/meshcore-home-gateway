@@ -6,6 +6,7 @@ import asyncio
 import dataclasses
 import json
 import logging
+import os
 import re
 import shutil
 import time
@@ -999,6 +1000,38 @@ def test_the_budget_level_survives_a_restart_and_a_long_message_still_goes_out(
     assert 0.0 < saved["longest_s"] < 10.0
     scenario(restarted)
     assert levels == [10.0, pytest.approx(saved["longest_s"], abs=0.01)]
+
+
+def test_a_charge_says_whether_its_level_was_written_and_keeps_it_in_memory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ARC-005: spend_airtime and refund_airtime store the level at once and say whether the
+    state file took it, which ADR 0038 needs for the gateway's own adverts. A level the file
+    cannot take stays in memory, and the next write stores it."""
+    path = tmp_path / "state.json"
+
+    def full(_src: object, _dst: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    async def main() -> None:
+        async with running(make_config(), EmulatedRadio(), tmp_path) as (bridge, _bus, _n):
+            outbox, budget = bridge.outbox, bridge.outbox.budget
+            before = JsonStateFile(path).load().get("airtime")
+            with monkeypatch.context() as disk:
+                disk.setattr(os, "replace", full)  # the rename of the written file
+                assert outbox.spend_airtime(1.0) is False
+                assert budget.used_s(time.monotonic()) == pytest.approx(1.0)
+                assert outbox.refund_airtime(1.0) is False
+            assert budget.used_s(time.monotonic()) == pytest.approx(0.0)
+            assert JsonStateFile(path).load().get("airtime") == before
+            assert outbox.spend_airtime(0.5) is True
+            level = JsonStateFile(path).load()["airtime"]["level_s"]
+            assert level == pytest.approx(budget.available_s(time.monotonic()), abs=0.01)
+            assert outbox.refund_airtime(0.5) is True
+            assert budget.used_s(time.monotonic()) == pytest.approx(0.0)
+            assert outbox.save_level() is True
+
+    scenario(main)
 
 
 def test_the_connect_derives_the_burst_and_a_start_takes_the_stored_one(tmp_path: Path) -> None:

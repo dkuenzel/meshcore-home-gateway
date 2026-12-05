@@ -1260,8 +1260,9 @@ class AirtimeLevel:
             return None
         return float(level), wall_now - saved_at if wall_now >= saved_at else None
 
-    def save(self, level_s: float, wall_now: float) -> None:
-        """At once; a failed write is the state file's to log and to try again."""
+    def save(self, level_s: float, wall_now: float) -> bool:
+        """At once; whether the file took it. A failed write is the state file's to log and to
+        try again."""
         lora = self.lora
         modulation = (
             None
@@ -1285,8 +1286,8 @@ class AirtimeLevel:
             )
         except OSError as exc:
             log.warning("cannot store the airtime budget's level: %s", exc)
-            return
-        self._store.flush()
+            return False
+        return self._store.flush()
 
 
 def _modulation(raw: object) -> LoRaParams | None:
