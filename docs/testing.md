@@ -422,7 +422,7 @@ push comes before the write's `OK`, and the write has put back the advert time o
 read held; a packet after the `OK` pushes after it, and what it brought stands. A run in which
 the push comes elsewhere fails.
 
-The whole suite takes about 21 minutes on four cores, the longest test about 2 minutes, so none is
+The whole suite takes about 23 minutes on four cores, the longest test about 2 minutes, so none is
 marked slow. A failed scenario's report ends with the last lines of each node's log
 and of the air's; `--log-file=gateway.log --log-file-level=DEBUG` keeps the gateway's own log.
 
