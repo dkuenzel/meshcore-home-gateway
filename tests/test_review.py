@@ -205,7 +205,7 @@ def test_config_review_reports_and_applies(
     argv = ["config", "review", "--config", str(path), "--from-version", "2.2.1"]
     assert main(argv) == EX_OK
     report = capsys.readouterr().out
-    assert "[messages] clean_received: the default changes from false to true (neutral)" in report
+    assert "[messages] clean_received: the default changes from false to true\n" in report
     assert "Answer: review.messages.publish_channels=keep" in report
     decisions = tmp_path / "decisions"
     decisions.write_text("messages.publish_channels=keep\nmessages.clean_received=recommended\n")

@@ -905,6 +905,39 @@ def test_a_waiver_under_another_key_than_a_release_is_refused(repo: Repo, key: s
         plan.check(base)
 
 
+def _days(default: float, since: str | None = None) -> dict[str, object]:
+    """A snapshot with one setting, its default and, as tests/public_interface.py records it
+    from the settings registry, the version of its newest default."""
+    record: dict[str, object] = {"type": "number", "default": default}
+    if since is not None:
+        record["since"] = since
+    return {"format": 1, "config": {"history.messages_days": record}}
+
+
+DAYS = "config > history.messages_days: default 30.0 -> 14.0, its newest Default from 1.0.0"
+
+
+def test_a_default_changed_in_place_is_refused(repo: Repo) -> None:
+    """ADR 0036 (#255): a default changed against the last release needs a `Default` of a later
+    version in the settings registry, or the update review never asks existing installations
+    about it. The snapshot records the newest one's `since`; a release's snapshot before the
+    rule has none."""
+    base = after_1_0_0(repo, _days(30.0))
+    changed = unreleased("Changed", "Messages are kept 14 days.")
+    repo.commit("1.0.0", changed, interface=snapshot(_days(14.0, "1.0.0")))
+    with pytest.raises(plan.PlanError) as refused:
+        plan.check(base)
+    assert str(refused.value) == (
+        "a default differs from v1.0.0's, but the settings registry has no Default for it after"
+        " 1.0.0: add one with the version that ships it (core/settings.py, ADR 0036), so that the"
+        f" update review asks existing installations:\n  {DAYS}"
+    )
+    repo.commit("1.0.0", changed, interface=snapshot(_days(14.0, "1.1.0")))
+    assert plan.check(base) == f"no release: __version__ stays 1.0.0\n{COMPATIBLE}"
+    repo.commit("1.0.0", changed, interface=snapshot(_days(30.0, "1.0.0")))  # as released
+    assert release(base) == "no release: __version__ stays 1.0.0"
+
+
 def test_before_1_0_0_nothing_is_compared(repo: Repo) -> None:
     released(repo, ("1.0.0rc1", FIRST))
     changed = "## [Unreleased]\n\n### Changed\n\n- x.\n\n" + FIRST

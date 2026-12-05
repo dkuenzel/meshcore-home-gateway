@@ -82,6 +82,12 @@ format, the command line and Home Assistant discovery are public interfaces
   instead; a new radio key shows as a warning above it. *Settings* says that *Advert button in
   Home Assistant* covers Enrolling too. Make the dashboard again after the update
   ([Dashboard](docs/home-assistant.md#dashboard)).
+- The release plan refuses a setting whose default differs from the last release's while the
+  settings registry has no newer `Default` for it, so that the update review asks existing
+  installations about every changed default; the interface snapshot records the version of each
+  setting's newest `Default` (`since`)
+  ([ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md#amendments),
+  amended, #255).
 
 ### Changed
 
@@ -179,6 +185,9 @@ format, the command line and Home Assistant discovery are public interfaces
   once. The `advert` event has a new key `source`: `request` for a request on `advert/send`, a
   press of *Send advert nearby* too, and `enrolling` or `new_name` for the gateway's own adverts
   ([ADR 0038](docs/decisions/0038-enrolling-a-household-mode-that-ends-by-itself.md)).
+- `config review`'s report says what taking an item does on a line of its own, in the words of
+  the installer's dialog; it printed the effect's code in brackets inside a translated line
+  (#273).
 
 ### Removed
 
@@ -475,6 +484,21 @@ format, the command line and Home Assistant discovery are public interfaces
 - privacy.md said that a sender's newest accepted command time is kept while it is a sender; it
   is kept without end, also after a forget. configuration.md did not name exit 1 of
   `config review`, and the design named an option `--role` of `broker acl`, which has none.
+- `config review --apply` wrote the file again when its answers changed no line: taking a changed
+  default that the file does not set, as an unattended update does for a neutral one such as
+  `[messages] clean_received`, rewrote it without its comments and with a copy of the old one,
+  at each update. Such answers write no file now, as ADR 0036 says, nor does *Keep* again of a
+  question that a pre-release asks again while its kept mark is in the file (#255).
+- An answers file stopped every unattended update after the one that its `review.KEY=keep` line
+  answered: kept, the key was no longer a question, and a line for a key that is none was refused.
+  Since an installation's answers are passed again at each update, a line for a key that the
+  review asks about, but not now, waits for a later update, with a line in the log; a key that
+  it never asks about is still refused
+  ([ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md#amendments),
+  amended, #255).
+- *Settings* on the dashboard did not say that taking the recommended `[messages]
+  publish_channels = "targets"` deletes stored messages at the next start, as the installer's
+  dialog says; the chats' row says it now (#273). Make the dashboard again after the update.
 
 ## [2.3.0a3] - 2026-12-03
 

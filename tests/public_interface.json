@@ -1172,6 +1172,7 @@
    "default": 36.0,
    "max": 3600.0,
    "min": 0.001,
+   "since": "2.0.0",
    "type": "number"
   },
   "airtime.burst_s": {
@@ -1179,6 +1180,7 @@
    "conditional": true,
    "max": 3600.0,
    "min": 5.0,
+   "since": "2.3.0",
    "type": "number"
   },
   "commands": {
@@ -1186,6 +1188,7 @@
   },
   "commands.codes_file": {
    "answer": "str",
+   "since": "2.0.0",
    "type": "string"
   },
   "commands.max_age_s": {
@@ -1193,19 +1196,23 @@
    "default": 900.0,
    "max": 86400.0,
    "min": 0.0,
+   "since": "2.0.0",
    "type": "number"
   },
   "commands.reply": {
    "answer": "str",
    "default": "none",
+   "since": "2.0.0",
    "type": "string"
   },
   "commands.senders": {
    "answer": "list",
+   "since": "2.0.0",
    "type": "list[string]"
   },
   "commands.words": {
    "answer": "list",
+   "since": "2.0.0",
    "type": "list[string]"
   },
   "contacts": {
@@ -1214,11 +1221,13 @@
   "contacts.heard_nodes": {
    "answer": "str",
    "default": "full",
+   "since": "2.2.0",
    "type": "string"
   },
   "contacts.manage": {
    "answer": "bool",
    "default": true,
+   "since": "2.0.0",
    "type": "boolean"
   },
   "diagnostics": {
@@ -1233,11 +1242,13 @@
     "warning"
    ],
    "default": "info",
+   "since": "2.0.0",
    "type": "string"
   },
   "diagnostics.publish_rx_log": {
    "answer": "bool",
    "default": false,
+   "since": "2.0.0",
    "type": "boolean"
   },
   "history": {
@@ -1246,6 +1257,7 @@
   "history.enabled": {
    "answer": "bool",
    "default": true,
+   "since": "2.0.0",
    "type": "boolean"
   },
   "history.messages_days": {
@@ -1253,6 +1265,7 @@
    "default": 30.0,
    "max": 3650.0,
    "min": 1.0,
+   "since": "2.0.0",
    "type": "number"
   },
   "history.positions_days": {
@@ -1260,6 +1273,7 @@
    "default": 30.0,
    "max": 3650.0,
    "min": 1.0,
+   "since": "2.0.0",
    "type": "number"
   },
   "history.readings_days": {
@@ -1267,6 +1281,7 @@
    "default": 30.0,
    "max": 3650.0,
    "min": 1.0,
+   "since": "2.0.0",
    "type": "number"
   },
   "homeassistant": {
@@ -1277,30 +1292,36 @@
    "default": 50,
    "max": 1000,
    "min": 0,
+   "since": "2.0.0",
    "type": "integer"
   },
   "homeassistant.contact_entity_prefix": {
    "answer": "str",
    "default": "mesh",
+   "since": "2.0.0",
    "type": "string"
   },
   "homeassistant.controls": {
    "answer": "bool",
    "default": true,
+   "since": "2.0.0",
    "type": "boolean"
   },
   "homeassistant.device_name": {
    "answer": "str",
    "default": "MeshCore radio",
+   "since": "2.0.0",
    "type": "string"
   },
   "homeassistant.discovery": {
    "answer": "bool",
    "default": true,
+   "since": "2.0.0",
    "type": "boolean"
   },
   "homeassistant.hidden_targets": {
    "answer": "list",
+   "since": "2.0.0",
    "type": "list[string]"
   },
   "homeassistant.language": {
@@ -1310,23 +1331,27 @@
     "en"
    ],
    "default": "en",
+   "since": "2.0.0",
    "type": "string"
   },
   "homeassistant.prefix": {
    "answer": "str",
    "default": "homeassistant",
    "identity": true,
+   "since": "2.0.0",
    "type": "string"
   },
   "homeassistant.radio_controls": {
    "answer": "bool",
    "default": true,
+   "since": "2.2.0",
    "type": "boolean"
   },
   "homeassistant.status_topic": {
    "answer": "str",
    "default": "homeassistant/status",
    "identity": true,
+   "since": "2.0.0",
    "type": "string"
   },
   "homie": {
@@ -1337,11 +1362,13 @@
    "default": 50,
    "max": 1000,
    "min": 0,
+   "since": "2.0.0",
    "type": "integer"
   },
   "homie.enabled": {
    "answer": "bool",
    "default": false,
+   "since": "2.0.0",
    "type": "boolean"
   },
   "messages": {
@@ -1349,21 +1376,25 @@
   },
   "messages.alert_targets": {
    "answer": "list",
+   "since": "2.0.0",
    "type": "list[string]"
   },
   "messages.ascii_only": {
    "answer": "bool",
    "default": false,
+   "since": "2.0.0",
    "type": "boolean"
   },
   "messages.clean_received": {
    "answer": "bool",
    "default": true,
+   "since": "2.3.0",
    "type": "boolean"
   },
   "messages.confirm_nonce": {
    "answer": "bool",
    "default": false,
+   "since": "2.0.0",
    "type": "boolean"
   },
   "messages.dedup_window_s": {
@@ -1371,6 +1402,7 @@
    "default": 300.0,
    "max": 86400.0,
    "min": 0.0,
+   "since": "2.0.0",
    "type": "number"
   },
   "messages.flood_after": {
@@ -1378,12 +1410,14 @@
    "default": 2,
    "max": 3,
    "min": 1,
+   "since": "2.0.0",
    "type": "integer"
   },
   "messages.ignore_channels": {
    "answer": "list",
    "max": 255,
    "min": 0,
+   "since": "2.0.0",
    "type": "list[integer]"
   },
   "messages.max_attempts": {
@@ -1391,11 +1425,13 @@
    "default": 3,
    "max": 4,
    "min": 1,
+   "since": "2.0.0",
    "type": "integer"
   },
   "messages.publish_channels": {
    "answer": "str",
    "default": "targets",
+   "since": "2.0.0",
    "type": "string"
   },
   "messages.queue_size": {
@@ -1403,6 +1439,7 @@
    "default": 20,
    "max": 1000,
    "min": 1,
+   "since": "2.0.0",
    "type": "integer"
   },
   "messages.queue_ttl_s": {
@@ -1410,11 +1447,13 @@
    "default": 600.0,
    "max": 86400.0,
    "min": 1.0,
+   "since": "2.0.0",
    "type": "number"
   },
   "messages.truncate": {
    "answer": "bool",
    "default": true,
+   "since": "2.0.0",
    "type": "boolean"
   },
   "mqtt": {
@@ -1424,30 +1463,36 @@
    "answer": "str",
    "default": "meshcore",
    "identity": true,
+   "since": "2.0.0",
    "type": "string"
   },
   "mqtt.ca_file": {
    "answer": "str",
+   "since": "2.0.0",
    "type": "string"
   },
   "mqtt.cert_file": {
    "answer": "str",
+   "since": "2.0.0",
    "type": "string"
   },
   "mqtt.client_id": {
    "answer": "str",
    "default": "meshcore-home-gateway-<node_id>-<8 random hex digits>",
    "identity": true,
+   "since": "2.0.0",
    "type": "string"
   },
   "mqtt.host": {
    "answer": "str",
    "required": true,
+   "since": "2.0.0",
    "type": "string"
   },
   "mqtt.insecure": {
    "answer": "bool",
    "default": false,
+   "since": "2.0.0",
    "type": "boolean"
   },
   "mqtt.keepalive_s": {
@@ -1455,23 +1500,28 @@
    "default": 60,
    "max": 3600,
    "min": 10,
+   "since": "2.0.0",
    "type": "integer"
   },
   "mqtt.key_file": {
    "answer": "str",
+   "since": "2.0.0",
    "type": "string"
   },
   "mqtt.node_id": {
    "answer": "str",
    "required": true,
+   "since": "2.0.0",
    "type": "string"
   },
   "mqtt.password": {
    "answer": "str",
+   "since": "2.0.0",
    "type": "string"
   },
   "mqtt.password_file": {
    "answer": "str",
+   "since": "2.0.0",
    "type": "string"
   },
   "mqtt.port": {
@@ -1479,20 +1529,24 @@
    "default": 1883,
    "max": 65535,
    "min": 1,
+   "since": "2.0.0",
    "type": "integer"
   },
   "mqtt.protocol": {
    "answer": "str",
    "default": "3.1.1",
+   "since": "2.0.0",
    "type": "string"
   },
   "mqtt.tls": {
    "answer": "bool",
    "default": false,
+   "since": "2.0.0",
    "type": "boolean"
   },
   "mqtt.username": {
    "answer": "str",
+   "since": "2.0.0",
    "type": "string"
   },
   "radio": {
@@ -1500,10 +1554,12 @@
   },
   "radio.device": {
    "answer": "str",
+   "since": "2.0.0",
    "type": "string"
   },
   "radio.host": {
    "answer": "str",
+   "since": "2.0.0",
    "type": "string"
   },
   "radio.port": {
@@ -1511,6 +1567,7 @@
    "default": 5000,
    "max": 65535,
    "min": 1,
+   "since": "2.0.0",
    "type": "integer"
   },
   "radio.profile": {
@@ -1521,6 +1578,7 @@
    "conditional": true,
    "max": 100.0,
    "min": 10.0,
+   "since": "2.0.0",
    "type": "number"
   },
   "radio.profile.manage": {
@@ -1531,20 +1589,24 @@
     "observe"
    ],
    "default": "auto",
+   "since": "2.0.0",
    "type": "string"
   },
   "radio.profile.name": {
    "answer": "str",
+   "since": "2.0.0",
    "type": "string"
   },
   "radio.profile.protect_contacts": {
    "answer": "bool",
    "default": true,
+   "since": "2.0.0",
    "type": "boolean"
   },
   "radio.set_clock": {
    "answer": "bool",
    "default": true,
+   "since": "2.0.0",
    "type": "boolean"
   },
   "radio.set_clock_max_days": {
@@ -1552,11 +1614,13 @@
    "default": 30,
    "max": 3650,
    "min": 0,
+   "since": "2.0.0",
    "type": "integer"
   },
   "radio.tcp_unauthenticated": {
    "answer": "bool",
    "default": false,
+   "since": "2.0.0",
    "type": "boolean"
   },
   "radio.transport": {
@@ -1566,6 +1630,7 @@
     "tcp"
    ],
    "required": true,
+   "since": "2.0.0",
    "type": "string"
   },
   "settings": {
@@ -1573,6 +1638,7 @@
   },
   "settings.kept": {
    "answer": "list",
+   "since": "2.3.0",
    "type": "list[string]"
   },
   "targets": {
@@ -1599,16 +1665,19 @@
   "telemetry.ask": {
    "answer": "str",
    "default": "household",
+   "since": "2.0.0",
    "type": "string"
   },
   "telemetry.ask_types": {
    "answer": "list",
    "conditional": true,
+   "since": "2.0.0",
    "type": "list[string]"
   },
   "telemetry.enabled": {
    "answer": "bool",
    "default": true,
+   "since": "2.0.0",
    "type": "boolean"
   },
   "telemetry.last_known_days": {
@@ -1616,6 +1685,7 @@
    "default": 7,
    "max": 30,
    "min": 0,
+   "since": "2.3.0",
    "type": "integer"
   },
   "telemetry.rest_radius_m": {
@@ -1623,6 +1693,7 @@
    "default": 50,
    "max": 500,
    "min": 25,
+   "since": "2.3.0",
    "type": "integer"
   },
   "updates": {
@@ -1631,6 +1702,7 @@
   "updates.check": {
    "answer": "bool",
    "default": true,
+   "since": "2.3.0",
    "type": "boolean"
   }
  },

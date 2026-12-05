@@ -26,7 +26,7 @@ import math
 import secrets
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
-from typing import Any, TypeVar
+from typing import Any, Final, Literal, TypeVar, get_args
 
 from meshcore_home_gateway.config import Config
 from meshcore_home_gateway.core.airtime import (
@@ -72,6 +72,10 @@ from meshcore_home_gateway.views import PendingEntry
 
 log = logging.getLogger(__name__)
 log.addFilter(FAILURES)  # caught bugs counted, their tracebacks thinned out
+
+# `state`'s `airtime_burst_source`: the file sets `burst_s`, or the gateway derives it (#181)
+BurstSource = Literal["configured", "derived"]
+BURST_SOURCES: Final[tuple[BurstSource, ...]] = get_args(BurstSource)
 
 T = TypeVar("T")
 
@@ -323,7 +327,7 @@ class Delivery:
         return self._queue.qsize()
 
     @property
-    def burst_source(self) -> str:
+    def burst_source(self) -> BurstSource:
         """`configured` when the file sets `burst_s`, else `derived` (#181)."""
         return "derived" if self.config.airtime.burst_s is None else "configured"
 

@@ -790,6 +790,16 @@ published telemetry fix as the movement rule's only reference, a held excursion 
 silence and saved as on a trip, `advert_heard_at` for every contact and across a restart, the two
 clocks, and the reasons for what stays. Accepted on 2026-12-04.
 
+### Amendments
+
+* Amended on 2026-12-05 (#273): no reader words `position_state` and `motion`. The dashboard
+  reads Home Assistant's tracker and the *Last known position* entity, which show where a device
+  is and since when, and no card maps the two codes to texts; *Contacts* words `presence`, and the
+  contact card the event `position_cleared`. The guard of codes and texts
+  ([design §6.12](../design.md#612-translations), `tests/test_codes_and_texts.py`) checks those two
+  in every shipped language and holds the other two as worded by no reader, with that reason; a
+  card that maps them later is declared there with its words.
+
 ### Amended records
 
 Each carries a dated amendment line of 2026-11-15 that names this record as a proposal for

@@ -751,3 +751,8 @@ recommended:
   once the broker took it, as `advert --wait 0` does; without an action it prints the document
   retained, which comes with the subscription, also with `--wait 0`. A refused request prints its
   `advert` event `refused`, as `advert` prints its event, and exits 1.
+  The switch *Enrolling* has no entity category, so that it stands among the controls of the
+  gateway's device. Home Assistant exposes such a switch to its voice assistant by default; that
+  grants no right a user lacks, as every user of Home Assistant may switch it, and the assistant
+  is given none of its attributes. So it stays exposed by default, and the guide and the threat
+  model (B5) name the *Expose* tab to take it out.

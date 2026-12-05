@@ -1717,21 +1717,21 @@ msgstr[0] "{count} Einstellung zu entscheiden."
 msgstr[1] "{count} Einstellungen zu entscheiden."
 
 #. a changed default; current and proposed are values as the file writes
-#. them, effect one of deletes, grants, widens, neutral
+#. them
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "{key}: the default changes from {current} to {proposed} ({effect})"
-msgstr "{key}: Der Standardwert ändert sich von {current} zu {proposed} ({effect})"
+msgid "{key}: the default changes from {current} to {proposed}"
+msgstr "{key}: Der Standardwert ändert sich von {current} zu {proposed}"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "{key}: the default {current}, recommended {proposed} ({effect})"
-msgstr "{key}: Standardwert {current}, empfohlen {proposed} ({effect})"
+msgid "{key}: the default {current}, recommended {proposed}"
+msgstr "{key}: Standardwert {current}, empfohlen {proposed}"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "{key}: the file sets {current}, recommended {proposed} ({effect})"
-msgstr "{key}: Die Datei setzt {current}, empfohlen {proposed} ({effect})"
+msgid "{key}: the file sets {current}, recommended {proposed}"
+msgstr "{key}: Die Datei setzt {current}, empfohlen {proposed}"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
@@ -4883,6 +4883,12 @@ msgstr "Ein solcher Kontakt kann aus der Ferne die Einstellungen des Funkgeräts
 msgctxt "dashboard"
 msgid "Switched on, it lasts 30 minutes; 30 minutes more keeps it on longer, up to 2 hours after it was switched on. Then it goes off by itself."
 msgstr "Eingeschaltet dauert es 30 Minuten; mit „30 Minuten mehr“ bleibt es länger an, bis höchstens 2 Stunden nach dem Einschalten. Dann geht es von selbst aus."
+
+#. since is a version, such as 2.3.0; reason says why, a sentence
+#: src/meshcore_home_gateway/dashboard.yaml
+msgctxt "dashboard"
+msgid "Taking it deletes stored data at the next start."
+msgstr "Übernehmen löscht beim nächsten Start gespeicherte Daten."
 
 #. since is a version, such as 2.3.0; reason says why, a sentence
 #: src/meshcore_home_gateway/dashboard.yaml
