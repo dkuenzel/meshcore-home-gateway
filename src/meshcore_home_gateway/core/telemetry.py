@@ -12,6 +12,11 @@ candidates, what the radio answered and what was heard, and does what it decides
   most 4 floods an hour for the gateway and one per contact per 30 minutes, the gap doubling with
   each flood until a direct answer (up to a day); a contact that has not answered within a day,
   once a day. The gateway never resets or writes a path for telemetry.
+* Asked again at its advert (ADR 0038): while an Enrolling window is open, the advert of a device
+  added during it that has not answered since makes it due at once (`ask_again`), and waives its
+  own flood gap for the next request the radio sends: once per advert, within the 4 floods an
+  hour. The waiver is kept in memory only; an answer, an exclusion or inclusion, a forget and the
+  window's end (`end_asking_again`) drop it, and ADR 0018's gap holds again.
 * Two lanes of airtime, separate from the message budget: the gateway's own transmit time and the
   estimated airtime of every transmission a request causes in the mesh. They start empty, so a
   restart adds no burst (a debt is saved and carried over); a request is charged when the radio
@@ -221,6 +226,9 @@ class _Contact:
     reply_charged: float | None = None  # the request whose flooded answer was charged
     current_s: float = CURRENT_MIN_S  # how long its last answer counts as current
     located_at: float | None = None  # the newest answer that carried a position
+    # its advert during an Enrolling window waives its own flood gap for the next request the
+    # radio sends (ADR 0038); memory only
+    waived: bool = False
 
 
 def _recent(s: _Contact, now: float) -> bool:
@@ -364,9 +372,9 @@ class Scheduler:
 
     def _flood_wanted(self, c: Candidate, s: _Contact, now: float) -> bool:
         """Without a path, heard recently (once planned, a later hearing or none does not void
-        it) and its own flood gap over."""
+        it) and its own flood gap over, or waived by its advert during a window (ADR 0038)."""
         heard = s.flood_waiting_since is not None or _fresh(s.heard_at, now)
-        return c.path_bytes is None and heard and self._gap_over(s, now)
+        return c.path_bytes is None and heard and (s.waived or self._gap_over(s, now))
 
     def _poll_for(self, c: Candidate, s: _Contact, now: float) -> Poll | None:
         if c.path_bytes is None:  # the radio would flood
@@ -497,7 +505,7 @@ class Scheduler:
                 if _recent(s, now):
                     s.floods = min(MAX_FAILURES, s.floods + 1)
             s.polled_at, s.last_flood = now, flood
-            s.flood_waiting_since = None
+            s.flood_waiting_since, s.waived = None, False  # once per advert (ADR 0038)
         self._in_flight = poll.key
         self.version += 1
 
@@ -528,7 +536,7 @@ class Scheduler:
         back = s.answered_at is None or s.failures >= 2
         came = now if at is None else min(now, at)
         s.failures, s.uncertain, s.answered_at = 0, False, came
-        s.flood_waiting_since = None
+        s.flood_waiting_since, s.waived = None, False
         if not s.last_flood:
             s.floods = 0  # a direct answer: the route works
         s.lpp_bytes = min(MAX_LPP_BYTES, lpp_bytes) or DEFAULT_LPP_BYTES
@@ -597,6 +605,24 @@ class Scheduler:
         found |= self._parked.pop(key, None) is not None
         if found:
             self.version += 1
+
+    def ask_again(self, key: str, now: float) -> None:
+        """A device added during an Enrolling window advertised while it is open (ADR 0038): if
+        it has not answered since it was added or included (both forget its answers), it is due
+        at once, and its own flood gap does not hold for the next request the radio sends to
+        it; the gateway's FLOODS_PER_HOUR do."""
+        s = self._schedule(key)
+        if s is None or s.answered_at is not None:
+            return
+        s.waived = True
+        if s.due_at > now:
+            s.due_at = now
+            self.version += 1
+
+    def end_asking_again(self) -> None:
+        """The window closed: ADR 0018's flood gap holds again for every contact."""
+        for s in self._everyone().values():
+            s.waived = False
 
     def retry(self, key: str, now: float, after_s: float | None = None) -> None:
         """Nothing was learned (refused, withdrawn, cut by a disconnect): no failure. After a
@@ -687,6 +713,13 @@ class Scheduler:
         ):
             return "no_path"
         return "no_answer" if s.failures else "waiting"
+
+    def polled_at(self, key: str) -> float | None:
+        """When the radio last sent the contact a request (this clock), kept across a restart
+        and by an exclusion; None before the first, or for a contact the schedule does not
+        know."""
+        s = self._schedule(key)
+        return None if s is None else s.polled_at
 
     def failures(self, key: str) -> int:
         """Unanswered requests in a row; 0 for a contact it does not know."""

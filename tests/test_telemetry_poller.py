@@ -1943,6 +1943,54 @@ def test_a_companion_removed_and_added_again_during_her_request_has_her_state_pu
     asyncio.run(main())
 
 
+# --- a device added during an Enrolling window (ADR 0038) ------------------------------------
+
+
+def test_asked_at_is_when_the_radio_last_sent_a_request_also_after_a_restart(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """`enrolling`'s `asked_at`: the wall time of the last request the radio sent to the
+    contact, which the saved schedule keeps across a restart."""
+    store = JsonStateFile(tmp_path / "state.json")
+
+    async def main() -> None:
+        r = rig(monkeypatch, DANA, records=TelemetryRecords(store))
+        assert r.poller.asked_at(KEY) is None
+        await r.until_asked(1)
+        ((_, at),) = r.radio.asked
+        asked = NOW + at - START
+        r.clock[0] += 120.0
+        assert r.poller.asked_at(KEY) == pytest.approx(asked)
+        r.poller._save(at_once=True)  # as at the stop
+        records = TelemetryRecords(JsonStateFile(store.path))
+        later = rig(monkeypatch, DANA, records=records, wall=NOW + 3600.0, read=False)
+        assert later.poller.asked_at(KEY) == pytest.approx(asked)
+
+    asyncio.run(main())
+
+
+def test_ask_again_makes_a_silent_device_due_at_once_and_wakes_the_task(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The poller's part of Enrolling's trigger: Dana, with a path, stayed silent and would be
+    asked an hour later; her advert during the window brings her request forward, and the task
+    does not sleep until its next step first."""
+
+    async def main() -> None:
+        r = rig(monkeypatch, DANA)  # silent
+        await r.until_asked(1)
+        await r.steps(3)
+        assert len(r.radio.asked) == 1
+        r.poller._wake.clear()
+        r.poller.ask_again(KEY)
+        assert r.poller._wake.is_set()
+        await r.until_asked(2, steps=10)
+        assert r.radio.asked[1][1] - r.radio.asked[0][1] < telemetry.PROBE_S
+        r.poller.end_asking_again()  # the window closed: nothing left to waive
+
+    asyncio.run(main())
+
+
 def test_the_first_table_read_after_a_restart_forgets_no_schedule(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
