@@ -328,6 +328,10 @@ msgstr "Antwortdatei: unbekannte Antwort {key}"
 msgid "answers file: {key}: expected recommended, keep or later"
 msgstr "Antwortdatei: {key}: erwartet recommended, keep oder later"
 
+#, python-brace-format
+msgid "answers file: {key}: expected recommended, keep or later, with @X.Y.Z or without"
+msgstr "Antwortdatei: {key}: erwartet recommended, keep oder later, mit @X.Y.Z oder ohne"
+
 msgid "cancelled"
 msgstr "abgebrochen"
 

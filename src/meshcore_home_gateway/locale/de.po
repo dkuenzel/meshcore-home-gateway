@@ -1564,8 +1564,8 @@ msgstr "und {count} weitere (im Protokoll)"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "answers line {number}: expected review=WORD or review.KEY=WORD"
-msgstr "Antworten, Zeile {number}: erwartet review=WORD oder review.KEY=WORD"
+msgid "answers line {number}: expected review=WORD, review.KEY=WORD or review.KEY=WORD@X.Y.Z"
+msgstr "Antworten, Zeile {number}: erwartet review=WORD, review.KEY=WORD oder review.KEY=WORD@X.Y.Z"
 
 #: src/meshcore_home_gateway/cli/review.py
 msgid "asked again at the next update"
@@ -1573,8 +1573,8 @@ msgstr "beim nächsten Update erneut gefragt"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
-msgid "decisions line {number}: expected review.KEY=recommended|keep|later"
-msgstr "Entscheidungen, Zeile {number}: erwartet review.KEY=recommended|keep|later"
+msgid "decisions line {number}: expected review.KEY=recommended|keep|later, optionally with @X.Y.Z"
+msgstr "Entscheidungen, Zeile {number}: erwartet review.KEY=recommended|keep|later, optional mit @X.Y.Z"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
@@ -1618,6 +1618,11 @@ msgstr "Datenschutz"
 #: src/meshcore_home_gateway/cli/review.py
 msgid "reliability"
 msgstr "Zuverlässigkeit"
+
+#: src/meshcore_home_gateway/cli/review.py
+#, python-brace-format
+msgid "review.{key}={answer}@{version} answers the question of {version}, not this one of {since}"
+msgstr "review.{key}={answer}@{version} beantwortet die Frage von {version}, nicht diese von {since}"
 
 #: src/meshcore_home_gateway/cli/review.py
 msgid "security"
@@ -1692,8 +1697,8 @@ msgstr "mit --apply: Die Datei enthält Antworten review= und review.KEY=, niema
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-format
-msgid "write the answers of a file of review.KEY=recommended|keep|later lines (- for stdin)"
-msgstr "die Antworten einer Datei mit Zeilen review.KEY=recommended|keep|later schreiben (- für stdin)"
+msgid "write the answers of a file of review.KEY=recommended|keep|later[@X.Y.Z] lines (- for stdin)"
+msgstr "die Antworten einer Datei mit Zeilen review.KEY=recommended|keep|later[@X.Y.Z] schreiben (- für stdin)"
 
 #: src/meshcore_home_gateway/cli/review.py
 #, python-brace-format
