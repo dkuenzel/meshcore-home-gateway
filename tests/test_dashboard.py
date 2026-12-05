@@ -3606,11 +3606,12 @@ def _defining(name: str) -> list[list[str]]:
 
 def test_every_card_that_reads_a_companions_presence_says_it_through_one_macro() -> None:
     """ADR 0035, What the dashboard shows: a companion not heard lately says so first, on every
-    card that reads its Heard: People and devices, Where everyone is on Overview and on Map, and
-    a chat page's head, with and without its field. One macro, unheard(), reads the same in each:
-    not heard yet, or how long not heard in minutes, hours or days; nothing else counts it."""
+    card that reads its Heard: People and devices, Sensors (a companion or a sensor node that
+    reports readings), Where everyone is on Overview and on Map, and a chat page's head, with
+    and without its field. One macro, unheard(), reads the same in each: not heard yet, or how
+    long not heard in minutes, hours or days; no card that reads Heard counts it itself."""
     reading = [card for card in _cards(shipped()) if any(HEARD in t for t in card)]
-    assert len(reading) == 5
+    assert len(reading) == 6
     assert _defining("unheard") == reading
     (macro,) = {_macro(card, "unheard") for card in reading}
     assert macro.startswith("{%- macro unheard(p, at=none) -%}")

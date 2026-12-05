@@ -1062,6 +1062,15 @@ views:
               {%- else -%}<code>{{ m(v) }}</code>
               {%- endif -%}
               {%- endmacro -%}
+              {%- macro unheard(p, at=none) -%}
+              {%- set t = (at or '') | as_datetime(default=none) -%}
+              {%- set gone = ((now() - t).total_seconds() if t is not none else 0) | int -%}{%- set minutes = [gone // 60, 1] | max | int -%}{%- set hours = (gone // 3600) | int -%}{%- set days = (gone // 86400) | int -%}
+              {#- Translators: a device the gateway has heard nothing from since it became a contact (its Heard) -#}
+              {%- if p == 'never' -%}_("not heard yet")
+              {#- Translators: how long the gateway, while it listened, has heard nothing from a device (its Heard): minutes, hours and days are whole numbers, days 2 or more -#}
+              {%- elif p in ['quiet', 'long_quiet'] and t is not none -%}{%- if hours < 1 -%}_("not heard for {minutes} min"){%- elif days < 1 -%}_("not heard for {hours} h"){%- elif days < 2 -%}_("not heard for a day"){%- else -%}_("not heard for {days} days"){%- endif -%}
+              {%- endif -%}
+              {%- endmacro -%}
               {#- now(): the card renders again each minute, so a contact that got its device shows also when no row has a time yet -#}
               {%- set clock = now() -%}
               {%- set radio = 'binary_sensor.@gw@_radio' -%}
@@ -1070,7 +1079,7 @@ views:
               {#- this gateway's contacts that report readings (_ch<channel>_ sensors), each reading with its name without the device's, its value and unit; signals left out -#}
               {%- for d in ([] if gw is none else integration_entities('mqtt') | select('is_device_attr', 'via_device_id', gw) | map('device_id') | unique | list) -%}
               {%- set owner = device_attr(d, 'name_by_user') or device_attr(d, 'name') or '?' -%}
-              {%- set c = namespace(heard='', word='', values=[], readings=0) -%}
+              {%- set c = namespace(heard='', word='', values=[], readings=0, presence='') -%}
               {%- for e in device_entities(d) | sort if e is match('sensor\\.') -%}
               {%- set label = (state_attr(e, 'friendly_name') or e) | string -%}
               {%- set label = label[owner | length + 1:] if label.startswith(owner ~ ' ') else label -%}
@@ -1078,11 +1087,12 @@ views:
               {%- set unit = (state_attr(e, 'unit_of_measurement') or '') if value != '–' else '' -%}
               {%- if state_attr(e, 'device_class') == 'timestamp' and e is match('sensor\\.\\w+_last_heard(_\\d+)?$') -%}{%- set c.heard = states(e) if states(e) not in ['unknown', 'unavailable'] else '' -%}
               {%- elif 'answering' in (state_attr(e, 'options') or []) -%}{%- set c.word = states(e) -%}
+              {%- elif 'long_quiet' in (state_attr(e, 'options') or []) -%}{%- set c.presence = states(e) -%}
               {%- elif e is match('sensor\\.\\w+_ch\\d+_\\w+$') -%}{%- set c.readings = c.readings + 1 -%}{%- set c.values = c.values + [(label ~ ' ' ~ (num(value) if value | is_number else value) ~ ' ' ~ unit) | trim] -%}
               {%- elif e is match('sensor\\.\\w+_battery(_\\d+)?$') and state_attr(e, 'device_class') == 'voltage' -%}{%- set volts = num(value, 1) if value | is_number else value -%}{%- set c.values = c.values + [(label ~ ' ' ~ volts ~ ' ' ~ unit) | trim] -%}
               {%- endif -%}
               {%- endfor -%}
-              {%- if c.readings -%}{%- set ns.rows = ns.rows + [dict(heard=c.heard, name=owner, read=c.values | join(' · '), word=c.word)] -%}{%- endif -%}
+              {%- if c.readings -%}{%- set ns.rows = ns.rows + [dict(heard=c.heard, name=owner, read=c.values | join(' · '), word=c.word, presence=c.presence)] -%}{%- endif -%}
               {%- endfor -%}
               {%- set asked = state_attr('sensor.@gw@_configuration', 'telemetry') -%}
               {%- if states[radio] is none -%}
@@ -1093,7 +1103,7 @@ views:
               <div>_("Sensors are not asked in this home's settings (your administrator).")</div>
               {%- endif %}
               {%- else -%}
-              <ul>{%- for r in ns.rows | sort(attribute='heard', reverse=true) -%}<li><b><bdi>{{ m(r.name) }}</bdi></b><br><small>{{ m(r.read) }}</small><br><small>_("Last heard"): {{ when(r.heard) }} · _("Asking"): {{ telemetry(r.word) }}</small></li>{%- endfor -%}</ul>
+              <ul>{%- for r in ns.rows | sort(attribute='heard', reverse=true) -%}<li><b><bdi>{{ m(r.name) }}</bdi></b><br><small>{{ m(r.read) }}</small><br><small>_("Last heard"): {% if r.presence == 'never' %}_("not yet"){% else %}{{ when(r.heard) }}{% if unheard(r.presence, r.heard) %} · {{ unheard(r.presence, r.heard) }}{% endif %}{% endif %} · _("Asking"): {{ telemetry(r.word) }}</small></li>{%- endfor -%}</ul>
               {%- endif %}
               <details><summary>_("Where readings come from")</summary><ul><li>_("A sensor reports when the gateway asks it; your administrator decides which kinds of node are asked.")</li><li>_("Readings count for an hour after the last answer; then they show as –.")</li><li>_("Help explains the words under Asking.") <a href="./help">_("Help")</a></li></ul></details>
       - type: grid

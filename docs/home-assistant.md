@@ -982,9 +982,9 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   position, or how long ago a last known one was reported, in the words of *Where everyone is*),
   its battery (only while its answers are current, so it needs no age) and the column *Asking*:
   whether the gateway asks its device for its position and battery and how it answers, in the
-  words of a chat's page; *Sensors*, the readings of the contacts that report some; *Ask for
-  position and battery*, a switch for each person, and for each sensor asked for readings
-  (`[telemetry] ask_types`); *Add or remove*:
+  words of a chat's page; *Sensors*, the readings of the contacts that report some, with *Last
+  heard* and *Asking* as above; *Ask for position and battery*, a switch for each person, and for
+  each sensor asked for readings (`[telemetry] ask_types`); *Add or remove*:
   *Add at once: pick a node heard nearby* and *Add by key or contact link* (paste it, then tap
   Return), the result of the last request below them, which names a node whose name shows nothing by
   the first 12 digits of its key, the QR code of the gateway under *Let someone add this home*
