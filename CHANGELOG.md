@@ -414,6 +414,10 @@ format, the command line and Home Assistant discovery are public interfaces
 - privacy.md said that a sender's newest accepted command time is kept while it is a sender; it
   is kept without end, also after a forget. configuration.md did not name exit 1 of
   `config review`, and the design named an option `--role` of `broker acl`, which has none.
+- `config review --apply` wrote the file again when its answers changed no line: taking a changed
+  default that the file does not set, as an unattended update does for a neutral one such as
+  `[messages] clean_received`, rewrote it without its comments and with a copy of the old one,
+  at each update. Such answers write no file now, as ADR 0036 says (#255).
 
 ## [2.3.0a3] - 2026-12-03
 

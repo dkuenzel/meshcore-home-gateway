@@ -707,6 +707,7 @@ def _apply(args: argparse.Namespace, text: str, config: Config, items: list[Item
     if args.unattended:
         for line in _open_items(items, decisions, unmarked):
             print(_safe_text(line))
+    values = _changing(file_keys(text), values)
     if not values and kept == list(config.settings.kept):
         print(tr("nothing to write: the configuration stays as it is"))
         return EX_OK
@@ -726,6 +727,19 @@ def _apply(args: argparse.Namespace, text: str, config: Config, items: list[Item
         return EX_FAILURE
     print(tr("wrote {path}", path=args.output))
     return EX_OK
+
+
+def _changing(
+    file: dict[str, object], values: dict[str, object | None]
+) -> dict[str, object | None]:
+    """The decided values that change a line: taking a changed default that the file does not
+    set leaves the key unset, and a value the file holds already stays, so that such answers
+    alone write no file and keep its comments (ADR 0036)."""
+    return {
+        key: value
+        for key, value in values.items()
+        if (key in file if value is None else key not in file or file[key] != value)
+    }
 
 
 def _version() -> str:

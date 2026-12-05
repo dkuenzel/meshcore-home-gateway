@@ -4,6 +4,8 @@ The expectation is a rule over the registry's history, not a file kept for each 
 
 from __future__ import annotations
 
+import contextlib
+import io
 import re
 from pathlib import Path
 
@@ -11,6 +13,7 @@ import pytest
 
 from meshcore_home_gateway.cli import main
 from meshcore_home_gateway.cli.common import EX_OK
+from meshcore_home_gateway.cli.review import _version
 from meshcore_home_gateway.config import parse_config, read_text
 from meshcore_home_gateway.config_view import effective
 from meshcore_home_gateway.core import settings
@@ -121,3 +124,31 @@ def test_review_keep_from_each_version_writes_the_old_behaviour(
         assert after[key.key] == (key.default if old is SAME else old), (key.key, version)
     marks = {mark.partition("@")[0] for mark in after["settings.kept"]}  # type: ignore[attr-defined]
     assert marks == {key for key, old in expected.items() if old is not SAME}, version
+
+
+def _run(tmp_path: Path, text: str, version: str, answers: str = "") -> tuple[str, str | None]:
+    """`config review --unattended --apply` on `text`: its output and the file it wrote."""
+    path, output, lines = tmp_path / "config.toml", tmp_path / "new.toml", tmp_path / "answers"
+    path.write_text(text, encoding="utf-8")
+    lines.write_text(answers, encoding="utf-8")
+    output.unlink(missing_ok=True)
+    argv = ["config", "review", "--config", str(path), "--from-version", version, "--unattended"]
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        assert main([*argv, "--apply", str(lines), "--output", str(output)]) == EX_OK
+    return out.getvalue(), read_text(output) if output.exists() else None
+
+
+def test_answers_that_change_no_line_write_no_file(tmp_path: Path) -> None:
+    """ADR 0036: a file is written only when an answer writes. Taking a changed default that
+    the file does not set leaves the key unset, so a run that does only that keeps the file
+    with its comments, and so does the same review run again on what it wrote."""
+    text = "# the gateway of Alice and Bob\n" + MINIMAL
+    out, written = _run(tmp_path, text, "2.3.0a3")  # the pre-release had both new defaults
+    assert written is None, written
+    assert "nothing to write" in out
+    out, written = _run(tmp_path, text, "2.2.1")  # writes the old values that need consent
+    assert written is not None
+    assert (_run(tmp_path, written, "2.2.1")[1], _run(tmp_path, written, _version())[1]) == (
+        None,
+        None,
+    )
