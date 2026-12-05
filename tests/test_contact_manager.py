@@ -1919,18 +1919,20 @@ class ClearingSession:
     ("pushed", "unchecked"),
     [
         (frozenset({"advert"}), [ALICE_KEY]),
+        (frozenset({"advert", "path"}), [ALICE_KEY]),
         (frozenset(), []),
         (frozenset({"path"}), []),
     ],
-    ids=["advert", "no push", "path"],
+    ids=["advert", "advert and path", "no push", "path"],
 )
 def test_only_an_advert_the_radio_took_during_the_clear_counts_as_not_checked(
     monkeypatch: pytest.MonkeyPatch, pushed: frozenset[str], unchecked: list[str]
 ) -> None:
     """The radio took Alice's advert between the clear's read and its write, and the write put
-    back the older advert time: the session reports the clear with the push `advert`, and the
-    contact manager tells the observer once that her advert was not checked (ADR 0035, How,
-    step 4). A clear without a push, or with a path's push only, tells it nothing (#295)."""
+    back the older advert time: the session reports the clear with the push `advert`, alone or
+    with a path's push, and the contact manager tells the observer once that her advert was not
+    checked (ADR 0035, How, step 4). A clear without a push, or with a path's push only, tells
+    it nothing (#295)."""
 
     async def main() -> None:
         clock = Ticks()
