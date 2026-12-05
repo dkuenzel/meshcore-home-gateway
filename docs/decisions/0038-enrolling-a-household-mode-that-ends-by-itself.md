@@ -704,3 +704,7 @@ recommended:
   `null` and `next_advert_at` says when. An advert of the gateway's own that failed once written
   (its `advert` event `failed`) makes the next wait 10 minutes, as a clock refusal does, so that
   a radio that keeps failing does not put a `failed` event into the history at every tick.
+  The radio's key and name a connect compares go into the state file with the next status
+  tick's write (ARC-004), not at once: a connect that a crash cuts short compares them again at
+  the next one, with the same outcome, and the advert after a new name is stored before it goes
+  as every advert of the gateway's own.

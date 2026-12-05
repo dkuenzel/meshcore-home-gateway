@@ -519,11 +519,12 @@ Retained; what is easily missed, as codes, each saying where to fix it
 `meshcore-home-gateway doctor`, which prints them in the command line's language; a front end
 words each code in its own. `doctor` runs the checks itself, except those only the running
 service can make (`radio_replugged`, `radio_download_mode`, `update_waits_for_restart`,
-`update_check_failing`), which it reads from this document. The configuration's findings are
-found at the start, the host's and the update check's at the start and then hourly, the radio's
-with each `state` document; the document goes out when it changed, and with every document after
-a connect to the broker. `doctor` alone checks what needs a login of its own: whether the broker
-takes clients without a user name.
+`update_check_failing`, `radio_key_changed`), which it reads from this document. The
+configuration's findings are found at the start, the host's and the update check's at the start
+and then hourly, the radio's with each `state` document, a new radio key at each connect to the
+radio; the document goes out when it changed, and with every document after a connect to the
+broker. `doctor` alone checks what needs a login of its own: whether the broker takes clients
+without a user name.
 
 ```json
 {"checked_at": "2026-12-03T09:00:00+00:00", "total": 1, "truncated": false,
@@ -565,6 +566,7 @@ takes clients without a user name.
 | `radio_link_contested` | radio | | another client took the radio's TCP link in the last hour |
 | `radio_replugged` | host | | the radio was plugged in again and got another device number, which the container gets when it starts again (a problem) |
 | `radio_download_mode` | radio | | an ESP32 radio restarted into its download mode and waits for a firmware upload, until it answers again (a problem) |
+| `radio_key_changed` | meshcore_app | `key` | the radio has another key than at its last connect, `key` its first 12 digits: a factory reset, a replaced radio, or a host that poses as the radio over TCP. The household's companions know the old key: each adds this home again during *Enrolling* ([below](#after-a-new-name-after-a-new-key)). No advert announces the new key by itself. Until a window of *Enrolling* opens, at most 7 days from the change, also across a restart |
 
 ## Contacts: `contacts` and `contacts/<key>`
 
@@ -1268,11 +1270,12 @@ range: zero hop, so no repeater passes it on, and never with a position
 ([ADR 0033](decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)). The advert
 carries the radio's name, its public key and its clock, signed with its key. A companion in range
 that has the gateway as a contact shows its current name from then on: a node keeps a contact's
-name until an advert newer than the one it stored brings another, and the radio sends none by
-itself. One that does not have it lists it among the nodes it heard, so its owner can add the
-gateway without the QR code, after comparing the key. Repeaters keep no companion's advert, and
-nothing confirms that anyone heard it. Adverts the radio hears are `node` events and the `nodes`
-document, not this.
+name until an advert newer than the one it stored brings another, which the radio sends only when
+asked to; after its name changed the gateway asks once by itself
+([below](#after-a-new-name-after-a-new-key)). One that does not have it lists it among the nodes
+it heard, so its owner can add the gateway without the QR code, after comparing the key.
+Repeaters keep no companion's advert, and nothing confirms that anyone heard it. Adverts the radio
+hears are `node` events and the `nodes` document, not this.
 
 The request takes any payload of at most 1 KiB, or a JSON object (its first character other than
 a space is `{`) such as `{"id": "x1"}`: the `id` (1 to 64 of `A-Z a-z 0-9 . _ : -`) comes back
@@ -1411,8 +1414,8 @@ a connect to the broker. The gateway restores it when another client writes it
 | `id` | the `id` of the last request taken, or the one the gateway made for a request without one; `null` before the first |
 | `started_at`, `until`, `until_max` | the open window or the last one: its start, its end, and the latest end `extend` can reach (2 hours after the start, and at most 2 hours from now); `null` before the first |
 | `advert_at` | the last advert written to the radio, of any source; `null` before the first |
-| `next_advert_at` | while a window is open: when its next advert may go, the later of 10 minutes after the last advert (or after an attempt that waits, above) and the time the cap frees one; `null` while nothing holds it back, and when the window ends first |
-| `advert_waiting` | why the window's advert has not gone: `daily_cap`, `state_file` (the state file cannot take its time) or a reason of the advert's table (`no_radio`, `untested_firmware`, `advert_location`, `no_name`, `busy`, `messages_waiting`, `airtime_budget`, `clock_unknown`, `clock_ahead`); `null` otherwise. Never `too_soon`: `next_advert_at` says when the 10 minutes end |
+| `next_advert_at` | while a window is open or an advert after a new name is due: when the gateway's next advert of its own may go, the later of 10 minutes after the last advert (or after an attempt that waits, above) and the time the cap frees one; `null` while nothing holds it back, and when the window ends first |
+| `advert_waiting` | why the gateway's due advert of its own, the window's or the one after a new name, has not gone: `daily_cap`, `state_file` (the state file cannot take its time) or a reason of the advert's table (`no_radio`, `untested_firmware`, `advert_location`, `no_name`, `busy`, `messages_waiting`, `airtime_budget`, `clock_unknown`, `clock_ahead`); `null` otherwise. Never `too_soon`: `next_advert_at` says when the 10 minutes end |
 | `adverts_24h`, `adverts_max_24h` | the gateway's own adverts in the last 24 hours, and the cap, 12 |
 | `added` | the devices added during the open or the last window, newest first, at most 16: `key`, `prefix`, `name`, `type`, `added_at`, `asked_at`, `presence` and `telemetry_state` |
 | `added_total`, `truncated` | as in every bounded list |
@@ -1420,6 +1423,27 @@ a connect to the broker. The gateway restores it when another client writes it
 After a roll back to a version before 2.3.0a4 the document stays retained until it is cleared
 ([deployment.md](deployment.md#update-reconfigure-remove)), and such a version takes a request for
 Enrolling, `off` too, as an advert request.
+
+### After a new name, after a new key
+
+At each connect to the radio, after the managed profile's writes, the gateway compares the
+radio's key and name with those of the last connect, which the state file keeps:
+
+* **None kept** (a new installation, or the first start of 2.3.0a4): both are kept; nothing else.
+* **The same key, another name**: one advert of the gateway's own is due, so that companions in
+  range that have this home as a contact take the new name. It goes at the next status tick,
+  through the checks of the window's adverts, counts in the 12 a day, ends in an `advert` event
+  with the source `new_name`, and is tried at each tick until one goes; meanwhile the
+  `enrolling` document says why it waits. Any advert written to the radio after the change
+  carries the new name and settles it: the window's, and a press of *Send advert nearby* too. It
+  follows the managed profile ([configuration.md](configuration.md#radioprofile)): under
+  `[radio.profile] manage = "observe"`, or on firmware the profile does not write to, the new
+  name is kept and no advert goes. `[homeassistant] radio_controls` does not stop it: it is the
+  gateway's act, not a user's.
+* **Another key** (a factory reset, a replaced radio): no advert, as a new identity is announced
+  only when a person opens *Enrolling* for it. An open window closes, and the finding
+  `radio_key_changed` names the new key's first 12 digits ([findings](#findings-findings)) until
+  a window opens, at most 7 days.
 
 ## Radio profile: `settings` and `setting`
 
