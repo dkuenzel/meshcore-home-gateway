@@ -767,8 +767,21 @@ async def test_about_says_where_the_person_is_as_where_everyone_is(
         table = re.search(r'<table role="presentation" width="100%">.*?</table>', said)
         assert table is not None
         assert widths.table_px(table.group(0)) <= widths.TABLE_ROOM, widths.widest(table.group(0))
-        return re.sub(r"(?:yesterday |\d+ \S+ )?\d\d:\d\d", "10:31", found.group(1))
+        return re.sub(clock, "10:31", found.group(1))
 
+    # a time as the cards say it, today, yesterday or older, in the language of the dashboard
+    forms = (
+        said_in(config, "yesterday {time}", time="TIME"),
+        said_in(config, "{day} {month} {time}", day="DAY", month="MONTH", time="TIME"),
+        "TIME",
+    )
+    clock = "|".join(
+        re.escape(form)
+        .replace("TIME", r"\d\d:\d\d")
+        .replace("DAY", r"\d+")
+        .replace("MONTH", r"[^<·]+?")
+        for form in forms
+    )
     since = said_in(config, "since {since}", since="10:31")
     hass.states.async_set(tracker, "home")
     hass.states.async_set(last, "unknown")  # current
