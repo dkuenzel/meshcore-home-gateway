@@ -6,17 +6,21 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import re
 from pathlib import Path
 
 import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 
 from meshcore_home_gateway.cli import main
 from meshcore_home_gateway.cli.common import EX_OK, EX_USAGE
-from meshcore_home_gateway.cli.review import _version
+from meshcore_home_gateway.cli.review import _version, file_keys
 from meshcore_home_gateway.config import parse_config, read_text
-from meshcore_home_gateway.config_view import effective
-from meshcore_home_gateway.core import settings
+from meshcore_home_gateway.config_view import effective, review_section
+from meshcore_home_gateway.core import settings as registry
+from meshcore_home_gateway.core.review import review
 from meshcore_home_gateway.core.settings import ASKS_AGAIN, REGISTRY, SAME, How, Key
 from tests.test_config import MINIMAL
 
@@ -27,20 +31,20 @@ _DATED = re.compile(r"^## \[([^\]]+)\] - \d{4}-\d{2}-\d{2}$", re.MULTILINE)
 VERSIONS = [
     v
     for v in _DATED.findall((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
-    if settings.version(v) >= settings.version(settings.FIRST)
+    if registry.version(v) >= registry.version(registry.FIRST)
 ]
 CHANGED = [key for key in REGISTRY if len(key.defaults) > 1 or key.defaults[0].before is not SAME]
 
 
-def _shipped(entry: settings.Default, version: str) -> bool:
+def _shipped(entry: registry.Default, version: str) -> bool:
     """Whether an installation of `version` had the default `entry`: an earlier release had
     it, or `version` is its release, or a pre-release of it from the one that brought it."""
-    if settings.version(entry.since) != settings.version(version):
-        return settings.version(entry.since) < settings.version(version)
+    if registry.version(entry.since) != registry.version(version):
+        return registry.version(entry.since) < registry.version(version)
     return (
-        not settings.prerelease(version)
+        not registry.prerelease(version)
         or entry.pre is None
-        or not settings.newer(entry.pre, version)
+        or not registry.newer(entry.pre, version)
     )
 
 
@@ -73,9 +77,9 @@ def _old(key: Key, version: str) -> object:
     if had is SAME or had != key.default:
         return had
     entry = key.defaults[-1]
-    if not settings.prerelease(version) or entry.effect not in ASKS_AGAIN:
+    if not registry.prerelease(version) or entry.effect not in ASKS_AGAIN:
         return SAME
-    if settings.version(entry.since) != settings.version(version):
+    if registry.version(entry.since) != registry.version(version):
         return SAME
     index = key.defaults.index(entry)
     return key.defaults[index - 1].value if index > 0 else entry.before
@@ -174,3 +178,113 @@ def test_an_answers_file_passed_again_skips_the_questions_it_answered(tmp_path: 
         status = main([*argv, "--apply", str(lines), "--output", str(tmp_path / "x.toml")])
     assert (status, "mqtt.host" in err.getvalue()) == (EX_USAGE, True)
     assert not (tmp_path / "x.toml").exists()
+
+
+# The properties (#255): random files, versions and answers. No example database in the checkout.
+PROPERTY = settings(
+    database=None,
+    deadline=None,
+    max_examples=60,
+    print_blob=True,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+HEX = "0123456789abcdef"
+TOKEN = st.text(alphabet=HEX, min_size=16, max_size=16)
+# a value for each key the review asks about, from the values the parser accepts
+CHOSEN = {
+    "messages.publish_channels": st.sampled_from(["all", "targets"]),
+    "messages.clean_received": st.booleans(),
+    "airtime.burst_s": st.sampled_from([5.0, 10.0, 30.0, 3600.0]),
+    "contacts.heard_nodes": st.sampled_from(["full", "keys", "off"]),
+    "telemetry.last_known_days": st.integers(0, 30),
+    "diagnostics.publish_rx_log": st.booleans(),
+    "diagnostics.log_level": st.sampled_from(["debug", "info", "warning", "error"]),
+    "updates.check": st.booleans(),
+    "homeassistant.radio_controls": st.booleans(),
+}
+MARKS = st.lists(
+    st.builds("{}@{}".format, st.sampled_from(sorted(CHOSEN)), st.sampled_from(["2.0.0", "2.3.0"])),
+    max_size=3,
+    unique=True,
+)
+FROM = st.sampled_from([*VERSIONS, None])
+
+
+def _file(
+    chosen: dict[str, object], marks: list[str], secrets: dict[str, str] | None = None
+) -> str:
+    """A configuration file with the chosen values and kept marks; with `secrets`, the broker's
+    user and password, the hosts, file paths and a sender's key are those tokens."""
+    s = secrets or dict.fromkeys(
+        ("radio", "broker", "user", "password", "ca", "codes", "key"), "0" * 16
+    )
+    tables: dict[str, dict[str, object]] = {
+        "radio": {"transport": "tcp", "host": f"{s['radio']}.example.org"},
+        "mqtt": {
+            "host": f"{s['broker']}.example.org",
+            "node_id": "radio1",
+            "username": s["user"],
+            "password": s["password"],
+            "tls": True,
+            "ca_file": f"/etc/ssl/{s['ca']}.pem",
+        },
+        "commands": {"senders": [s["key"] * 4], "codes_file": f"/etc/meshcore/{s['codes']}"},
+    }
+    tables["radio"]["tcp_unauthenticated"] = True
+    for key, value in chosen.items():
+        table, _, name = key.rpartition(".")
+        tables.setdefault(table, {})[name] = value
+    if marks:
+        tables["settings"] = {"kept": marks}
+    return "".join(
+        f"[{table}]\n" + "".join(f"{name} = {json.dumps(value)}\n" for name, value in rows.items())
+        for table, rows in tables.items()
+    )
+
+
+def _main(argv: list[str]) -> tuple[int, str]:
+    with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(out):
+        status = main(argv)
+    return status, out.getvalue()
+
+
+@PROPERTY
+@given(
+    chosen=st.fixed_dictionaries({}, optional=CHOSEN),
+    marks=MARKS,
+    version=FROM,
+    secrets=st.fixed_dictionaries(
+        dict.fromkeys(("radio", "broker", "user", "password", "ca", "codes"), TOKEN)
+        | {"key": TOKEN}
+    ),
+)
+def test_no_secret_reaches_what_the_review_prints(
+    tmp_path: Path,
+    *,
+    chosen: dict[str, object],
+    marks: list[str],
+    version: str | None,
+    secrets: dict[str, str],
+) -> None:
+    """ADR 0036: the review prints codes, keys and the values of the settings it asks about;
+    never the broker's user or password, a host, a file path or a sender's key, in the report,
+    `--json`, `--list`, `--plan`, the log of an unattended run, or the `config` document's
+    `review` section."""
+    text = _file(chosen, marks, secrets)
+    path, lines, output = tmp_path / "config.toml", tmp_path / "answers", tmp_path / "new.toml"
+    path.write_text(text, encoding="utf-8")
+    config = parse_config(text)
+    items = review(file_keys(text), effective(config), version, config.settings.kept)
+    lines.write_text("".join(f"review.{i.key.key}={i.preselected}\n" for i in items))
+    argv = ["config", "review", "--config", str(path)]
+    if version is not None:
+        argv += ["--from-version", version]
+    printed = [json.dumps(review_section(config))]
+    for mode in ([], ["--json"], ["--list"], ["--plan", str(lines)]):
+        status, out = _main([*argv, *mode])
+        assert status == EX_OK, out
+        printed.append(out)
+    unattended = ["--unattended", "--apply", str(lines), "--output", str(output)]
+    printed.append(_main([*argv, *unattended])[1])
+    for token in secrets.values():
+        assert not any(token in out or token.upper() in out for out in printed), token
