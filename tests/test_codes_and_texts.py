@@ -135,7 +135,7 @@ WORDED: dict[str, Worded] = {
         why="the macro words every state of a contact; an event carries three",
     ),
     "contacts/<key>:presence": Worded(
-        (Near("long_quiet", "r.presence"),),
+        (Macro("unheard"),),
         silent=frozenset({"heard"}),
         why="a companion heard shows when, as every row does",
     ),
