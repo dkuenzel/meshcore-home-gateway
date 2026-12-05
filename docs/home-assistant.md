@@ -92,7 +92,7 @@ firmware and public key (as serial number). Its entities, with their IDs for nod
 | `event.meshcore_home_gateway_radio1_telemetry` | event: `answered`, `unanswered` | a companion left two requests in a row unanswered, or answers again; attributes `key`, `prefix`, `name`, `state` |
 | `button.meshcore_home_gateway_radio1_send_advert` | button | *Send advert nearby*: makes the radio send its advert once to the radios in direct range, its name and key, never a position ([below](#advert-nearby)); unavailable with `[homeassistant] radio_controls = false` or `controls = false` |
 | `switch.meshcore_home_gateway_radio1_enrolling` | switch | *Enrolling*: on while its window is open, 30 minutes from switching it on, in which the radio sends its advert to the radios in direct range every 10 minutes, *Add heard node* offers the nodes heard since first, and a device added is asked for its position and battery at once; it turns off by itself ([below](#enrolling)). The `enrolling` document as attributes, its `state` aside. Unavailable with `[homeassistant] radio_controls = false` or `controls = false` |
-| `button.meshcore_home_gateway_radio1_enrolling_extend` | button | *Enrolling: 30 minutes more*: keeps the window open 30 minutes longer, up to 2 hours after it opened; available while a window is open that can still grow |
+| `button.meshcore_home_gateway_radio1_enrolling_extend` | button | *Enrolling: 30 minutes more*: keeps the window open 30 minutes longer, up to 2 hours after it opened; available while a window is open that can still grow; unavailable with `[homeassistant] radio_controls = false` or `controls = false` |
 | `event.meshcore_home_gateway_radio1_advert` | event: `sent`, `refused`, `failed` | *Advert nearby*: what became of a request to send the radio's advert, from Home Assistant, MQTT or the command line, and of the gateway's own adverts, during *Enrolling* or once after the radio's name changed; attributes `id`, `source` (`request`, `enrolling`, `new_name`), `reason`, `name`, `airtime_ms`, `next_at` |
 
 A `-` in the node ID becomes `_` in the entity IDs, as in an alias: node `radio-1` gives
@@ -551,9 +551,11 @@ wait. A press counts for the 10 minutes between adverts.
 The switch does not wait for the radio: a window opened while the radio is away advertises once
 it is back. A radio that adds contacts by itself (the firmware's default, which the managed
 profile turns off, and which `[radio.profile] manage = "observe"` may leave on) puts the new
-device on its table without a request: it is not offered in *Add heard node*, not listed in
-`added` and not asked; switch its *Telemetry* on by hand. The dashboard says so in place of the
-lists and names the administrator, as telemetry pauses then (`auto_add`).
+device on its table without a request: it is not offered in *Add heard node* and not listed in
+`added`, and nobody is asked, as telemetry pauses then (`auto_add`). Once the administrator turns
+the radio's adding off, it is asked as any other contact: switch its *Telemetry* on by hand, as
+the window did not include it. The dashboard says so in place of the lists and names the
+administrator.
 
 After the radio got a new name, the gateway sends one advert by itself, so that the companions
 that have this home as a contact take it (`source` `new_name`). It follows the managed profile

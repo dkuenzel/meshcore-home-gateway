@@ -54,7 +54,7 @@ that `duty_cycle_percent` can change (10–100); the gateway sets no legal limit
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `manage` | `auto` | `auto` writes on tested firmware only (companion 1.18) and only reports on other firmware; `observe` never writes; `always` writes on any firmware. Where it writes, the gateway also sends one advert of its own after the radio's name changed ([after a new name](mqtt-api.md#after-a-new-name-after-a-new-key)) |
-| `name` | as found | the radio's name in the mesh, 1–31 bytes of UTF-8. Written when this setting changes; a name changed on the radio later (the phone app) is kept and reported. Either way, one advert then takes the new name to the companions in range that have this home as a contact |
+| `name` | as found | the radio's name in the mesh, 1–31 bytes of UTF-8. Written when this setting changes; a name changed on the radio later (the phone app) is kept and reported. Either way, where the profile writes to the radio (`manage`), one advert then takes the new name to the companions in range that have this home as a contact |
 | `duty_cycle_percent` | 10 in 869.40–869.65 MHz, else as found | the radio's own transmit limit, 10–100 (the firmware cannot limit below 10 %; the gateway's own budget is `[airtime]`); the default follows the band, the value set here wins ([Local rules](#local-rules)) |
 | `protect_contacts` | `true` | keep the contact targets and command senders on the radio as favourites; a missing one is added, named after its alias (a command sender without one `sender-` and its first four key digits) until its next advert names it |
 
