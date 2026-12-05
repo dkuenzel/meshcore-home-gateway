@@ -715,13 +715,15 @@ recommended:
   tick's write (ARC-004), not at once: a connect that a crash cuts short compares them again at
   the next one, with the same outcome, and the advert after a new name is stored before it goes
   as every advert of the gateway's own.
-  An add counts as one during the window when its result comes while the window is open, after
-  the table read that shows it; Enrolling writes its entry at once. The inclusion of such a
-  device, as `telemetry` `on` would, ends in a `contact` event of its own after the add's
-  `added`: `included`, or `failed` with `state_unwritable` when the exclusions file cannot take
-  it, both with `request` `enrolling` and the add's `id`, so that a client that follows its add
-  sees the inclusion; a key the household excluded gets none. The waiver of the flood gap is
-  kept in memory only, once per advert, and an answer, an exclusion or inclusion, a forget and the
+  An add counts as one during the window when its result comes while the window is open, after the
+  table read that shows it; Enrolling writes its entry at once. The inclusion of such a device, as
+  `telemetry` `on` would, ends in a `contact` event of its own after the add's `added`:
+  `included`; `refused` with `too_many` when, with `ask = "household"`, 1024 keys are included
+  already, the limit a `telemetry` `on` keeps, so that adds during windows cannot grow the
+  inclusions past it; or `failed` with `state_unwritable` when the exclusions file cannot take it,
+  each with `request` `enrolling` and the add's `id`, so that a client that follows its add sees
+  the inclusion; a key the household excluded gets none. The waiver of the flood gap is kept in
+  memory only, once per advert, and an answer, an exclusion or inclusion, a forget and the
   window's end drop it: a restart during a window loses only a waiver not used, which the next
   advert gives again. An entry's `name`, `type`, `presence` and `telemetry_state` are those of its
   contact's last `contacts/<key>` document, and its `asked_at` is refreshed at the status tick, so

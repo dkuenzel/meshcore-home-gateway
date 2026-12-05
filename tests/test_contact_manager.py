@@ -1619,6 +1619,35 @@ def test_an_inclusion_the_exclusions_file_cannot_take_fails(tmp_path: Path) -> N
     scenario(main)
 
 
+def test_an_inclusion_beyond_the_bound_of_the_inclusions_is_refused(tmp_path: Path) -> None:
+    """With `ask = "household"` the inclusions are bounded as a `telemetry` `on` finds them
+    (SEC-016): a window does not let adds grow them past 1024 keys. The device stays listed;
+    the event says why it is not asked, and the file stays as it was."""
+    path = tmp_path / EXCLUSIONS_FILE
+    full = sorted(f"{n:064x}" for n in range(1, TelemetryExclusions.LIMIT + 1))
+    path.write_text(json.dumps({"excluded": [], "included": full}), encoding="utf-8")
+    before = path.read_bytes()
+    radio = EmulatedRadio(contacts=[ALICE, BOB])
+
+    async def main() -> None:
+        config = make_config(telemetry=True)
+        async with running(config, radio, tmp_path, observer=household(path)) as (bridge, bus, _n):
+            await add_in_window(bridge, bus, radio)
+            ((event,),) = [enrolment_events(bus)]
+            assert (event["event_type"], event["reason"], event["id"], event["key"]) == (
+                "refused",
+                "too_many",
+                "t1",
+                DAVE_KEY,
+            )
+            assert DAVE_KEY not in bridge.observer.exclusions.included
+            assert len(bridge.observer.exclusions.included) == TelemetryExclusions.LIMIT
+            assert path.read_bytes() == before
+            assert enrolled(bus) == [DAVE_KEY]
+
+    scenario(main)
+
+
 def test_a_bug_in_enrolling_leaves_the_adds_result_and_the_worker(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:

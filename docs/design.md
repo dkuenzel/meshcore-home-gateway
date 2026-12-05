@@ -1309,7 +1309,7 @@ command's packet first, so a replay costs at most one answer per rate-limit toke
 | … cannot be read at start | `OSError` | the service stops, as for the state file | systemd log |
 | Invalid entries in it | validation | skipped | log warning |
 | A flood of exclusion requests | rate limit | beyond 1 a second (bursts of 30) `rate_limited`; refusal events limited as for other requests | `contact`: `refused`; log |
-| 1024 keys excluded | count | `off` for a further key refused; `on` removes keys | `contact`: `refused`, `too_many` |
+| 1024 keys excluded, or with `ask = "household"` 1024 included | count | a further key refused: `off`, or `on` and the inclusion of a device added during *Enrolling*; `on` removes excluded keys | `contact`: `refused`, `too_many` |
 | An exclusion while the request waits for the radio's lock | the request's last check | withdrawn before the write | log debug |
 | An answer of a contact excluded meanwhile | after the table wait, and in the observer | dropped; a silence counts as nothing learned | log debug |
 | History broken, off, or of a newer version | open or write error | readings neither stored nor restored; `forget` cannot delete, except with the history off, which deletes from a file an earlier run left (none: nothing to delete); documents and Home Assistant go on | log warning; `excluded` with `not_forgotten`, with the history off only for a file left that cannot be used or written |

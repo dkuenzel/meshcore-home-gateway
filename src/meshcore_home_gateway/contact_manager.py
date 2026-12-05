@@ -19,9 +19,10 @@ telemetry request in `excluded`, `included`, `refused` or `failed`.
 
 An add whose result arrives while a window of Enrolling is open (ADR 0038) is the household's
 act: Enrolling lists the device, and one of a type the gateway asks whose key the household did
-not exclude is included, as a telemetry request `on` would. A second event follows the add's
-own: `included`, or `failed` with `state_unwritable`, with the request `enrolling` and the add's
-id. A contact the radio's table gained by itself passes no request and is neither.
+not exclude is included, as a telemetry request `on` would, within the same limit of stored
+keys. A second event follows the add's own: `included`, `refused` with `too_many`, or `failed`
+with `state_unwritable`, with the request `enrolling` and the add's id. A contact the radio's
+table gained by itself passes no request and is neither.
 
 The worker also clears the position a companion's record keeps from an older advert, once the
 gateway checked that its newest advert carries none (ADR 0035): the observer marks such contacts
@@ -350,10 +351,19 @@ class ContactManager:
             raise RefusedError("unknown_contact")
         if tracked is not None and tracked.node.node_type not in self._observer.telemetry_types:
             raise RefusedError("not_a_companion")  # only companions are asked, or sensors too
-        kept = excluded if excluding else exclusions.included if exclusions.household else None
-        if kept is not None and key not in kept and len(kept) >= exclusions.LIMIT:
+        if self._no_room(key, excluding=excluding):
             raise RefusedError("too_many")
         return excluding, forget
+
+    def _no_room(self, key: str, *, excluding: bool) -> bool:
+        """Whether the set that keeping `key` would grow is full (`too_many`): the exclusions
+        for `off`; with `ask = "household"`, the inclusions for `on` and for a device added
+        during a window of Enrolling. A key already in it takes no room."""
+        exclusions = self._observer.exclusions
+        kept = (
+            exclusions.keys if excluding else exclusions.included if exclusions.household else None
+        )
+        return kept is not None and key not in kept and len(kept) >= exclusions.LIMIT
 
     def _exclude(self, key: str, forget: bool) -> tuple[str, str | None]:
         """In effect also when it cannot be stored: written again at every status tick. A failed
@@ -664,7 +674,9 @@ class ContactManager:
     def _enrolled(self, job: Job) -> None:
         """An add during a window of Enrolling (ADR 0038): the device is included, after the
         add's own result, if the gateway asks its type and the household did not exclude its
-        key: the excluded mark wins. A bug in Enrolling loses nothing but the inclusion."""
+        key: the excluded mark wins. Within the limit of stored keys, as a telemetry request
+        `on`: beyond it, `refused` with `too_many`. A bug in Enrolling loses nothing but the
+        inclusion."""
         try:
             during = self.enrolling_add is not None and self.enrolling_add(job.key)
         except Exception:
@@ -678,7 +690,12 @@ class ContactManager:
         if job.key in self._observer.exclusions.keys:
             log.info("contact %s added during Enrolling: it stays excluded", job.key[:12])
             return
-        kind, reason = self._include(job.key)
+        kind: str
+        reason: str | None
+        if self._no_room(job.key, excluding=False):
+            kind, reason = "refused", "too_many"
+        else:
+            kind, reason = self._include(job.key)
         log.info(
             "contact request %s add %s during Enrolling: %s%s",
             job.request_id,

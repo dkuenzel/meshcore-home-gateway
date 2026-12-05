@@ -1004,8 +1004,8 @@ the results of contact requests (`refused`, `failed`, and `added` or `removed` w
 `id`; see [managing contacts](#managing-contacts-add_contact-and-contactskeyremove)), also of
 telemetry requests (`excluded`, `included`, with `request: "telemetry"`; see
 [excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)), and the inclusion of a
-device the household adds while *Enrolling* is open (`included`, or `failed` with
-`state_unwritable`, with `request: "enrolling"` and the add's `id`; see
+device the household adds while *Enrolling* is open (`included`, `refused` with `too_many`, or
+`failed` with `state_unwritable`, with `request: "enrolling"` and the add's `id`; see
 [the devices added during a window](#the-devices-added-during-a-window)). `removed` carries
 `forgotten`: `true` when the gateway also forgot the contact, `false` otherwise; `forgotten`, an
 event of its own, reports a former contact the gateway forgot on request (both
@@ -1213,7 +1213,7 @@ order; the first check that fails is the `reason` of a `refused` event:
 | `rate_limited` | more than one telemetry request a second, beyond a burst of 30 (every request that got this far counts) |
 | `unknown_contact` | the topic level is not a key as the gateway writes it; for `on`: neither a contact of the table as last read nor an excluded key |
 | `not_a_companion` | the table as last read has the key as a type that is not asked: a repeater or room server, or a sensor unless `[telemetry] ask_types` names sensors |
-| `too_many` | `off` for a key not yet excluded while 1024 keys are; with `ask = "household"`, `on` for a key not yet included while 1024 keys are |
+| `too_many` | `off` for a key not yet excluded while 1024 keys are; with `ask = "household"`, `on` for a key not yet included while 1024 keys are, which also holds for a device added during a window of *Enrolling* ([below](#the-devices-added-during-a-window)) |
 
 Then, at once: the exclusion is stored, the contact's document (if it is on the radio) and the
 index are published, the history's rows are deleted if `forget` asks so, and the event follows. It
@@ -1450,9 +1450,11 @@ are no such device.
 
 **Included at once.** A device of a type the gateway asks (`[telemetry] ask_types`) is included
 in telemetry, as `on` on `contacts/<key>/telemetry` would: after the add's own `added` comes a
-`contact` event `included` with `request: "enrolling"` and the add's `id`, or `failed` with
-`state_unwritable` when `telemetry-excluded.json` cannot take it (the device stays listed). A key
-the household excluded stays excluded, with no event: a window does not overrule "do not ask".
+`contact` event `included` with `request: "enrolling"` and the add's `id`; `refused` with
+`too_many` when, with `[telemetry] ask = "household"`, 1024 keys are included already, the limit
+`on` keeps; or `failed` with `state_unwritable` when `telemetry-excluded.json` cannot take it.
+Either way the device stays listed. A key the household excluded stays excluded, with no event: a
+window does not overrule "do not ask".
 With `[telemetry] ask = "all"` it is asked anyway, and the event still comes; with telemetry off
 the mark is kept, as the switch keeps it, and nobody is asked. The radio knows no path to a device
 just added, so its first request is a flood, which the gateway sends to a contact heard in the

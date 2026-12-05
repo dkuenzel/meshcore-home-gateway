@@ -48,7 +48,8 @@ format, the command line and Home Assistant discovery are public interfaces
   at most 7 days ([after a new name](docs/mqtt-api.md#after-a-new-name-after-a-new-key)). A contact
   the household adds while a window is open is listed in the document (`added`, with its name, type,
   presence, telemetry state and when the radio last asked it) and included in telemetry at once, a
-  `contact` event `included` with the request `enrolling` after the add's own; a key the household
+  `contact` event `included` with the request `enrolling` after the add's own (`refused` with
+  `too_many` while `ask = "household"` keeps 1024 inclusions, as for `on`); a key the household
   excluded stays excluded. While the window lasts, each advert of such a device that has not
   answered yet asks it again, by flood also within its own flood gap, within the gateway's 4
   floods an hour, so that *Advert* on the device is the retry after its owner allowed telemetry
