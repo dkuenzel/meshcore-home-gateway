@@ -603,14 +603,15 @@ an answers file's `review=recommended|keep|later` and `review.KEY=…` lines, an
 update without a person decide the rest: a changed default applies, except one that grants or
 widens, whose old value is written (after a pre-release that already had the new default, it stays);
 `review=recommended` takes only the items that grant, widen and delete nothing; the log names each
-item left open. `--list` and `--plan DECISIONS` print the Proxmox installer's dialogs and its final
-screen, in the language of `[homeassistant] language`. `--notes` prints what to do after the update
-from `--from-version`, the broker lines Home Assistant's user needs with a topic ACL and the
-dashboard to make again: `log` lines in English, which the installer logs after every update, and
-`box` lines in the command line's language, at most 13, which it shows in the update's last box in a
-terminal with whiptail. It exits with 0 when done, 2 on a usage error or refused answers, 1 when
-`--apply` cannot write its output (an unknown `--group`, a path it cannot write) and 78 for a file
-it cannot review.
+item left open, and each `review.KEY` line for a key that the review asks about but not now, which
+waits for a later update and answers the key's next question then. `--list` and `--plan DECISIONS`
+print the Proxmox installer's dialogs and its final screen, in the language of
+`[homeassistant] language`. `--notes` prints what to do after the update from `--from-version`, the
+broker lines Home Assistant's user needs with a topic ACL and the dashboard to make again: `log`
+lines in English, which the installer logs after every update, and `box` lines in the command line's
+language, at most 13, which it shows in the update's last box in a terminal with whiptail. It exits
+with 0 when done, 2 on a usage error or refused answers, 1 when `--apply` cannot write its output
+(an unknown `--group`, a path it cannot write) and 78 for a file it cannot review.
 
 ## Installer answers
 

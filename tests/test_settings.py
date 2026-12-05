@@ -6,8 +6,11 @@ from __future__ import annotations
 import dataclasses
 import importlib.util
 import itertools
+import json
 import re
+import typing
 from pathlib import Path
+from typing import Final, Literal
 
 import pytest
 
@@ -104,19 +107,93 @@ def test_a_key_whose_default_changed_recommends_the_new_default() -> None:
         assert settings.version(key.recommended.since) <= settings.version(newest.since)
 
 
-def test_a_move_that_shows_more_is_never_neutral() -> None:
-    """Rule 1: only a neutral move is preselected, so a move that publishes, keeps or logs more
-    must not be classed neutral."""
-    heard = settings.KEYS["contacts.heard_nodes"].recommended
-    assert heard is not None
-    assert heard.effect_from("keys") is Effect.WIDENS
-    channels = settings.KEYS["messages.publish_channels"].recommended
-    assert channels is not None
-    assert channels.effect_from("all") is Effect.DELETES
-    assert channels.effect_from("targets") is Effect.NEUTRAL
-    clean = settings.KEYS["messages.clean_received"].recommended
-    assert clean is not None
-    assert clean.effect_from(False) is Effect.NEUTRAL  # deletes nothing stored (ADR 0034)
+# What taking each recommendation does, from each value the parser accepts that it applies to,
+# as the setting does it (ADR 0036 rule 1, #255). Written by hand, so that a new recommendation or
+# a changed effect is a decision someone writes down with its reason; a move that narrows what
+# is shown or kept and deletes nothing stored is neutral.
+TAKING: Final[tuple[tuple[str, tuple[object, ...], Effect], ...]] = (
+    # the next start deletes the stored messages of the channels no longer published
+    ("messages.publish_channels", ("all",), Effect.DELETES),
+    # ADR 0034: cleans what is received from then on; no stored row changes
+    ("messages.clean_received", (False,), Effect.NEUTRAL),
+    # #181: the share of the hourly budget sent at once, fitted to the radio; nothing kept or sent
+    ("airtime.burst_s", (5.0, 10.0, 30.0, 3600.0), Effect.NEUTRAL),
+    # ADR 0032: the names, signal and times of the radios heard nearby are kept and published
+    ("contacts.heard_nodes", ("keys", "off"), Effect.WIDENS),
+    # ADR 0035: from fewer days a last known position shows longer to every user of Home
+    # Assistant; from more it shows shorter, and the history keeps what it kept
+    ("telemetry.last_known_days", tuple(range(7)), Effect.WIDENS),
+    ("telemetry.last_known_days", tuple(range(8, 31)), Effect.NEUTRAL),
+    # the broker no longer gets every packet heard
+    ("diagnostics.publish_rx_log", (True,), Effect.NEUTRAL),
+    # offered from debug only: the log keeps less
+    ("diagnostics.log_level", ("debug",), Effect.NEUTRAL),
+    # ADR 0039: GitHub sees the container's public address once a day
+    ("updates.check", (False,), Effect.WIDENS),
+)
+# What each changed default did to an installation that kept the default: (key, since).
+CHANGED: Final = {
+    # ADR 0033: Home Assistant's users may send an advert
+    ("homeassistant.radio_controls", "2.2.0"): Effect.GRANTS,
+    ("contacts.heard_nodes", "2.2.0"): Effect.WIDENS,
+    ("messages.clean_received", "2.3.0"): Effect.NEUTRAL,
+    ("airtime.burst_s", "2.3.0"): Effect.NEUTRAL,
+    ("telemetry.last_known_days", "2.3.0"): Effect.WIDENS,
+    ("updates.check", "2.3.0"): Effect.WIDENS,
+}
+
+
+def _accepted(key: settings.Key) -> set[object]:
+    """The values the parser accepts for a key the review asks about: its choices, its range
+    (floats only as the table samples them) or both truth values."""
+    record = json.loads((ROOT / "tests" / "public_interface.json").read_text(encoding="utf-8"))
+    domain = record["config"][key.key]
+    table, _, name = key.key.partition(".")
+    annotation = typing.get_type_hints(typing.get_type_hints(config_module.Config)[table])[name]
+    if key.answer is bool:
+        return {False, True}
+    if "choices" in domain:
+        return set(domain["choices"])
+    if typing.get_origin(annotation) is Literal:
+        return set(typing.get_args(annotation))
+    if key.answer is int:
+        return set(range(domain["min"], domain["max"] + 1))
+    assert key.recommended is not None
+    return {v for k, values, _ in TAKING if k == key.key for v in values} | {key.recommended.value}
+
+
+def test_taking_a_recommendation_does_what_the_effect_table_says() -> None:
+    """#255: the effect of each recommendation, from every value it applies to, is the table's;
+    the table covers exactly the values the parser accepts, so a new choice or recommendation
+    is a row someone writes."""
+    recommended = {k.key: k for k in REGISTRY if k.recommended is not None}
+    assert {k for k, _, _ in TAKING} == set(recommended)
+    for name, key in recommended.items():
+        assert key.recommended is not None
+        rows = [(values, effect) for k, values, effect in TAKING if k == name]
+        table = {value: effect for values, effect in rows for value in values}
+        assert sum(len(values) for values, _ in rows) == len(table), name  # no value twice
+        others = _accepted(key) - {key.recommended.value}
+        offered = {v for v in others if key.recommended.applies(settings.Context({name: v}))}
+        assert set(table) == offered, name
+        assert {v: key.recommended.effect_from(v) for v in table} == table, name
+
+
+def test_a_changed_default_does_what_the_effect_table_says() -> None:
+    """#255: the effect of each changed default is the table's; where the review also offers
+    the new default as a recommendation, the move from the old value has the same effect both
+    ways, so that an update asks the same as a review would."""
+    changes = {
+        (key.key, d.since): (key, i, d)
+        for key in REGISTRY
+        for i, d in enumerate(key.defaults)
+        if i > 0 or d.before is not settings.SAME
+    }
+    assert {k: d.effect for k, (_, _, d) in changes.items()} == CHANGED
+    for key, i, entry in changes.values():
+        was = key.defaults[i - 1].value if i > 0 else entry.before
+        if key.recommended is not None and key.recommended.value == entry.value:
+            assert key.recommended.effect_from(was) is entry.effect, key.key
 
 
 def test_a_recommendation_has_a_title_and_texts_that_fit() -> None:
@@ -181,6 +258,84 @@ def test_the_docs_table_of_recommendations_is_current() -> None:
     clean = "| `[messages] clean_received` | `true` | file | `false` (2.0.0), `true` (2.3.0) |"
     assert clean in text
     assert "| `[airtime] burst_s` | derived | gateway | `10.0` (2.0.0), derived (2.3.0) |" in text
+
+
+UNRELEASED = "Unreleased"
+
+
+def _sections(changelog: str) -> dict[str, str]:
+    """The changelog's sections by version, newest first; `[Unreleased]` by its name."""
+    parts = re.split(r"^## \[([^\]]+)\][^\n]*$", changelog, flags=re.MULTILINE)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+def _of(release: str, sections: dict[str, str]) -> list[str]:
+    """The sections that ship `release` (X.Y.Z), oldest first: its pre-releases and itself, and
+    `[Unreleased]` until its own section is there."""
+    names = [
+        n for n in sections if n != UNRELEASED and settings.version(n) == settings.version(release)
+    ]
+    if release not in sections and UNRELEASED in sections:
+        names.insert(0, UNRELEASED)
+    return names[::-1]
+
+
+def unnamed(changelog: str, registry: tuple[settings.Key, ...] = REGISTRY) -> list[str]:
+    """What the changelog does not name where it shipped (#255): a changed default, in the
+    section of the pre-release that brought it (`pre`), else in its release's first section; a
+    recommendation of a version after the first the review serves, in a section of its release.
+    A key is named as configuration.md writes it, `[messages] clean_received`."""
+    sections = _sections(changelog)
+    found = []
+    for key in registry:
+        changes = [d for i, d in enumerate(key.defaults) if i > 0 or d.before is not SAME]
+        for entry in changes:
+            if entry.pre is None:
+                where = _of(entry.since, sections)[:1]
+            else:
+                where = [entry.pre if entry.pre in sections else UNRELEASED]
+            if not any(key.written in sections[n] for n in where):
+                found.append(f"{key.written}: its default of {entry.since} in {where}")
+        recommended = key.recommended
+        if recommended is not None and recommended.since != settings.FIRST:
+            where = _of(recommended.since, sections)
+            if not any(key.written in sections[n] for n in where):
+                found.append(f"{key.written}: its recommendation of {recommended.since} in {where}")
+    return found
+
+
+def test_the_changelog_names_each_changed_default_and_recommendation_where_it_shipped() -> None:
+    """ADR 0036 (#255): the section of a release names every key whose default or
+    recommendation changes in it, as an administrator reads it before the update; a changed
+    default in the pre-release that brought it, so that a `Default` without its `pre` (the
+    review would take it for one every pre-release had) shows too."""
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert unnamed(changelog) == []
+    # the update check came with 2.3.0a3: its key left out of that section, or its `pre`
+    third = changelog.split("## [2.3.0a3]")[1].split("## [2.3.0a2]")[0]
+    hidden = changelog.replace(third, third.replace("[updates] check", "the check"))
+    assert unnamed(hidden) == ["[updates] check: its default of 2.3.0 in ['2.3.0a3']"]
+    check = settings.KEYS["updates.check"]
+    early = dataclasses.replace(check, defaults=(dataclasses.replace(check.defaults[0], pre=None),))
+    registry = tuple(early if k is check else k for k in REGISTRY)
+    assert unnamed(changelog, registry) == ["[updates] check: its default of 2.3.0 in ['2.3.0a1']"]
+    # a recommendation of 2.4.0 while [Unreleased] does not name it
+    recommended = settings.KEYS["messages.publish_channels"].recommended
+    assert recommended is not None
+    later = dataclasses.replace(recommended, since="2.4.0")
+    channels = dataclasses.replace(settings.KEYS["messages.publish_channels"], recommended=later)
+    assert unnamed(
+        changelog.replace("[messages] publish_channels", "publish_channels"), (channels,)
+    ) == ["[messages] publish_channels: its recommendation of 2.4.0 in ['Unreleased']"]
+
+
+def test_the_snapshot_records_the_version_of_each_newest_default() -> None:
+    """The release plan refuses a default that differs from the last release's while its newest
+    `Default` is not newer (#255): it reads that version from the public-interface snapshot,
+    which records it for every key of the registry, and for no other setting."""
+    records = json.loads((ROOT / "tests" / "public_interface.json").read_text(encoding="utf-8"))
+    since = {key: r["since"] for key, r in records["config"].items() if "since" in r}
+    assert since == {key.key: key.defaults[-1].since for key in REGISTRY}
 
 
 def test_kept_marks() -> None:

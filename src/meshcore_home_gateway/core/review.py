@@ -158,9 +158,15 @@ def decided(
         elif answer is Answer.KEEP:
             if item.kind is Kind.CHANGES_NOW:
                 values[key] = item.old  # the old behaviour, written
-            if key not in unmarked:
+            covered = settings.kept_marks(m for m in marks if m.startswith(f"{key}@"))
+            # a mark that covers it already, one asked again by a pre-release, keeps its place
+            if key not in unmarked and not _covers(covered.get(key), item.since):
                 marks = [*others, f"{key}@{item.since}"]  # rule 5
     return values, marks
+
+
+def _covers(mark: str | None, since: str) -> bool:
+    return mark is not None and settings.version(mark) >= settings.version(since)
 
 
 def unattended(
@@ -169,9 +175,11 @@ def unattended(
     """The answers of a run without a person (rules 2 to 4, the table of *Unattended runs*):
     `general` is the answers file's `review`, `named` its `review.KEY` lines. Returns the
     decisions for `decided` and the keys whose old value is written without a kept mark; an
-    item left out stays as it is, and nothing records it."""
+    item left out stays as it is, and nothing records it. An answers file is passed again at
+    each update, so a line for a key the review asks about, but not in this run, waits for
+    the next (`asked_about`); one the review never asks about stops the run."""
     items = list(items)
-    unknown = sorted(set(named) - {item.key.key for item in items})
+    unknown = sorted(set(named) - {item.key.key for item in items} - asked_about())
     if unknown:
         raise KeyError(", ".join(unknown))
     decisions: dict[str, Answer] = {}
@@ -191,3 +199,14 @@ def unattended(
         elif general is Answer.RECOMMENDED and item.effect is Effect.NEUTRAL:
             decisions[key] = Answer.RECOMMENDED  # rule 4: neutral items only
     return decisions, unmarked
+
+
+def asked_about() -> set[str]:
+    """The keys a review can ask about: those with a recommendation or a changed default."""
+    return {
+        key.key
+        for key in settings.REGISTRY
+        if key.recommended is not None
+        or len(key.defaults) > 1
+        or key.defaults[0].before is not settings.SAME
+    }

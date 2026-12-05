@@ -112,26 +112,21 @@ def _report(items: list[Item]) -> list[str]:
             "key": item.key.written,
             "current": _shown(item, item.old if item.kind is Kind.CHANGES_NOW else item.current),
             "proposed": _shown(item, item.proposed),
-            "effect": str(item.effect),
         }
         if item.kind is Kind.CHANGES_NOW:
             # Translators: a changed default; current and proposed are values as the file writes
-            # them, effect one of deletes, grants, widens, neutral
-            lines.append(
-                tr("{key}: the default changes from {current} to {proposed} ({effect})", **values)
-            )
+            # them
+            lines.append(tr("{key}: the default changes from {current} to {proposed}", **values))
         elif item.kind is Kind.DEVIATES:
-            lines.append(
-                tr("{key}: the file sets {current}, recommended {proposed} ({effect})", **values)
-            )
+            lines.append(tr("{key}: the file sets {current}, recommended {proposed}", **values))
         else:
-            lines.append(
-                tr("{key}: the default {current}, recommended {proposed} ({effect})", **values)
-            )
+            lines.append(tr("{key}: the default {current}, recommended {proposed}", **values))
         if item.key.title is not None:
             lines.append("  " + tr_text(item.key.title))
         if item.key.recommended is not None:
             lines.append("  " + tr("Why: {reason}", reason=tr_text(item.key.recommended.reason)))
+        if (effect := _effect_text(item, None)) is not None:  # as the dialog says it
+            lines.append("  " + effect)
         answers = " | ".join(str(a) for a in item.answers)
         lines.append(
             "  "
@@ -692,6 +687,7 @@ def _apply(args: argparse.Namespace, text: str, config: Config, items: list[Item
         print(PREFIX + tr("--apply needs --output"), file=sys.stderr)
         return EX_USAGE
     unmarked: set[str] = set()
+    named: dict[str, Answer] = {}
     try:
         source = _read(args.apply)
         if args.unattended:
@@ -707,6 +703,9 @@ def _apply(args: argparse.Namespace, text: str, config: Config, items: list[Item
     if args.unattended:
         for line in _open_items(items, decisions, unmarked):
             print(_safe_text(line))
+        for key in sorted(set(named) - {item.key.key for item in items}):
+            print(f"review: review.{key} answers no question of this review; it waits for one")
+    values = _changing(file_keys(text), values)
     if not values and kept == list(config.settings.kept):
         print(tr("nothing to write: the configuration stays as it is"))
         return EX_OK
@@ -726,6 +725,19 @@ def _apply(args: argparse.Namespace, text: str, config: Config, items: list[Item
         return EX_FAILURE
     print(tr("wrote {path}", path=args.output))
     return EX_OK
+
+
+def _changing(
+    file: dict[str, object], values: dict[str, object | None]
+) -> dict[str, object | None]:
+    """The decided values that change a line: taking a changed default that the file does not
+    set leaves the key unset, and a value the file holds already stays, so that such answers
+    alone write no file and keep its comments (ADR 0036)."""
+    return {
+        key: value
+        for key, value in values.items()
+        if (key in file if value is None else key not in file or file[key] != value)
+    }
 
 
 def _version() -> str:

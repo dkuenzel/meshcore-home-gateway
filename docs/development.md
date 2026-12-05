@@ -167,6 +167,14 @@ The rules:
 * `tests/i18n_helpers.py` offers languages to a test: `speaking(monkeypatch, pseudo())` gives the
   pseudo-language `xx`, which marks every text (`‹…›`); `wide()`, `hostile()` and `percents()`
   give catalogs that would break a careless caller.
+* A document or event publishes codes, and every reader words them from the catalogs.
+  `tests/test_codes_and_texts.py` takes the value lists of the public-interface snapshot and
+  the program's lists it lacks, and fails for a list declared nowhere in it: declare a new one
+  with the dashboard macro or comparison that words it, or with why no reader does. Each code
+  then needs a branch whose texts every shipped catalog translates, and `config review --list`
+  and `doctor` a text for each of theirs. Codes built where they are published, with no list
+  (the `reason` of the `delivery` and `contact` events), are not checked: a new one needs its
+  branch, by hand, in each copy of the dashboard's `why` macro that words them.
 
 **The dashboard's template** (`src/meshcore_home_gateway/dashboard.yaml`) is YAML with a few
 lines of its own, which `dashboard.py` reads:
@@ -490,6 +498,13 @@ and the dashboard's template.
   growth nor a change ships in a patch. A release must contain the snapshot, so the releases
   after it are compared with it. Only these findings need a changelog entry: removing what no
   release had needs none.
+- A setting whose default differs from the one of the last release needs a `Default` of a later
+  version in the settings registry (`core/settings.py`), or the update review would never ask
+  an existing installation about it
+  ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)):
+  the snapshot records the version of each key's newest default (`since`, which nothing else
+  compares), and the release plan refuses a changed default whose `since` is not newer than
+  that release.
 - Once the changelog makes the next release a major one, further breaks pass; the log lists every
   break the release takes, and review gives each its own `**Breaking:**` entry.
 - A false alarm (something recorded that was never interface, or a fix that adds what was

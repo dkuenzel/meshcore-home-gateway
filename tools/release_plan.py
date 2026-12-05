@@ -16,14 +16,15 @@ tools/public_interface.py) with that of the last release, which the revision mus
 it removes or narrows needs a `**Breaking:**` entry or a `### Removed` section since then, what it
 adds or changes an entry that makes the next release at least a minor one
 (docs/development.md#compatibility); the changelog sections since the last release stay as
-tagged. A release is tagged COOLDOWN_S after the commit date of its version commit on main, a
-pre-release (a release candidate too) at once (SUP-001), on the last commit of its push, which
-CI ran on; without a cooldown, as while the repository was private, a release at once too. A
-release is tagged on its version commit, which must be the last commit of its push (as a squash
-merge is), since CI runs on that one only. release.yml publishes a release tag, also one pushed
-by hand, only on the version commit of main once it is due (`admit` asks `due` on main), and a
-pre-release only on a commit of main that carries its version (#84). It reads the commit, not the
-working tree.
+tagged; a setting whose default differs from the last release's needs a newer `Default` in the
+settings registry, whose version the snapshot records (ADR 0036). A release is tagged COOLDOWN_S
+after the commit date of its version commit on main, a pre-release (a release candidate too) at
+once (SUP-001), on the last commit of its push, which CI ran on; without a cooldown, as while the
+repository was private, a release at once too. A release is tagged on its version commit, which
+must be the last commit of its push (as a squash merge is), since CI runs on that one only.
+release.yml publishes a release tag, also one pushed by hand, only on the version commit of main
+once it is due (`admit` asks `due` on main), and a pre-release only on a commit of main that
+carries its version (#84). It reads the commit, not the working tree.
 Standard library only; git runs as a subprocess in the current directory.
 """
 
@@ -364,6 +365,13 @@ def interface(rev: str, releasing: Version | None = None) -> str:
             msg = f"{INTERFACE} at {at}: {exc}{hint}"
             raise PlanError(msg) from None
     found = comparator.unwaived(old, new, _waivers(rev, last))
+    if unmoved := _unmoved_defaults(old, new, last):
+        msg = (
+            f"a default differs from v{last}'s, but the settings registry has no Default for it"
+            f" after {last}: add one with the version that ships it (core/settings.py, ADR 0036),"
+            " so that the update review asks existing installations:"
+        )
+        raise PlanError(_listed(msg, unmoved))
     breaks = [str(f) for f in found if f.kind == comparator.BREAKING]
     change = kind(changelog, last)
     waiver = f'a false alarm is waived in {WAIVERS} under "{last}"'
@@ -386,6 +394,24 @@ def interface(rev: str, releasing: Version | None = None) -> str:
         )
         raise PlanError(_listed(msg, [str(f) for f in found]))
     return f"public interface: compatible with v{last}"
+
+
+def _unmoved_defaults(old: dict[str, Any], new: dict[str, Any], last: Version) -> list[str]:
+    """The settings whose default differs from the release `last`'s while the version of their
+    newest default in the settings registry (`since`, which the snapshot records) is not newer:
+    a default changed in place, which no update review would ask about (ADR 0036). A setting
+    outside the registry has no `since`."""
+    before, after = old.get("config", {}), new.get("config", {})
+    found = []
+    for key, record in sorted(after.items()):
+        since = record.get("since")
+        if key not in before or since is None:
+            continue
+        was, now = before[key].get("default"), record.get("default")
+        if was != now and Version.parse(since) <= last:
+            change = f"{json.dumps(was)} -> {json.dumps(now)}"
+            found.append(f"config > {key}: default {change}, its newest Default from {since}")
+    return found
 
 
 def _listed(head: str, findings: list[str]) -> str:

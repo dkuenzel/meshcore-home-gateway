@@ -845,12 +845,17 @@ files ([translations.md](translations.md#adding-a-language)).
   parameters, never prose, and each reader gives a code a text from the program's catalog: the
   dashboard, whose mapping macros rule 2 of the dashboard rules checks against the lists of codes
   ([development.md](development.md#translations)), the installer's review through
-  `config review --list`, and `doctor`. Such codes are `presence`, `position_state` and `motion`
-  ([ADR 0035](decisions/0035-the-companion-state-model.md)), the review's `kind`, `concern` and
-  `effect` and `airtime_burst_source`
+  `config review --list`, and `doctor`. Such codes are `presence`
+  ([ADR 0035](decisions/0035-the-companion-state-model.md); Home Assistant's tracker shows
+  `position_state` and `motion`), the review's `kind`, `concern` and `effect` and
+  `airtime_burst_source`
   ([ADR 0036](decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)), the
   `contact` event `position_cleared`, and the findings
-  ([ADR 0040](decisions/0040-findings-as-codes-where-the-household-is.md)).
+  ([ADR 0040](decisions/0040-findings-as-codes-where-the-household-is.md)). The guard of codes and
+  texts (`tests/test_codes_and_texts.py`) holds every list that the public-interface snapshot or
+  the program declares to its readers. Codes built where they are published, with no list of
+  their own (the `reason` of the `delivery` and `contact` events), have no guard until they get
+  one.
 * **Home Assistant.** Every name goes through `ha_name` (`msgctxt "home assistant"`); entity IDs,
   unique IDs, event types, options, attribute keys and units stay. The default device name
   `MeshCore radio` is translated whenever the setting equals it. `[homeassistant] language` is
