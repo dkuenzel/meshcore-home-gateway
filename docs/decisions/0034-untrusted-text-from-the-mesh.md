@@ -574,18 +574,30 @@ Revised before acceptance on 2026-12-01 (#179, #198, #199, #89, #115) and on 202
 
 * Amended on 2026-12-05 (#254): the scan that the *Confirmation* announces is
   `tests/test_untrusted_scan.py`. It feeds the corpus, with names at and over 31 bytes and bytes
-  that are no UTF-8, through the emulated radio and the bus to the whole service as `run` starts
-  it, with `clean_received` on, off, and on after a start without it. It reads every way out:
-  each message on the broker, the gateway's log records, what the gateway writes to the radio,
-  the history, the state file, the command line (`listen`, `contacts list`, `status`,
-  `enrolling`, `history export`, `probe`) and the dashboard's YAML; `WAYS_OUT` in the file names
-  what each may hold. Two ways out keep a text as it came, by rule: a draft's echo hands Home
-  Assistant's own text back to its field, and the press sends it canonical; a write that keeps a
-  record on the radio writes back the name the radio holds. The part in Home Assistant's contract
-  tests, the corpus as contacts in its device registry, is not written yet; the scan checks the
-  device names that the discovery carries.
+  that are no UTF-8, to the whole service as `run` starts it, with `clean_received` on, off, and
+  on after a start without it: through the emulated radio (contact records, adverts that rename
+  contacts, heard nodes, direct messages, channel texts that claim a name, commands, telemetry),
+  through the bus (texts to send, Homie's `send/set`, a draft and its press, *Add heard node*
+  during *Enrolling*) and through the command line (`send`, `contacts add`, `remove` and
+  `telemetry`, `advert`). It reads the ways out that `WAYS_OUT` in the file names, each with what
+  it may hold: each message on the broker, the gateway's log records, what the gateway writes to
+  the radio, the history, the state file, the lines of the command line and the dashboard's
+  YAML. What this record lets through is written out in the file, not taken from
+  `core.untrusted`, so that a wrong rule fails the scan as well as a sink that passes it by; a
+  name from the mesh is the one this record takes from the radio's 31 bytes. A draft's echo keeps
+  a text as it came, by rule: it hands Home Assistant's own text back to its field, and the press
+  sends it canonical. The write of a protected contact's favourite flag writes back the name the
+  radio holds. The part in Home Assistant's contract tests, the corpus as contacts in its device
+  registry, is not written yet and remains part of #254; the scan checks the device names that
+  the discovery carries.
 * Amended on 2026-12-05 (#254): Homie's `$name` never starts with U+FEFF, also with `false`.
-  The scan found a contact's name kept as it came that started with one: Homie wants UTF-8
-  without a byte order mark, and a reader takes such a first character for one, drops it or
-  refuses the message. The node's name goes without it; one further on stays a character of the
-  name (`tests/test_homie.py::test_a_nodes_name_never_starts_with_a_byte_order_mark`).
+  The scan found a contact's name kept as it came that started with one, which a reader takes
+  for a byte order mark. Homie 5.0.0 forbids one; 4.0.0, which the gateway announces, asks for
+  UTF-8 only, so the *Decision Drivers* should read "Homie requires UTF-8, and 5.0.0 no byte order
+  mark". The node's name goes without it; one further on stays a character of the name
+  (`tests/test_homie.py::test_a_nodes_name_never_starts_with_a_byte_order_mark`). The echo on
+  `<key>/send` of a text taken on `send/set` went back as it came, control characters and all.
+  Homie 4.0.0 asks for "the assigned and processed payload", so it is now the text composed and
+  canonical, as every send takes it whatever `clean_received` says, before `ascii_only` and the
+  cut to the radio's limit; a payload that is no UTF-8, which the outbox refuses, has none
+  (`tests/test_homie.py::test_send_set_echoes_the_text_composed_and_canonical`).

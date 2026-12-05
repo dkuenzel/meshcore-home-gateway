@@ -269,9 +269,9 @@ def test_a_node_whose_name_shows_nothing_is_named_by_its_key(name: str | None) -
     ],
 )
 def test_a_nodes_name_never_starts_with_a_byte_order_mark(name: str, shown: bytes) -> None:
-    """#254: Homie wants UTF-8 without a byte order mark, and a name kept as it came
-    (`clean_received = false`) may start with U+FEFF, which a reader takes for one: `$name` goes
-    without it. One further on is a character of the name."""
+    """#254: a name kept as it came (`clean_received = false`) may start with U+FEFF, which a
+    reader takes for a byte order mark, which Homie 5.0.0 forbids: `$name` goes without it. One
+    further on is a character of the name."""
     recorder = Recorder()
     started(recorder)
     contact(recorder.device, BOB, name)
@@ -567,6 +567,33 @@ def test_send_set_hands_the_text_over_as_contacts_send_and_echoes_it() -> None:
         device.message(topic, b"no", False)
     assert len(recorder.sent) == 2
     assert recorder.take() == []
+
+
+@pytest.mark.parametrize(
+    ("payload", "echo"),
+    [
+        (b"hello", b"hello"),
+        ("\ufeff\x1b[2JAl\u202eice\x00 ".encode(), b"[2JAlice"),
+        ("Cafe\u0301 \U000e0041\U000e0042".encode(), "Caf\u00e9".encode()),
+        (b"\xff\xfe", None),
+    ],
+)
+def test_send_set_echoes_the_text_composed_and_canonical(
+    payload: bytes, echo: bytes | None
+) -> None:
+    """#254: Homie 4.0.0 asks the device to reflect "the assigned and processed payload": the
+    text composed and canonical (ADR 0034), as every send takes it whatever `clean_received`
+    says, before `ascii_only` and the cut. A payload that is no UTF-8, which the outbox refuses,
+    is not reflected: Homie's payloads are UTF-8."""
+    recorder = Recorder()
+    device = recorder.device
+    started(recorder)
+    contact(device, ALICE, "Alice")
+    recorder.timers.fire()
+    recorder.take()
+    device.message(f"{BASE}/{ALICE}/send/set", payload, False)
+    assert recorder.sent == [SendRequest(ALICE, payload, False, contact=True)]
+    assert recorder.take() == ([] if echo is None else [(f"{BASE}/{ALICE}/send", echo, False)])
 
 
 class FakePaho:

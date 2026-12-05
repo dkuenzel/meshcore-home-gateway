@@ -29,6 +29,7 @@ from typing import Any
 from meshcore_home_gateway.core.companion import POSITION_STATES, PRESENCES
 from meshcore_home_gateway.core.contacts import shows_a_name
 from meshcore_home_gateway.core.telemetry import STATES
+from meshcore_home_gateway.core.text import taken_text
 from meshcore_home_gateway.mqtt.retained import Cancellable
 from meshcore_home_gateway.mqtt.topics import Topics
 from meshcore_home_gateway.ports import SendRequest
@@ -198,8 +199,9 @@ class HomieDevice:
 
     def message(self, topic: str, payload: bytes, retained: bool) -> None:
         """A message on `<node>/send/set`: a text for that companion, refused as on
-        `contacts/<key>/send` (a retained one, one too long); the echo Homie asks for. None is
-        taken once the gateway's bus stops, nor while the device is not online."""
+        `contacts/<key>/send` (a retained one, one too long); the echo Homie asks for: the text
+        composed and canonical, none for a payload that is no UTF-8. None is taken once the
+        gateway's bus stops, nor while the device is not online."""
         if self._stopping:
             log.info("Homie: the gateway stops; message dropped")
             return
@@ -218,8 +220,15 @@ class HomieDevice:
             log.info("Homie: %s is no companion's node; message dropped", key[:12] or "''")
             return
         self._send(SendRequest(key, payload, retained, contact=True))
-        if not retained:
-            self._publish(f"{self.base}/{key}/send", payload, False)
+        if retained:
+            return
+        try:
+            text = payload.decode("utf-8")
+        except UnicodeDecodeError:  # refused (`invalid_utf8`); Homie's payloads are UTF-8
+            return
+        # Homie 4.0.0 reflects "the assigned and processed payload": composed and canonical as
+        # every send takes it, whatever `clean_received` says (#254)
+        self._publish(f"{self.base}/{key}/send", taken_text(text).encode(), False)
 
     # --- internals -------------------------------------------------------------------------------
 
@@ -319,8 +328,8 @@ class HomieDevice:
 
     def _node(self, key: str) -> None:
         document, names = self._documents[key], self._properties(key)
-        # as the device in Home Assistant (#137); UTF-8 without a byte order mark, which a name
-        # kept as it came may start with (#254)
+        # as the device in Home Assistant (#137); not starting with U+FEFF, which a name kept as
+        # it came may, and a reader takes for a byte order mark (Homie 5.0.0 forbids one, #254)
         name = str(document.get("name") or "").lstrip("\ufeff")
         self._put(f"{key}/$name", (name if shows_a_name(name) else key[:12]).encode())
         self._put(f"{key}/$type", str(document.get("type") or "").encode())

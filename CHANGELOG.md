@@ -11,9 +11,14 @@ format, the command line and Home Assistant discovery are public interfaces
 ### Fixed
 
 - Homie: with `[messages] clean_received = false`, a contact whose name starts with U+FEFF gave
-  its node a `$name` that starts with a byte order mark, which the Homie convention forbids and a
-  reader may drop or refuse. `$name` now goes without it; one further on stays a character of the
-  name (#254).
+  its node a `$name` that starts with it, which a reader takes for a byte order mark: Homie 5.0.0
+  forbids one, and 4.0.0, which the gateway announces, asks for UTF-8. `$name` now goes without
+  it; one further on stays a character of the name (#254).
+- Homie: the echo on `<key>/send` of a text taken on `send/set` was the payload as it came,
+  control and direction characters too. Homie 4.0.0 asks for "the assigned and processed
+  payload": the echo is now the text composed and canonical, as every send takes it whatever
+  `clean_received` says, before `ascii_only` and the cut to the radio's limit. A payload that is
+  no UTF-8, which the gateway refuses, has none (#254).
 
 ## [2.3.0a4] - 2026-12-05
 
