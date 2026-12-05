@@ -3473,6 +3473,7 @@
    ],
    "contact:request": [
     "add",
+    "enrolling",
     "remove",
     "telemetry"
    ],

@@ -660,8 +660,8 @@ async def _published(tmp: Path) -> tuple[_Paho, _Paho]:
     # (HOLD_S, here 0) ends: the device with the gateway's node alone
     await asyncio.sleep(0.01)
     store = JsonStateFile(tmp / "state.json")
-    # an Enrolling window open, with a device added during it (ADR 0038)
-    EnrollingRecord(store).put(Stored(started_at=T - 60, until=T + 1740, added=((KEY_N, T - 30),)))
+    # an Enrolling window open, with a device added during it (ADR 0038), a contact throughout
+    EnrollingRecord(store).put(Stored(started_at=T - 60, until=T + 1740, added=((KEY, T - 30),)))
     records = ContactDeviceRecords(store)
     devices = ContactDevices(config, topics, bus, records, wall_clock=lambda: T)
     bridge = gateway(
@@ -790,6 +790,9 @@ async def _published(tmp: Path) -> tuple[_Paho, _Paho]:
     for state in (b"off", b"on"):  # excluded, included
         bridge._contacts.accept(ContactRequest("telemetry", state, retained=False, key=KEY))
     bridge._contacts.accept(ContactRequest("telemetry", b"off", retained=True, key=KEY))  # refused
+    # an add whose result came during the window: the device included, with the request
+    # `enrolling` (ADR 0038)
+    bridge._contacts._enrolled(Job("add", KEY, "id", "key", "Alice"))
     # an advert request as any client publishes it, refused without a radio; an advert sent and
     # one the radio refused, as the worker reports them, of a request (ADR 0033) and of each of
     # the gateway's own (ADR 0038)
