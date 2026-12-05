@@ -65,6 +65,17 @@ format, the command line and Home Assistant discovery are public interfaces
   its recorder stores the attributes, the names of the devices added among them, with every
   change of the window; the guide gives the exclusion
   ([Enrolling](docs/home-assistant.md#enrolling), [privacy](docs/home-assistant.md#privacy)).
+  The dashboard's *Contacts* has the part *Enrolling a new device* under *Add or remove*: the
+  switch and *30 minutes more*, until when it is on, and the steps with their state: this home's
+  adverts (the last, the next, or why it waits, in words, and how many of the cap went in 24
+  hours) and, on the new device, adding this home, comparing the first digits of its key, allowing
+  it telemetry and pressing *Advert*; while it is on, the nodes heard since it was switched on,
+  each with whether its adverts carry its position, and how to add one; and each device added,
+  whether it was heard since and what asking for its position and battery found, "asked, no
+  answer yet" with what to check on the device. A radio that adds contacts by itself, and
+  `radio_controls` or `controls` off, show as a line instead; a new radio key shows as a warning
+  above it. *Settings* says that *Advert button in Home Assistant* covers Enrolling too. Make the
+  dashboard again after the update ([Dashboard](docs/home-assistant.md#dashboard)).
 
 ### Changed
 

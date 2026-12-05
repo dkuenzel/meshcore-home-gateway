@@ -721,3 +721,16 @@ recommended:
   that the document does not change at every request. `added_total` counts in memory the devices
   added during the window that are still contacts, also beyond the 16 listed; after a restart it
   counts those listed.
+  The dashboard's block is the part *Enrolling a new device* under *Add or remove*, above *Add a
+  contact*, so that the nodes it lists stand right above the list and the field that add them; the
+  line of `radio_key_changed` is its first card, above the switch. With `heard_nodes = "keys"` the
+  `nodes` document has no names, times or position flags, so the block lists none of the window's
+  nodes and points to *Add heard node*, where they come first by their digits; with `"off"` it
+  points to *Add contact (key or link)*. It lists no look-alike, as *Add heard node* offers none,
+  and at most 10 nodes, with how many more; their names, from *Nodes heard*, pass `m()` as the
+  added devices' do (B4). "asked, no answer yet" is a device whose `telemetry_state` is still
+  `waiting` with an `asked_at`; any other state reads as on a chat page. The last advert shows
+  only from 10 minutes before the window's start, as a clock time of another day would mislead,
+  and the cap is `adverts_max_24h`, not a number of the dashboard. With `radio_controls` or
+  `controls` off the switch is unavailable and Home Assistant keeps none of its attributes, so its
+  row goes and the block says so in place of the steps.

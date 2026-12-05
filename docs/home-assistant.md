@@ -517,8 +517,8 @@ stopped counts.
 While the window is open:
 
 1. On the new device, add this home from the nodes its MeshCore app heard. Compare the first
-   digits of the key with those the dashboard shows under *Let someone add this home*: anyone in
-   range can advertise a node of the same name.
+   digits of the key with those the dashboard shows under *Enrolling a new device* and *Let
+   someone add this home*: anyone in range can advertise a node of the same name.
 2. In Home Assistant, *Add heard node* offers the nodes heard since the window opened first,
    newest first ([Adding and removing contacts](#adding-and-removing-contacts)). Compare the
    digits with the device's screen and pick it. With `[contacts] heard_nodes = "keys"` they come
@@ -530,6 +530,10 @@ While the window is open:
    the device, allow this home telemetry ([companions.md](companions.md)), then press *Advert*:
    until the window ends, each advert of a device that has not answered yet makes the gateway
    ask it again at once, within its 4 floods an hour.
+
+On the dashboard, *Contacts* has these steps under *Add or remove*, in the part *Enrolling a new
+device*, with the switch, *30 minutes more*, the state of each step, the nodes heard since the
+window opened and the devices added ([Dashboard](#dashboard)).
 
 The switch's attributes are the `enrolling` document
 ([mqtt-api.md](mqtt-api.md#enrolling-advertsend-with-enrolling-and-enrolling)), its `state`
@@ -549,7 +553,8 @@ The switch does not wait for the radio: a window opened while the radio is away 
 it is back. A radio that adds contacts by itself (the firmware's default, which the managed
 profile turns off, and which `[radio.profile] manage = "observe"` may leave on) puts the new
 device on its table without a request: it is not offered in *Add heard node*, not listed in
-`added` and not asked; switch its *Telemetry* on by hand.
+`added` and not asked; switch its *Telemetry* on by hand. The dashboard says so in place of the
+lists and names the administrator, as telemetry pauses then (`auto_add`).
 
 After the radio got a new name, the gateway sends one advert by itself, so that the companions
 that have this home as a contact take it (`source` `new_name`). It follows the managed profile
@@ -1050,7 +1055,24 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
   for its position and battery and how it answers, in the words of a chat's page; *Sensors*, the
   readings of the contacts that report some; *Ask for position and battery*, a switch for each
   person, and for each sensor asked for readings (`[telemetry] ask_types`); *Add or remove*:
-  *Add at once: pick a node heard nearby* and *Add by key or contact link* (paste it, then tap
+  first *Enrolling a new device* ([Enrolling](#enrolling)), with a warning above it while the
+  radio has a new key (`radio_key_changed`, with its first 12 digits): the switch *Enrolling*, and
+  *30 minutes more* with *Extend* while the window can still grow; until when it is on and how
+  long *30 minutes more* can keep it on; the steps, each with its state: this home announcing
+  itself (the window's last advert, why the next one waits, in words, from when it may go, and how
+  many adverts of the most in any 24 hours went), and on the new device adding this home, with
+  the first digits of the radio's key to compare, allowing it telemetry and pressing *Advert*;
+  while it is on, the nodes heard since it was switched on, newest first, each by the digits of its
+  label, its name and whether its adverts carry its position, ten of them and how many more, no
+  look-alike, and how to add the new device with the controls below it (with `heard_nodes` `keys`
+  or `off` a line that points to them instead); and the devices added during the window, or the
+  last one, each by its name with whether it was heard since and what asking for its position and
+  battery found, "asked, no answer yet" with what to check on the device for one asked without an
+  answer, told from "not asked yet". A radio that adds contacts by itself shows as a warning that
+  names the administrator in place of the lists; with `radio_controls` or `controls` off a blue
+  line says so in place of the switch and the steps, and its help leaves out that everyone here
+  can switch it on. Then *Add at once: pick a node heard nearby* and *Add by key or contact link*
+  (paste it, then tap
   Return), the result of the last request below them, which names a node whose name shows nothing by
   the first 12 digits of its key, the QR code of the gateway under *Let someone add this home*
   ([above](#adding-and-removing-contacts)), and below it *Advert to radios nearby* with *Send* while
@@ -1104,7 +1126,8 @@ it, every page but a chat's and *Help* ends in *What this view is for*, which li
 * *Settings*: what your administrator set, read only, from the gateway's *Configuration*: chats
   and messages, privacy, contacts and Home Assistant, the radio and airtime, each setting with its
   section and key of the configuration file, such as `[messages]` `truncate`, among them *Advert
-  button in Home Assistant* (off with `radio_controls` or `controls` off) and *Where a silent
+  button in Home Assistant*, which covers *Enrolling* too (off with `radio_controls` or `controls`
+  off), and *Where a silent
   device was last* (how many days the map shows it, as on *Map*); and the versions of the
   dashboard, the gateway and the radio, with the *Daily check for a new version* (`[updates]`
   `check`) and, while the check found one (*Gateway update* is on), the *Newer version*; its fold
