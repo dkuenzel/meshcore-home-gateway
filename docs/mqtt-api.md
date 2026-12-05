@@ -956,7 +956,7 @@ Requests go to `homeassistant/draft/<kind>/<chat>/request`:
 
 | Payload | What the gateway does |
 | --- | --- |
-| `{"text": "…"}` | The text becomes the draft and is published back: at once, then at most once every 0.2 seconds per chat, the last text of a burst after the pause. |
+| `{"text": "…"}` | The text becomes the draft and is published back as it was written, whatever `clean_received` says, since it is Home Assistant's own text and not text from the mesh ([ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md#amendments)): at once, then at most once every 0.2 seconds per chat, the last text of a burst after the pause. |
 | `{"send": true}` | The draft is sent as a request on `send/<alias>` or `contacts/<key>/send` would be, with the same checks, queue, history and `delivery` events. When it is `queued`, the draft is emptied at once. When it is `rejected` or a `duplicate`, the draft stays, to be changed. |
 
 Home Assistant publishes both at QoS 0 on that one topic, so the broker keeps their order, and a

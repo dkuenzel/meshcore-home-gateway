@@ -40,8 +40,8 @@ its names, and fails when the two differ. The command line's other commands prin
 text from the mesh. Not read here:
 
 * Home Assistant's device registry, which takes the device names that the discovery here
-  carries, and the frontend's Markdown pipeline, which `make ha-markdown` runs on every card with
-  the contract tests' own hostile names (ADR 0034): both need Home Assistant;
+  carries (#297), and the frontend's Markdown pipeline, which `make ha-markdown` runs on every
+  card with the contract tests' own hostile names (ADR 0034): both need Home Assistant;
 * the real firmware: the emulated radio answers as companion-v1.18.0's source says, and hands
   over any bytes, as the firmware checks no UTF-8 (ADR 0034).
 """
@@ -156,7 +156,10 @@ HOMIE_SENT: list[bytes] = [
     LONG_SENT.encode(),
 ]
 CLI_SENT = "\x1b]8;;https://example.org/\x07link\x1b]8;;\x07 \u2066sent\u2069"
+# a draft, Home Assistant's own text and not text from the mesh: its echo hands it back as it was
+# written, the press sends it canonical (ADR 0034, amended); the echoes a draft topic may carry
 DRAFT = "\x1b[2JAl\u202eice\u200b\u200b, a draft"
+ECHOES = ({"text": ""}, {"text": DRAFT})
 LINK_NAME = "\u202eecilA\x1b[2J\U000e0041"
 LINK_KEY = "e1" * 32
 # a contact card, the hex of an advert: its name's bytes hold an escape, an override, a byte that
@@ -342,11 +345,11 @@ WAYS_OUT = {
     "mqtt": "every message on the broker: the gateway's documents and events, Home Assistant's "
     "discovery and its drafts, Homie. Always: an ASCII topic, UTF-8, JSON that parses strictly, "
     "no byte order mark, no lone surrogate, the labels of *Add heard node* lines, names from the "
-    "mesh in 31 bytes, a text sent canonical and Homie's echo of `send/set` too. On: every string "
-    "canonical, but a draft's echo, which hands Home Assistant's text back to its field as it was "
-    "written (drafts.py): an exception that waits for the maintainer's decision (#254); the "
-    "press sends the draft canonical. Off: names and received texts as they came; a contact's "
-    "device name that keeps a direction override ends with its key's first digits",
+    "mesh in 31 bytes, a text sent canonical and Homie's echo of `send/set` too, a draft's echo "
+    "only a text Home Assistant wrote, as it was written (drafts.py): Home Assistant's own text, "
+    "not text from the mesh, which the record is about; the press sends it canonical. On: every "
+    "string canonical, a draft's echo aside. Off: names and received texts as they came; a "
+    "contact's device name that keeps a direction override ends with its key's first digits",
     "names": "the contacts' documents, the heard nodes' events and the refused commands name "
     "each key as the record takes its name from the radio: its 31 bytes, without a sequence cut "
     "at the end, canonical with the setting",
@@ -439,7 +442,8 @@ def configuration(path: Path, broker: Broker, port: int, *, clean: bool) -> Conf
 def broker(tmp_path: Path) -> Iterator[Broker]:
     """A broker that keeps every message for a client that reads more slowly than the gateway
     writes: mosquitto drops what a client has not taken beyond 1000 by default, and Homie
-    describes the corpus in thousands of messages at once. A message lost so would go unread."""
+    describes the corpus in thousands of messages at once (#298). A message lost so would go
+    unread."""
     if SKIP_BROKER:
         pytest.skip("MESHCORE_HOME_GATEWAY_SKIP_BROKER_TESTS=1")
     port = free_port()
@@ -894,6 +898,8 @@ def mqtt_leaks(messages: list[tuple[str, bytes, bool]], *, clean: bool) -> list[
             continue
         where = topic.rsplit("/", 1)[-1]
         echo = topic.startswith(f"{NODE}/homeassistant/draft/")
+        if echo and value not in ECHOES:
+            leaks.append(f"{topic}: a draft Home Assistant did not write: {value!r}")
         for under, text in strings(value, where):
             # `prepare_text`, always: a text the gateway sends, and Homie's echo of it
             sent = (topic == f"{NODE}/delivery" and under == "text") or HOMIE_ECHO.fullmatch(topic)

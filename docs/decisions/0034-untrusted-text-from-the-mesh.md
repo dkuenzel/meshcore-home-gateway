@@ -591,11 +591,16 @@ Revised before acceptance on 2026-12-01 (#179, #198, #199, #89, #115) and on 202
   that passes it by. The expected names take `cut_utf8`, `canonical_name` and `contact_name` from
   the module, and a line the joiners `kept_in_line` names; the written-out rules check what they
   give. The write of a protected contact's favourite flag writes back the name the radio holds.
-  One exception narrows the *Confirmation*'s "every payload" until the maintainer decides it under
-  #254: a draft's echo (`homeassistant/draft/<kind>/<id>`) hands Home Assistant's text back to its
-  field as it was written, also with `true`; the press sends it canonical. The part in Home
-  Assistant's contract tests, the corpus as contacts in its device registry, is not written yet
-  and remains part of #254; the scan checks the device names that the discovery carries.
+  A draft's echo (`homeassistant/draft/<kind>/<id>`) hands Home Assistant's text back to its
+  field as it was written, also with `true`, and keeps doing so (the maintainer's decision of
+  2026-12-05). The draft is Home Assistant's own text, typed by a person or written by an
+  automation, not text from the mesh, which this record is about. The press makes it canonical
+  before anything goes to the radio, and an echo made canonical would change the field under the
+  person's hands while they type. So the *Confirmation*'s "every payload" reads "every payload
+  that carries text from the mesh". The scan checks that a draft's echo holds only a text Home
+  Assistant wrote, as written. The part in Home Assistant's contract tests, the corpus as
+  contacts in its device registry, is not written yet: #297 carries it. The scan checks the
+  device names that the discovery carries.
 * Amended on 2026-12-05 (#254): Homie's `$name` never starts with U+FEFF, also with `false`.
   The scan found a contact's name kept as it came that started with one, which a reader takes
   for a byte order mark. Homie 5.0.0 forbids one; 4.0.0, which the gateway announces, asks for
