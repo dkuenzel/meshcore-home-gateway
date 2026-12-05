@@ -184,6 +184,75 @@ def test_the_docs_table_of_recommendations_is_current() -> None:
     assert "| `[airtime] burst_s` | derived | gateway | `10.0` (2.0.0), derived (2.3.0) |" in text
 
 
+UNRELEASED = "Unreleased"
+
+
+def _sections(changelog: str) -> dict[str, str]:
+    """The changelog's sections by version, newest first; `[Unreleased]` by its name."""
+    parts = re.split(r"^## \[([^\]]+)\][^\n]*$", changelog, flags=re.MULTILINE)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+def _of(release: str, sections: dict[str, str]) -> list[str]:
+    """The sections that ship `release` (X.Y.Z), oldest first: its pre-releases and itself, and
+    `[Unreleased]` until its own section is there."""
+    names = [
+        n for n in sections if n != UNRELEASED and settings.version(n) == settings.version(release)
+    ]
+    if release not in sections and UNRELEASED in sections:
+        names.insert(0, UNRELEASED)
+    return names[::-1]
+
+
+def unnamed(changelog: str, registry: tuple[settings.Key, ...] = REGISTRY) -> list[str]:
+    """What the changelog does not name where it shipped (#255): a changed default, in the
+    section of the pre-release that brought it (`pre`), else in its release's first section; a
+    recommendation of a version after the first the review serves, in a section of its release.
+    A key is named as configuration.md writes it, `[messages] clean_received`."""
+    sections = _sections(changelog)
+    found = []
+    for key in registry:
+        changes = [d for i, d in enumerate(key.defaults) if i > 0 or d.before is not SAME]
+        for entry in changes:
+            if entry.pre is None:
+                where = _of(entry.since, sections)[:1]
+            else:
+                where = [entry.pre if entry.pre in sections else UNRELEASED]
+            if not any(key.written in sections[n] for n in where):
+                found.append(f"{key.written}: its default of {entry.since} in {where}")
+        recommended = key.recommended
+        if recommended is not None and recommended.since != settings.FIRST:
+            where = _of(recommended.since, sections)
+            if not any(key.written in sections[n] for n in where):
+                found.append(f"{key.written}: its recommendation of {recommended.since} in {where}")
+    return found
+
+
+def test_the_changelog_names_each_changed_default_and_recommendation_where_it_shipped() -> None:
+    """ADR 0036 (#255): the section of a release names every key whose default or
+    recommendation changes in it, as an administrator reads it before the update; a changed
+    default in the pre-release that brought it, so that a `Default` without its `pre` (the
+    review would take it for one every pre-release had) shows too."""
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert unnamed(changelog) == []
+    # the update check came with 2.3.0a3: its key left out of that section, or its `pre`
+    third = changelog.split("## [2.3.0a3]")[1].split("## [2.3.0a2]")[0]
+    hidden = changelog.replace(third, third.replace("[updates] check", "the check"))
+    assert unnamed(hidden) == ["[updates] check: its default of 2.3.0 in ['2.3.0a3']"]
+    check = settings.KEYS["updates.check"]
+    early = dataclasses.replace(check, defaults=(dataclasses.replace(check.defaults[0], pre=None),))
+    registry = tuple(early if k is check else k for k in REGISTRY)
+    assert unnamed(changelog, registry) == ["[updates] check: its default of 2.3.0 in ['2.3.0a1']"]
+    # a recommendation of 2.4.0 while [Unreleased] does not name it
+    recommended = settings.KEYS["messages.publish_channels"].recommended
+    assert recommended is not None
+    later = dataclasses.replace(recommended, since="2.4.0")
+    channels = dataclasses.replace(settings.KEYS["messages.publish_channels"], recommended=later)
+    assert unnamed(
+        changelog.replace("[messages] publish_channels", "publish_channels"), (channels,)
+    ) == ["[messages] publish_channels: its recommendation of 2.4.0 in ['Unreleased']"]
+
+
 def test_the_snapshot_records_the_version_of_each_newest_default() -> None:
     """The release plan refuses a default that differs from the last release's while its newest
     `Default` is not newer (#255): it reads that version from the public-interface snapshot,
