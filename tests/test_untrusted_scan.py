@@ -47,7 +47,8 @@ text from the mesh. Not read here:
   19, `tests/test_dashboard.py`). The contract tests render hostile names and texts of their
   own in every card, which `make ha-markdown` runs through the frontend's Markdown pipeline
   (`home-assistant/tests/test_dashboard.py`), and the corpus's names in the *Enrolling* block
-  (`home-assistant/tests/test_enrolling.py`); no test renders the whole corpus in every card;
+  (`home-assistant/tests/test_enrolling.py`); no test renders the whole corpus in every card yet
+  (#301);
 * the real firmware: the emulated radio answers as companion-v1.18.0's source says, and hands
   over any bytes, as the firmware checks no UTF-8 (ADR 0034).
 """

@@ -608,7 +608,7 @@ Revised before acceptance on 2026-12-01 (#179, #198, #199, #89, #115) and on 202
   module's class (rule 19). The contract tests render hostile names and texts of their own in
   every card, which `make ha-markdown` runs through the frontend's Markdown pipeline, and the
   corpus's names in the *Enrolling* block (`home-assistant/tests/test_enrolling.py`). No test
-  renders the whole corpus in every card.
+  renders the whole corpus in every card yet: #301 carries it.
 * Amended on 2026-12-05 (#254): Homie's `$name` never starts with U+FEFF, also with `false`.
   The scan found a contact's name kept as it came that started with one, which a reader takes
   for a byte order mark. Homie 5.0.0 forbids one; 4.0.0, which the gateway announces, asks for
