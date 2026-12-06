@@ -1973,6 +1973,27 @@ def test_an_emulated_advert_of_a_contact_updates_its_record_as_the_firmware_does
     run(radio, scenario)
 
 
+def test_an_emulated_contact_keeps_the_name_bytes_its_last_write_brought() -> None:
+    """The firmware stores the name's bytes a write brings and checks no UTF-8
+    (MyMesh.cpp:194-217): a contact whose name came as bytes that are not UTF-8 keeps them when
+    they are written back, and a write of another name reads back that name, not the old bytes."""
+    raw = EmulatedContact(bytes.fromhex("d1" * 32), "", raw_name=b"Old\xffname")
+    radio = EmulatedRadio(contacts=[raw])
+    held = radio.contacts[0]
+
+    async def scenario(session: CompanionSession, _: asyncio.Queue[RadioEvent]) -> None:
+        await session.start(fetch_messages=False)
+        record = session.contact_records[raw.public_key.hex()]
+        await session.write_contact(codec.add_update_contact(record, record.flags))
+        assert held.record()[100:132].rstrip(b"\x00") == b"Old\xffname"
+        await session.write_contact(codec.new_contact(raw.public_key, "New", 0))
+        assert held.record()[100:132].rstrip(b"\x00") == b"New"
+        await session.refresh_contacts()
+        assert session.contact_records[raw.public_key.hex()].name == "New"
+
+    run(radio, scenario)
+
+
 def test_an_emulated_advert_of_a_node_not_added_comes_with_the_record_it_made() -> None:
     """NEW_ADVERT carries a record made from this advert alone: lat/lon only with the flag, its
     time, no path, no flags; also for an older advert. The radio does not add the node

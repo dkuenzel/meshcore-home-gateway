@@ -49,6 +49,9 @@ HOSTILE = [
     "\u200d\u200d\u200d",
     " \ufe0f\ufe0f",
     "a\ufe0f\ufe0f\ufe0f",
+    "a\ufe0f\u0301\ufe0f",  # a second selector after a mark: one per base
+    # a selector after the tags of a flag (England's), 31 bytes
+    "\U0001f3f4\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f\ufe0f",
     "\u3164",
     "\u2800\u2800\u2800",
     "a\u00a0\u00a0\u3000\u2002b",
@@ -68,6 +71,23 @@ HOSTILE = [
     "\x7f\x80\x9f",
     "\ufff9annot\ufffb",
     "\u2065\ufff0\U000e0002",
+    "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069x",  # the nine of UAX #9
+    "\u200e\u200f\u061cx\u061c\u061c",  # runs of direction marks
+    "a\u2060\u2060\u2060b\u180e\u180e",  # word joiners, Mongolian vowel separators
+    "x\u034f\u034f\U000e0100",  # grapheme joiners, an ideographic selector after a letter
+    "\x9b31mred\x9b0m",  # the 8-bit control sequence introducer
+    "\x1b]8;;https://example.org/\x07link\x1b]8;;\x07",  # a terminal's hyperlink
+    "\u0392\u03bfb",  # Greek capital beta and small omicron: reads as Bob
+]
+
+# names at and over the radio's 31 bytes (#199): a record or an advert holds the first 31, so
+# the cut falls inside a letter, an emoji sequence, a run of marks or a direction override
+LONG = [
+    "\u00c4" * 15 + "x",  # 31 bytes
+    "\u00c4" * 16,
+    "abcdefghijklmnopqrstuvwxyz\u200d\U0001f466",
+    "x" + "\u0301" * 20,
+    "a" * 29 + "\u202e",
 ]
 
 # what the radio may hand over: not UTF-8, cut inside a sequence, NUL inside

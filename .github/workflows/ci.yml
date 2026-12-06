@@ -21,7 +21,9 @@ jobs:
   test:
     name: test (Python ${{ matrix.python }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # the slowest, Python 3.11 under coverage, took up to 14.5 minutes before the scan of
+    # untrusted text added about 70 s to it (docs/testing.md)
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
