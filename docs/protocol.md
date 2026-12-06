@@ -468,10 +468,11 @@ fail when one does not:
   was too long for a frame; a log can come without its push (3 frames queued), or neither (4)
   *(inferred)*.
 * **An advert and its push.** With a receive delay above 0 (only `SET_TUNING_PARAMS` raises it,
-  the default is 0), a flood is handled up to 32 s after its log, at the start of a later pass, so
-  other frames can come between an advert's log and its push (`src/Dispatcher.cpp:11, 138-145,
-  238-256`). An advert whose raw packet does not fit a frame (path longer than 71 bytes minus the
-  app data, 67 with transport codes) is not logged at all (`MyMesh.cpp:291-302`).
+  the default is 0), a flood whose computed delay is 50 ms or more is handled up to 32 s after its
+  log, at the start of a later pass, so other frames can come between an advert's log and its push
+  (`src/Dispatcher.cpp:11, 138-145, 238-257`, `MyMesh.cpp:273-276`). An advert whose raw packet
+  does not fit a frame (path longer than 71 bytes minus the app data, 67 with transport codes) is
+  not logged at all (`MyMesh.cpp:291-302`).
 * **`EXPORT_CONTACT` (17) is not used.** With a key it returns the radio's stored copy of the
   contact's advert, read into a 177-byte frame buffer (`MyMesh.cpp:1398-1405`, `MyMesh.h:268-269`);
   an ESP32 or RP2040 radio reads up to 255 bytes there
