@@ -8,6 +8,26 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+## [2.3.0rc1] - 2026-12-06
+
+The first release candidate of 2.3.0: the program of 2.3.0a4 and, since then, the versioned
+answer of the settings review (#281,
+[ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md#amendments)),
+the restore at a start that brings back no value an exclusion or a removal withdrew and never a
+held fix as current (#278,
+[ADR 0035](docs/decisions/0035-the-companion-state-model.md#amendments)), and two fixes of Homie
+that the end-to-end scan of text from the mesh found (#254,
+[ADR 0034](docs/decisions/0034-untrusted-text-from-the-mesh.md#amendments)). The release check
+of 2.3.0 runs with it; it has had none yet.
+
+For the administrator: update with the installer's `--update`; the dashboard and the
+configuration stay as in 2.3.0a4. `config review` now prints its answer lines with the version
+of their question, `review.KEY=WORD@X.Y.Z`; an answers file that holds such a line is refused by
+the programs of 2.3.0a4 and earlier, so a roll back to one of them needs the line without the
+version ([deployment.md](docs/deployment.md#unattended-installation)). At the first start after
+the update, a contact that 2.3.0a4 saved with a fix held, or right after a move, may show no
+position from telemetry until its next answer, which is published at once.
+
 ### Added
 
 - `meshcore-home-gateway config review` prints each item's answer lines with the version of its
