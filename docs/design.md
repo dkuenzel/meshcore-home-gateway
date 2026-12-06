@@ -1017,8 +1017,9 @@ it does not clean the meaning.
 module and the codec, and each rule has a test named in the record's *Confirmation*. The Home
 Assistant contract tests render hostile names and texts of their own in every card, and the check of
 the frontend's Markdown pipeline, which CI runs for every pinned Home Assistant series, reads those
-cards (§10). A scan of every publication on the emulated radio fed from the corpus, which catches a
-sink that leaks what a rule drops, is tracked in #254.
+cards (§10). An end-to-end scan (`tests/test_untrusted_scan.py`) feeds the corpus through the
+emulated radio, the bus and the command line to the whole service, and reads the ways out it names
+for a sink that leaks what a rule drops (#254).
 
 ## 7 Security
 

@@ -569,3 +569,54 @@ Revisit when:
 
 Revised before acceptance on 2026-12-01 (#179, #198, #199, #89, #115) and on 2026-12-04 (#179,
 #199, #176), and accepted on 2026-12-04.
+
+### Amendments
+
+* Amended on 2026-12-05 (#254): the scan that the *Confirmation* announces is
+  `tests/test_untrusted_scan.py`. It feeds the corpus, with names at and over 31 bytes and bytes
+  that are not UTF-8, to the whole service as `run` starts it, with `clean_received` on, off, and
+  on after a start without it: through the emulated radio (contact records, adverts that rename
+  contacts, heard nodes, direct messages, channel texts that claim a name, commands, and commands
+  of contacts with hostile names that the allowlist does not name, which are refused and kept),
+  through the bus (texts to send, one over the radio's room, Homie's `send/set`, a draft and its
+  press, *Add heard node* during *Enrolling*) and through the command line (`send`, `contacts add`
+  with a link, a card and a label, `remove`, also of a contact whose removal the radio refuses,
+  `telemetry` and `advert`). The command sender, a protected contact, has a hostile name, and its
+  telemetry event names it. The scan reads the ways out that `WAYS_OUT` in the file names, each
+  with its check, and fails when the two differ: each message on the broker, the gateway's log
+  records, what the gateway writes to the radio, the history, the state file, the lines of the
+  command line and the dashboard's YAML. What this record lets through is written out in the file,
+  not taken from `core.untrusted`: the characters canonical text and a line never hold, the bounds
+  of the repertoire, the CSV guard, and how a name is decoded from the radio's bytes. So a wrong
+  rule there fails the scan as well as a sink that passes it by. The expected names take
+  `cut_utf8`, `canonical_name` and `contact_name` from the module, and a line the joiners
+  `kept_in_line` names; the written-out rules check what they give. The write of a protected
+  contact's favourite flag writes back the name the radio holds. A draft's echo
+  (`homeassistant/draft/<kind>/<id>`) hands Home Assistant's text back to its field as it was
+  written, also with `true`, and keeps doing so (the maintainer's decision of 2026-12-05). The
+  draft is Home Assistant's own text, typed by a person or written by an automation, not text from
+  the mesh, which this record is about. This record takes text from the bus on its way to the
+  radio (B3), and there the press makes the draft canonical. An echo made canonical would change
+  the field under the person's hands while they type. So the *Confirmation*'s "every payload"
+  reads "every payload that carries text from the mesh". The scan checks that a draft's echo holds
+  only an empty draft, which the gateway publishes, or a text Home Assistant wrote, as written;
+  the gateway also cuts a draft to a lower `max` when the radio's room shrinks, which the scan's
+  radio does not do. The part in Home Assistant's contract tests, the corpus as contacts in its
+  device registry, is not written yet: #297 carries it. The scan checks the device names that the
+  discovery carries. The dashboard's cards, which #254 names too, render what Home Assistant's
+  states hold, and those come from the messages the scan reads; each copy of `m()` removes the
+  module's class (rule 19). The contract tests render hostile names and texts of their own in
+  every card, which `make ha-markdown` runs through the frontend's Markdown pipeline, and the
+  corpus's names in the *Enrolling* block (`home-assistant/tests/test_enrolling.py`). No test
+  renders the whole corpus in every card yet: #301 carries it.
+* Amended on 2026-12-05 (#254): Homie's `$name` never starts with U+FEFF, also with `false`.
+  The scan found a contact's name kept as it came that started with one, which a reader takes
+  for a byte order mark. Homie 5.0.0 forbids one; 4.0.0, which the gateway announces, asks for
+  UTF-8 only, so the *Decision Drivers* should read "Homie requires UTF-8, and 5.0.0 no byte order
+  mark". The node's name goes without it; one further on stays a character of the name
+  (`tests/test_homie.py::test_a_nodes_name_never_starts_with_a_byte_order_mark`). The echo on
+  `<key>/send` of a text taken on `send/set` went back as it came, control characters and all.
+  Homie 4.0.0 asks for "the assigned and processed payload", so it is now the text composed and
+  canonical, as every send takes it whatever `clean_received` says, before `ascii_only` and the
+  cut to the radio's limit; a payload that is not UTF-8, which the outbox refuses, has none
+  (`tests/test_homie.py::test_send_set_echoes_the_text_composed_and_canonical`).

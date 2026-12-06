@@ -966,7 +966,7 @@ Requests go to `homeassistant/draft/<kind>/<chat>/request`:
 
 | Payload | What the gateway does |
 | --- | --- |
-| `{"text": "…"}` | The text becomes the draft and is published back: at once, then at most once every 0.2 seconds per chat, the last text of a burst after the pause. |
+| `{"text": "…"}` | The text becomes the draft and is published back as it was written, whatever `clean_received` says, since it is Home Assistant's own text and not text from the mesh ([ADR 0034](decisions/0034-untrusted-text-from-the-mesh.md#amendments)): at once, then at most once every 0.2 seconds per chat, the last text of a burst after the pause. |
 | `{"send": true}` | The draft is sent as a request on `send/<alias>` or `contacts/<key>/send` would be, with the same checks, queue, history and `delivery` events. When it is `queued`, the draft is emptied at once. When it is `rejected` or a `duplicate`, the draft stays, to be changed. |
 
 Home Assistant publishes both at QoS 0 on that one topic, so the broker keeps their order, and a
@@ -1659,9 +1659,9 @@ retained with QoS 1, the echo of `send` aside.
 | `$state` | gateway → | yes | `init` while the device is announced, and after a start until 5 s after the radio's first contact table; `ready`; `alert` while the radio is not connected; `disconnected` after a clean stop; `lost` as the last will |
 | `gateway/$name`, `gateway/$type`, `gateway/$properties` | gateway → | yes | `Gateway`, `gateway`, `radio`: the gateway's own node |
 | `gateway/radio`, `gateway/radio/$<attribute>` | gateway → | yes | `connected` or `disconnected`, as `radio` in [`state`](#state-state); `$datatype` `enum`, `$format` `connected,disconnected` |
-| `<key>/$name`, `<key>/$type`, `<key>/$properties` | gateway → | yes | the contact's name and type (as in its document; since 2.2 the key's first 12 digits for a name that shows nothing, as the device in Home Assistant), its properties |
+| `<key>/$name`, `<key>/$type`, `<key>/$properties` | gateway → | yes | the contact's name and type (as in its document; since 2.2 the key's first 12 digits for a name that shows nothing, as the device in Home Assistant; since 2.3 without a U+FEFF at the start of a name kept as it came, which a reader takes for a byte order mark, #254), its properties |
 | `<key>/<property>`, `<key>/<property>/$<attribute>` | gateway → | yes | the property's value (below) and its Homie attributes |
-| `<key>/send` | gateway → | no | the echo of a text taken on `send/set` |
+| `<key>/send` | gateway → | no | the echo of a text taken on `send/set`: since 2.3 composed and canonical, as every send takes it, before `ascii_only` and the cut; none for a payload that is not UTF-8 (#254) |
 
 | Topic | Direction | Retained | Payload |
 | --- | --- | --- | --- |
@@ -1714,8 +1714,10 @@ in `_` and `-`, such as `radio_1` and `radio-1`, share a Homie device.
 
 A value that is unknown (`null` in the document) is cleared: an empty retained message removes it
 from the broker. A text on `<key>/send/set` takes the way of one on `contacts/<key>/send`, with
-its limits and its `delivery` events; the gateway echoes it on `<key>/send` as Homie asks, which
-tells only that it was taken. A retained one is refused as there. A stop takes it as one there
+its limits and its `delivery` events; the gateway echoes it on `<key>/send` as Homie asks:
+composed and canonical, as every send takes it whatever `clean_received` says, before `ascii_only`
+and the cut. The echo tells only that it was taken; a payload that is not UTF-8 is refused
+(`invalid_utf8`) and has none. A retained one is refused as there. A stop takes it as one there
 too ([delivery](#delivery-delivery)): it is kept for the next start, or ends `rejected` with
 reason `stopping` after the stop's last step. One that comes after the gateway publishes
 `offline` is neither taken nor echoed, and gets no event.

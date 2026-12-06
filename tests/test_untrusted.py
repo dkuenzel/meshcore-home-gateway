@@ -10,7 +10,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 
 from meshcore_home_gateway.cli.common import _json_text, _safe_text
@@ -61,6 +61,8 @@ TRICKY = st.text(
     max_size=80,
 )
 MARKS = frozenset({"Mn", "Mc", "Me"})
+# a subdivision flag: the black flag, the tags of "gbeng", the cancel tag
+ENGLAND = "\U0001f3f4\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f"
 
 
 def _load_tool() -> ModuleType:
@@ -94,6 +96,8 @@ def test_legitimate_text_stays_as_it_came(text: str) -> None:
         ("\u200d\u200d\u200d", ""),
         (" \ufe0f\ufe0f", ""),
         ("a\ufe0f\ufe0f\ufe0f", "a\ufe0f"),
+        ("a\ufe0f\u0301\ufe0f", "a\ufe0f\u0301"),  # one per base, a mark between
+        (ENGLAND + "\ufe0f", ENGLAND),  # none after a tag
         ("a\U000e0100", "a"),
         ("\u3164", ""),
         ("\u2800\u2800\u2800", ""),  # the braille blank counts as a space
@@ -232,6 +236,8 @@ def test_canonical_text_is_idempotent_and_never_longer(text: str) -> None:
 
 @PROPERTY
 @given(TRICKY)
+@example("a\ufe0f\u0301\ufe0f")  # a second selector after a mark
+@example(ENGLAND + "\ufe0f")  # a selector after a flag's tags
 def test_canonical_text_keeps_the_bounds(text: str) -> None:
     out = canonical_text(text)
     assert not set(out) & DROPPED
@@ -248,6 +254,7 @@ def test_canonical_text_keeps_the_bounds(text: str) -> None:
             assert selectors == 1, (text, out)  # one per base
             assert before, (text, out)
             assert before not in SPACES | BOUNDED | {"\n"}, (text, out)
+            assert not "\U000e0000" <= before <= "\U000e007f", (text, out)  # nor a tag
         elif unicodedata.category(ch) in MARKS and ch not in BOUNDED:
             marks += 1
             assert marks <= MARK_CAP
