@@ -8,6 +8,53 @@ format, the command line and Home Assistant discovery are public interfaces
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-07
+
+Home Assistant shows where each companion of the household is and how fresh that is: whether it is
+heard, whether its position is current, ageing or the last known one, and whether it moves. A move
+counts only once the next answer confirms it, and every card of the dashboard reads the same state
+(#168, #177, #184). *Enrolling* brings a new phone companion into this home's mesh: for 30 minutes
+and up to 2 hours the radio advertises to the radios nearby, *Add heard node* offers the nodes
+heard meanwhile first, and the mode ends by itself (#268). *Remove and delete* forgets what the
+gateway kept of a contact (#166). *Gateway update* says when a new version is out, with the daily
+check on, and the *Gateway* page shows what the gateway finds wrong (#185). The dashboard's tables
+and the chat page fit a phone (#149, #195, #204), and names and texts that other nodes send are
+bounded where they reach Home Assistant, and cleaned by default (#179, #254).
+
+It ships the program of 2.3.0rc1, which the maintainer checked before this release on Home
+Assistant 2026.12.0 with Mosquitto 2.1.2: the update, Home Assistant in everyday use, the dashboard
+at 360 px in English and German, and the companion state model on the hardware (#256). CI, with the
+Home Assistant contract tests on 2026.10.2 and 2026.11.0, and the tests against the real firmware,
+checked it.
+
+For the administrator ([deployment.md](docs/deployment.md#update-reconfigure-remove)): update with
+the installer's `--update`, from 2.0 on straight to this version; from 1.x, update to 2.2.1 first.
+The update now asks about each setting this version changed in a way that gives a right, publishes
+more or deletes stored data, and about each of its recommendations, and keeps the configuration
+before as `config.toml.<old version>` (#186,
+[ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md)). Two of
+them widen what the gateway shares: `[telemetry] last_known_days` shows every user of Home
+Assistant where a device no longer heard was last, and `[updates] check` lets GitHub see the
+container's public address once a day; an update without a person keeps both off. After the update,
+make the dashboard again and give Home Assistant's broker user the lines that the installer's notes
+name. From a pre-release of 2.3, the review asks again about the two settings that widen, with the
+value in effect preselected; from 2.3.0a1 and 2.3.0a2, *Gateway update* cannot show this release.
+An answers file with this version's `review.KEY=WORD@X.Y.Z` lines is refused by 2.3.0a4 and
+earlier. From 2.3.0rc1 nothing changes.
+
+Known limits: of a refusal and an accepted command within one second, the dashboard's *Latest of
+each kind* can show the refusal again after a restart of Home Assistant or its reconnect to the
+broker (#160). A chat's target or a command sender cannot be removed from Home Assistant (#167).
+The advert reaches only the radios in direct range ([ADR
+0033](docs/decisions/0033-a-zero-hop-advert-of-the-gateways-radio-on-request.md)). During
+*Enrolling*, a repeater that hears the gateway but not the new device can drown the device's first
+answer, which then shows `no_answer` until the device sends its advert again (#288). With telemetry
+off, a restart after an exclusion and an inclusion of a contact brings back its old readings and
+position, with their old time (#292). The installer's checklists of target contacts and command
+senders show about six letters of each name in an 80x24 terminal (#191).
+
+The sections of 2.3.0rc1 to 2.3.0a1 below list every change since 2.2.1.
+
 ## [2.3.0rc1] - 2026-12-06
 
 The first release candidate of 2.3.0: the program of 2.3.0a4 and, since then, the versioned
