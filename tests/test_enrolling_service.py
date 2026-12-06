@@ -884,6 +884,9 @@ def test_asked_at_shows_a_request_from_the_add_on_and_follows_at_the_tick(tmp_pa
 
     async def main() -> None:
         async with running(make_config(), radio, tmp_path) as (bridge, bus, _n):
+            # the contact's document first: its arrival rewrites the entry with the asked_at of
+            # that moment, which would otherwise land after the request below (#291)
+            await contacts_published(bus, ALICE_KEY)
             bridge.enrolling.telemetry = asking
             asking.asked[ALICE_KEY] = NOW - 60
             enrol(bus, "on", "a")
