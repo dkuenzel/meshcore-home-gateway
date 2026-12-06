@@ -40,7 +40,9 @@ at the tag of an earlier release lists the versions of its series.
 
 | Gateway | Contract tests | Release check |
 | --- | --- | --- |
-| 2.3.0a1 – 2.3.0rc1 | 2026.10.2, and 2026.11.0 from its own environment | not run (pre-releases) |
+| 2.3.0, the program of 2.3.0rc1 | 2026.10.2, and 2026.11.0 from its own environment | the maintainer's release check of 2.3.0rc1 on Home Assistant 2026.12.0 (Home Assistant OS 18.4, Mosquitto 2.1.2), with the browser check of #184 at 360 px in English and German and the hardware check of #256 |
+| 2.3.0rc1 | 2026.10.2, and 2026.11.0 from its own environment | the maintainer's release check before 2.3.0 |
+| 2.3.0a1 – 2.3.0a4 | 2026.10.2, and 2026.11.0 from its own environment | not run (pre-releases) |
 
 ## Entities
 
