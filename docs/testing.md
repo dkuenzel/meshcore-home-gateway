@@ -717,7 +717,7 @@ app removed the gateway and A removed B (*Remove from radio*).
 | 21, 22, 26 | `tests/firmware/test_advert_check.py` (B added on request after its advert); the unit tests of links and cards (`test_links.py`) and of the contact manager; a replayed advert: not checked |
 | 23, 24 | the unit tests of the contact manager (`test_contact_manager.py`) |
 | 25 | the unit tests of the contact link (`test_links.py`); the phone app's scan: not checked |
-| 29–44 | the firmware tests, in part ([below](#steps-2945-on-the-simulated-air)), and the unit tests of telemetry and adverts; the movement rule through the real scheduler and observer, with outliers, silence, adverts and exclusions in any order (`test_movement.py`); the hours in real time, a real GPS and a radio over TCP: not checked |
+| 29–44 | the firmware tests, in part ([below](#steps-2945-on-the-simulated-air)), and the unit tests of telemetry and adverts; the movement rule through the real scheduler and observer, with outliers, silence, adverts, exclusions, removals, time as no candidate and restarts (also a crash, one without the saved schedule, or one that cannot tell how long it was stopped) in any order (`test_movement.py`); the hours in real time, a real GPS and a radio over TCP: not checked |
 | 55, 56 | `tests/firmware/test_commands.py` |
 | 57 | the unit tests of telemetry from sensors (`test_telemetry_poller.py`); MeshCore's sensor firmware: not checked |
 | 58 | the unit tests of the Homie documents (`test_homie.py`); openHAB: not checked, Homie is maintained by whoever uses it |

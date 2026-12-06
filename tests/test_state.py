@@ -861,21 +861,58 @@ def test_the_telemetry_schedule_round_trips_relative_to_its_save(tmp_path: Path)
     moving = SavedContact(812.5, 0, 95.0, 96.0, motion="moving", motion_age_s=600.0)
     records.save(Saved({A: moving}), 1_800_000_000.0)  # the movement published (ADR 0035)
     assert records.load(1_800_000_000.0) == (Saved({A: moving}), 0.0)
+    forgotten = SavedContact(0.0, polled_age_s=96.0, forgotten_age_s=60.0)
+    records.save(Saved({A: forgotten}), 1_800_000_000.0)  # its answers forgotten (#278)
+    assert records.load(1_800_000_000.0) == (Saved({A: forgotten}), 0.0)
+
+
+def test_an_earlier_schedule_saved_with_a_fix_held_restores_no_older_fix(tmp_path: Path) -> None:
+    """#278: 2.3.0a4 and earlier versions saved no time of a forget. They could bring back at a
+    start a fix that an exclusion withdrew, and since 2.3.0a2 hold the next answer against it;
+    saved then by 2.3.0a4, the entry is one with a fix held (`still` 0), and its newest answer
+    with a position is newer than that fix. For such an entry, or one saved right after a move,
+    a minute before that answer stands in for the time of the forget: no older position or
+    readings from telemetry come back. A trip's fix is that answer's own, and stays. Entries
+    settling or at rest (as 2.3.0a2 and 2.3.0a3 saved a fix held), without a located time, or
+    of this version keep none."""
+    store = JsonStateFile(tmp_path / "state.json")
+    entry = {"due_in_s": 90.0, "answered_age_s": 30.0, "located": True, "located_age_s": 30.0}
+    c, d, e, f = "c" * 64, "d" * 64, "e" * 64, "f" * 64
+    contacts = {
+        A: entry | {"still": 0},
+        B: entry | {"still": 1},  # settling after a trip
+        c: entry | {"still": 0, "located_age_s": None},
+        d: entry | {"still": 0, "forgotten_age_s": None},  # this version's
+        e: entry | {"still": 0, "forgotten_age_s": 600.0},
+        f: entry | {"still": 2},  # at rest, or a fix held by 2.3.0a2 or 2.3.0a3
+    }
+    store.save({"telemetry": {"version": 1, "saved_at": 0.0, "contacts": contacts}})
+    saved, _ = TelemetryRecords(store).load(0.0)
+    assert saved is not None
+    forgotten = {key: saved.contacts[key].forgotten_age_s for key in contacts}
+    assert forgotten == {A: 90.0, B: None, c: None, d: None, e: 600.0, f: None}
 
 
 def test_a_saved_schedule_forgets_the_answers_of_a_contact_excluded_meanwhile(
     tmp_path: Path,
 ) -> None:
     """Excluded or included while telemetry is off (design §6.11): as Scheduler.forget, its
-    answers are gone and it is due at once; when it was asked and flooded stays."""
+    answers are gone, forgotten since the save (no answer came while telemetry was off), and it
+    is due at once; when it was asked and flooded stays. Written at once, as the poller saves a
+    forget: a crash brings back no answer it forgot (#278)."""
     store = JsonStateFile(tmp_path / "state.json")
     records = TelemetryRecords(store)
     asked = SavedContact(812.5, 1, 95.0, 96.0, 4000.0, 1, True, 0, 19, None, 8373.0, 95.0)
-    records.save(Saved({A: asked, B: SavedContact(10.0)}), 1_800_000_000.0)
+    records.save(Saved({A: asked, B: SavedContact(10.0)}), 1_800_000_000.0, at_once=True)
     records.forget(A)
     records.forget("c" * 64)  # not in the schedule: nothing
-    forgotten = SavedContact(0.0, 0, None, 96.0, 4000.0, 1, False, lpp_bytes=19)
-    assert records.load(1_800_000_000.0) == (Saved({A: forgotten, B: SavedContact(10.0)}), 0.0)
+    forgotten = SavedContact(
+        0.0, 0, None, 96.0, 4000.0, 1, False, lpp_bytes=19, forgotten_age_s=0.0
+    )
+    expected = (Saved({A: forgotten, B: SavedContact(10.0)}), 0.0)
+    assert records.load(1_800_000_000.0) == expected
+    on_disk = TelemetryRecords(JsonStateFile(store.path))  # what a crash leaves
+    assert on_disk.load(1_800_000_000.0) == expected
 
 
 @pytest.mark.parametrize(
@@ -901,6 +938,8 @@ def test_a_saved_schedule_forgets_the_answers_of_a_contact_excluded_meanwhile(
         {"due_in_s": 1.0, "located_age_s": False},
         {"due_in_s": 1.0, "motion": "walking", "motion_age_s": 1.0},
         {"due_in_s": 1.0, "motion": "moving", "motion_age_s": -1.0},
+        {"due_in_s": 1.0, "forgotten_age_s": -1.0},
+        {"due_in_s": 1.0, "forgotten_age_s": "1"},
         [],
     ],
 )

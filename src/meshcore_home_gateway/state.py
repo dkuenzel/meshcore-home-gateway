@@ -37,7 +37,7 @@ from meshcore_home_gateway.core.commands import (
 from meshcore_home_gateway.core.contacts import is_key
 from meshcore_home_gateway.core.counts import Counts
 from meshcore_home_gateway.core.enrolling import ADDED_MAX, DAILY_CAP, Stored
-from meshcore_home_gateway.core.mesh import AdvertCheck
+from meshcore_home_gateway.core.mesh import ANSWERED_SLACK_S, AdvertCheck
 from meshcore_home_gateway.core.profile import Applied, Attempt, Value
 from meshcore_home_gateway.core.telemetry import Saved, SavedContact
 from meshcore_home_gateway.core.untrusted import canonical_name
@@ -985,6 +985,7 @@ class TelemetryRecords:
                     "located_age_s": c.located_age_s,
                     "motion": c.motion,
                     "motion_age_s": c.motion_age_s,
+                    "forgotten_age_s": c.forgotten_age_s,
                 }
                 for key, c in saved.contacts.items()
             },
@@ -1025,8 +1026,11 @@ class TelemetryRecords:
                 "located_age_s": None,
                 "motion": None,
                 "motion_age_s": None,
+                # telemetry was off since the save: no answer came after it (#278)
+                "forgotten_age_s": 0.0,
             }
             self._store.put(self._KEY, {**raw, "contacts": {**entries, key: forgotten}})
+            self._store.flush()  # at once, as the poller saves a forget (#278)
 
     def drop(self, key: str) -> None:
         """The contact is forgotten while telemetry is off (ADR 0037): its entry goes whole.
@@ -1438,6 +1442,7 @@ def _saved_contact(entry: object) -> SavedContact | None:
     current = entry.get("current_s", telemetry.CURRENT_MIN_S)
     located_age = entry.get("located_age_s")
     motion, motion_age = entry.get("motion"), entry.get("motion_age_s")
+    forgotten_age = entry.get("forgotten_age_s")
     if (
         _age(due)
         and _small(failures, telemetry.MAX_FAILURES)
@@ -1454,7 +1459,15 @@ def _saved_contact(entry: object) -> SavedContact | None:
         and _age_or_none(located_age)
         and _motion(motion)
         and _age_or_none(motion_age)
+        and _age_or_none(forgotten_age)
     ):
+        if "forgotten_age_s" not in entry and still == 0 and located_age is not None:
+            # 2.3.0a4 or earlier, saved right after a move, or by 2.3.0a4 with a fix held
+            # (2.3.0a2 and 2.3.0a3 saved one as at rest). Those could restore a fix an
+            # exclusion withdrew and, since 2.3.0a2, hold the next answer against it; a minute
+            # before its newest answer with a position stands in for the forget they did not
+            # save. A trip's fix is that answer's own and stays (#278).
+            forgotten_age = located_age + ANSWERED_SLACK_S
         return SavedContact(
             min(due, telemetry.MAX_DUE_S),
             failures,
@@ -1470,6 +1483,7 @@ def _saved_contact(entry: object) -> SavedContact | None:
             located_age,
             motion if motion_age is not None else None,
             motion_age if motion is not None else None,
+            forgotten_age,
         )
     return None
 

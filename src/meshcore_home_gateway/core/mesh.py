@@ -16,7 +16,7 @@ days, and whether its newest carries a position (#173, ADR 0032).
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field, replace
 
 from meshcore_home_gateway.core.lpp import Named
@@ -186,6 +186,24 @@ class Mesh:
         if kept is None or kept.readings is None or kept.readings.at >= at - ANSWERED_SLACK_S:
             return
         self._restored[key] = replace(kept, readings=None)
+
+    def restore_forgotten(self, key: str, at: float) -> None:
+        """When the saved schedule last forgot the contact's answers (an exclusion, an inclusion,
+        an add), before its first table read: readings and a position from telemetry the history
+        kept from before are not restored, also beside a later answer (#278)."""
+        kept = self._restored.get(key)
+        if kept is None:
+            return
+        readings, fix = kept.readings, kept.fix
+        if readings is not None and readings.at < at:
+            readings = None
+        # a fix 2.3.0a4 or earlier brought back after an exclusion: their schedule saved no
+        # forget, and state.py dates one before its newest answer with a position for an entry
+        # saved right after a move, or by 2.3.0a4 with a fix held. After a forget saved by this
+        # version the next fix is published: a guard for a history that missed it
+        if fix is not None and fix.source == "telemetry" and fix.at < at:
+            fix = None
+        self._restored[key] = replace(kept, readings=readings, fix=fix)
 
     def restore_advert(self, key: str, check: AdvertCheck) -> None:
         """The check an earlier run stored; it applies at the contact's first table read."""
@@ -375,26 +393,54 @@ class Mesh:
             tracked.fix = fix
 
     def forget_telemetry(self, key: str, at: float) -> bool:
-        """The contact was excluded from telemetry: its readings, `position_received_at` and a
-        position from telemetry are forgotten, on the contact or in what is kept for its first
-        table read. The position its record carries takes the place, as at a first table read,
-        while the contact still shares it (ADR 0025). `heard` stays. True if anything
-        changed."""
-        changed = False
+        """The contact was excluded from telemetry, or the radio's table added it: its readings,
+        `position_received_at` and a position from telemetry are forgotten
+        (`forget_telemetry_fix`), on the contact or in what is kept for its first table read.
+        `heard` stays. True if anything changed."""
+        changed = self.forget_telemetry_fix(key, at)
         if (kept := self._restored.get(key)) is not None:
-            fix = None if _from_telemetry(kept.fix) else kept.fix
-            forgotten = replace(kept, fix=fix, readings=None, position_received_at=None)
-            changed = forgotten != kept
+            forgotten = replace(kept, readings=None, position_received_at=None)
+            changed |= forgotten != kept
             self._restored[key] = forgotten
         tracked = self.contacts.get(key)
-        if tracked is None:
-            return changed
-        changed |= tracked.readings is not None or tracked.position_received_at is not None
-        tracked.readings = tracked.position_received_at = None
-        if _from_telemetry(tracked.fix):
+        if tracked is not None:
+            changed |= tracked.readings is not None or tracked.position_received_at is not None
+            tracked.readings = tracked.position_received_at = None
+        return changed
+
+    def forget_telemetry_fix(self, key: str, at: float) -> bool:
+        """A position from telemetry of the contact is forgotten, on the contact or in what is
+        kept for its first table read. The position its record carries takes the place, as at a
+        first table read, while the contact still shares it (ADR 0025). True if it changed."""
+        changed = False
+        if (kept := self._restored.get(key)) is not None and _from_telemetry(kept.fix):
+            self._restored[key] = replace(kept, fix=None)
+            changed = True
+        tracked = self.contacts.get(key)
+        if tracked is not None and _from_telemetry(tracked.fix):
             tracked.fix = None
             self._advert_fix(tracked, None, at)
             changed = True
+        return changed
+
+    def keep_known(
+        self, answered: Collection[str], located: Collection[str], at: float
+    ) -> list[str]:
+        """What the saved schedule knows, before the first table read: the contacts whose newest
+        answer it knows (`answered`), and whose newest answer with a position (`located`).
+        Readings are kept only of the first, a position from telemetry only of the second; of
+        every other contact they are forgotten (`forget_telemetry`, `forget_telemetry_fix`).
+        Returns the contacts that changed."""
+        changed = []
+        for key in sorted({*self._restored, *self.contacts}):
+            if key not in answered:
+                forgot = self.forget_telemetry(key, at)
+            elif key not in located:
+                forgot = self.forget_telemetry_fix(key, at)
+            else:
+                continue
+            if forgot:
+                changed.append(key)
         return changed
 
     def forget(self, key: str) -> bool:
@@ -481,8 +527,9 @@ def _heard_at(tracked: Tracked) -> float:
 def reported_at(tracked: Tracked) -> float | None:
     """When the contact last reported its position, on the gateway's clock (ADR 0035): from
     telemetry its newest answer with a position, from adverts the newest advert heard; where
-    that is unknown (none heard in this run, a schedule restored after the clock went back), the
-    fix's own time."""
+    that is unknown (none heard in this run, ages restored after the clock went back), the fix's
+    own time. With telemetry on, a schedule restored then brings back no position from telemetry
+    (#278)."""
     fix = tracked.fix
     if fix is None:
         return None

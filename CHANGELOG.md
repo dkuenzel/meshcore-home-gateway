@@ -25,6 +25,45 @@ format, the command line and Home Assistant discovery are public interfaces
   ([ADR 0036](docs/decisions/0036-the-settings-registry-recommendations-and-the-update-review.md#amendments),
   amended, #281).
 
+### Fixed
+
+- Readings and a position from telemetry that an exclusion or a removal withdrew came back at
+  the gateway's next start (#278). The history keeps them, and the start restored them, though
+  the contact was included or added again and had not answered since, or had answered without
+  them. They came back as the contact's values since 1.1.0a2, and the position as its last known
+  position since 2.3.0a2. With telemetry on, a start now restores readings only for a contact
+  whose saved schedule knows its newest answer, and a position from telemetry only for one whose
+  schedule knows its newest answer with a position; neither from before the schedule last forgot
+  the contact's answers. Fewer values, never more: a start that cannot use the saved schedule, or
+  whose schedule dropped the contact after a day as no candidate, restores none of them. Neither
+  does a start after the clock went back while the gateway was stopped, which cannot date any
+  answer; before, such a start brought back the history's newest readings and position from
+  telemetry, not as current. The schedule is written at once when it forgets the answers (an
+  exclusion, an inclusion, an add, also while telemetry is off), and at the contact's first
+  answer and its first answer with a position after that, so that a crash brings back no
+  withdrawn values and keeps the new ones. A contact the radio's table adds again starts without
+  its earlier readings and position from telemetry at any table read: also at the first one after
+  a start, or at a later one after a start that found it gone. With telemetry off, a start does
+  not check the saved schedule yet, and still brings back values an exclusion or a removal
+  withdrew, not as current (#292).
+- A far fix could show as current while the companion's answer at home was held (#278,
+  [ADR 0035](docs/decisions/0035-the-companion-state-model.md#amendments) R2, R4). The movement
+  rule rested at the published fix also where the contact's schedule knew no answer of it with a
+  position: after an exclusion and a restart, which brought the withdrawn fix back, after a start
+  that could not use the saved schedule, or after a day as no candidate (a contact with the same
+  key prefix came and went). Since 2.3.0a2 with a far fix of a trip, since 2.3.0a4 also with one
+  that silence had settled. Such a schedule now counts the companion as on a trip from the
+  published fix, so its next fix is published at once. The schedule is also written at once when
+  a fix is held for its probe and when a request of that probe goes unanswered, so that a crash
+  cannot restore the companion as answering beside a far fix that silence settled meanwhile. A
+  schedule saved by 2.3.0a4 or earlier cannot show whether such a far fix came back. For a
+  contact saved right after a move, or saved by 2.3.0a4 with a fix held, the first start of this
+  version with telemetry on restores no position from telemetry from more than a minute before
+  its newest answer with a position, and its next fix is published. 2.3.0a2 and 2.3.0a3 saved a
+  held fix as at rest, so their schedules cannot show one: a far fix that one of them brought
+  back and held an answer against can still show as current after the update, until a probe
+  confirms the next answer at home.
+
 ## [2.3.0a4] - 2026-12-05
 
 The fourth pre-release of 2.3: *Enrolling* (#268,

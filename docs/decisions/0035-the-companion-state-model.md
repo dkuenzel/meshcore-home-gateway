@@ -814,6 +814,31 @@ clocks, and the reasons for what stays. Accepted on 2026-12-04.
   #170), as *What waits for the redesign* decides. The rows keep to a phone 360 pixels wide by the
   width model of the tests; the browser check at 360 px comes with the release.
 
+* Amended on 2026-12-05 (#278): what a restart restores, and the reference of a schedule that saw
+  no fix. With telemetry on, a start restores a position from telemetry only of a contact whose
+  saved schedule knows its newest answer with a position, readings only of one whose newest answer
+  it knows, and neither from before the schedule last forgot the contact's answers (an exclusion,
+  an inclusion, an add): the history keeps what an exclusion or a removal withdrew, and *Restart*
+  under *Movement* ("the first table read restores from the history") brought it back. With
+  telemetry off the start does not check the saved schedule, and brings them back, not as current
+  (#292). After the clock went back while the gateway was stopped no saved answer can be dated,
+  and with telemetry on every one counts as forgotten at the start: no readings or position from
+  telemetry come back, where the history's newest came back before, not as current. So a schedule
+  restored then leaves no position from telemetry without its report time, one of the cases where
+  *Positions* above lets the fix's own time stand in; ages restored then can still leave a
+  position from adverts without it. A schedule of 2.3.0a4 or earlier saved no time of a forget:
+  for a contact saved right after a move, or saved by 2.3.0a4 with a fix held, a minute before its
+  newest answer with a position stands in for one. 2.3.0a2 and 2.3.0a3 saved a held fix as at
+  rest: their entries cannot show one. A schedule that knows no answer of the contact with a
+  position (a new one, or one that forgot its answers) never saw it rest anywhere: it counts as on
+  a trip from the published fix, whose next fix is published at once, also within a run after a
+  day as no candidate. The reading "In memory none (a restart): the companion rests at the one
+  restored from the history, in the class saved" under *As built* holds only for a schedule with
+  such an answer. The schedule is written at once when it forgets a contact's answers, at the
+  contact's first answer and its first with a position after that, when a fix is held for its
+  probe and when a request of that probe goes unanswered, so that a crash brings back neither
+  answers forgotten nor the companion as answering beside a fix that silence settled (R2, R4), and
+  loses no first answer.
 * Amended on 2026-12-05 (#253): the order of a push and the clear's `OK` is tested on the
   firmware, not only inferred from its code. Step 4 of *How* inferred that the radio writes
   pushes and answers to one link in the order it handles them, so that a push for the contact
