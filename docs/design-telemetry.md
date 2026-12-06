@@ -130,8 +130,11 @@ sequenceDiagram
   interval, a probe charged to the lanes like any request. A probe within it drops the fix; one
   beyond it starts a trip at the moving interval. Two answers within the radius of each other end
   the trip, and the interval doubles from the moving one up to the resting one. A new contact counts
-  as resting; one whose held fix silence settled as its last known position counts as on a trip from
-  it, and so does one saved while a fix was held, after a restart.
+  as resting from its first fix; a schedule that knows no answer with a position (new, or one that
+  forgot its answers) counts a fix the gateway still publishes as the start of a trip, since it
+  never saw the companion rest there (#278); one whose held fix silence settled as its last known
+  position counts as on a trip from it, and so does one saved while a fix was held, after a
+  restart.
 * **Back-off.** An unanswered request is retried after 30 s once (a contact that answered within a
   day, asked directly), then asked at its interval doubling with every failure: at least every
   `max(30 min, its interval)` while it answered within the day, so it is found again that long
@@ -175,19 +178,34 @@ sequenceDiagram
   `state.telemetry_reason` says why: `first_start`, `no_radio` (no radio session),
   `exclusions_unreadable`, `auto_add` or `radio_airtime`.
 * **Persistence.** The schedule (per contact the due time, failures, the times of its last answer,
-  request and flood, how long its answers count and when one last carried a position, whether it
-  was last moving (or had a fix held for its probe), the size of its answers, since when it left the candidates; the gateway's
-  floods of the last hour, the lanes' debt and what is left of the first-start hour) is kept under
-  `telemetry` in the state file, relative to the time it was saved (a contact of the last run
-  keeps its schedule until a table read lacks it, however long the radio was away),
-  without positions. It is saved every 5 minutes after a change, at once after a flood (before its
-  wait, so a crash cannot repeat it) and at the stop. A contact that left the candidates keeps its
-  schedule for a day; one the radio's table adds again forgets its answers, as at an inclusion.
+  request and flood, how long its answers count and when one last carried a position, when its
+  answers were last forgotten, whether it was last moving (or had a fix held for its probe), the
+  size of its answers, since when it left the candidates; the gateway's floods of the last hour,
+  the lanes' debt and what is left of the first-start hour) is kept under `telemetry` in the state
+  file, relative to the time it was saved (a contact of the last run keeps its schedule until a
+  table read lacks it, however long the radio was away), without positions. It is saved every 5
+  minutes after a change, at once after a flood (before its wait, so a crash cannot repeat it),
+  after a fix held for its probe and each request of the probe left unanswered (before the
+  observer may settle the fix), after answers forgotten, after a contact's first answer and its
+  first with a position since it is new or forgot its answers (so a crash keeps them), and at the
+  stop. A contact that left the candidates keeps its schedule for a day; one the radio's table
+  adds again forgets its answers, as at an inclusion.
   When the clock went back while the gateway was stopped, the time stopped is unknown: it counts
-  as nothing, except that every last answer counts as more than a day old
-  (fewer requests until the next answer, never more) and no located time is kept. Restored before
-  any task runs, the schedule gives each contact its state back at once, and the observer the time
-  of its newest answer with a position, so a restart flips no state and raises no event. The
+  as nothing, except that every last answer counts as more than a day old (fewer requests until
+  the next answer, never more), no located time is kept, and every contact's answers count as
+  forgotten at the start, so no readings or position from telemetry are restored (fewer values,
+  never more). Restored before any task runs, the schedule gives each contact its state back at
+  once, and the observer the time of its newest answer with a position, so a restart flips no
+  state and raises no event. With telemetry on, the observer restores readings from the history
+  only for a contact whose newest answer the schedule knows, a position from telemetry only for
+  one whose newest answer with a position it knows, and neither from before the schedule last
+  forgot the contact's answers (#278): an exclusion's or a removal's values stay withdrawn, and
+  the movement rule rests at no fix its answers did not report. With telemetry off the poller
+  does not start, and the history's values come back, not as current (#292). A schedule of
+  2.3.0a4 or earlier saved no time of a forget, and could bring back a fix an exclusion withdrew
+  and, since 2.3.0a2, hold the next answer against it: for a contact saved right after a move,
+  or saved by 2.3.0a4 with a fix held, a minute before its newest answer with a position stands
+  in for one. 2.3.0a2 and 2.3.0a3 saved a held fix as at rest: their entries cannot show one. The
   observer keeps the last document of each companion whose answers are current in the state file
   too (at once when one turns current or no longer, or loses a position from adverts, so that a
   crash brings back none a check dropped; else with its minute tick and at the stop).

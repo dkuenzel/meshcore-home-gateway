@@ -1767,6 +1767,52 @@ def test_an_excluded_contact_gets_back_neither_its_readings_nor_its_telemetry_po
     history.close()
 
 
+def test_a_contact_added_again_gets_back_no_telemetry_the_history_kept_of_it(
+    tmp_path: Path,
+) -> None:
+    """#278: the poller forgets the answers of a contact the radio's table adds, and the gateway
+    its readings and its position from telemetry, which the history keeps: also when the read
+    that adds it is the first of a run (removed in the last run, added again while the gateway
+    was stopped) or a later one (added after a start that found it gone). The position its
+    record carries takes the place. A contact the last run published gets them back."""
+    history = History.open(tmp_path / "history.sqlite3")
+    assert history is not None
+    contacts = (ALICE, BOB, GREENHOUSE)
+    for contact in contacts:
+        key = contact.public_key.hex()
+        history.add_readings(key, NOW - 20, {"battery_v": 4.1})
+        history.add_position(key, Fix(Position(50.1, 8.5), NOW - 20, "telemetry"))
+    store = JsonStateFile(tmp_path / "state.json")
+    RetainedKeys(store, "contacts").replace({ALICE.public_key.hex()})  # as the last run left it
+    bus = FakeBus()
+    observer = Observer(
+        bus,
+        TOPICS,
+        history=history,
+        retained=RetainedKeys(store, "contacts"),
+        wall_clock=lambda: NOW,
+    )
+    added: list[str] = []
+    observer.on_contact_added.append(added.append)
+    observer.radio_event(ContactsRead(table(ALICE, BOB), NOW))
+    observer.radio_event(ContactsRead(table(ALICE, BOB, GREENHOUSE), NOW + 10))
+    shown = {}
+    for contact in contacts:
+        document = last(bus, f"{ROOT}/contacts/{contact.public_key.hex()}")
+        shown[contact.name] = (
+            document["battery_v"],
+            document["latitude"],
+            document["position_source"],
+        )
+    assert shown == {
+        "Alice": (4.1, 50.1, "telemetry"),
+        "Bob": (None, None, None),
+        "Greenhouse": (None, 53.56, "advert"),
+    }
+    assert added == [BOB.public_key.hex(), GREENHOUSE.public_key.hex()]
+    history.close()
+
+
 def test_a_position_off_the_globe_is_no_position_of_the_contact(tmp_path: Path) -> None:
     """#179: the firmware keeps what an advert carries unchecked, so a record may hold a
     pair no place has. 2.2.0 published 2000°, -2000° as the contact's position from its advert,

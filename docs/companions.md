@@ -164,7 +164,8 @@ Telemetry is on by default (`[telemetry] enabled`, [configuration.md](configurat
   *last known* for `[telemetry] last_known_days`, 7 by default: *Last known position* shows when
   it was reported and, on the map, where, to every user of Home Assistant; a `person` never
   follows it. A withdrawn position (an advert without one, answers without one for an hour, an
-  exclusion, telemetry off) shows none ([mqtt-api.md](mqtt-api.md#positions)).
+  exclusion, telemetry off) shows none ([mqtt-api.md](mqtt-api.md#positions)); one that an
+  exclusion or a removal withdrew does not come back at a restart while telemetry is on.
 * A position from telemetry is stored in the history (and written by Home Assistant's recorder)
   only when it moved (a fix beyond `[telemetry] rest_radius_m` that the next answer confirms,
   then each fix of the trip): a companion at rest adds nothing per answer, and a single stray
