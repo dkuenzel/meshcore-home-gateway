@@ -653,7 +653,7 @@ all ([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)).
 | `telemetry_excluded` | it is not asked for telemetry: the household excluded it, or with `[telemetry] ask = "household"` did not include it ([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)); `false` for other types |
 | `telemetry_current` | its answers are current: `telemetry_state` is `answering` or `no_position`; `null` for other types |
 | `position_current` | a position from telemetry that is current (`telemetry_state` `answering`); `false`: from telemetry, no longer confirmed; `null`: no position, or one from adverts, whose currency `position_state` tells; a checked advert without a position ends one from adverts |
-| `readings_at` | the gateway's time of the answer that the next three keys come from (never the companion's); after a restart the newest answer the history kept, unless telemetry is on and its saved schedule knows a later one the history missed (then `null`, and no values; after the clock went back while the gateway was stopped, it cannot tell, and the history's newest comes back, not as current) |
+| `readings_at` | the gateway's time of the answer that the next three keys come from (never the companion's); after a restart the newest answer the history kept, unless telemetry is on and its saved schedule knows a later one the history missed, does not know it ([positions](#positions)), or cannot date it after the clock went back while the gateway was stopped (then `null`, and no values) |
 | `battery_v` | its battery: the answer's first value if it is the channel 1 voltage; the companion truncates it to 0.01 V (4.20 V reads 4.19) |
 | `mcu_temperature_c` | its processor's temperature: the answer's last value if it is a channel 1 temperature (on a board without a processor sensor, a channel 1 sensor that comes last is named so) |
 | `readings` | the answer's other values by [key](#reading-keys), in the answer's order; `{}` without; a key the newest answer lacks is absent. Bounded by the answer, so without `total` |
@@ -737,6 +737,16 @@ The coordinate keys keep their rule: the document still carries a position from 
 expired, in `last_known` and past the horizon, as before 2.3. Every front end follows
 `position_state`: Home Assistant's tracker is available while it is `current`, `ageing` or
 `fixed`, and *Last known position* shows the position while it is `last_known`.
+
+With telemetry on, a start of the gateway takes a position from telemetry from the history only
+for a contact whose saved schedule knows its newest answer with a position, and readings only
+for one whose newest answer it knows, and neither from before the schedule last forgot the
+contact's answers (an exclusion, an inclusion, a removal and an add). So values that an
+exclusion or a removal withdrew do not come back until an answer brings new ones. Fewer values,
+never more: a start that cannot use the saved schedule, or whose schedule dropped the contact
+after a day as no candidate, takes neither, nor does a start after the clock went back while the
+gateway was stopped, when no answer can be dated. With telemetry off the start still takes them
+as before (#292); their `position_state` is `null` then.
 
 ### Reading keys
 
@@ -1138,7 +1148,10 @@ recorded: the contact's entries in `history` and its messages, positions and rea
 history stay until they age out ([`[history]`](configuration.md#history)), and so does its mark
 in `telemetry-excluded.json`; `contacts/<key>/telemetry` with `forget` deletes its readings and
 its positions from telemetry at once, also for a key that is no longer on the radio
-([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)).
+([excluding](#excluding-a-contact-from-telemetry-contactskeytelemetry)). Added again, within the
+run or while the gateway was stopped, it starts without its earlier readings and position from
+telemetry, as its telemetry schedule forgets its answers; with telemetry on they do not come back
+at a restart either ([positions](#positions)).
 
 ### Forgetting a contact
 
@@ -1243,6 +1256,8 @@ carried takes the place while it still shares it (its last checked advert, if an
 which can be old. `heard_at` and `heard_via` of its last answer stay. Its rows in the history stay
 until `readings_days` and `positions_days` (unless `forget`), and are not restored while it is
 excluded. An inclusion makes it `waiting`, and it is asked at once, as the airtime lanes allow.
+With telemetry on, its readings and position from telemetry from before the exclusion do not
+come back, also not at a restart, until an answer brings new ones ([positions](#positions)).
 
 **Where it is kept.** In `telemetry-excluded.json` in the state directory
 ([deployment.md](deployment.md#4-operations)): also when the contact leaves the table and

@@ -430,6 +430,24 @@ def test_when_the_newest_position_came_is_restored_before_and_after_the_first_re
     assert mesh.contacts[bob].position_received_at is None
 
 
+def test_nothing_from_telemetry_from_before_a_forget_is_restored() -> None:
+    """#278: when the saved schedule last forgot a contact's answers, before the first table
+    read. Readings and a position from telemetry from before are not restored; later ones
+    stay."""
+    mesh = Mesh()
+    alice, bob = ALICE.public_key, BOB.public_key
+    mesh.restore(alice, None, Fix(FIELD, T - 600, "telemetry"), replace(BME280, at=T - 600))
+    mesh.restore_forgotten(alice, T - 300)
+    later = Fix(HOME, T - 200, "telemetry")
+    mesh.restore(bob, None, later, replace(BME280, at=T - 200))
+    mesh.restore_forgotten(bob, T - 300)
+    mesh.restore_forgotten("c3" * 32, T - 300)  # nothing kept: nothing to do
+    mesh.contacts_read([ALICE, BOB], T)
+    alice_kept, bob_kept = mesh.contacts[alice], mesh.contacts[bob]
+    assert (alice_kept.fix, alice_kept.readings) == (None, None)
+    assert (bob_kept.fix, bob_kept.readings) == (later, replace(BME280, at=T - 200))
+
+
 def test_forgetting_telemetry_puts_the_records_position_back() -> None:
     mesh = Mesh()
     key = ALICE.public_key
