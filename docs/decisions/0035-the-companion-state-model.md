@@ -847,7 +847,9 @@ clocks, and the reasons for what stays. Accepted on 2026-12-04.
   and reports with a `CONTACT_DELETED` for that one (`MyMesh.cpp:1338-1342`,
   `BaseChatMesh.cpp:88-101`), and `REMOVE_CONTACT` frees the place without bringing that contact
   back. It takes a new node's advert within the few milliseconds of a clear while the cleared
-  contact is the oldest non-favourite. The decision on it is open (#293). The facts are in
+  contact is the oldest non-favourite. The maintainer decided on 2026-12-06 to keep the clear so
+  (#293): with overwrite-oldest on, the radio pushes out its oldest non-favourite at every new
+  node, so that contact was next in line anyway. The facts are in
   [platform-notes.md](../platform-notes.md#meshcore-companion-firmware).
 
 ### Amended records
